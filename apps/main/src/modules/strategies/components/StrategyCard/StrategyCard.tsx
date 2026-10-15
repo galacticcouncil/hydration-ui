@@ -39,6 +39,8 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
 }) => {
   return (
     <Paper
+      data-testid="strategy-card"
+      aria-busy={stats.some((stat) => stat.isLoading)}
       p="xl"
       position="relative"
       sx={{
@@ -112,6 +114,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
       </Stack>
       <Link
         to={link}
+        aria-label={title}
         sx={{ "&::before": { content: "''", position: "absolute", inset: 0 } }}
       />
     </Paper>
