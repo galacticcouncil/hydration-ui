@@ -198,6 +198,7 @@ export const XcTwapForm: FC = () => {
                 isOrderLossCheckSatisfied &&
                 isHealthFactorCheckSatisfied
               }
+              isSubmitting={isSubmitting}
               isLoading={
                 isSubmitting ||
                 isEstimateLoading ||

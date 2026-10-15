@@ -320,6 +320,10 @@ export const InlineSwap: React.FC<InlineSwapProps> = ({
     !isQuoteLoading &&
     isHealthFactorCheckSatisfied &&
     !submit.isPending
+  const isSubmitLoading =
+    submit.isPending ||
+    isQuoteRefreshing ||
+    (hasAmount && isHealthFactorLoading)
 
   const onUserChange = () => {
     setIsRiskAccepted(false)
@@ -441,11 +445,11 @@ export const InlineSwap: React.FC<InlineSwapProps> = ({
             submit={
               <TradeFormSubmit
                 isEnabled={canSubmit}
-                isLoading={
-                  submit.isPending ||
-                  isQuoteRefreshing ||
-                  (hasAmount && isHealthFactorLoading)
-                }
+                isLoading={isSubmitLoading}
+                // Drop clicks while loading instead of queueing them: a queued
+                // one fires before the derived amount and its health factor
+                // catch up with the quote
+                isSubmitting={isSubmitLoading}
                 disabledLabel={
                   isTradeReady && !isHealthFactorCheckSatisfied
                     ? t("xc.swap.cta.acceptHealthFactor")

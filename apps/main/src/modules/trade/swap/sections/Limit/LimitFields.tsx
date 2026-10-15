@@ -41,7 +41,7 @@ export const LimitFields: FC<Props> = ({
 
   return (
     <Stack>
-      <Box py="l" width="100%">
+      <Box data-testid="trade-sell" py="l" width="100%">
         <AssetSelectFormField<LimitFormValues>
           collapseLogo={isMobile}
           assetFieldName="sellAsset"
@@ -75,7 +75,7 @@ export const LimitFields: FC<Props> = ({
 
       <LimitSwitcher />
 
-      <Box py="l" width="100%">
+      <Box data-testid="trade-buy" py="l" width="100%">
         <AssetSelectFormField<LimitFormValues>
           collapseLogo={isMobile}
           assetFieldName="buyAsset"

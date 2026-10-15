@@ -171,6 +171,7 @@ export const SwapSummary: FC<Props> = ({
             separated
             separator={<SwapSectionSeparator />}
             withLeadingSeparator
+            data-testid="trade-summary-details"
           >
             <PriceImpactSummaryRow priceImpact={swap.priceImpactPct} />
             <SwapSummaryRow
