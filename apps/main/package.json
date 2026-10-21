@@ -26,6 +26,7 @@
     "@emotion/babel-plugin": "^11.12.0",
     "@emotion/react": "^11.13.3",
     "@emotion/styled": "^11.13.0",
+    "@galacticcouncil/hyperliquid": "*",
     "@galacticcouncil/money-market": "*",
     "@galacticcouncil/ui": "*",
     "@galacticcouncil/utils": "*",
