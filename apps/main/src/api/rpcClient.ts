@@ -26,6 +26,7 @@ export type TFeatureFlags = {
   hollarBondsEnabled: boolean
   bilEnabled: boolean
   juicerEnabled: boolean
+  looperEnabled: boolean
 }
 
 export type WsPolkadotClient = ReturnType<typeof createWsClient>
@@ -113,6 +114,7 @@ const getProviderData = async (
       hollarBondsEnabled: true,
       bilEnabled: true,
       juicerEnabled,
+      looperEnabled: !!ENV.VITE_LOOPER_FACTORY_ADDRESS,
     },
     dryRunErrorDecoder: new DryRunErrorDecoder(papiClient),
   }

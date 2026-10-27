@@ -59,6 +59,7 @@ const defaultData: TProviderContext = {
   featureFlags: {
     hollarBondsEnabled: true,
     bilEnabled: false,
+    looperEnabled: false,
     juicerEnabled: true,
   },
   dryRunErrorDecoder: {} as DryRunErrorDecoder,
