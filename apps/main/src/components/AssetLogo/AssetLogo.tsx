@@ -33,6 +33,7 @@ type AssetLogoProps = Omit<AssetLogoPrimitiveProps, "id"> & {
   id: string | string[]
   isLoading?: boolean
   hideChain?: boolean
+  /** merge each asset's logos (e.g. a pool's members) into one split circle */
   collapsed?: boolean
 }
 
@@ -73,11 +74,32 @@ export const AssetLogo: React.FC<AssetLogoProps> = ({
     )
   }
 
+  const isSide = chainPosition === "side" && !hideChain
+
+  // a list of assets: merge each asset's logos into one circle, keep the list
+  if (collapsed && Array.isArray(id) && id.length > 1) {
+    return (
+      <MultipleAssetLogoWrapper
+        size={size}
+        chainSrc={isSide ? chainSrc : undefined}
+      >
+        {id.map((assetId, index) => (
+          <AssetLogo
+            key={`${assetId}-${index}`}
+            id={assetId}
+            size={size}
+            hideChain={hideChain || isSide}
+            collapsed
+          />
+        ))}
+      </MultipleAssetLogoWrapper>
+    )
+  }
+
   if (logoMetadata.length > 1) {
     const isATokenPool = logoMetadata.every(
       (data) => data.decoration === "atoken",
     )
-    const isSide = chainPosition === "side" && !hideChain
     return (
       <MultipleAssetLogoWrapper
         size={size}
@@ -106,7 +128,9 @@ export const AssetLogo: React.FC<AssetLogoProps> = ({
       alt={singleIconMetadata?.alt}
       src={singleIconMetadata?.assetSrc}
       chainSrc={
-        hideChain ? undefined : (chainSrc ?? singleIconMetadata?.chainSrc)
+        hideChain
+          ? undefined
+          : (chainSrc ?? (collapsed ? undefined : singleIconMetadata?.chainSrc))
       }
       chainPosition={chainPosition}
       size={size}
