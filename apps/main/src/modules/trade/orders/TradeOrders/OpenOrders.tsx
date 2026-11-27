@@ -4,6 +4,8 @@ import { FC, useMemo, useState } from "react"
 import { PaginationProps } from "@/hooks/useDataTableUrlPagination"
 import { DcaOrderDetailsModal } from "@/modules/trade/orders/DcaOrderDetailsModal"
 import {
+  getXcTwapInfo,
+  IntentDcaOrderData,
   isIntentOrder,
   OrderData,
   orderKey,
@@ -16,6 +18,7 @@ import { useOpenOrdersColumns } from "@/modules/trade/orders/OpenOrders/OpenOrde
 import { OrdersEmptyState } from "@/modules/trade/orders/OrdersEmptyState"
 import { useIntentEnrichment } from "@/modules/trade/orders/TradeOrders/lib/useIntentEnrichment"
 import { PastExecutionsIntent } from "@/modules/trade/orders/TradeOrders/PastExecutionsIntent"
+import { XcTwapCancelModalContent } from "@/modules/trade/orders/XcTwapCancelModalContent"
 import { useNeckworkEnabled } from "@/states/neckwork"
 
 type Props = {
@@ -32,6 +35,9 @@ export const OpenOrders: FC<Props> = ({
   isError,
 }) => {
   const [detailKey, setDetailKey] = useState<string | null>(null)
+  const [cancellingXc, setCancellingXc] = useState<IntentDcaOrderData | null>(
+    null,
+  )
   const removeIntent = useRemoveIntent()
 
   const neckworkEnabled = useNeckworkEnabled()
@@ -45,9 +51,13 @@ export const OpenOrders: FC<Props> = ({
   const detail = allOrders.find((order) => orderKey(order) === detailKey)
   const periodMs = useDcaPeriodMs(detail)
 
-  const close = () => setDetailKey(null)
+  const close = () => {
+    setDetailKey(null)
+    setCancellingXc(null)
+  }
 
   const isLoading = isOrdersLoading
+  const cancellingXcInfo = cancellingXc && getXcTwapInfo(cancellingXc)
 
   return (
     <>
@@ -65,8 +75,15 @@ export const OpenOrders: FC<Props> = ({
         }}
         emptyState={<OrdersEmptyState isError={isError} />}
       />
-      <Modal open={!!detail} onOpenChange={close}>
-        {detail &&
+      <Modal open={!!detail || !!cancellingXc} onOpenChange={close}>
+        {cancellingXc && cancellingXcInfo ? (
+          <XcTwapCancelModalContent
+            order={cancellingXc}
+            xc={cancellingXcInfo}
+            onClose={() => setCancellingXc(null)}
+          />
+        ) : (
+          detail &&
           (detail.kind === OrderKind.Limit ? (
             <LimitOrderDetailsModal
               details={detail}
@@ -89,12 +106,18 @@ export const OpenOrders: FC<Props> = ({
                     periodMs={periodMs}
                   />
                 }
-                onTerminate={() =>
-                  removeIntent.mutate(detail.intentId, { onSuccess: close })
-                }
+                onTerminate={() => {
+                  if (getXcTwapInfo(detail)) {
+                    setCancellingXc(detail)
+                    return
+                  }
+
+                  removeIntent.mutate(detail, { onSuccess: close })
+                }}
               />
             )
-          ))}
+          ))
+        )}
       </Modal>
     </>
   )
