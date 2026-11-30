@@ -27,14 +27,14 @@ type PerpsDepositProps = {
  * perps balances apart, so the spot ↔ perps transfer sits beside it.
  */
 export const PerpsDeposit: FC<PerpsDepositProps> = ({ open, onOpenChange }) => {
-  const { t } = useTranslation("trade")
+  const { t } = useTranslation("perps")
   const [tab, setTab] = useState<DepositTab>("hydration")
 
   const close = () => onOpenChange(false)
 
   return (
     <Modal variant="popup" open={open} onOpenChange={onOpenChange}>
-      <ModalHeader title={t("perps.deposit.title")} />
+      <ModalHeader title={t("deposit.title")} />
       <ModalBody>
         <Stack gap="m">
           <Flex gap="xs">
@@ -44,10 +44,10 @@ export const PerpsDeposit: FC<PerpsDepositProps> = ({ open, onOpenChange }) => {
                 size="small"
                 variant={key === tab ? "secondary" : "muted"}
                 onClick={() => setTab(key)}
-                sx={{ flex: 1 }}
+                flex={1}
               >
                 <Text fs="p6" font="mono">
-                  {t(`perps.deposit.tab.${key}`)}
+                  {t(`deposit.tab.${key}`)}
                 </Text>
               </Button>
             ))}

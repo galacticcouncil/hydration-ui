@@ -2,12 +2,17 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { getInfoClient } from "@/client"
 
-/**
- * Cadence for live market and account data. Info requests are rate limited
- * by weight (1200/min per IP); at this pace the page's polling stays well
- * inside that even with the heavier universe queries.
- */
-export const LIVE_REFETCH_MS = 5_000
+export type {
+  ActiveAssetDataResponse,
+  CandleSnapshotResponse,
+  ClearinghouseStateResponse,
+  FrontendOpenOrdersResponse,
+  HistoricalOrdersResponse,
+  MetaAndAssetCtxsResponse,
+  SpotClearinghouseStateResponse,
+  SpotMetaAndAssetCtxsResponse,
+  UserAbstractionResponse,
+} from "@nktkas/hyperliquid/api/info"
 
 const network = (isTestnet: boolean) => (isTestnet ? "testnet" : "mainnet")
 
@@ -64,6 +69,13 @@ export const hyperliquidQueryKeys = {
       "openOrders",
       user,
     ] as const,
+  historicalOrders: (isTestnet: boolean, user: string) =>
+    [
+      ...hyperliquidQueryKeys.all,
+      network(isTestnet),
+      "historicalOrders",
+      user,
+    ] as const,
   spotMetaAndAssetCtxs: (isTestnet: boolean) =>
     [
       ...hyperliquidQueryKeys.all,
@@ -75,6 +87,20 @@ export const hyperliquidQueryKeys = {
       ...hyperliquidQueryKeys.all,
       network(isTestnet),
       "spotClearinghouseState",
+      user,
+    ] as const,
+  userAbstraction: (isTestnet: boolean, user: string) =>
+    [
+      ...hyperliquidQueryKeys.all,
+      network(isTestnet),
+      "userAbstraction",
+      user,
+    ] as const,
+  userFees: (isTestnet: boolean, user: string) =>
+    [
+      ...hyperliquidQueryKeys.all,
+      network(isTestnet),
+      "userFees",
       user,
     ] as const,
 }
@@ -125,26 +151,31 @@ export const userRoleQuery = (isTestnet: boolean, address: string) =>
     enabled: !!address,
   })
 
-/** Perp universe plus per-asset mark price, funding and open interest. */
+/**
+ * Perp universe plus per-asset mark price, funding and open interest. Not
+ * polled: the `assetCtxs` stream keeps the contexts live.
+ */
 export const metaAndAssetCtxsQuery = (isTestnet: boolean) =>
   queryOptions({
     queryKey: hyperliquidQueryKeys.metaAndAssetCtxs(isTestnet),
     queryFn: () => getInfoClient(isTestnet).metaAndAssetCtxs(),
-    refetchInterval: LIVE_REFETCH_MS,
   })
 
-/** Perp account summary: margin, withdrawable balance and open positions. */
+/**
+ * Perp account summary: margin, withdrawable balance and open positions. Not
+ * polled: the `clearinghouseState` stream keeps it live.
+ */
 export const clearinghouseStateQuery = (isTestnet: boolean, address: string) =>
   queryOptions({
     queryKey: hyperliquidQueryKeys.clearinghouseState(isTestnet, address),
     queryFn: () => getInfoClient(isTestnet).clearinghouseState(user(address)),
     enabled: !!address,
-    refetchInterval: LIVE_REFETCH_MS,
   })
 
 /**
  * Per-market account state: the leverage currently set for the asset (which
  * persists whether or not a position is open) and what is available to trade.
+ * Not polled: the `activeAssetData` stream keeps it live.
  */
 export const activeAssetDataQuery = (
   isTestnet: boolean,
@@ -156,10 +187,12 @@ export const activeAssetDataQuery = (
     queryFn: () =>
       getInfoClient(isTestnet).activeAssetData({ ...user(address), coin }),
     enabled: !!address && !!coin,
-    refetchInterval: LIVE_REFETCH_MS,
   })
 
-/** OHLCV history for one perp market. */
+/**
+ * OHLCV history for one market. Not polled: the `candle` stream keeps the
+ * newest candle live.
+ */
 export const candlesQuery = (
   isTestnet: boolean,
   coin: string,
@@ -174,31 +207,47 @@ export const candlesQuery = (
         startTime: Date.now() - CANDLE_LOOKBACK_MS[interval],
       }),
     enabled: !!coin,
-    refetchInterval: 60_000,
   })
 
-/** Resting orders for the account. */
+/**
+ * Resting orders for the account. `frontendOpenOrders`, unlike `openOrders`,
+ * carries the trigger fields TP/SL orders need. Not polled: the `openOrders`
+ * stream, which sends the same shape, keeps it live.
+ */
 export const openOrdersQuery = (isTestnet: boolean, address: string) =>
   queryOptions({
     queryKey: hyperliquidQueryKeys.openOrders(isTestnet, address),
-    queryFn: () => getInfoClient(isTestnet).openOrders(user(address)),
+    queryFn: () => getInfoClient(isTestnet).frontendOpenOrders(user(address)),
     enabled: !!address,
-    refetchInterval: LIVE_REFETCH_MS,
+  })
+
+/**
+ * The account's latest 2000 orders, filled, cancelled or still open. There is
+ * no stream for it, so it is re-fetched when it is shown.
+ */
+export const historicalOrdersQuery = (isTestnet: boolean, address: string) =>
+  queryOptions({
+    queryKey: hyperliquidQueryKeys.historicalOrders(isTestnet, address),
+    queryFn: () => getInfoClient(isTestnet).historicalOrders(user(address)),
+    enabled: !!address,
   })
 
 /**
  * Spot universe plus per-pair context. Unlike perps, the context array is not
  * aligned with the universe array — entries must be matched on `coin`, which
- * is the pair's wire name (`@107`), not its display name.
+ * is the pair's wire name (`@107`), not its display name. Not polled: the
+ * `spotAssetCtxs` stream keeps the contexts live.
  */
 export const spotMetaAndAssetCtxsQuery = (isTestnet: boolean) =>
   queryOptions({
     queryKey: hyperliquidQueryKeys.spotMetaAndAssetCtxs(isTestnet),
     queryFn: () => getInfoClient(isTestnet).spotMetaAndAssetCtxs(),
-    refetchInterval: LIVE_REFETCH_MS,
   })
 
-/** Spot token balances, which fund spot orders rather than perp margin. */
+/**
+ * Spot token balances, which fund spot orders rather than perp margin. Not
+ * polled: the `spotState` stream keeps them live.
+ */
 export const spotClearinghouseStateQuery = (
   isTestnet: boolean,
   address: string,
@@ -208,5 +257,26 @@ export const spotClearinghouseStateQuery = (
     queryFn: () =>
       getInfoClient(isTestnet).spotClearinghouseState(user(address)),
     enabled: !!address,
-    refetchInterval: LIVE_REFETCH_MS,
+  })
+
+/**
+ * How the account is margined: `unifiedAccount` and `portfolioMargin` back
+ * perps with spot collateral that `clearinghouseState` leaves out, so
+ * client-side liquidation estimates are wrong for them.
+ */
+export const userAbstractionQuery = (isTestnet: boolean, address: string) =>
+  queryOptions({
+    queryKey: hyperliquidQueryKeys.userAbstraction(isTestnet, address),
+    queryFn: () => getInfoClient(isTestnet).userAbstraction(user(address)),
+    enabled: !!address,
+    staleTime: Infinity,
+  })
+
+/** The account's Hyperliquid fee rates (taker = cross, maker = add). */
+export const userFeesQuery = (isTestnet: boolean, address: string) =>
+  queryOptions({
+    queryKey: hyperliquidQueryKeys.userFees(isTestnet, address),
+    queryFn: () => getInfoClient(isTestnet).userFees(user(address)),
+    enabled: !!address,
+    staleTime: 5 * 60_000,
   })

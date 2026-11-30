@@ -2,6 +2,8 @@ import styled from "@emotion/styled"
 import { Icon } from "@galacticcouncil/ui/components"
 import { css } from "@galacticcouncil/ui/utils"
 
+import { MOBILE_TAB_BAR_HEIGHT } from "@/modules/layout/constants"
+
 export const SMobileTabBar = styled.nav(
   ({ theme }) => css`
     position: fixed;
@@ -10,7 +12,7 @@ export const SMobileTabBar = styled.nav(
     z-index: ${theme.zIndices.header};
 
     width: 100%;
-    height: 3.75rem;
+    height: ${MOBILE_TAB_BAR_HEIGHT};
 
     display: flex;
     justify-content: space-between;

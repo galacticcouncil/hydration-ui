@@ -10,8 +10,10 @@ import {
 import { createHyperliquidWallet } from "@galacticcouncil/hyperliquid/client"
 import {
   createOrderClient,
+  getOrderStatuses,
   OrderClient,
   PlaceOrderParams,
+  PlaceTpslParams,
 } from "@galacticcouncil/hyperliquid/order"
 import { hyperliquidQueryKeys } from "@galacticcouncil/hyperliquid/queries"
 import { isEthereumSigner, useWallet } from "@galacticcouncil/web3-connect"
@@ -19,6 +21,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { EIP1193Provider } from "viem"
 
 import { HYPERLIQUID } from "@/config/hyperliquid"
+import { isErrorStatus } from "@/modules/perps/utils/orders"
+import {
+  isOrderGoneError,
+  TPSL_KINDS,
+  TpslKind,
+  TpslPlan,
+} from "@/modules/perps/utils/tpsl"
 
 const builder = { address: HYPERLIQUID.builder, fee: HYPERLIQUID.fee }
 
@@ -115,8 +124,21 @@ const useOrderAction = <TArgs, TResult>(
 
 export const useSetLeverage = () =>
   useOrderAction(
-    (client, { symbol, leverage }: { symbol: string; leverage: number }) =>
-      client.setLeverage(symbol, leverage),
+    (
+      client,
+      {
+        symbol,
+        leverage,
+        isCross,
+      }: { symbol: string; leverage: number; isCross: boolean },
+    ) => client.setLeverage(symbol, leverage, isCross),
+  )
+
+/** `amount` in USDC: positive adds margin to the isolated position, negative removes it. */
+export const useUpdateIsolatedMargin = () =>
+  useOrderAction(
+    (client, { symbol, amount }: { symbol: string; amount: number }) =>
+      client.updateIsolatedMargin(symbol, amount),
   )
 
 export const useCancelOrder = () =>
@@ -127,4 +149,72 @@ export const useCancelOrder = () =>
 export const usePlaceOrder = () =>
   useOrderAction((client, params: PlaceOrderParams) =>
     client.placeOrder(params),
+  )
+
+export type TpslUpdate = Pick<
+  PlaceTpslParams,
+  "symbol" | "isLong" | "size" | "scope"
+> &
+  TpslPlan
+
+/** A side that didn't go through while the rest of the update did. */
+export type TpslIssue = { kind: TpslKind; error: string }
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error)
+
+/**
+ * Places the new sides first, then cancels the old orders (spec §10.4), so a
+ * position is never left without its stop. A side whose replacement was
+ * rejected keeps its old order. Throws only when nothing changed; otherwise
+ * resolves with the sides that failed.
+ */
+export const useUpdateTpsl = () =>
+  useOrderAction(
+    async (
+      client,
+      { place, cancel, ...params }: TpslUpdate,
+    ): Promise<TpslIssue[]> => {
+      const issues: TpslIssue[] = []
+      const placing = TPSL_KINDS.filter((kind) => place[kind])
+
+      if (placing.length) {
+        const leg = (kind: TpslKind) => {
+          const trigger = place[kind]
+          return (
+            trigger && {
+              triggerPx: trigger.triggerPx,
+              limitPx: trigger.limitPx ?? undefined,
+            }
+          )
+        }
+
+        try {
+          await client.placeTpsl({ ...params, tp: leg("tp"), sl: leg("sl") })
+        } catch (error) {
+          const statuses = getOrderStatuses(error)
+          if (!statuses) throw error
+
+          placing.forEach((kind, i) => {
+            const status = statuses[i]
+            if (isErrorStatus(status))
+              issues.push({ kind, error: status.error })
+          })
+          // Nothing went through: leave every old order in place.
+          if (issues.length === placing.length) throw error
+        }
+      }
+
+      for (const { kind, oid } of cancel) {
+        if (issues.some((issue) => issue.kind === kind)) continue
+        try {
+          await client.cancelOrder(params.symbol, oid)
+        } catch (error) {
+          const message = errorMessage(error)
+          if (!isOrderGoneError(message)) issues.push({ kind, error: message })
+        }
+      }
+
+      return issues
+    },
   )

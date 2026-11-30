@@ -1,91 +1,275 @@
+import { Search } from "@galacticcouncil/ui/assets/icons"
 import {
   Box,
   Chip,
   Flex,
+  Grid,
+  Icon,
   Input,
   Modal,
   ModalBody,
   ModalHeader,
+  Stack,
   Text,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@galacticcouncil/ui/components"
-import { FC, useMemo, useState } from "react"
+import { useBreakpoints } from "@galacticcouncil/ui/theme"
+import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
+import { Star } from "lucide-react"
+import { FC, ReactNode, RefObject, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { PerpsCoinLogo } from "@/modules/perps/components/PerpsCoinLogo"
 import {
-  MarketType,
-  PerpsMarket,
-  useAllMarkets,
-} from "@/modules/perps/PerpsPage.data"
+  SChips,
+  SMarketRow,
+  SSelectButton,
+  SStarButton,
+} from "@/modules/perps/components/PerpsMarketSelect.styled"
+import {
+  PerpsPopover,
+  PerpsPopoverAnchor,
+  PerpsPopoverContent,
+} from "@/modules/perps/components/PerpsPopover"
+import { PerpsMarket, useAllMarkets } from "@/modules/perps/PerpsPage.data"
+import { usePerpsFavouritesStore } from "@/modules/perps/store/usePerpsFavouritesStore"
+import {
+  dayChangePct,
+  filterMarkets,
+  MarketChip,
+} from "@/modules/perps/utils/marketFilters"
+import { getMarketPair } from "@/modules/perps/utils/pair"
+import { signColor } from "@/modules/perps/utils/signColor"
 
-type Tab = MarketType | "all"
+const CHIPS: MarketChip[] = ["favourites", "all", "perps", "spot", "trending"]
 
-const TABS: Tab[] = ["all", "perp", "spot"]
+const COLUMNS = "minmax(0, 2fr) repeat(5, minmax(0, 1fr))"
 
-const compactUsd = (value: string) => {
-  const n = Number(value)
-
-  if (!n) return "--"
-  if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`
-  if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}M`
-
-  return `$${n.toFixed(0)}`
+type RowProps = {
+  market: PerpsMarket
+  isWide: boolean
+  onSelect: () => void
 }
 
-const COLUMNS = "2fr 1fr 1.4fr 1fr 1.2fr 1.2fr"
+const MarketRow: FC<RowProps> = ({ market, isWide, onSelect }) => {
+  const { t } = useTranslation(["perps", "common"])
+  const isFavourite = usePerpsFavouritesStore((s) =>
+    s.favourites.includes(market.symbol),
+  )
+  const toggleFavourite = usePerpsFavouritesStore((s) => s.toggle)
 
-const MarketRow: FC<{ market: PerpsMarket; onSelect: () => void }> = ({
-  market,
-  onSelect,
-}) => {
-  const mark = Number(market.markPx)
-  const prev = Number(market.prevDayPx)
-  const change = prev ? ((mark - prev) / prev) * 100 : 0
-  const changeAbs = mark - prev
   const isSpot = market.type === "spot"
-  // Hyperliquid quotes funding hourly but displays the 8h rate.
-  const funding = Number(market.funding) * 8 * 100
+  const na = t("common:notAvailable")
+  const pair = t("pair", getMarketPair(market.symbol))
+  const mark = Number(market.markPx)
+  const change = dayChangePct(market)
+  // Keep the mark's own tick precision (75,849.0, not 75,849).
+  const priceDecimals = market.markPx.split(".")[1]?.length ?? 0
+
+  const compactUsd = (value: number) =>
+    value ? t("common:currency.compact", { value }) : na
+
+  const name = (
+    <Flex gap="s" align="center" minWidth={0}>
+      <SStarButton
+        type="button"
+        aria-pressed={isFavourite}
+        aria-label={t("select.favourite.toggle", { pair })}
+        onClick={() => toggleFavourite(market.symbol)}
+      >
+        <Icon component={Star} size="s" />
+      </SStarButton>
+      <PerpsCoinLogo coin={market.symbol} isSpot={isSpot} size="small" />
+      <SSelectButton type="button" onClick={onSelect}>
+        <Text fs="p5" fw={500} whiteSpace="nowrap">
+          {pair}
+        </Text>
+      </SSelectButton>
+      {!isSpot && (
+        <Chip variant="tertiary" size="small">
+          {t("leverage.value", { value: market.maxLeverage })}
+        </Chip>
+      )}
+    </Flex>
+  )
+
+  const price = (
+    <Text fs="p5" align="right" fontVariantNumeric="tabular-nums">
+      {mark
+        ? t("common:number", {
+            value: mark,
+            minimumFractionDigits: priceDecimals,
+            maximumFractionDigits: priceDecimals,
+          })
+        : na}
+    </Text>
+  )
+
+  const changeText = (
+    <Text
+      fs="p5"
+      align="right"
+      fontVariantNumeric="tabular-nums"
+      color={signColor(change)}
+    >
+      {Number(market.prevDayPx)
+        ? t("common:percent", { value: change, signDisplay: "exceptZero" })
+        : na}
+    </Text>
+  )
+
+  const volume = (
+    <Text fs="p5" align="right" fontVariantNumeric="tabular-nums">
+      {compactUsd(Number(market.dayNtlVlm))}
+    </Text>
+  )
+
+  if (!isWide) {
+    return (
+      <SMarketRow>
+        <Stack gap="xs">
+          {name}
+          <Flex justify="space-between" align="center" gap="m">
+            <Flex gap="s" align="center">
+              {price}
+              {changeText}
+            </Flex>
+            {volume}
+          </Flex>
+        </Stack>
+      </SMarketRow>
+    )
+  }
 
   return (
-    <Box
-      as="button"
-      onClick={onSelect}
-      sx={{
-        display: "grid",
-        gridTemplateColumns: COLUMNS,
-        alignItems: "center",
-        gap: 8,
-        width: "100%",
-        padding: "8px 12px",
-        cursor: "pointer",
-        background: "none",
-        border: "none",
-        borderRadius: 8,
-        textAlign: "left",
-        ":hover": { background: "rgba(255,255,255,0.06)" },
-      }}
-    >
-      <Flex gap="s" align="center">
-        <Text fs="p5">{market.symbol}</Text>
-        <Chip size="small">{isSpot ? "SPOT" : `${market.maxLeverage}x`}</Chip>
+    <SMarketRow>
+      <Grid columns={COLUMNS} gap="base" align="center">
+        {name}
+        {price}
+        {changeText}
+        <Text fs="p5" align="right" fontVariantNumeric="tabular-nums">
+          {/* Hyperliquid quotes funding hourly but displays the 8h rate. */}
+          {isSpot
+            ? na
+            : t("common:percent", {
+                value: Number(market.funding) * 8 * 100,
+                minimumFractionDigits: 4,
+                maximumFractionDigits: 4,
+              })}
+        </Text>
+        {volume}
+        <Text fs="p5" align="right" fontVariantNumeric="tabular-nums">
+          {isSpot ? na : compactUsd(Number(market.openInterest) * mark)}
+        </Text>
+      </Grid>
+    </SMarketRow>
+  )
+}
+
+type ContentProps = {
+  isWide: boolean
+  searchRef: RefObject<HTMLInputElement | null>
+  onSelect: (market: PerpsMarket) => void
+}
+
+const MarketSelectContent: FC<ContentProps> = ({
+  isWide,
+  searchRef,
+  onSelect,
+}) => {
+  const { t } = useTranslation("perps")
+  const [chip, setChip] = useState<MarketChip>("perps")
+  const [search, setSearch] = useState("")
+  const { markets } = useAllMarkets()
+  const favourites = usePerpsFavouritesStore((s) => s.favourites)
+
+  const filtered = useMemo(
+    () => filterMarkets(markets, { chip, search, favourites }),
+    [markets, chip, search, favourites],
+  )
+
+  const controls = (
+    <Stack gap="m" width="100%">
+      <Input
+        ref={searchRef}
+        value={search}
+        placeholder={t("select.search")}
+        iconStart={Search}
+        // The popover focuses it itself; the drawer needs the attribute.
+        autoFocus={!isWide}
+        onChange={(e) => setSearch(e.currentTarget.value)}
+      />
+      <SChips>
+        <ToggleGroup
+          type="single"
+          size="small"
+          value={chip}
+          onValueChange={(value) => value && setChip(value)}
+        >
+          {CHIPS.map((option) => (
+            <ToggleGroupItem key={option} value={option}>
+              {t(`select.chip.${option}`)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </SChips>
+    </Stack>
+  )
+
+  const rows =
+    filtered.length === 0 ? (
+      <Text fs="p5" color={getToken("text.medium")} py="l" align="center">
+        {chip === "favourites" && favourites.length === 0
+          ? t("select.favourites.empty")
+          : t("select.empty")}
+      </Text>
+    ) : (
+      filtered.map((market) => (
+        <MarketRow
+          key={`${market.type}-${market.symbol}`}
+          market={market}
+          isWide={isWide}
+          onSelect={() => onSelect(market)}
+        />
+      ))
+    )
+
+  if (!isWide) {
+    return (
+      <>
+        <ModalHeader title={t("select.title")} customHeader={controls} />
+        <ModalBody>{rows}</ModalBody>
+      </>
+    )
+  }
+
+  return (
+    <Stack gap="m" flex={1} sx={{ minHeight: 0 }}>
+      {controls}
+      <Flex direction="column" sx={{ minHeight: 0 }}>
+        <Grid columns={COLUMNS} gap="base" px="m" pb="s">
+          <Text fs="p6" color={getToken("text.medium")}>
+            {t("select.col.market")}
+          </Text>
+          {(
+            ["price", "change", "funding", "volume", "openInterest"] as const
+          ).map((column) => (
+            <Text
+              key={column}
+              fs="p6"
+              align="right"
+              color={getToken("text.medium")}
+            >
+              {t(`select.col.${column}`)}
+            </Text>
+          ))}
+        </Grid>
+        <Box maxHeight={pxToRem(400)} overflow="auto" sx={{ minHeight: 0 }}>
+          {rows}
+        </Box>
       </Flex>
-      <Text fs="p6" font="mono">
-        {market.markPx || "--"}
-      </Text>
-      <Text fs="p6" font="mono" color={change >= 0 ? "green400" : "red400"}>
-        {prev
-          ? `${change >= 0 ? "+" : ""}${changeAbs.toFixed(2)} / ${change.toFixed(2)}%`
-          : "--"}
-      </Text>
-      <Text fs="p6" font="mono">
-        {isSpot ? "--" : `${funding.toFixed(4)}%`}
-      </Text>
-      <Text fs="p6" font="mono">
-        {compactUsd(market.dayNtlVlm)}
-      </Text>
-      <Text fs="p6" font="mono">
-        {isSpot ? "--" : compactUsd(String(Number(market.openInterest) * mark))}
-      </Text>
-    </Box>
+    </Stack>
   )
 }
 
@@ -93,86 +277,73 @@ type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSelect: (market: PerpsMarket) => void
+  /** The header card: the popover anchors to it and matches its width. */
+  children: ReactNode
 }
 
 export const PerpsMarketSelect: FC<Props> = ({
   open,
   onOpenChange,
   onSelect,
+  children,
 }) => {
-  const { t } = useTranslation("trade")
-  const [tab, setTab] = useState<Tab>("all")
-  const [search, setSearch] = useState("")
-  const { markets } = useAllMarkets()
+  const { t } = useTranslation("perps")
+  const { gte } = useBreakpoints()
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const isWide = gte("md")
 
-  const filtered = useMemo(() => {
-    const phrase = search.trim().toLowerCase()
+  const select = (market: PerpsMarket) => {
+    onSelect(market)
+    onOpenChange(false)
+  }
 
-    return markets.filter(
-      (market) =>
-        (tab === "all" || market.type === tab) &&
-        (!phrase || market.symbol.toLowerCase().includes(phrase)),
+  if (!isWide) {
+    return (
+      <>
+        {children}
+        <Modal variant="auto" open={open} onOpenChange={onOpenChange}>
+          <MarketSelectContent
+            isWide={false}
+            searchRef={searchRef}
+            onSelect={select}
+          />
+        </Modal>
+      </>
     )
-  }, [markets, tab, search])
+  }
 
   return (
-    <Modal variant="popup" open={open} onOpenChange={onOpenChange}>
-      <ModalHeader title={t("perps.select.title")} />
-      <ModalBody>
-        <Input
-          value={search}
-          placeholder={t("perps.select.search")}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        <Flex gap="l" mt="m" mb="m">
-          {TABS.map((option) => (
-            <Text
-              key={option}
-              as="button"
-              fs="p5"
-              fw={option === tab ? 600 : 400}
-              onClick={() => setTab(option)}
-              sx={{ cursor: "pointer", background: "none", border: "none" }}
-            >
-              {t(`perps.select.tab.${option}`)}
-            </Text>
-          ))}
-        </Flex>
-
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: COLUMNS,
-            gap: 8,
-            padding: "0 12px 8px",
-          }}
-        >
-          <Text fs="p6">{t("perps.select.col.market")}</Text>
-          <Text fs="p6">{t("perps.select.col.price")}</Text>
-          <Text fs="p6">{t("perps.select.col.change")}</Text>
-          <Text fs="p6">{t("perps.select.col.funding")}</Text>
-          <Text fs="p6">{t("perps.select.col.volume")}</Text>
-          <Text fs="p6">{t("perps.select.col.openInterest")}</Text>
-        </Box>
-
-        <Box sx={{ maxHeight: 420, overflowY: "auto" }}>
-          {filtered.length === 0 ? (
-            <Text fs="p6">{t("perps.select.empty")}</Text>
-          ) : (
-            filtered.map((market) => (
-              <MarketRow
-                key={`${market.type}-${market.symbol}`}
-                market={market}
-                onSelect={() => {
-                  onSelect(market)
-                  onOpenChange(false)
-                }}
-              />
-            ))
-          )}
-        </Box>
-      </ModalBody>
-    </Modal>
+    <PerpsPopover open={open} onOpenChange={onOpenChange}>
+      <PerpsPopoverAnchor ref={anchorRef}>{children}</PerpsPopoverAnchor>
+      <PerpsPopoverContent
+        p="l"
+        width="var(--radix-popover-trigger-width)"
+        // Shrink the list rather than run past the viewport.
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          maxHeight: "var(--radix-popover-content-available-height)",
+        }}
+        aria-label={t("select.title")}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          searchRef.current?.focus({ preventScroll: true })
+        }}
+        // The header's pair button toggles the selector; let its click close
+        // it instead of dismissing here and reopening on the same click.
+        onInteractOutside={(e) => {
+          const target = e.target
+          if (
+            target instanceof Element &&
+            anchorRef.current?.contains(target.closest("button"))
+          ) {
+            e.preventDefault()
+          }
+        }}
+      >
+        <MarketSelectContent isWide searchRef={searchRef} onSelect={select} />
+      </PerpsPopoverContent>
+    </PerpsPopover>
   )
 }

@@ -136,7 +136,7 @@ export const usePerpsDepositSubmit = (
   route: PerpsDepositRoute,
   actions?: TransactionActions,
 ) => {
-  const { t } = useTranslation(["common", "trade"])
+  const { t } = useTranslation(["common", "trade", "perps"])
   const rpc = useRpcProvider()
   const { createTransaction } = useTransactionsStore()
   const getErc20Allowance = useErc20Allowance()
@@ -258,7 +258,7 @@ export const usePerpsDepositSubmit = (
             },
             {
               tx: placeOrder,
-              stepTitle: t("trade:perps.deposit.title"),
+              stepTitle: t("perps:deposit.title"),
               toasts,
               meta: txMeta,
             },

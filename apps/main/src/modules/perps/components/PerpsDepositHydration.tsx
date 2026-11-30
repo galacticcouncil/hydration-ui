@@ -33,7 +33,7 @@ type PerpsDepositHydrationProps = {
 export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
   onSubmitted,
 }) => {
-  const { t } = useTranslation(["trade", "common"])
+  const { t } = useTranslation(["trade", "common", "perps"])
   const route = usePerpsDepositRoute()
   const form = usePerpsDepositHydrationForm(route.balance)
   const { deposit, isPending } = usePerpsDepositSubmit(route, {
@@ -80,7 +80,7 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
             name="amount"
             render={({ field, fieldState }) => (
               <AssetSelect
-                label={t("perps.deposit.amount")}
+                label={t("perps:deposit.amount")}
                 assets={[]}
                 selectedAsset={route.usdc}
                 value={field.value}
@@ -93,7 +93,7 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
           {trade && output && !tradeError && (
             <Summary>
               <SummaryRow
-                label={t("perps.deposit.receive")}
+                label={t("perps:deposit.receive")}
                 content={t("common:currency", {
                   value: scaleHuman(trade.amountOut, output.decimals),
                   symbol: output.symbol,
@@ -120,8 +120,8 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
               />
               {bridged && trade.refund > 0n && (
                 <SummaryRow
-                  label={t("perps.deposit.refund")}
-                  tooltip={t("perps.deposit.refund.tooltip", {
+                  label={t("perps:deposit.refund")}
+                  tooltip={t("perps:deposit.refund.tooltip", {
                     address: route.refundTo,
                   })}
                   // Native ETH on Ethereum, though the leg is valued in WETH.
@@ -152,11 +152,11 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
           )}
 
           <Text fs="p6" color={getToken("text.medium")}>
-            {t("perps.deposit.note")}
+            {t("perps:deposit.note")}
           </Text>
 
           <Button type="submit" size="large" disabled={!canSubmit}>
-            {isPending ? t("perps.deposit.pending") : t("perps.deposit.cta")}
+            {isPending ? t("perps:deposit.pending") : t("perps:deposit.cta")}
           </Button>
         </Stack>
       </form>

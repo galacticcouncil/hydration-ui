@@ -6,12 +6,13 @@ import {
   Stack,
   Text,
 } from "@galacticcouncil/ui/components"
+import { getToken } from "@galacticcouncil/ui/utils"
 import { isEthereumSigner, useWallet } from "@galacticcouncil/web3-connect"
 import { FC, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { HYPERLIQUID } from "@/config/hyperliquid"
-import { PerpsStatRow } from "@/modules/perps/components/PerpsPanel"
+import { PerpsStatRow } from "@/modules/perps/components/PerpsStatRow"
 import {
   usePerpsAccount,
   useSpotBalances,
@@ -26,7 +27,7 @@ type Props = {
 }
 
 export const PerpsTransfer: FC<Props> = ({ onDone }) => {
-  const { t } = useTranslation("trade")
+  const { t } = useTranslation(["perps", "common"])
   const wallet = useWallet()
   const [toPerp, setToPerp] = useState(true)
   const [amount, setAmount] = useState("")
@@ -59,18 +60,22 @@ export const PerpsTransfer: FC<Props> = ({ onDone }) => {
             size="small"
             variant={direction === toPerp ? "secondary" : "muted"}
             onClick={() => setToPerp(direction)}
-            sx={{ flex: 1, borderRadius: 4 }}
+            flex={1}
+            borderRadius="base"
           >
             <Text fs="p6" font="mono">
-              {t(direction ? "perps.transfer.toPerp" : "perps.transfer.toSpot")}
+              {t(direction ? "transfer.toPerp" : "transfer.toSpot")}
             </Text>
           </Button>
         ))}
       </Flex>
 
       <PerpsStatRow
-        label={t("perps.transfer.available")}
-        value={`${floorUsd(available)} USDC`}
+        label={t("transfer.available")}
+        value={t("common:currency", {
+          value: floorUsd(available),
+          symbol: "USDC",
+        })}
       />
 
       <Flex gap="xs" align="center">
@@ -85,22 +90,22 @@ export const PerpsTransfer: FC<Props> = ({ onDone }) => {
           variant="muted"
           disabled={!available}
           onClick={() => setAmount(floorUsd(available))}
-          sx={{ borderRadius: 4 }}
+          borderRadius="base"
         >
-          {t("perps.transfer.max")}
+          {t("transfer.max")}
         </Button>
       </Flex>
 
       {isOverBalance && (
-        <Text fs="p6" color="red500">
-          {t("perps.transfer.insufficient")}
+        <Text fs="p6" color={getToken("accents.danger.secondary")}>
+          {t("transfer.insufficient")}
         </Text>
       )}
 
       <Button
         variant="primary"
         disabled={!canSubmit}
-        sx={{ borderRadius: 4 }}
+        borderRadius="base"
         onClick={() =>
           transfer.mutate(
             {
@@ -118,13 +123,11 @@ export const PerpsTransfer: FC<Props> = ({ onDone }) => {
           )
         }
       >
-        {transfer.isPending
-          ? t("perps.transfer.pending")
-          : t("perps.transfer.cta")}
+        {transfer.isPending ? t("transfer.pending") : t("transfer.cta")}
       </Button>
 
       {transfer.isError && (
-        <Text fs="p6" color="red500">
+        <Text fs="p6" color={getToken("accents.danger.secondary")}>
           {transfer.error.message}
         </Text>
       )}

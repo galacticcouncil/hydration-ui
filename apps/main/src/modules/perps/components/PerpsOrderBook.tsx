@@ -1,30 +1,45 @@
-import {
-  Box,
-  Flex,
-  Skeleton,
-  Stack,
-  Text,
-} from "@galacticcouncil/ui/components"
-import { FC, useMemo } from "react"
+import { Icon, Skeleton, Text } from "@galacticcouncil/ui/components"
+import { getToken } from "@galacticcouncil/ui/utils"
+import { ArrowDown, ArrowUp } from "lucide-react"
+import { FC, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
-  PERPS_BODY_HEIGHT,
-  PerpsPanel,
-} from "@/modules/perps/components/PerpsPanel"
+  SBook,
+  SBookHeader,
+  SBookRow,
+  SMidRow,
+} from "@/modules/perps/components/PerpsOrderBook.styled"
 import { BookLevel, useOrderBook } from "@/modules/perps/PerpsPage.book"
+import { getMarketPair } from "@/modules/perps/utils/pair"
 
-/** Hyperliquid sends 20 levels a side; more than this makes the page unusable. */
-const VISIBLE_LEVELS = 11
+/** Hyperliquid sends 20 levels a side; the card fits 9. */
+const VISIBLE_LEVELS = 9
 
-const COLUMNS = "1.1fr 1fr 1fr"
+type Row = BookLevel & { total: number }
 
 /** Digits are only comparable down a column when every row has the same scale. */
 const decimalsOf = (value: string) => (value.split(".")[1] ?? "").length
 
-const pad = (value: string, decimals: number) => Number(value).toFixed(decimals)
+const withTotals = (levels: BookLevel[]): Row[] => {
+  let running = 0
 
-type Row = BookLevel & { total: number }
+  return levels.map((level) => {
+    running += Number(level.sz)
+    return { ...level, total: running }
+  })
+}
+
+const useFixedNumber = () => {
+  const { t } = useTranslation("common")
+
+  return (value: string | number, decimals: number) =>
+    t("number", {
+      value,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    })
+}
 
 type RowProps = {
   row: Row
@@ -42,183 +57,170 @@ const BookRow: FC<RowProps> = ({
   sizeDecimals,
   isBid,
   onClick,
-}) => (
-  <Box
-    as="button"
-    onClick={onClick}
-    sx={{
-      position: "relative",
-      display: "block",
-      width: "100%",
-      padding: 0,
-      background: "none",
-      border: "none",
-      cursor: "pointer",
-      ":hover": { background: "rgba(255,255,255,0.05)" },
-    }}
-  >
-    {/* Depth is cumulative, so the bar reads as book pressure rather than noise. */}
-    <Box
-      sx={{
-        position: "absolute",
-        top: 0,
-        bottom: 0,
-        right: 0,
-        width: `${Math.min((row.total / maxTotal) * 100, 100)}%`,
-        background: isBid ? "rgba(0,190,120,0.16)" : "rgba(235,90,90,0.16)",
-      }}
-    />
-    <Box
-      sx={{
-        position: "relative",
-        display: "grid",
-        gridTemplateColumns: COLUMNS,
-        gap: 8,
-        padding: "3px 12px",
-        fontVariantNumeric: "tabular-nums",
-      }}
+}) => {
+  const fixed = useFixedNumber()
+
+  return (
+    <SBookRow
+      type="button"
+      isBid={isBid}
+      style={{ backgroundSize: `${(row.total / maxTotal) * 100}% 100%` }}
+      onClick={onClick}
     >
       <Text
         fs="p6"
         font="mono"
-        color={isBid ? "green400" : "red400"}
         align="left"
+        color={getToken(
+          isBid ? "details.values.positive" : "details.values.negative",
+        )}
       >
-        {pad(row.px, priceDecimals)}
+        {fixed(row.px, priceDecimals)}
       </Text>
       <Text fs="p6" font="mono" align="right">
-        {pad(row.sz, sizeDecimals)}
+        {fixed(row.sz, sizeDecimals)}
       </Text>
-      <Text fs="p6" font="mono" align="right" sx={{ opacity: 0.65 }}>
-        {row.total.toFixed(sizeDecimals)}
+      <Text fs="p6" font="mono" align="right" color={getToken("text.medium")}>
+        {fixed(row.total, sizeDecimals)}
       </Text>
-    </Box>
-  </Box>
-)
+    </SBookRow>
+  )
+}
+
+type Direction = "up" | "down" | null
+
+/** Direction of the last change; kept while the value stays put. */
+const useDirection = (value: number) => {
+  const [state, setState] = useState<{ value: number; direction: Direction }>({
+    value,
+    direction: null,
+  })
+
+  if (value !== state.value) {
+    setState({ value, direction: value > state.value ? "up" : "down" })
+  }
+
+  return state.direction
+}
+
+const MidPrice: FC<{ mid: number; decimals: number }> = ({ mid, decimals }) => {
+  const { t } = useTranslation("common")
+  const direction = useDirection(mid)
+
+  const color =
+    direction === "up"
+      ? getToken("details.values.positive")
+      : direction === "down"
+        ? getToken("details.values.negative")
+        : getToken("text.high")
+
+  return (
+    <SMidRow>
+      <Text fs="p3" font="mono" fw={600} color={color}>
+        {/* The mid of two ticks can land half a tick between them. */}
+        {t("number", {
+          value: mid,
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals + 1,
+        })}
+      </Text>
+      {direction && (
+        <Icon
+          size="s"
+          color={color}
+          component={direction === "up" ? ArrowUp : ArrowDown}
+        />
+      )}
+    </SMidRow>
+  )
+}
 
 type Props = {
+  symbol: string
   coin: string
   onPriceSelect: (price: string) => void
 }
 
-export const PerpsOrderBook: FC<Props> = ({ coin, onPriceSelect }) => {
-  const { t } = useTranslation("trade")
+export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
+  const { t } = useTranslation("perps")
   const book = useOrderBook(coin)
 
   const view = useMemo(() => {
     if (!book) return null
 
-    const bids = book.bids.slice(0, VISIBLE_LEVELS)
-    const asks = book.asks.slice(0, VISIBLE_LEVELS)
-
-    const withTotals = (levels: BookLevel[]): Row[] => {
-      let running = 0
-
-      return levels.map((level) => {
-        running += Number(level.sz)
-        return { ...level, total: running }
-      })
-    }
-
+    const bids = withTotals(book.bids.slice(0, VISIBLE_LEVELS))
+    const asks = withTotals(book.asks.slice(0, VISIBLE_LEVELS))
     const all = [...bids, ...asks]
+    const bestBid = Number(bids[0]?.px ?? 0)
+    const bestAsk = Number(asks[0]?.px ?? 0)
 
     return {
-      bids: withTotals(bids),
-      asks: withTotals(asks),
+      bids,
+      asks,
+      /** Shared by both sides, so the bars show which one is heavier. */
+      maxTotal: Math.max(...all.map((l) => l.total)),
       priceDecimals: Math.max(...all.map((l) => decimalsOf(l.px)), 0),
       sizeDecimals: Math.max(...all.map((l) => decimalsOf(l.sz)), 0),
-      bestBid: Number(bids[0]?.px ?? 0),
-      bestAsk: Number(asks[0]?.px ?? 0),
+      mid: (bestAsk + bestBid) / 2,
     }
   }, [book])
 
-  if (!view) return <Skeleton height={PERPS_BODY_HEIGHT} />
+  if (!view) return <Skeleton height="100%" />
 
-  const maxTotal = Math.max(
-    view.bids.at(-1)?.total ?? 0,
-    view.asks.at(-1)?.total ?? 0,
-    1,
-  )
-
-  const spread = view.bestAsk - view.bestBid
-  const mid = (view.bestAsk + view.bestBid) / 2
-  const spreadPct = mid ? (spread / mid) * 100 : 0
+  const headerColor = getToken("text.low")
 
   return (
-    <PerpsPanel title={t("perps.book.title")}>
-      <Stack
-        gap="s"
-        sx={{
-          // Matches the chart so the two columns end on the same line.
-          height: PERPS_BODY_HEIGHT,
-          justifyContent: "center",
-          overflow: "hidden",
-        }}
-      >
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: COLUMNS,
-            gap: 8,
-            padding: "0 12px",
-            opacity: 0.6,
-          }}
+    <SBook gap="0">
+      <SBookHeader>
+        <Text fs="p6" fw={500} transform="uppercase" color={headerColor}>
+          {t("book.price")}
+        </Text>
+        <Text
+          fs="p6"
+          fw={500}
+          transform="uppercase"
+          align="right"
+          color={headerColor}
         >
-          <Text fs="p6">{t("perps.book.price")}</Text>
-          <Text fs="p6" align="right">
-            {t("perps.book.size")}
-          </Text>
-          <Text fs="p6" align="right">
-            {t("perps.book.total")}
-          </Text>
-        </Box>
-
-        <Stack gap="0">
-          {[...view.asks].reverse().map((row) => (
-            <BookRow
-              key={`ask-${row.px}`}
-              row={row}
-              maxTotal={maxTotal}
-              priceDecimals={view.priceDecimals}
-              sizeDecimals={view.sizeDecimals}
-              isBid={false}
-              onClick={() => onPriceSelect(row.px)}
-            />
-          ))}
-        </Stack>
-
-        <Flex
-          justify="space-between"
-          align="center"
-          px="m"
-          py="xs"
-          sx={{ fontVariantNumeric: "tabular-nums" }}
+          {t("book.size", { coin: getMarketPair(symbol).base })}
+        </Text>
+        <Text
+          fs="p6"
+          fw={500}
+          transform="uppercase"
+          align="right"
+          color={headerColor}
         >
-          <Text fs="p4" font="mono" fw={700}>
-            {mid.toFixed(view.priceDecimals)}
-          </Text>
-          <Text fs="p6" font="mono" sx={{ opacity: 0.65 }}>
-            {t("perps.book.spread", {
-              spread: spread.toFixed(view.priceDecimals),
-              percent: spreadPct.toFixed(3),
-            })}
-          </Text>
-        </Flex>
+          {t("book.total")}
+        </Text>
+      </SBookHeader>
 
-        <Stack gap="0">
-          {view.bids.map((row) => (
-            <BookRow
-              key={`bid-${row.px}`}
-              row={row}
-              maxTotal={maxTotal}
-              priceDecimals={view.priceDecimals}
-              sizeDecimals={view.sizeDecimals}
-              isBid
-              onClick={() => onPriceSelect(row.px)}
-            />
-          ))}
-        </Stack>
-      </Stack>
-    </PerpsPanel>
+      {[...view.asks].reverse().map((row) => (
+        <BookRow
+          key={`ask-${row.px}`}
+          row={row}
+          maxTotal={view.maxTotal}
+          priceDecimals={view.priceDecimals}
+          sizeDecimals={view.sizeDecimals}
+          isBid={false}
+          onClick={() => onPriceSelect(row.px)}
+        />
+      ))}
+
+      {/* Keyed by coin so a market switch doesn't read as a price move. */}
+      <MidPrice key={coin} mid={view.mid} decimals={view.priceDecimals} />
+
+      {view.bids.map((row) => (
+        <BookRow
+          key={`bid-${row.px}`}
+          row={row}
+          maxTotal={view.maxTotal}
+          priceDecimals={view.priceDecimals}
+          sizeDecimals={view.sizeDecimals}
+          isBid
+          onClick={() => onPriceSelect(row.px)}
+        />
+      ))}
+    </SBook>
   )
 }

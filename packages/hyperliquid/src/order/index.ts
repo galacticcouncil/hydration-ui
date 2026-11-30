@@ -1,3 +1,8 @@
+import {
+  ApiRequestError,
+  OrderParameters,
+  OrderResponse,
+} from "@nktkas/hyperliquid/api/exchange"
 import { AbstractWallet } from "@nktkas/hyperliquid/signing"
 import {
   formatPrice,
@@ -35,6 +40,50 @@ export type PlaceOrderParams = {
   reduceOnly?: boolean
   /** Worst acceptable market-order price, as a percent from `price`. */
   slippage?: number
+  /** Take-profit trigger price, sent as a reduce-only child of this order. */
+  tp?: string
+  /** Stop-loss trigger price, sent as a reduce-only child of this order. */
+  sl?: string
+}
+
+export type TpslLeg = {
+  triggerPx: string
+  /** Limit price once triggered. Without it the leg executes at market. */
+  limitPx?: string
+}
+
+export type PlaceTpslParams = {
+  symbol: string
+  /** Side of the position being protected; the TP/SL orders take the other side. */
+  isLong: boolean
+  /** Size in base units. For `scope: "position"` pass the whole position, `abs(szi)`. */
+  size: string
+  tp?: TpslLeg
+  sl?: TpslLeg
+  /**
+   * `position` follows the position as it grows or shrinks; `partial` closes
+   * a fixed size.
+   */
+  scope: "position" | "partial"
+}
+
+type OrderWire = OrderParameters["orders"][number]
+
+export type OrderStatus = OrderResponse["response"]["data"]["statuses"][number]
+
+/**
+ * `order` throws when any status in a batch is an error, even if others
+ * filled. Grouped orders (parent plus TP/SL) report one status per order in
+ * the order they were sent, so callers read them here to tell a filled
+ * parent with a rejected child from an order that failed outright.
+ */
+export const getOrderStatuses = (error: unknown): OrderStatus[] | undefined => {
+  if (!(error instanceof ApiRequestError)) return undefined
+
+  const statuses = (error.response as Partial<OrderResponse> | undefined)
+    ?.response?.data?.statuses
+
+  return Array.isArray(statuses) ? statuses : undefined
 }
 
 export type OrderClient = Awaited<ReturnType<typeof createOrderClient>>
@@ -83,6 +132,13 @@ export const marketLimitPrice = (
 }
 
 /**
+ * Market trigger orders still need a limit price. Hyperliquid's own frontend
+ * puts it 10% beyond the trigger, so a triggered TP/SL fills in all but the
+ * most extreme moves.
+ */
+const TRIGGER_MARKET_SLIPPAGE_PCT = 10
+
+/**
  * Wraps the exchange client so every order action carries our builder code.
  * Orders without it fill normally and simply earn nothing, and neither the SDK
  * nor the API warns about it — so this is the only place allowed to build
@@ -128,7 +184,56 @@ export const createOrderClient = async (
     return listed
   }
 
+  const sendOrders = (
+    orders: OrderWire[],
+    grouping: "na" | "normalTpsl" | "positionTpsl",
+  ) =>
+    exchange.order({
+      orders,
+      grouping,
+      builder: { b: builder.address as `0x${string}`, f: builder.fee },
+    })
+
+  /** A reduce-only trigger order on the side that closes the position. */
+  const triggerOrder = (
+    symbol: string,
+    asset: { assetId: number; szDecimals: number },
+    isBuy: boolean,
+    size: string,
+    tpsl: "tp" | "sl",
+    { triggerPx, limitPx }: TpslLeg,
+  ): OrderWire => {
+    const market = isSpotSymbol(symbol) ? "spot" : "perp"
+    const isMarket = limitPx === undefined
+
+    return {
+      a: asset.assetId,
+      b: isBuy,
+      p: formatPrice(
+        isMarket
+          ? marketLimitPrice(triggerPx, isBuy, TRIGGER_MARKET_SLIPPAGE_PCT)
+          : limitPx,
+        asset.szDecimals,
+        market,
+      ),
+      s: formatSize(size, asset.szDecimals),
+      r: true,
+      t: {
+        trigger: {
+          isMarket,
+          triggerPx: formatPrice(triggerPx, asset.szDecimals, market),
+          tpsl,
+        },
+      },
+    }
+  }
+
   return {
+    /**
+     * With `tp` or `sl` set, the order goes out as a `normalTpsl` group:
+     * parent first, then TP, then SL. The children only activate once the
+     * parent fills.
+     */
     placeOrder: async ({
       symbol,
       isBuy,
@@ -137,39 +242,81 @@ export const createOrderClient = async (
       tif = "Gtc",
       reduceOnly = false,
       slippage = DEFAULT_MARKET_SLIPPAGE_PCT,
+      tp,
+      sl,
     }: PlaceOrderParams) => {
-      const { assetId, szDecimals } = await resolve(symbol)
+      const asset = await resolve(symbol)
       const limitPx =
         tif === "FrontendMarket"
           ? marketLimitPrice(price, isBuy, slippage)
           : price
 
-      return exchange.order({
-        orders: [
-          {
-            a: assetId,
-            b: isBuy,
-            p: formatPrice(
-              limitPx,
-              szDecimals,
-              isSpotSymbol(symbol) ? "spot" : "perp",
-            ),
-            s: formatSize(size, szDecimals),
-            r: reduceOnly,
-            t: { limit: { tif } },
-          },
-        ],
-        grouping: "na",
-        builder: { b: builder.address as `0x${string}`, f: builder.fee },
-      })
+      const orders: OrderWire[] = [
+        {
+          a: asset.assetId,
+          b: isBuy,
+          p: formatPrice(
+            limitPx,
+            asset.szDecimals,
+            isSpotSymbol(symbol) ? "spot" : "perp",
+          ),
+          s: formatSize(size, asset.szDecimals),
+          r: reduceOnly,
+          t: { limit: { tif } },
+        },
+      ]
+
+      if (tp) {
+        orders.push(
+          triggerOrder(symbol, asset, !isBuy, size, "tp", { triggerPx: tp }),
+        )
+      }
+      if (sl) {
+        orders.push(
+          triggerOrder(symbol, asset, !isBuy, size, "sl", { triggerPx: sl }),
+        )
+      }
+
+      return sendOrders(orders, tp || sl ? "normalTpsl" : "na")
     },
 
-    /** Leverage is per asset and persists on the account until changed. */
-    setLeverage: async (symbol: string, leverage: number, isCross = true) =>
+    /** TP/SL on an open position, as reduce-only triggers on the closing side. */
+    placeTpsl: async ({
+      symbol,
+      isLong,
+      size,
+      tp,
+      sl,
+      scope,
+    }: PlaceTpslParams) => {
+      const asset = await resolve(symbol)
+      const orders: OrderWire[] = []
+
+      if (tp) orders.push(triggerOrder(symbol, asset, !isLong, size, "tp", tp))
+      if (sl) orders.push(triggerOrder(symbol, asset, !isLong, size, "sl", sl))
+
+      if (!orders.length) throw new Error("A TP or SL price is required")
+
+      return sendOrders(orders, scope === "position" ? "positionTpsl" : "na")
+    },
+
+    /**
+     * Leverage is per asset and persists on the account until changed. The
+     * same action sets the margin mode, so pass the current mode to keep it.
+     */
+    setLeverage: async (symbol: string, leverage: number, isCross: boolean) =>
       exchange.updateLeverage({
         asset: (await resolve(symbol)).assetId,
         isCross,
         leverage,
+      }),
+
+    /** Moves USD into (positive) or out of (negative) an isolated position. */
+    updateIsolatedMargin: async (symbol: string, amountUsd: number) =>
+      exchange.updateIsolatedMargin({
+        asset: (await resolve(symbol)).assetId,
+        isBuy: true,
+        ntli: Math.round(amountUsd * 1e6),
       }),
 
     cancelOrder: async (symbol: string, orderId: number) =>

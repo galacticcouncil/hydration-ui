@@ -1,11 +1,16 @@
 import {
   CandleInterval,
+  CandleSnapshotResponse,
   candlesQuery,
+  hyperliquidQueryKeys,
 } from "@galacticcouncil/hyperliquid/queries"
+import { CandleEvent } from "@galacticcouncil/hyperliquid/subscriptions"
 import {
-  Button,
+  ChartTimeRange,
   Flex,
+  Separator,
   Skeleton,
+  Stack,
   Text,
   TradingViewChart,
 } from "@galacticcouncil/ui/components"
@@ -13,26 +18,48 @@ import {
   OhlcData,
   toUTCTimestamp,
 } from "@galacticcouncil/ui/components/TradingViewChart/utils"
+import { getToken } from "@galacticcouncil/ui/utils"
 import { useQuery } from "@tanstack/react-query"
 import { FC, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { HYPERLIQUID } from "@/config/hyperliquid"
-import {
-  PERPS_BODY_HEIGHT,
-  PerpsPanel,
-} from "@/modules/perps/components/PerpsPanel"
+import { usePerpsStream } from "@/modules/perps/PerpsPage.stream"
+import { mergeCandle } from "@/modules/perps/utils/candles"
+import { getMarketPair } from "@/modules/perps/utils/pair"
 
-const INTERVALS: CandleInterval[] = ["5m", "15m", "1h", "4h", "1d"]
+const INTERVALS = ["5m", "15m", "1h", "4h", "1d"] as const
 
-export const PerpsChart: FC<{ symbol: string; coin: string }> = ({
-  symbol,
-  coin,
-}) => {
-  const [interval, setInterval] = useState<CandleInterval>("1h")
+type ChartInterval = (typeof INTERVALS)[number]
 
-  const { data, isLoading } = useQuery(
-    candlesQuery(HYPERLIQUID.isTestnet, coin, interval),
-  )
+const useLiveCandles = (coin: string, interval: CandleInterval) => {
+  usePerpsStream<CandleSnapshotResponse, CandleEvent>({
+    queryKey: hyperliquidQueryKeys.candles(
+      HYPERLIQUID.isTestnet,
+      coin,
+      interval,
+    ),
+    subscribe: (client, listener) =>
+      client.candle({ coin, interval }, listener),
+    update: mergeCandle,
+    enabled: !!coin,
+  })
+
+  return useQuery(candlesQuery(HYPERLIQUID.isTestnet, coin, interval))
+}
+
+type Props = {
+  symbol: string
+  coin: string
+  /** Height of the chart itself, below the title row. */
+  height: number
+}
+
+export const PerpsChart: FC<Props> = ({ symbol, coin, height }) => {
+  const { t } = useTranslation("perps")
+  const [interval, setInterval] = useState<ChartInterval>("1h")
+
+  const { data, isLoading } = useLiveCandles(coin, interval)
 
   const candles = useMemo<OhlcData[]>(
     () =>
@@ -46,36 +73,33 @@ export const PerpsChart: FC<{ symbol: string; coin: string }> = ({
     [data],
   )
 
+  const options = useMemo(
+    () =>
+      INTERVALS.map((key) => ({
+        key,
+        label: t(`chart.interval.${key}`),
+      })),
+    [t],
+  )
+
   return (
-    <PerpsPanel
-      title={symbol}
-      action={
-        <Flex gap="xs">
-          {INTERVALS.map((option) => (
-            <Button
-              key={option}
-              size="small"
-              variant={option === interval ? "secondary" : "muted"}
-              sx={{ borderRadius: 4 }}
-              onClick={() => setInterval(option)}
-            >
-              <Text fs="p6" font="mono">
-                {option}
-              </Text>
-            </Button>
-          ))}
-        </Flex>
-      }
-    >
-      {isLoading ? (
-        <Skeleton height={PERPS_BODY_HEIGHT} />
-      ) : (
-        <TradingViewChart
-          type="Candlestick"
-          data={candles}
-          height={PERPS_BODY_HEIGHT}
+    <Stack gap="s">
+      <Flex justify="space-between" align="center" gap="s" wrap>
+        <Text fs="p4" fw={500} color={getToken("text.high")}>
+          {t("pair", getMarketPair(symbol))}
+        </Text>
+        <ChartTimeRange
+          options={options}
+          selectedOption={interval}
+          onSelect={(option) => setInterval(option.key)}
         />
+      </Flex>
+      <Separator />
+      {isLoading ? (
+        <Skeleton height={height} />
+      ) : (
+        <TradingViewChart type="Candlestick" data={candles} height={height} />
       )}
-    </PerpsPanel>
+    </Stack>
   )
 }
