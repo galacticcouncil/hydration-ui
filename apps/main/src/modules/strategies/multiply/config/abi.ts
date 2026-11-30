@@ -114,6 +114,17 @@ export const LOOPER_POSITION_ABI = [
   },
   {
     type: "function",
+    name: "execute",
+    inputs: [
+      { name: "target", type: "address" },
+      { name: "value", type: "uint256" },
+      { name: "data", type: "bytes" },
+    ],
+    outputs: [{ name: "", type: "bytes" }],
+    stateMutability: "payable",
+  },
+  {
+    type: "function",
     name: "params",
     inputs: [],
     outputs: [{ name: "", type: "tuple", components: PARAMS_COMPONENTS }],
