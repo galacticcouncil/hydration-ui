@@ -88,6 +88,7 @@ vi.mock("@/config/env", () => ({
   ENV: { VITE_BANK_FLOW_ENABLED: true, VITE_HBR_API_URL: "https://hbr.test" },
 }))
 
+import { BankAccountPicker } from "@/modules/onramp/bank/components/BankAccountPicker"
 import { BankFlow } from "@/modules/onramp/bank/components/BankFlow"
 import { buildFixtureOnboarding } from "@/modules/onramp/bank/config/fixtures"
 import { useHbrSessionStore } from "@/modules/onramp/bank/store/useHbrSessionStore"
@@ -645,5 +646,146 @@ describe("address dropdowns (round 9)", () => {
       address: { country: string; state: string }
     }
     expect(body.address).toMatchObject({ country: "USA", state: "CA" })
+  })
+})
+
+describe("USD accounts outside the US and the address refusals (#157)", () => {
+  const created = () =>
+    json(201, {
+      bankAccount: {
+        id: "00000000-0000-4000-8000-0000000000b1",
+        externalAccountId: "x",
+      },
+    })
+  const fieldErrors = () =>
+    Array.from(document.querySelectorAll("[data-field-error]")).map(
+      (e) => e.textContent ?? "",
+    )
+  const text = () => document.body.textContent ?? ""
+  // Everything but the state and the postal code, the country picked by hand.
+  const fillBase = async (country: string) => {
+    await type("bankName", "Review Bank")
+    await type("accountNumber", "123456789012")
+    await type("routingNumber", "021000021")
+    await type("streetLine1", "1 Main St")
+    await type("city", "Abu Dhabi")
+    await type("country", country)
+  }
+  const addressOfFirstPost = () =>
+    (posts()[0]!.body as { address: Record<string, unknown> }).address
+
+  beforeEach(() => {
+    bankQueue.length = 0
+    bankQueue.push(created)
+    direction = "deposit"
+  })
+
+  it("a UAE address with no state and no postal code sends neither key", async () => {
+    await openForm()
+    await fillBase("ARE")
+    await submit()
+    await flush()
+    expect(fieldErrors()).toEqual([])
+    expect(posts()).toHaveLength(1)
+    expect(addressOfFirstPost()).toEqual({
+      streetLine1: "1 Main St",
+      city: "Abu Dhabi",
+      country: "ARE",
+    })
+  })
+
+  it("with a state code and a postal code it sends both, the code in capitals", async () => {
+    await openForm()
+    await fillBase("ARE")
+    await type("state", "az")
+    await type("postalCode", "00000")
+    await submit()
+    await flush()
+    expect(addressOfFirstPost()).toMatchObject({
+      state: "AZ",
+      postalCode: "00000",
+    })
+  })
+
+  it("a US address without a postal code sends nothing", async () => {
+    await openForm()
+    await fillBase("USA")
+    await type("state", "NY")
+    await submit()
+    await flush()
+    expect(posts()).toHaveLength(0)
+    expect(fieldErrors()).toContain("onramp:bank.accounts.form.error.text")
+  })
+
+  it("a street line over 35 characters sends nothing and says so", async () => {
+    await openForm()
+    await fillBase("ARE")
+    await type("streetLine1", "1".repeat(36))
+    await submit()
+    await flush()
+    expect(posts()).toHaveLength(0)
+    expect(fieldErrors()).toContain("onramp:bank.accounts.form.error.street")
+  })
+
+  it("422 bank_address_invalid: the address copy; the same body keeps its id; the corrected form is a new id; a repeat of the refusal is 'contact support'", async () => {
+    bankQueue.length = 0
+    bankQueue.push(() => json(422, { error: "bank_address_invalid" }))
+    await openForm()
+    await fillBase("ARE")
+    await submit()
+    await flush()
+    expect(text()).toContain("bank.accounts.error.addressInvalid")
+    // the same body again: the same id, still the address copy
+    await submit()
+    await flush()
+    expect(new Set(ids()).size).toBe(1)
+    expect(text()).toContain("bank.accounts.error.addressInvalid")
+    expect(text()).not.toContain("bank.accounts.error.contactSupport")
+    // the corrected address is a new submission, a new id
+    await type("city", "Dubai")
+    await submit()
+    await flush()
+    expect(new Set(ids()).size).toBe(2)
+    // Bridge still refuses (it may treat it as the same account): contact support
+    expect(text()).toContain("bank.accounts.error.contactSupport")
+    expect(text()).not.toContain("bank.accounts.error.addressInvalid")
+  })
+
+  it("an account listed as address_invalid is shown with its copy, never offered for a cash-out, and can be removed", () => {
+    const account = {
+      id: "00000000-0000-4000-8000-0000000000b1",
+      externalAccountId: "x",
+      status: "address_invalid" as const,
+      currency: "usd" as const,
+      accountType: "us" as const,
+      last4: "1234",
+      bankName: "Review Bank",
+    }
+    const { container } = render(
+      <BankAccountPicker
+        accounts={[account]}
+        selectedId={undefined}
+        onSelect={() => {}}
+        onAdd={() => {}}
+        onRemove={() => {}}
+        isRemoving={false}
+        notices={[]}
+        onContinue={() => {}}
+      />,
+    )
+    expect(container.textContent).toContain(
+      "bank.accounts.row.status.address_invalid",
+    )
+    expect(container.querySelector('[data-option="Review Bank"]')).toBeNull()
+    const cont = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "bank.flow.continue",
+    ) as HTMLButtonElement
+    expect(cont.disabled).toBe(true)
+    // Remove is the one action offered for it
+    expect(
+      Array.from(container.querySelectorAll("button")).some(
+        (b) => b.textContent === "bank.accounts.remove",
+      ),
+    ).toBe(true)
   })
 })

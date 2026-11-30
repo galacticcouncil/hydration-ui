@@ -33,7 +33,12 @@ export const SEPA_IBAN_COUNTRIES: ReadonlySet<string> = new Set(
     " ",
   ),
 )
-const MAX = { bankName: 100, street: 100, city: 64, postalCode: 16 }
+// Street lines are at most 35 characters and the first at least 4, on both
+// rails (API doc 4, POST /v1/bank-accounts: Bridge's address schema).
+const MAX = { bankName: 100, street: 35, city: 64, postalCode: 16 }
+const MIN_STREET1 = 4
+// A non-US state or province: the ISO 3166-2 code WITHOUT the country prefix.
+const STATE_OTHER = /^[A-Z0-9]{1,3}$/
 
 /** The server's `text(max)`, after our trim: 1..max characters, no control character. */
 const isText = (v: string, max: number) =>
@@ -74,6 +79,10 @@ export const bankAccountFormSchema = z
       path: string,
       key:
         | "text"
+        | "street"
+        | "streetLine2"
+        | "streetNumber"
+        | "stateOther"
         | "country"
         | "accountNumber"
         | "routingNumber"
@@ -86,15 +95,29 @@ export const bankAccountFormSchema = z
         path: [path],
         message: i18n.t(`onramp:bank.accounts.form.error.${key}`),
       })
+    const streetLine1 = text(v.streetLine1)
     const streetLine2 = text(v.streetLine2)
-    if (!isText(text(v.streetLine1), MAX.street)) fail("streetLine1", "text")
-    if (streetLine2 && !isText(streetLine2, MAX.street))
-      fail("streetLine2", "text")
-    if (!isText(text(v.city), MAX.city)) fail("city", "text")
-    if (!isText(text(v.postalCode), MAX.postalCode)) fail("postalCode", "text")
+    const postalCode = text(v.postalCode)
     // The server takes any three capitals (bankAccountRoutes.mjs:377-378); the
     // form offers and accepts only ISO 3166-1 alpha-3 codes, a subset.
     const country = compact(v.country)
+    const usAddress = v.rail === "ach" && country === "USA"
+    if (!isText(streetLine1, MAX.street) || streetLine1.length < MIN_STREET1)
+      fail("streetLine1", "street")
+    // A US address names the street number (the server checks for a digit).
+    else if (usAddress && !/[0-9]/.test(streetLine1))
+      fail("streetLine1", "streetNumber")
+    if (streetLine2 && !isText(streetLine2, MAX.street))
+      fail("streetLine2", "streetLine2")
+    if (!isText(text(v.city), MAX.city)) fail("city", "text")
+    // Required for EUR and for a US address; for a USD account elsewhere it
+    // may be left empty (the key is then left out of the request).
+    const postalOptional = v.rail === "ach" && !usAddress
+    if (
+      !(postalOptional && postalCode === "") &&
+      !isText(postalCode, MAX.postalCode)
+    )
+      fail("postalCode", "text")
     if (!RULES.country.test(country) || !COUNTRY_CODES.has(country))
       fail("country", "country")
     const bankName = text(v.bankName)
@@ -104,14 +127,16 @@ export const bankAccountFormSchema = z
         fail("accountNumber", "accountNumber")
       if (!RULES.routingNumber.test(text(v.routingNumber)))
         fail("routingNumber", "routingNumber")
-      // Any two capitals for the server (bankAccountRoutes.mjs:377); for a US
-      // address, one of the USPS codes the dropdown offers.
+      // A US address: one of the USPS codes the dropdown offers, required. Any
+      // other country: optional, the ISO 3166-2 code without the country
+      // prefix (1 to 3 capitals or digits) when given.
       const state = compact(v.state)
-      if (
-        !RULES.state.test(state) ||
-        (country === "USA" && !US_STATE_CODES.has(state))
-      )
-        fail("state", "state")
+      if (usAddress) {
+        if (!RULES.state.test(state) || !US_STATE_CODES.has(state))
+          fail("state", "state")
+      } else if (state !== "" && !STATE_OTHER.test(state)) {
+        fail("state", "stateOther")
+      }
     } else {
       const iban = compact(v.iban)
       if (!RULES.iban.test(iban) || !SEPA_IBAN_COUNTRIES.has(iban.slice(0, 2)))
@@ -150,21 +175,29 @@ export const toBankAccountBody = (
   v: BankAccountFormValues,
 ): BankAccountBody => {
   const streetLine2 = text(v.streetLine2)
+  const postalCode = text(v.postalCode)
   const street = {
     streetLine1: text(v.streetLine1),
     ...(streetLine2 ? { streetLine2 } : {}),
     city: text(v.city),
-    postalCode: text(v.postalCode),
     country: compact(v.country),
   }
   if (v.rail === "ach") {
+    // An optional field left empty is sent by leaving its key OUT (an empty
+    // string is 400 bad_request): the postal code and state of a non-US
+    // address. A US address always has both (validated above).
+    const state = compact(v.state)
     return {
       rail: "ach",
       bankName: text(v.bankName),
       accountNumber: text(v.accountNumber),
       routingNumber: text(v.routingNumber),
       checkingOrSavings: v.checkingOrSavings,
-      address: { ...street, state: compact(v.state) },
+      address: {
+        ...street,
+        ...(state ? { state } : {}),
+        ...(postalCode ? { postalCode } : {}),
+      },
     }
   }
   const bankName = text(v.bankName)
@@ -173,7 +206,7 @@ export const toBankAccountBody = (
     iban: compact(v.iban),
     bic: compact(v.bic),
     ...(bankName ? { bankName } : {}),
-    address: street,
+    address: { ...street, postalCode },
   }
 }
 

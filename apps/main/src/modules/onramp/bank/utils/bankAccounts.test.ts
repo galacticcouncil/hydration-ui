@@ -19,7 +19,7 @@ const ACH: BankAccountBody = {
   routingNumber: "123456789",
   checkingOrSavings: "checking",
   address: {
-    streetLine1: "<placeholder>",
+    streetLine1: "<placeholder> 1",
     city: "<placeholder>",
     state: "NY",
     postalCode: "<placeholder>",
@@ -140,5 +140,29 @@ describe("bank account remove", () => {
         error: new HbrApiError(409, "ramp_in_flight"),
       }),
     ).toBe("inFlight")
+  })
+})
+
+describe("422 bank_address_invalid (USD, #157)", () => {
+  it("reads the address copy: check it and add the account again", () => {
+    expect(
+      classifyCreateBankAccountError(
+        new HbrApiError(422, "bank_address_invalid"),
+      ),
+    ).toEqual({ kind: "addressInvalid" })
+  })
+
+  it("the same body keeps its id (the same answer); the corrected body is a new submission", () => {
+    const newId = ids()
+    const first = nextBankAccountSubmission(null, ACH, newId)
+    // the answer is not a done outcome: the id is kept for an identical retry
+    expect(
+      isBankAccountSubmissionDone(new HbrApiError(422, "bank_address_invalid")),
+    ).toBe(false)
+    expect(nextBankAccountSubmission(first, ACH, newId)).toBe(first)
+    const corrected = { ...ACH, address: { ...ACH.address, city: "Other" } }
+    expect(
+      nextBankAccountSubmission(first, corrected, newId).clientRequestId,
+    ).toBe("id-2")
   })
 })

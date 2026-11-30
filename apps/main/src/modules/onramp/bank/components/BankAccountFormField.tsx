@@ -12,10 +12,13 @@ export type BankAccountTextField = Exclude<
 
 type BankAccountFormFieldProps = {
   name: BankAccountTextField
+  /** A label other than the field's own (an optional variant: "(optional)"). */
+  labelKey?: "postalCodeOptional" | "stateOther"
 }
 
 export const BankAccountFormField: FC<BankAccountFormFieldProps> = ({
   name,
+  labelKey,
 }) => {
   const { t } = useTranslation(["onramp"])
   return (
@@ -23,7 +26,7 @@ export const BankAccountFormField: FC<BankAccountFormFieldProps> = ({
       name={name}
       render={({ field, fieldState }) => (
         <FormField
-          label={t(`bank.accounts.form.${name}`)}
+          label={t(`bank.accounts.form.${labelKey ?? name}`)}
           error={fieldState.error?.message}
         >
           <Input

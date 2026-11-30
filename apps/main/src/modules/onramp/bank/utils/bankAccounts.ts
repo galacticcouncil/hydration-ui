@@ -78,6 +78,7 @@ export type BankAccountErrorView =
         | "nameUnavailable"
         | "idReused"
         | "contactSupport"
+        | "addressInvalid"
         | "rejected"
         | "invalid"
         | "notReady"
@@ -119,6 +120,12 @@ export const classifyCreateBankAccountError = (
       return { kind: "contactSupport" }
     case "bank_account_rejected":
       return { kind: "rejected" }
+    // USD only: Bridge holds the account but reports the owner's address as
+    // invalid, so no payout address was created and the account is not in the
+    // list (API doc 4). The same clientRequestId gives the same answer, so the
+    // corrected form (another body) is a new submission (nextBankAccountSubmission).
+    case "bank_address_invalid":
+      return { kind: "addressInvalid" }
     case "bad_request":
       return { kind: "invalid" }
     case "customer_required":

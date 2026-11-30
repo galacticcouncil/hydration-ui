@@ -324,7 +324,7 @@ describe("HBR fixture service, stage 2 walk", () => {
     routingNumber: "123456789",
     checkingOrSavings: "checking" as const,
     address: {
-      streetLine1: "<placeholder>",
+      streetLine1: "<placeholder> 1",
       city: "<placeholder>",
       state: "NY",
       postalCode: "<placeholder>",

@@ -35,6 +35,7 @@ import {
   isBankAccountSubmissionDone,
   nextBankAccountSubmission,
 } from "@/modules/onramp/bank/utils/bankAccounts"
+import { HbrApiError } from "@/modules/onramp/bank/utils/hbrErrors"
 
 type BankAccountFormProps = {
   h160: string
@@ -65,6 +66,12 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
   const create = useHbrCreateBankAccount(h160)
   const inFlight = useHbrActionInFlight(h160, "createBankAccount")
   const pending = useRef<BankAccountSubmission | null>(null)
+  // The body Bridge last refused with `bank_address_invalid`. A corrected
+  // form is a new submission (a new id); if Bridge treats it as the same
+  // account the answer can stay `bank_address_invalid` (unmeasured): then the
+  // user is told to contact support (API doc 4).
+  const refusedAddress = useRef<string | null>(null)
+  const [repeatRefused, setRepeatRefused] = useState(false)
   const countries = useMemo(
     () => countryOptions(i18n?.language || "en"),
     [i18n?.language],
@@ -73,6 +80,8 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
   // SEPA: preselect the address country from the IBAN's first two letters,
   // until the user picks one; a picked country is never changed for them.
   const iban = form.watch("iban")
+  // A USD account outside the US may leave the postal code empty.
+  const country = form.watch("country")
   useEffect(() => {
     if (rail !== "sepa") return
     if (form.getFieldState("country").isDirty) return
@@ -89,6 +98,7 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
   const submit = form.handleSubmit(
     (values) => {
       setInvalid(false)
+      setRepeatRefused(false)
       // One POST at a time: a second click before the re-render sends nothing.
       if (!inFlight.isFree()) return
       const body = toBankAccountBody(values)
@@ -104,11 +114,22 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
         {
           onSuccess: () => {
             pending.current = null
+            refusedAddress.current = null
             form.reset(emptyBankAccountForm(rail))
             onDone()
           },
           onError: (error) => {
             if (isBankAccountSubmissionDone(error)) pending.current = null
+            if (
+              error instanceof HbrApiError &&
+              error.code === "bank_address_invalid"
+            ) {
+              setRepeatRefused(
+                refusedAddress.current !== null &&
+                  refusedAddress.current !== submission.body,
+              )
+              refusedAddress.current = submission.body
+            }
           },
         },
       )
@@ -117,7 +138,9 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
   )
 
   const errorView = create.isError
-    ? classifyCreateBankAccountError(create.error)
+    ? repeatRefused
+      ? ({ kind: "contactSupport" } as const)
+      : classifyCreateBankAccountError(create.error)
     : null
 
   return (
@@ -139,7 +162,14 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
             <BankAccountFormField name="streetLine2" />
             <BankAccountFormField name="city" />
             {rail === "ach" && <BankAccountStateField />}
-            <BankAccountFormField name="postalCode" />
+            <BankAccountFormField
+              name="postalCode"
+              labelKey={
+                rail === "ach" && country !== "USA"
+                  ? "postalCodeOptional"
+                  : undefined
+              }
+            />
             <BankAccountSelectField name="country" options={countries} />
             {invalid && (
               <Alert

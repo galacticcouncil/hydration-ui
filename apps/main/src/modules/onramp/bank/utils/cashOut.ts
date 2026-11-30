@@ -52,6 +52,8 @@ export type CashOutErrorView =
   | { kind: "recordUnknown" }
   | { kind: (typeof AMOUNT_CODES)[number] }
   | { kind: "account" | "paused" | "notReady" | "offrampUnavailable" }
+  /** 409 external_account_address_invalid: the account must be fixed or replaced. */
+  | { kind: "addressInvalid" }
   /** Any other 503 or 500: could not prepare; a new Confirm is a new build. */
   | { kind: "couldNotPrepare" }
   | { kind: BankErrorKind }
@@ -96,6 +98,11 @@ export const classifyCashOutError = (
     return { kind: "notReady" }
   if (code === "customer_offramp_unavailable")
     return { kind: "offrampUnavailable" }
+  // Bridge reports the US bank account's beneficiary address as not valid. An
+  // absent flag is `503 external_account_unknown`, which reads "could not
+  // prepare" below like every 503 (EUR accounts are not checked).
+  if (code === "external_account_address_invalid")
+    return { kind: "addressInvalid" }
   if (
     error.status === 401 ||
     error.status === 429 ||

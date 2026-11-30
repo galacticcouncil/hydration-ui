@@ -148,13 +148,39 @@ export const setEmailResponseSchema = z.object({ customer: customerSchema })
 
 // ---- Bank accounts -----------------------------------------------------
 
+// The owner's own address (API doc 4, POST /v1/bank-accounts): street lines at
+// most 35 characters (the first at least 4), on both rails.
 const addressBase = {
-  streetLine1: z.string(),
-  streetLine2: z.string().optional(),
-  city: z.string(),
-  postalCode: z.string(),
+  streetLine1: z.string().min(4).max(35),
+  streetLine2: z.string().min(1).max(35).optional(),
+  city: z.string().min(1).max(64),
   country: z.string().regex(/^[A-Z]{3}$/),
 }
+
+// USD: a US address needs a state (2 capitals), a postal code and a street
+// number; elsewhere the state (ISO 3166-2 without the country prefix, 1 to 3
+// capitals or digits) and the postal code are optional, and an absent one is a
+// missing key, never an empty string.
+const achAddressSchema = z
+  .strictObject({
+    ...addressBase,
+    state: z
+      .string()
+      .regex(/^[A-Z0-9]{1,3}$/)
+      .optional(),
+    postalCode: z.string().min(1).max(16).optional(),
+  })
+  .refine(
+    (a) =>
+      a.country !== "USA" ||
+      (a.state !== undefined &&
+        /^[A-Z]{2}$/.test(a.state) &&
+        a.postalCode !== undefined &&
+        /[0-9]/.test(a.streetLine1)),
+    {
+      message: "a US address needs a state, a postal code and a street number",
+    },
+  )
 
 export const createBankAccountRequestSchema = z.discriminatedUnion("rail", [
   z.strictObject({
@@ -164,10 +190,7 @@ export const createBankAccountRequestSchema = z.discriminatedUnion("rail", [
     accountNumber: z.string().regex(/^\d{4,17}$/),
     routingNumber: z.string().regex(/^\d{9}$/),
     checkingOrSavings: z.enum(["checking", "savings"]),
-    address: z.strictObject({
-      ...addressBase,
-      state: z.string().regex(/^[A-Z]{2}$/),
-    }),
+    address: achAddressSchema,
   }),
   z.strictObject({
     clientRequestId: uuid,
@@ -175,7 +198,10 @@ export const createBankAccountRequestSchema = z.discriminatedUnion("rail", [
     iban: z.string(),
     bic: z.string().regex(/^[A-Z0-9]{8}([A-Z0-9]{3})?$/),
     bankName: z.string().optional(),
-    address: z.strictObject(addressBase),
+    address: z.strictObject({
+      ...addressBase,
+      postalCode: z.string().min(1).max(16),
+    }),
   }),
 ])
 
@@ -189,7 +215,9 @@ export const listBankAccountsResponseSchema = z.object({
       id: uuid,
       externalAccountId: z.string(),
       // "unknown" is a failed read: never treat it as inactive.
-      status: failClosed(["active", "inactive"]),
+      // "address_invalid": Bridge reports the owner's address as invalid (a USD
+      // account only); never offered for a payout (API doc 4, GET).
+      status: failClosed(["active", "inactive", "address_invalid"]),
       currency: failClosed(["usd", "eur"]).nullable(),
       accountType: failClosed(["us", "iban"]).nullable(),
       last4: nullableString,

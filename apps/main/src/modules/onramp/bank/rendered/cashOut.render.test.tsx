@@ -944,6 +944,36 @@ describe("build refusals", () => {
   })
 })
 
+describe("the bank account's address flag (#157)", () => {
+  it("409 external_account_address_invalid on Confirm: the account must be fixed or replaced, nothing is handed to a wallet", async () => {
+    buildAnswer = () =>
+      json(409, {
+        error: "external_account_address_invalid",
+        nothingBroadcast: true,
+      })
+    await openCashOut()
+    await waitFor(() => expect(text()).toContain("bank.cashOut.confirm"))
+    await click("bank.cashOut.confirm")
+    await waitFor(() =>
+      expect(text()).toContain("bank.cashOut.error.addressInvalid"),
+    )
+    expect(text()).not.toContain("bank.cashOut.review.title")
+    expect(useTransactionsStore.getState().transactions).toHaveLength(0)
+  })
+
+  it("503 external_account_unknown: could not prepare, nothing sent, try again", async () => {
+    buildAnswer = () =>
+      json(503, { error: "external_account_unknown", nothingBroadcast: true })
+    await openCashOut()
+    await waitFor(() => expect(text()).toContain("bank.cashOut.confirm"))
+    await click("bank.cashOut.confirm")
+    await waitFor(() =>
+      expect(text()).toContain("bank.cashOut.error.couldNotPrepare"),
+    )
+    expect(useTransactionsStore.getState().transactions).toHaveLength(0)
+  })
+})
+
 describe("e2e B: the review card once the quote request settled without a quote", () => {
   /** W01 -> W02 -> W05 without waiting for a quote (amountToQuote waits for one). */
   const toQuoteStep = async () => {
@@ -966,6 +996,21 @@ describe("e2e B: the review card once the quote request settled without a quote"
   }
   const headline = () =>
     document.querySelector("[data-summary-credited]")?.textContent
+
+  it("409 external_account_address_invalid on the quote: the copy, and no Confirm (#157)", async () => {
+    quoteAnswer = () =>
+      json(409, {
+        error: "external_account_address_invalid",
+        nothingBroadcast: true,
+      })
+    await toQuoteStep()
+    await waitFor(() =>
+      expect(text()).toContain("bank.cashOut.error.addressInvalid"),
+    )
+    expect(buttons().map((b) => b.textContent)).not.toContain(
+      "bank.cashOut.confirm",
+    )
+  })
 
   it("refused (503 ramp_build_unavailable): the warning, and nothing says a quote is being fetched", async () => {
     quoteAnswer = () =>

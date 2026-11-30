@@ -303,3 +303,24 @@ describe("quote.bankAmount (API doc 4, #159)", () => {
     expect(parsed.quote.bankAmount).toBeUndefined()
   })
 })
+
+describe("bank account status address_invalid (API doc 4, GET /v1/bank-accounts, #157)", () => {
+  it("is its own status, never unknown and never active", () => {
+    const parsed = listBankAccountsResponseSchema.parse({
+      bankAccounts: FIXTURE_BANK_ACCOUNTS.bankAccounts.map((a) => ({
+        ...a,
+        status: "address_invalid",
+      })),
+    })
+    expect(parsed.bankAccounts[0]?.status).toBe("address_invalid")
+    // an unrecognised status still fails closed
+    expect(
+      listBankAccountsResponseSchema.parse({
+        bankAccounts: FIXTURE_BANK_ACCOUNTS.bankAccounts.map((a) => ({
+          ...a,
+          status: "brand_new",
+        })),
+      }).bankAccounts[0]?.status,
+    ).toBe("unknown")
+  })
+})

@@ -408,3 +408,60 @@ describe("local Checking copy (advisor M1)", () => {
     )
   })
 })
+
+describe("the address flag of the bank account (#157)", () => {
+  it("409 external_account_address_invalid reads its own copy: fix or replace the account", () => {
+    const view = classifyCashOutError(
+      new HbrApiError(409, "external_account_address_invalid", {
+        error: "external_account_address_invalid",
+        nothingBroadcast: true,
+      }),
+      "build",
+    )
+    expect(view).toEqual({ kind: "addressInvalid" })
+    expect(onrampCopy["bank.cashOut.error.addressInvalid"]).toMatch(
+      /not valid.*Remove the account and add it again/,
+    )
+  })
+
+  it("the same answer on the quote route", () => {
+    expect(
+      classifyCashOutError(
+        new HbrApiError(409, "external_account_address_invalid"),
+        "quote",
+      ),
+    ).toEqual({ kind: "addressInvalid" })
+  })
+
+  it("an absent flag is 503 external_account_unknown: could not prepare, try again (a read that failed)", () => {
+    expect(
+      classifyCashOutError(
+        new HbrApiError(503, "external_account_unknown", {
+          nothingBroadcast: true,
+        }),
+        "build",
+      ),
+    ).toEqual({ kind: "couldNotPrepare" })
+  })
+
+  it("an account whose address Bridge reports invalid is never offered for a cash-out", () => {
+    const account = (status: string) =>
+      ({
+        id: status,
+        externalAccountId: "e",
+        status,
+        currency: "usd",
+        accountType: "us",
+        last4: "1234",
+        bankName: null,
+      }) as Parameters<typeof getCashOutAccounts>[0][number]
+    expect(
+      getCashOutAccounts([
+        account("active"),
+        account("address_invalid"),
+        account("inactive"),
+        account("unknown"),
+      ]).map((a) => a.id),
+    ).toEqual(["active"])
+  })
+})

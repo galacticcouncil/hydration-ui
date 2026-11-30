@@ -19,6 +19,10 @@ export const BankAccountStateField: FC = () => {
   return country === "USA" ? (
     <BankAccountSelectField key="state-us" name="state" options={states} />
   ) : (
-    <BankAccountFormField key="state-other" name="state" />
+    <BankAccountFormField
+      key="state-other"
+      name="state"
+      labelKey="stateOther"
+    />
   )
 }
