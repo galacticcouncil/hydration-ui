@@ -153,6 +153,7 @@ const newBackend = () =>
   })
 let backend = newBackend()
 const tokenWallet = new Map<string, string>()
+const FIXTURE_EMAIL = "holder@example.org"
 type LogEntry = {
   method: string
   path: string
@@ -207,8 +208,14 @@ const fakeFetch = async (url: string, init: RequestInit) => {
           return new Response(null, { status: 204 })
         case "GET /v1/me":
           return json(200, await api.getMe())
-        case "POST /v1/customers":
-          return json(201, await api.createCustomer(body.type))
+        case "POST /v1/customers": {
+          const created = await api.createCustomer(body.type)
+          // These tests are about wallets and sessions, not the email screen:
+          // the stand-in Bridge already holds an email (the email screen has
+          // its own rendered test, onboardingEmail.render.test.tsx).
+          await api.setEmail(FIXTURE_EMAIL)
+          return json(201, created)
+        }
         case "POST /v1/customers/me/bind/challenge":
           return json(200, await api.createBindChallenge())
         case "POST /v1/customers/me/bind/verify":
@@ -320,6 +327,7 @@ const existingUnboundCustomer = async (addr: string) => {
   reqToken = s.token
   try {
     await backend.forWallet(lower).createCustomer("individual")
+    await backend.forWallet(lower).setEmail(FIXTURE_EMAIL)
   } finally {
     later.mockRestore()
     reqToken = null

@@ -30,6 +30,8 @@ import {
   rampResponseSchema,
   sessionRequestSchema,
   sessionResponseSchema,
+  setEmailRequestSchema,
+  setEmailResponseSchema,
 } from "@/modules/onramp/bank/config/schemas"
 import {
   HbrApiError,
@@ -69,6 +71,8 @@ export type HbrWalletApi = {
   createBindChallenge: () => Promise<Out<typeof bindChallengeResponseSchema>>
   verifyBind: (body: Signed) => Promise<Out<typeof bindVerifyResponseSchema>>
   getOnboarding: () => Promise<Out<typeof onboardingResponseSchema>>
+  /** The email goes to Bridge; the app keeps it in the form's state only. */
+  setEmail: (email: string) => Promise<Out<typeof setEmailResponseSchema>>
   createBankAccount: (
     body: In<typeof createBankAccountRequestSchema>,
   ) => Promise<Out<typeof createBankAccountResponseSchema>>
@@ -276,6 +280,12 @@ export const createHbrHttpService = (args: {
         request("GET", "/v1/customers/me/onboarding", {
           auth: wallet,
           schema: onboardingResponseSchema,
+        }),
+      setEmail: (email) =>
+        request("POST", "/v1/customers/me/email", {
+          auth: wallet,
+          body: setEmailRequestSchema.parse({ email }),
+          schema: setEmailResponseSchema,
         }),
       createBankAccount: (body) =>
         request("POST", "/v1/bank-accounts", {

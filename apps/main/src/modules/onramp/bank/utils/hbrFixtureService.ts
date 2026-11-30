@@ -48,6 +48,8 @@ import {
   rampResponseSchema,
   sessionRequestSchema,
   sessionResponseSchema,
+  setEmailRequestSchema,
+  setEmailResponseSchema,
 } from "@/modules/onramp/bank/config/schemas"
 import { HbrApiError } from "@/modules/onramp/bank/utils/hbrErrors"
 import {
@@ -55,6 +57,7 @@ import {
   HbrSessionAccess,
   NO_SESSION,
 } from "@/modules/onramp/bank/utils/hbrService"
+import { isValidEmail } from "@/modules/onramp/bank/utils/onboarding"
 
 const LOGIN_TTL_MS = 10 * 60_000 // DEFAULT_LOGIN_TTL_MS (walletSession.mjs)
 const SESSION_TTL_MS = 12 * 60 * 60_000 // SESSION_ABSOLUTE_TTL_MS (walletSession.mjs)
@@ -85,6 +88,9 @@ type DemoRamp = {
 type WalletState = {
   customerType: CustomerType | null
   bound: boolean
+  // Whether the stand-in Bridge holds an email: false until setEmail, as a
+  // fresh customer's record (the email itself is never kept).
+  emailOnFile: boolean
   onboardingReads: number
   bankAccounts: FixtureBankAccount[]
   createdAccounts: number
@@ -186,6 +192,7 @@ export const createHbrFixtureService = (args: {
     const fresh: WalletState = {
       customerType: null,
       bound: false,
+      emailOnFile: false,
       onboardingReads: 0,
       bankAccounts: [],
       createdAccounts: 0,
@@ -361,16 +368,40 @@ export const createHbrFixtureService = (args: {
             buildFixtureOnboarding({
               type,
               bound: false,
+              emailOnFile: wallet.emailOnFile,
               ...FIXTURE_UNBOUND_ONBOARDING,
             }),
           )
         }
         const [first, second, last] = FIXTURE_ONBOARDING_SEQUENCE
-        const step = [first, second][wallet.onboardingReads] ?? last
-        wallet.onboardingReads += 1
+        // Bridge's checks run once it holds an email: until then the walk
+        // stays on its first read, so the email screen is not skipped.
+        const step = wallet.emailOnFile
+          ? ([first, second][wallet.onboardingReads] ?? last)
+          : first
+        if (wallet.emailOnFile) wallet.onboardingReads += 1
         return onboardingResponseSchema.parse(
-          buildFixtureOnboarding({ type, bound: true, ...step }),
+          buildFixtureOnboarding({
+            type,
+            bound: true,
+            emailOnFile: wallet.emailOnFile,
+            ...step,
+          }),
         )
+      },
+      setEmail: async (email) => {
+        const { wallet } = await withCustomer(forH160)
+        if (!setEmailRequestSchema.safeParse({ email }).success)
+          return refuse(400, "bad_request")
+        if (!isValidEmail(email)) return refuse(400, "email_invalid")
+        if (wallet.emailOnFile) return refuse(409, "email_already_set")
+        wallet.emailOnFile = true
+        return setEmailResponseSchema.parse({
+          customer: {
+            id: FIXTURE_CUSTOMER_ID,
+            type: wallet.customerType ?? "individual",
+          },
+        })
       },
       createBankAccount: async (body) => {
         const { wallet } = await withCustomer(forH160)

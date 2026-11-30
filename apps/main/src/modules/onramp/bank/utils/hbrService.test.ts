@@ -185,6 +185,14 @@ describe("HBR fixture service", () => {
       service.forWallet(H160).createBindChallenge(),
     ).rejects.toMatchObject({ status: 409, code: "already_bound" })
 
+    // Bridge holds no email yet: the walk waits on its first read, however
+    // often it is read, and says so with emailOnFile false.
+    for (let i = 0; i < 3; i++) {
+      const before = await service.forWallet(H160).getOnboarding()
+      expect(before.status).toBe("tos_pending")
+      expect(before.emailOnFile).toBe(false)
+    }
+    await service.forWallet(H160).setEmail("holder@example.org")
     const reads = []
     for (let i = 0; i < 4; i++)
       reads.push(await service.forWallet(H160).getOnboarding())
@@ -582,5 +590,80 @@ describe("a timed-out write reads as unknown, never failed or not sent", () => {
   it("a timed-out read is a failed read (instructions hidden)", () => {
     const read = new HbrTimeoutError(HBR_READ_TIMEOUT_MS)
     expect(classifyBankError(read)).toBe("unavailable")
+  })
+})
+
+describe("POST /v1/customers/me/email", () => {
+  const ANSWER = {
+    customer: {
+      id: "00000000-0000-4000-8000-000000000001",
+      type: "individual",
+    },
+  }
+
+  it("sends exactly { email } to the email route under the bearer token", async () => {
+    signIn()
+    const fetchFn = vi.fn(async (..._args: Parameters<typeof fetch>) =>
+      jsonResponse(200, ANSWER),
+    )
+    const service = createHbrService({ baseUrl: "/hbr", session, fetchFn })
+
+    await expect(
+      service.forWallet(H160).setEmail("holder@example.org"),
+    ).resolves.toEqual(ANSWER)
+
+    const [url, init] = fetchFn.mock.calls[0] ?? []
+    expect(url).toBe("/hbr/v1/customers/me/email")
+    expect(init?.method).toBe("POST")
+    expect(JSON.parse(String(init?.body))).toEqual({
+      email: "holder@example.org",
+    })
+    expect(init?.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` })
+  })
+
+  it("an error answer keeps its code and never echoes the email in the error message", async () => {
+    signIn()
+    const fetchFn = vi.fn(async () =>
+      jsonResponse(409, { error: "email_in_use" }),
+    )
+    const service = createHbrService({ baseUrl: "/hbr", session, fetchFn })
+
+    const error = await service
+      .forWallet(H160)
+      .setEmail("holder@example.org")
+      .catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(HbrApiError)
+    expect(error).toMatchObject({ status: 409, code: "email_in_use" })
+    expect((error as HbrApiError).message).not.toContain("holder@")
+  })
+
+  it("the fixture service: holds no email until set, refuses a bad one, and a second set is email_already_set", async () => {
+    const service = createHbrFixtureService({ session, delayMs: 0 })
+    const challenge = await service.createChallenge(H160)
+    useHbrSessionStore.getState().setSession(
+      await service.openSession({
+        nonce: challenge.nonce,
+        signature: SIGNATURE,
+      }),
+    )
+    const api = service.forWallet(H160)
+    await api.createCustomer("individual")
+    expect((await api.getOnboarding()).emailOnFile).toBe(false)
+
+    await expect(api.setEmail("not an email")).rejects.toMatchObject({
+      status: 400,
+      code: "email_invalid",
+    })
+    expect((await api.getOnboarding()).emailOnFile).toBe(false)
+
+    await expect(api.setEmail("holder@example.org")).resolves.toMatchObject({
+      customer: { type: "individual" },
+    })
+    expect((await api.getOnboarding()).emailOnFile).toBe(true)
+    await expect(api.setEmail("other@example.org")).rejects.toMatchObject({
+      status: 409,
+      code: "email_already_set",
+    })
   })
 })

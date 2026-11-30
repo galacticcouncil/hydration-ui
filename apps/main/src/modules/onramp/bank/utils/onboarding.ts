@@ -5,6 +5,7 @@ import type {
 import {
   HbrApiError,
   HbrNetworkError,
+  HbrResponseError,
 } from "@/modules/onramp/bank/utils/hbrErrors"
 
 type Rail = OnboardingResponse["rails"]["usd"]
@@ -86,8 +87,25 @@ export type OnboardingStep =
       view: StageView
       links: { kyc: Link; tos: Link }
       rateLimited: boolean
+      /** The email screen replaces the hosted links (see `needsEmail`). */
+      needsEmail: boolean
     }
   | { kind: "ready"; rails: { usd: boolean; eur: boolean } }
+
+/**
+ * Whether the email screen is shown (API doc 2 step 5, 4 onboarding): ONLY
+ * when the read says `emailOnFile: false` (`true` skips it, `null` shows no
+ * form), and then in the two places the reference names: before the hosted
+ * links ("Continue with Bridge"), and where a rail's gate reads
+ * `email_required` after KYC. The gate alone never shows the form: it cannot
+ * see the stored customer type, so it can read `email_required` while
+ * `emailOnFile` is `null`.
+ */
+export const needsEmail = (data: OnboardingResponse): boolean =>
+  data.emailOnFile === false &&
+  (getStageView(data.status) === "action" ||
+    data.rails.usd.gate === "email_required" ||
+    data.rails.eur.gate === "email_required")
 
 /**
  * The onboarding screen, derived from the latest onboarding read only (API doc
@@ -120,7 +138,71 @@ export const deriveOnboardingStep = (query: {
     view: getStageView(data.status),
     links: data.links,
     rateLimited,
+    needsEmail: needsEmail(data),
   }
+}
+
+// ---- The email (API doc 4, POST /v1/customers/me/email) -----------------
+
+// Format (Cf), surrogate (Cs), private-use (Co), unassigned (Cn), control (Cc)
+// and every separator (Z, which includes the space): the server refuses all of
+// them in an email (customerRoutes C11), so the form refuses them first.
+const EMAIL_FORBIDDEN = /[\s\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Z}]/u
+
+/**
+ * The server's rule for an email (API doc 4): after the trim, 3 to 254
+ * characters, exactly one "@" with text on both sides, none of the characters
+ * above, and not the text `refund_to_sender` in any case. What the user typed
+ * (trimmed, nothing else changed) is what is sent.
+ */
+export const isValidEmail = (raw: string): boolean => {
+  const email = raw.trim()
+  if (email.length < 3 || email.length > 254) return false
+  if (EMAIL_FORBIDDEN.test(email)) return false
+  if (email.toLowerCase().includes("refund_to_sender")) return false
+  const parts = email.split("@")
+  return parts.length === 2 && parts[0] !== "" && parts[1] !== ""
+}
+
+/**
+ * How a failed email call is shown (API doc 4). Only `email_uncertain`, a
+ * missing answer and an unreadable success are "checking": the email may be
+ * set, and sending again is safe (the server reads Bridge first). None reads
+ * "failed". The screen re-reads onboarding after every outcome.
+ */
+export type SetEmailErrorKind =
+  | "invalid"
+  | "inUse"
+  | "rejected"
+  | "alreadySet"
+  | "inProgress"
+  | "refused"
+  | "uncertain"
+  | BankErrorKind
+
+export const classifySetEmailError = (error: unknown): SetEmailErrorKind => {
+  if (error instanceof HbrNetworkError || error instanceof HbrResponseError)
+    return "uncertain"
+  if (error instanceof HbrApiError) {
+    switch (error.code) {
+      case "bad_request":
+      case "email_invalid":
+        return "invalid"
+      case "email_in_use":
+        return "inUse"
+      case "email_rejected":
+        return "rejected"
+      case "email_already_set":
+        return "alreadySet"
+      case "email_update_in_progress":
+        return "inProgress"
+      case "bridge_refused":
+        return "refused"
+      case "email_uncertain":
+        return "uncertain"
+    }
+  }
+  return classifyBankError(error)
 }
 
 /**

@@ -100,6 +100,8 @@ export const buildFixtureOnboarding = (args: {
   bound: boolean
   status: string
   gate: string
+  /** Whether Bridge holds an email (API doc 4); true unless a test says otherwise. */
+  emailOnFile?: boolean | null
 }) => {
   const open = args.gate === "ok"
   const rail = { offrampAvailable: open, readable: true, gate: args.gate }
@@ -107,6 +109,7 @@ export const buildFixtureOnboarding = (args: {
     customer: { id: FIXTURE_CUSTOMER_ID, type: args.type },
     bound: args.bound,
     status: args.status,
+    emailOnFile: args.emailOnFile === undefined ? true : args.emailOnFile,
     links: {
       kyc: { url: FIXTURE_HOSTED_LINK, readable: true },
       tos: { url: FIXTURE_HOSTED_LINK, readable: true },

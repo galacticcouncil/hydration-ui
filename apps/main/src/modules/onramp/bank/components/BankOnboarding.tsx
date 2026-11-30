@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next"
 import { BankAccounts } from "@/modules/onramp/bank/components/BankAccounts"
 import { BankAccountType } from "@/modules/onramp/bank/components/BankAccountType"
 import { BankDeposit } from "@/modules/onramp/bank/components/BankDeposit"
+import { BankEmail } from "@/modules/onramp/bank/components/BankEmail"
 import { BankErrorMessage } from "@/modules/onramp/bank/components/BankErrorMessage"
 import { BankLinkWallet } from "@/modules/onramp/bank/components/BankLinkWallet"
 import { BankMessage } from "@/modules/onramp/bank/components/BankMessage"
@@ -108,6 +109,9 @@ export const BankOnboarding: FC<BankOnboardingProps> = ({
   if (step.kind === "chooseType") return <BankAccountType h160={h160} />
   if (step.kind === "bind")
     return <BankLinkWallet h160={h160} signer={signer} direction={direction} />
+  // The email screen replaces the hosted links while Bridge holds no email.
+  if (step.kind === "verify" && step.needsEmail)
+    return <BankEmail h160={h160} />
   if (step.kind === "verify")
     return (
       <BankVerify

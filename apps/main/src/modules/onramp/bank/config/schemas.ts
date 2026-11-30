@@ -128,9 +128,23 @@ export const onboardingResponseSchema = z.object({
   customer: customerSchema,
   bound: z.boolean(),
   status: failClosed(ONBOARDING_STAGES),
+  // Whether Bridge's customer record holds an email, never the email itself
+  // (API doc 4, onboarding): true, false, or null when the server could not
+  // read it. A missing key or any other value reads null, so no email form is
+  // shown from a doubtful answer.
+  emailOnFile: z
+    .unknown()
+    .transform((value): boolean | null =>
+      typeof value === "boolean" ? value : null,
+    ),
   links: z.object({ kyc: hostedLinkSchema, tos: hostedLinkSchema }),
   rails: z.object({ usd: railSchema, eur: railSchema }),
 })
+
+// POST /v1/customers/me/email (API doc 4): exactly { email }, answered with
+// the customer; the answer never contains the email.
+export const setEmailRequestSchema = z.strictObject({ email: z.string() })
+export const setEmailResponseSchema = z.object({ customer: customerSchema })
 
 // ---- Bank accounts -----------------------------------------------------
 
@@ -478,6 +492,7 @@ export type CreateCustomerResponse = z.infer<
 >
 export type BindChallengeResponse = z.infer<typeof bindChallengeResponseSchema>
 export type BindVerifyResponse = z.infer<typeof bindVerifyResponseSchema>
+export type SetEmailResponse = z.infer<typeof setEmailResponseSchema>
 export type OnboardingResponse = z.infer<typeof onboardingResponseSchema>
 export type OnboardingStage = OnboardingResponse["status"]
 export type CreateBankAccountRequest = z.infer<

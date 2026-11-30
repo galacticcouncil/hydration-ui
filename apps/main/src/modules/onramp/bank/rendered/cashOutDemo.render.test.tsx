@@ -198,6 +198,8 @@ beforeAll(async () => {
   )
   const api = service.forWallet(A)
   await api.createCustomer("individual")
+  // Bridge's checks (and so the onboarding walk) start once it holds an email.
+  await api.setEmail("holder@example.org")
   // the fixture's onboarding reads: tos_pending, under review, then active
   await api.getOnboarding()
   await api.getOnboarding()

@@ -153,6 +153,24 @@ export const hbrCreateCustomerMutation = (
   })
 
 /**
+ * POST /v1/customers/me/email (API doc 2 step 5). The variable is the email:
+ * the key keeps it out of the global error log, and nothing stores it. Never
+ * repeated automatically; onboarding is read again after every outcome (an
+ * uncertain answer reads "checking", and the read shows what Bridge holds).
+ */
+export const hbrSetEmailMutation = (
+  service: HbrService,
+  queryClient: QueryClient,
+  h160: string,
+) =>
+  mutationOptions({
+    networkMode: HBR_NETWORK_MODE,
+    mutationKey: hbrQueryKeys.mutation(h160, "setEmail"),
+    mutationFn: (email: string) => service.forWallet(h160).setEmail(email),
+    onSettled: invalidateWallet(queryClient, h160),
+  })
+
+/**
  * bind challenge -> personal_sign -> verify (API doc 2 step 4). Both calls go
  * through `forWallet(h160)`: if the session changed to another wallet while
  * the signature was open, the verify is not sent.

@@ -25,6 +25,7 @@ import {
   hbrRemoveBankAccountMutation,
   hbrRequestOnrampAccountMutation,
   hbrRetryOnrampAccountMutation,
+  hbrSetEmailMutation,
   hbrSignInMutation,
   hbrSignOutMutation,
   MessageSigner,
@@ -124,6 +125,9 @@ export const useHbrCreateCustomer = (h160: string) =>
   useMutation(
     hbrCreateCustomerMutation(useHbrService(), useQueryClient(), h160),
   )
+
+export const useHbrSetEmail = (h160: string) =>
+  useMutation(hbrSetEmailMutation(useHbrService(), useQueryClient(), h160))
 
 export const useHbrBindWallet = (h160: string, signer: MessageSigner) =>
   useMutation(
