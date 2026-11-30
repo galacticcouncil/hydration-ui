@@ -11,7 +11,6 @@ import { useXcTwapReceived } from "@/modules/trade/orders/lib/useXcTwapScan"
 type XcTwapAmountProps = {
   readonly order: OrderData
   readonly xc: XcTwapOrderInfo
-  /** Budget on Open orders, sold so far in Order history */
   readonly fromAmount: string | null
 }
 

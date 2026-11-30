@@ -3,17 +3,22 @@ import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
 import { XcTwapOrderInfo } from "@/modules/trade/orders/lib/orderData"
-import { useXcTwapScan } from "@/modules/trade/orders/lib/useXcTwapScan"
+import {
+  useXcTwapScan,
+  useXcTwapTradeQuery,
+} from "@/modules/trade/orders/lib/useXcTwapScan"
+import { getXcTwapAwaiting } from "@/modules/trade/orders/lib/xcTwap"
 import { scaleHuman } from "@/utils/formatting"
 
 type XcTwapReceivedAmountProps = {
   readonly xc: XcTwapOrderInfo
 }
 
-/** Paid out so far, plus what is bought but not yet paid out. */
+/** Received so far, plus what is bought but not yet received. */
 export const XcTwapReceivedAmount: FC<XcTwapReceivedAmountProps> = ({ xc }) => {
   const { t } = useTranslation(["common", "trade"])
   const scan = useXcTwapScan(xc)
+  const { data } = useXcTwapTradeQuery(xc)
   const destination = xc.destination
   const trade = scan?.trade
 
@@ -21,7 +26,7 @@ export const XcTwapReceivedAmount: FC<XcTwapReceivedAmountProps> = ({ xc }) => {
     return <Amount label={t("received")} value="-" />
   }
 
-  const held = trade?.held ? BigInt(trade.held) : 0n
+  const awaiting = data ? getXcTwapAwaiting(data) : 0n
 
   return (
     <Amount
@@ -36,10 +41,10 @@ export const XcTwapReceivedAmount: FC<XcTwapReceivedAmountProps> = ({ xc }) => {
           : destination.symbol
       }
       displayValue={
-        held > 0n
+        awaiting > 0n
           ? t("trade:trade.orders.xc.detail.awaitingPayout", {
               held: t("currency", {
-                value: scaleHuman(held, destination.decimals),
+                value: scaleHuman(awaiting, destination.decimals),
                 symbol: destination.symbol,
               }),
             })

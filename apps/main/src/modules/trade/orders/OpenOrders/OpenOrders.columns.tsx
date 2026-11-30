@@ -26,7 +26,6 @@ import { SwapAmount } from "@/modules/trade/orders/columns/SwapAmount"
 import { SwapMobile } from "@/modules/trade/orders/columns/SwapMobile"
 import { SwapPrice } from "@/modules/trade/orders/columns/SwapPrice"
 import { SwapType } from "@/modules/trade/orders/columns/SwapType"
-import { XcTwapAmount } from "@/modules/trade/orders/columns/XcTwapAmount"
 import { XcTwapPrice } from "@/modules/trade/orders/columns/XcTwapPrice"
 import { XcTwapStatus } from "@/modules/trade/orders/columns/XcTwapStatus"
 import {
@@ -52,17 +51,6 @@ export const useOpenOrdersColumns = () => {
       header: t("trade:trade.orders.openOrders.inOut"),
       cell: ({ row }) => {
         const order = row.original
-        const xc = getXcTwapInfo(order)
-
-        if (xc) {
-          return (
-            <XcTwapAmount
-              order={order}
-              xc={xc}
-              fromAmount={order.fromAmountBudget}
-            />
-          )
-        }
 
         const fromAmount =
           order.kind === OrderKind.Limit
@@ -83,7 +71,7 @@ export const useOpenOrdersColumns = () => {
             fromAmount={fromAmount}
             toAmount={toAmount}
             from={order.from}
-            to={order.to}
+            to={getOrderDestination(order)}
             showLogo
           />
         )

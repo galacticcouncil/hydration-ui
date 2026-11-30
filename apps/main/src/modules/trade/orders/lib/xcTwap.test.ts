@@ -4,6 +4,7 @@ import {
   getXcOrderTxLink,
   getXcPayoutAmount,
   getXcPayoutTxLink,
+  getXcTwapAveragePrice,
   getXcTwapReceived,
   xcTwapOf,
 } from "@/modules/trade/orders/lib/xcTwap"
@@ -170,13 +171,147 @@ describe("getXcPayoutAmount", () => {
   })
 })
 
+// Scan's trade 0xc4ba047a… with its BTC payout in transit
+const BTC_IN_TRANSIT = {
+  trade: { destination_asset: BTC_LEDGER, received: "0", held: "0" },
+  payouts: [
+    {
+      state: "delivered" as const,
+      amount: "8636",
+      dest_amount: "7411",
+      dest_at: null,
+    },
+  ],
+}
+
 describe("getXcTwapReceived", () => {
+  const trade = { destination_asset: ZEC_LEDGER, received: "1500000" }
+
   it("adds held to received in destination units", () => {
-    expect(getXcTwapReceived({ received: "1500000", held: "500000" }, 8)).toBe(
-      "0.02",
-    )
-    expect(getXcTwapReceived({ received: "1500000", held: null }, 8)).toBe(
-      "0.015",
-    )
+    expect(
+      getXcTwapReceived(
+        { trade: { ...trade, held: "500000" }, payouts: [] },
+        8,
+      ),
+    ).toBe("0.02")
+    expect(
+      getXcTwapReceived({ trade: { ...trade, held: null }, payouts: [] }, 8),
+    ).toBe("0.015")
+  })
+
+  it("counts a payout in transit, gross until its net amount is known", () => {
+    const { trade, payouts } = BTC_IN_TRANSIT
+
+    expect(Number(getXcTwapReceived(BTC_IN_TRANSIT, 8))).toBe(0.00007411)
+    expect(
+      Number(
+        getXcTwapReceived(
+          { trade, payouts: payouts.map((p) => ({ ...p, dest_amount: null })) },
+          8,
+        ),
+      ),
+    ).toBe(0.00008636)
+  })
+
+  it("does not count a recorded payout twice", () => {
+    expect(
+      Number(
+        getXcTwapReceived(
+          {
+            trade: { ...BTC_IN_TRANSIT.trade, received: "7411" },
+            payouts: BTC_IN_TRANSIT.payouts.map((payout) => ({
+              ...payout,
+              dest_at: "1796058900000",
+            })),
+          },
+          8,
+        ),
+      ),
+    ).toBe(0.00007411)
+  })
+
+  it("does not count a NEAR payout twice", () => {
+    const amount = "586287533956944424778760"
+
+    expect(
+      getXcTwapReceived(
+        {
+          trade: {
+            destination_asset: NEAR_LEDGER,
+            received: amount,
+            held: "0",
+          },
+          payouts: [
+            { state: "delivered", amount, dest_amount: null, dest_at: null },
+          ],
+        },
+        24,
+      ),
+    ).toBe("0.58628753395694442478")
+  })
+
+  it("ignores refunds, and is null when nothing is bought", () => {
+    expect(
+      getXcTwapReceived(
+        {
+          trade: BTC_IN_TRANSIT.trade,
+          payouts: [
+            {
+              state: "refunded",
+              amount: "2000000000000000",
+              dest_amount: null,
+              dest_at: null,
+            },
+          ],
+        },
+        8,
+      ),
+    ).toBeNull()
+  })
+})
+
+describe("getXcTwapAveragePrice", () => {
+  const swapped = { state: "swapped" as const, amount_in: "900000000000000" }
+  const detail = { ...BTC_IN_TRANSIT, orders: [swapped] }
+  const price = (input: Parameters<typeof getXcTwapAveragePrice>[0]) =>
+    getXcTwapAveragePrice(input, 12, 8)
+
+  it("divides what the swapped orders sold by what they bought", () => {
+    expect(Number(price(detail))).toBeCloseTo(12144110.1, 1)
+  })
+
+  it("ignores orders that have not swapped yet", () => {
+    expect(
+      price({
+        ...detail,
+        orders: [
+          swapped,
+          { ...swapped, state: "published" },
+          { ...swapped, state: "forwarded" },
+        ],
+      }),
+    ).toBe(price(detail))
+  })
+
+  it("is null when a side is unknown", () => {
+    expect(
+      price({ ...detail, trade: { ...detail.trade, held: null } }),
+    ).toBeNull()
+    expect(
+      price({ ...detail, orders: [{ ...swapped, amount_in: null }] }),
+    ).toBeNull()
+  })
+
+  it("is null after a refund, or before anything is bought", () => {
+    expect(
+      price({
+        ...detail,
+        payouts: [
+          ...detail.payouts,
+          { ...detail.payouts[0]!, state: "refunded" },
+        ],
+      }),
+    ).toBeNull()
+    expect(price({ ...detail, payouts: [] })).toBeNull()
   })
 })

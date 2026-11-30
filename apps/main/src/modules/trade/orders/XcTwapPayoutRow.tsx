@@ -6,6 +6,7 @@ import { XcTwapOrderInfo } from "@/modules/trade/orders/lib/orderData"
 import {
   getXcPayoutAmount,
   getXcPayoutTxLink,
+  isXcPayoutInTransit,
 } from "@/modules/trade/orders/lib/xcTwap"
 import { XcTwapScanRow } from "@/modules/trade/orders/XcTwapScanRow"
 
@@ -26,7 +27,7 @@ export const XcTwapPayoutRow: FC<XcTwapPayoutRowProps> = ({
   let state: string | null = null
   if (payout.state === "refunded") {
     state = t("trade:trade.orders.status.refunded")
-  } else if (!payout.dest_at) {
+  } else if (isXcPayoutInTransit(destinationAsset, payout)) {
     state = t("pending")
   }
 
