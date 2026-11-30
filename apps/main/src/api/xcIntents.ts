@@ -1,5 +1,6 @@
 import {
   createXcIntents,
+  DEFAULT_SCAN_URL,
   TwapParams,
   XcIntentsClient,
 } from "@galacticcouncil/xc-intents"
@@ -10,16 +11,10 @@ import z from "zod/v4"
 
 import { useRpcProvider } from "@/providers/rpcProvider"
 
-// Proxied to scan v2 (netlify.toml, vite.config.ts): the gateway sends no CORS headers.
-export const XC_INTENTS_SCAN_URL = "/scan-v2"
-
 export const useXcIntentsClient = () => {
   const { sdk } = useRpcProvider()
 
-  return useMemo(
-    () => createXcIntents({ sdk, scanUrl: XC_INTENTS_SCAN_URL }),
-    [sdk],
-  )
+  return useMemo(() => createXcIntents({ sdk }), [sdk])
 }
 
 export const XC_INTENTS_QUERY_KEY_PREFIX = "xcIntents"
@@ -168,7 +163,7 @@ export const xcTwapOwnerOrdersQuery = (owner: string) =>
     queryFn: async () => {
       // Single page of 1000 orders; accounts with more need paging
       const res = await fetch(
-        `${XC_INTENTS_SCAN_URL}/orders?address=${owner.toLowerCase()}&limit=1000`,
+        `${DEFAULT_SCAN_URL}/orders?address=${owner.toLowerCase()}&limit=1000`,
       )
       if (!res.ok) {
         throw new Error(`Scan API error: ${res.status} ${res.statusText}`)

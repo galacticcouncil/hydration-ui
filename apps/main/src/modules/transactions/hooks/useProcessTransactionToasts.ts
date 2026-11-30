@@ -134,7 +134,10 @@ export const useProcessTransactionToasts = (toasts: TransactionToastData[]) => {
         amount: meta.srcAmount,
         symbol: meta.srcAssetSymbol,
         dstSymbol: meta.dstAssetSymbol,
-        dstChain: chainsMap.get(meta.dstChainKey)?.name ?? meta.dstChainKey,
+        dstChain:
+          meta.dstChainName ??
+          chainsMap.get(meta.dstChainKey)?.name ??
+          meta.dstChainKey,
       }
 
       switch (status) {

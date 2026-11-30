@@ -86,6 +86,7 @@ export const useSubmitXcSwap = (
         srcChainFee: trade.fee.amount.toDecimal(),
         srcChainFeeSymbol: trade.fee.amount.symbol,
         dstChainKey: destChain.key,
+        dstChainName: destChain.name,
         dstAssetSymbol: buyAsset.symbol,
         dstAmount: trade.amountOut.toDecimal(),
         dstAddress: destAddress,

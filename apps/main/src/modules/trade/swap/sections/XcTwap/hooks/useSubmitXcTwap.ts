@@ -3,6 +3,7 @@ import {
   ownerOf,
   TwapParams,
   XcIntentsRequest,
+  XcIntentsTrade,
 } from "@galacticcouncil/xc-intents"
 import { useMutation } from "@tanstack/react-query"
 import { useCallback, useEffect, useRef } from "react"
@@ -12,12 +13,14 @@ import { INTENTS_QUERY_KEY } from "@/api/intents"
 import { useXcIntentsClient } from "@/api/xcIntents"
 import { xcTwapEstimateQuery, xcTwapOwnerOrdersQuery } from "@/api/xcIntents"
 import { xcIntentsQueryKeys } from "@/api/xcIntents"
+import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { BUILD_CALL_TIMEOUT_MS } from "@/modules/trade/swap/sections/XcSwap/hooks/useSubmitXcSwap"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { AnyTransaction } from "@/modules/transactions/types"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useTransactionsStore } from "@/states/transactions"
 import { getErrorMessage } from "@/utils/errors"
+import { toDecimal } from "@/utils/formatting"
 
 // buildCall() throws a plain Error ending in "estimate again" when the relay
 // fee rose past the order since the estimate; the SDK has no typed error for it
@@ -46,15 +49,16 @@ export const useSubmitXcTwap = (params: TwapParams | null) => {
       params,
       isCurrent,
     }: XcTwapSubmitVariables) => {
-      const { sellAsset, sellAmount, destChain, buyAsset } = values
+      const { sellAsset, sellAmount, destChain, buyAsset, duration } = values
 
       if (!sellAsset) throw new Error("Source asset is required")
       if (!destChain) throw new Error("Destination chain is required")
       if (!buyAsset) throw new Error("Destination asset is required")
 
+      let trade: XcIntentsTrade
       let req: XcIntentsRequest
       try {
-        const trade = await withTimeout(
+        trade = await withTimeout(
           queryClient.fetchQuery(xcTwapEstimateQuery(client, params)),
           BUILD_CALL_TIMEOUT_MS,
         )
@@ -93,6 +97,8 @@ export const useSubmitXcTwap = (params: TwapParams | null) => {
 
       const i18nVars = {
         amount: sellAmount,
+        amountPerTrade: toDecimal(trade.amountInPerTrade, sellAsset.decimals),
+        frequency: getTimeFrameMillis(duration) / trade.tranches,
         symbol: sellAsset.symbol,
         dstSymbol: buyAsset.symbol,
         dstChain: destChain.name,

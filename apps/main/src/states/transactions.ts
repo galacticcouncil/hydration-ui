@@ -156,6 +156,7 @@ export type TransactionXcSwapMeta = TransactionMetaCommon & {
   srcChainFee: string
   srcChainFeeSymbol: string
   dstChainKey: string
+  dstChainName?: string
   dstAssetSymbol: string
   dstAmount: string
   dstAddress: string
