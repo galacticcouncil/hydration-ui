@@ -1,5 +1,6 @@
 import {
   Alert,
+  Button,
   FormField,
   Input,
   LoadingButton,
@@ -24,6 +25,13 @@ import {
 
 type BankEmailProps = {
   h160: string
+  /**
+   * Before the hosted links: go on to them without an email (API doc 4, POST
+   * email: after a refusal "the user can continue to the hosted links and add
+   * the email at the email_required step"). Absent where the links are not the
+   * next step.
+   */
+  onContinue?: () => void
 }
 
 /**
@@ -36,7 +44,10 @@ type BankEmailProps = {
  * is read again after every outcome, and the screen leaves on its own once
  * that read says `emailOnFile: true`.
  */
-export const BankEmail: FC<BankEmailProps> = ({ h160 }) => {
+// The refusals after which the reference lets the user go on without the email.
+const REFUSALS = ["inUse", "rejected", "refused"]
+
+export const BankEmail: FC<BankEmailProps> = ({ h160, onContinue }) => {
   const { t } = useTranslation(["onramp"])
   const [email, setEmail] = useState("")
   const [invalid, setInvalid] = useState(false)
@@ -105,15 +116,27 @@ export const BankEmail: FC<BankEmailProps> = ({ h160 }) => {
           </Stack>
         </ModalBody>
         <ModalFooter>
-          <LoadingButton
-            type="submit"
-            size="large"
-            width="100%"
-            isLoading={inFlight.pending}
-            disabled={inFlight.pending}
-          >
-            {t("bank.email.cta")}
-          </LoadingButton>
+          <Stack gap="m" width="100%">
+            <LoadingButton
+              type="submit"
+              size="large"
+              width="100%"
+              isLoading={inFlight.pending}
+              disabled={inFlight.pending}
+            >
+              {t("bank.email.cta")}
+            </LoadingButton>
+            {onContinue && error && REFUSALS.includes(error) && (
+              <Button
+                type="button"
+                size="large"
+                variant="tertiary"
+                onClick={onContinue}
+              >
+                {t("bank.email.continue")}
+              </Button>
+            )}
+          </Stack>
         </ModalFooter>
       </form>
     </BankStepShell>

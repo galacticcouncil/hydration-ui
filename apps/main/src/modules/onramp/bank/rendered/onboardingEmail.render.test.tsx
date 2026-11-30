@@ -224,11 +224,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const MIXED = "Holder.Secret+Tag@Example.ORG"
+const buttonTexts = () =>
+  Array.from(document.querySelectorAll("button")).map((b) => b.textContent)
+const click = async (label: string) => {
+  const b = Array.from(document.querySelectorAll("button")).find(
+    (x) => x.textContent === label,
+  )
+  if (!b) throw new Error(`no button ${label}`)
+  await act(async () => {
+    fireEvent.click(b)
+  })
+  await flush()
+}
 const formShown = () => text().includes("bank.email.title")
 const linksShown = () => text().includes("bank.verify.kycCta")
 
 describe("the email screen shows when, and only when, emailOnFile is false", () => {
-  it("false at the action stage: the form, and no way on to Bridge's links", async () => {
+  it("false at the action stage, before any answer: the form, and no way on to Bridge's links", async () => {
     await open()
     expect(formShown()).toBe(true)
     expect(linksShown()).toBe(false)
@@ -270,6 +283,91 @@ describe("sending the email", () => {
     await submit()
     expect(emailBodies).toEqual([])
     expect(text()).toContain("bank.email.error.invalid")
+  })
+
+  it("sends the email as typed: no lowercasing, nothing else changed", async () => {
+    await open()
+    await type(MIXED)
+    await submit()
+    expect(emailBodies).toEqual([{ email: MIXED }])
+  })
+
+  it.each([
+    [409, "email_in_use", "inUse"],
+    [422, "email_rejected", "rejected"],
+    [502, "bridge_refused", "refused"],
+  ])(
+    "%s %s: Continue to Bridge shows the hosted links, and no second POST is sent",
+    async (code, error, kind) => {
+      emailAnswer = () => json(code, { error })
+      await open()
+      expect(buttonTexts()).not.toContain("bank.email.continue")
+      await type(EMAIL)
+      await submit()
+      expect(text()).toContain(`bank.email.error.${kind}`)
+      expect(linksShown()).toBe(false)
+      await click("bank.email.continue")
+      expect(linksShown()).toBe(true)
+      expect(formShown()).toBe(false)
+      expect(emailBodies).toHaveLength(1)
+    },
+  )
+
+  it("answers that are not refusals offer no way past the form", async () => {
+    emailAnswer = () => json(502, { error: "email_uncertain" })
+    await open()
+    await type(EMAIL)
+    await submit()
+    expect(buttonTexts()).not.toContain("bank.email.continue")
+  })
+
+  it("the skip ends once a read says emailOnFile is not false: a later false shows the form again", async () => {
+    emailAnswer = () => json(409, { error: "email_in_use" })
+    await open()
+    await type(EMAIL)
+    await submit()
+    await click("bank.email.continue")
+    expect(linksShown()).toBe(true)
+    const reread = async () => {
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ["hbr"] })
+      })
+      await flush()
+    }
+    emailOnFile = true
+    await reread()
+    expect(linksShown()).toBe(true)
+    emailOnFile = false
+    await reread()
+    expect(formShown()).toBe(true)
+    expect(linksShown()).toBe(false)
+  })
+
+  it("a skip at the action stage does not hide the form where the gate reads email_required", async () => {
+    emailAnswer = () => json(409, { error: "email_in_use" })
+    await open()
+    await type(EMAIL)
+    await submit()
+    await click("bank.email.continue")
+    expect(linksShown()).toBe(true)
+    status = "active"
+    gate = "email_required"
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["hbr"] })
+    })
+    await flush()
+    expect(formShown()).toBe(true)
+  })
+
+  it("past the action stage the refusal offers no skip: the form stays (email_required)", async () => {
+    status = "active"
+    gate = "email_required"
+    emailAnswer = () => json(409, { error: "email_in_use" })
+    await open()
+    await type(EMAIL)
+    await submit()
+    expect(text()).toContain("bank.email.error.inUse")
+    expect(buttonTexts()).not.toContain("bank.email.continue")
   })
 
   it("sends exactly { email }, reads onboarding again, and the links appear once Bridge holds it", async () => {

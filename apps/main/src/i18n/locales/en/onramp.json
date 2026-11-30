@@ -42,6 +42,7 @@
   "bank.email.description": "Bridge needs an email address for your account before you verify. It is sent to Bridge and we do not keep it.",
   "bank.email.label": "Email address",
   "bank.email.cta": "Save email",
+  "bank.email.continue": "Continue to Bridge",
   "bank.email.error.invalid": "Check your email address and try again.",
   "bank.email.error.inUse": "This email is already used with Bridge. Use another email.",
   "bank.email.error.rejected": "Bridge did not accept this email. Check it and try again.",

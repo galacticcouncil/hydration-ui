@@ -75,6 +75,12 @@ export const BankOnboarding: FC<BankOnboardingProps> = ({
   // S07 ("ready") is shown once, when this screen saw the set-up unfinished
   // and the server then opened a rail; a user already set up goes straight on.
   // Display state only: the next screen is still the server's.
+  const [emailSkipped, setEmailSkipped] = useState(false)
+  const emailOnFile = onboarding.data?.emailOnFile
+  useEffect(() => {
+    if (emailOnFile !== undefined && emailOnFile !== false)
+      setEmailSkipped(false)
+  }, [emailOnFile])
   const [sawSetup, setSawSetup] = useState(false)
   const [readySeen, setReadySeen] = useState(false)
   const inSetup =
@@ -109,9 +115,22 @@ export const BankOnboarding: FC<BankOnboardingProps> = ({
   if (step.kind === "chooseType") return <BankAccountType h160={h160} />
   if (step.kind === "bind")
     return <BankLinkWallet h160={h160} signer={signer} direction={direction} />
-  // The email screen replaces the hosted links while Bridge holds no email.
-  if (step.kind === "verify" && step.needsEmail)
-    return <BankEmail h160={h160} />
+  // The email screen replaces the hosted links while Bridge holds no email,
+  // unless the user went on after a refusal (display state only: it applies
+  // before the hosted links and ends once a read says emailOnFile is not false).
+  if (
+    step.kind === "verify" &&
+    step.needsEmail &&
+    !(emailSkipped && step.view === "action")
+  )
+    return (
+      <BankEmail
+        h160={h160}
+        onContinue={
+          step.view === "action" ? () => setEmailSkipped(true) : undefined
+        }
+      />
+    )
   if (step.kind === "verify")
     return (
       <BankVerify
