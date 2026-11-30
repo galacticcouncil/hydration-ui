@@ -497,6 +497,8 @@
   "bank.cashOut.quote.developerFee": "Bridge fee",
   "bank.cashOut.quote.bridgeCredited": "Bridge receives",
   "bank.cashOut.quote.floor": "Minimum payout",
+  "bank.cashOut.quote.bankAmount": "Amount Bridge reports for your bank",
+  "bank.cashOut.quote.usd": "{{ amount }} USD",
   "bank.cashOut.summary.bridgeReceives": "Bridge receives",
   "bank.cashOut.summary.quoting": "Getting the quote",
   "bank.cashOut.summary.from": "from {{ amount }} USDC",

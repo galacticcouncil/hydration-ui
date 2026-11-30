@@ -47,7 +47,7 @@ export const BankCashOutQuote: FC<BankCashOutQuoteProps> = ({
         },
   ]
   if (pricing) {
-    const { psmFee, developerFee, floor } = pricing.quote
+    const { psmFee, developerFee, floor, bankAmount } = pricing.quote
     if (review) {
       rows.push({
         label: t("bank.cashOut.review.settlement"),
@@ -67,6 +67,14 @@ export const BankCashOutQuote: FC<BankCashOutQuoteProps> = ({
         value: usdc(developerFee),
       },
     )
+    // A USD account only: the figure Bridge reports for the bank, as the
+    // server sent it (two decimals). A EUR account keeps the conversion note
+    // below (rule 17); a missing figure shows no row, nothing is computed.
+    if (currency === "usd" && bankAmount !== undefined)
+      rows.push({
+        label: t("bank.cashOut.quote.bankAmount"),
+        value: t("bank.cashOut.quote.usd", { amount: bankAmount }),
+      })
     if (!review) {
       rows.push({ label: t("bank.cashOut.quote.floor"), value: usdc(floor) })
     }

@@ -301,6 +301,7 @@ vi.mock("@/config/xcSwap", () => ({ XC_SWAP_CONFIG: {} }))
 import { CallType } from "@galacticcouncil/xc-core"
 
 import { QUOTE_REFRESH_MS } from "@/modules/onramp/bank/components/BankCashOut"
+import { BankCashOutQuote } from "@/modules/onramp/bank/components/BankCashOutQuote"
 import { BankFlow } from "@/modules/onramp/bank/components/BankFlow"
 import { BankTransferHistory } from "@/modules/onramp/bank/components/BankTransferHistory"
 import {
@@ -1262,4 +1263,55 @@ describe("http mode is unchanged by the fixture demonstration (invariant 6)", ()
       expect(text()).toContain("bank.cashOut.error.couldNotPrepare")
     },
   )
+})
+
+describe("bankAmount: what Bridge reports for a USD bank account (#159)", () => {
+  // The figures below differ from the credited USDC (25.487250) both cut
+  // (25.48) and rounded (25.49) to cents, so a recomputed figure cannot pass.
+  const quoteWith = (bankAmount?: string) => {
+    const { bankAmount: _given, ...rest } = FIXTURE_QUOTE.quote
+    return {
+      ...FIXTURE_QUOTE,
+      quote: bankAmount === undefined ? rest : { ...rest, bankAmount },
+    }
+  }
+  const bankRow = () =>
+    // The kit stub draws the label and its value as two sibling spans.
+    Array.from(document.querySelectorAll("span")).find(
+      (el) => el.textContent === "bank.cashOut.quote.bankAmount",
+    )?.nextElementSibling?.textContent ?? null
+
+  it("the quote shows the server's bankAmount as given, in USD", async () => {
+    quoteAnswer = () => json(200, quoteWith("25.47"))
+    await openCashOut()
+    expect(bankRow()).toBe('bank.cashOut.quote.usd {"amount":"25.47"}')
+  })
+
+  it("a quote without bankAmount shows no bank row and computes none", async () => {
+    quoteAnswer = () => json(200, quoteWith())
+    await openCashOut()
+    expect(bankRow()).toBeNull()
+    expect(text()).not.toContain("bank.cashOut.quote.bankAmount")
+  })
+
+  it("the binding review shows the build's bankAmount, not the quote's", async () => {
+    quoteAnswer = () => json(200, quoteWith("25.47"))
+    buildAnswer = built({ quote: quoteWith("25.46").quote })
+    await toReview()
+    expect(bankRow()).toBe('bank.cashOut.quote.usd {"amount":"25.46"}')
+  })
+
+  it("a EUR account never shows it, even when the server sends one (rule 17)", () => {
+    const pricing = quoteWith("25.49")
+    const { container, unmount } = render(
+      <BankCashOutQuote pricing={pricing} currency="eur" account="IBAN" />,
+    )
+    expect(container.textContent).not.toContain("bank.cashOut.quote.bankAmount")
+    expect(container.textContent).toContain("bank.cashOut.quote.eur")
+    unmount()
+    const usd = render(
+      <BankCashOutQuote pricing={pricing} currency="usd" account="ACH" />,
+    )
+    expect(usd.container.textContent).toContain("bank.cashOut.quote.bankAmount")
+  })
 })

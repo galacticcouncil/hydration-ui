@@ -269,3 +269,37 @@ describe("unknown enum values fail closed", () => {
     expect(parsed.links.tos).toEqual({ url: null, readable: false })
   })
 })
+
+describe("quote.bankAmount (API doc 4, #159)", () => {
+  const withBank = (bankAmount: unknown) => ({
+    ...FIXTURE_QUOTE,
+    quote: { ...FIXTURE_QUOTE.quote, bankAmount },
+  })
+
+  it("the doc's example is a decimal string with exactly 2 decimals", () => {
+    expect(rampQuoteResponseSchema.parse(FIXTURE_QUOTE).quote.bankAmount).toBe(
+      "25.48",
+    )
+  })
+
+  it("is kept as the string the server sent", () => {
+    expect(
+      rampQuoteResponseSchema.parse(withBank("25.49")).quote.bankAmount,
+    ).toBe("25.49")
+  })
+
+  it.each(["25.5", "25", "25.480", "-1.00", "1e2", ".50", "", 25.48])(
+    "refuses %j: a malformed money figure fails the whole quote",
+    (value) => {
+      expect(rampQuoteResponseSchema.safeParse(withBank(value)).success).toBe(
+        false,
+      )
+    },
+  )
+
+  it("may be absent: nothing is invented", () => {
+    const { bankAmount: _gone, ...quote } = FIXTURE_QUOTE.quote
+    const parsed = rampQuoteResponseSchema.parse({ ...FIXTURE_QUOTE, quote })
+    expect(parsed.quote.bankAmount).toBeUndefined()
+  })
+})

@@ -324,6 +324,18 @@ describe("fixtures (testnet): quote from the server's formula", () => {
     expect(buildFixtureQuote("25.5")).toEqual(FIXTURE_QUOTE)
     expect(buildFixtureQuote("2")).toBeNull()
   })
+
+  it("bankAmount is the credited USDC cut to whole cents, never rounded up", () => {
+    // 25.6 USDC: fee 0.012800, credited 25.587200: cut 25.58 (rounded 25.59).
+    expect(buildFixtureQuote("25.6")?.quote).toMatchObject({
+      bridgeCredited: "25587200",
+      bankAmount: "25.58",
+    })
+    // 9.999 USDC: credited 9.994001 -> 9.99; a whole-dollar credit keeps 2 decimals.
+    expect(buildFixtureQuote("9.999")?.quote.bankAmount).toBe("9.99")
+    expect(buildFixtureQuote("100")?.quote.bankAmount).toBe("99.95")
+    expect(buildFixtureQuote("2.002")?.quote.bankAmount).toBe("2.00")
+  })
 })
 
 describe("fixture ramps carry the 5.1 label of their status (fix round 2, item 5)", () => {

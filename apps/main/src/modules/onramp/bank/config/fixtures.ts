@@ -172,6 +172,7 @@ export const FIXTURE_QUOTE = {
     developerFee: "0",
     bridgeCredited: "25487250",
     floor: "2000000",
+    bankAmount: "25.48",
   },
   payoutLimit: { refillNeeded: false, minRefillSeconds: null },
 }
@@ -528,6 +529,13 @@ export const FIXTURE_DEPOSIT_HISTORY = {
 export const FIXTURE_REDEEM_FEE_BPS = 5n
 export const FIXTURE_FLOOR = 2_000_000n
 
+// The server's `bankAmount` (API doc 4): the credited USDC cut (not rounded) to
+// whole cents, exactly 2 decimals.
+const toWholeCents = (baseUnits: bigint) => {
+  const cents = baseUnits / 10_000n
+  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, "0")}`
+}
+
 /** The fixture quote for `usdcAmount` (a request decimal string), or null below the floor. */
 export const buildFixtureQuote = (usdcAmount: string) => {
   const [whole = "0", fraction = ""] = usdcAmount.split(".")
@@ -543,6 +551,7 @@ export const buildFixtureQuote = (usdcAmount: string) => {
       developerFee: "0",
       bridgeCredited: vaultPayout.toString(),
       floor: FIXTURE_FLOOR.toString(),
+      bankAmount: toWholeCents(vaultPayout),
     },
     payoutLimit: FIXTURE_QUOTE.payoutLimit,
   }

@@ -297,6 +297,13 @@ export const quoteSchema = z.object({
   developerFee: baseUnits,
   bridgeCredited: baseUnits,
   floor: baseUnits,
+  // The amount Bridge reports for a USD bank account: `bridgeCredited` cut
+  // to whole cents by the server, a decimal string with exactly 2 decimals
+  // (API doc 4, POST /v1/ramps). Shown as given, never recomputed here.
+  bankAmount: z
+    .string()
+    .regex(/^\d+\.\d{2}$/)
+    .optional(),
 })
 
 export const payoutLimitSchema = z.object({
