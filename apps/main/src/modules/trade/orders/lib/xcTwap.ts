@@ -6,6 +6,8 @@ import {
   DESTINATION_ASSETS,
   type Terms,
 } from "@galacticcouncil/xc-intents"
+import Big from "big.js"
+import { isNullish } from "remeda"
 import { type Address, bytesToHex, decodeAbiParameters, type Hex } from "viem"
 
 import type { AccountIntentEntry } from "@/api/intents"
@@ -69,12 +71,75 @@ export const getOrderExplorerLink = (order: OrderData): string | null => {
   return null
 }
 
-/** Destination units bought so far: paid out (`received`) plus not yet paid out (`held`). */
+/**
+ * Signed but not yet recorded on the destination chain. NEAR payouts settle
+ * with the signed tx and never get a `dest_at`.
+ */
+export const isXcPayoutInTransit = (
+  destinationAsset: string,
+  payout: Pick<XcScanPayout, "state" | "dest_at">,
+): boolean =>
+  destinationAsset !== DESTINATION_ASSETS.NEAR &&
+  payout.state === "delivered" &&
+  !payout.dest_at
+
+type XcTwapAmounts = {
+  readonly trade: Pick<XcScanTrade, "destination_asset" | "received" | "held">
+  readonly payouts: ReadonlyArray<
+    Pick<XcScanPayout, "state" | "amount" | "dest_amount" | "dest_at">
+  >
+}
+
+/**
+ * Destination units bought but not received yet: `held`, plus payouts in
+ * transit, which scan counts in neither `held` nor `received`.
+ */
+export const getXcTwapAwaiting = ({ trade, payouts }: XcTwapAmounts): bigint =>
+  payouts
+    .filter((payout) => isXcPayoutInTransit(trade.destination_asset, payout))
+    .reduce(
+      (sum, payout) => sum + BigInt(payout.dest_amount ?? payout.amount),
+      BigInt(trade.held ?? 0),
+    )
+
+/** Destination units bought so far, received or awaiting; null when none. */
 export const getXcTwapReceived = (
-  trade: Pick<XcScanTrade, "received" | "held">,
+  detail: XcTwapAmounts,
   decimals: number,
-): string =>
-  scaleHuman(BigInt(trade.received) + BigInt(trade.held ?? 0), decimals)
+): string | null => {
+  const total = BigInt(detail.trade.received) + getXcTwapAwaiting(detail)
+  return total > 0n ? scaleHuman(total, decimals) : null
+}
+
+/**
+ * Sold per destination unit bought, fees included. Only swapped orders count as
+ * sold, since the rest have bought nothing yet. Null when the two sides can't be
+ * matched: an unknown amount, or a refund, which pays back ETH.
+ */
+export const getXcTwapAveragePrice = (
+  detail: XcTwapAmounts & {
+    readonly orders: ReadonlyArray<Pick<XcScanOrder, "state" | "amount_in">>
+  },
+  fromDecimals: number,
+  destinationDecimals: number,
+): string | null => {
+  const { trade, orders, payouts } = detail
+  if (isNullish(trade.held)) return null
+  if (payouts.some(({ state }) => state === "refunded")) return null
+
+  const bought = getXcTwapReceived(detail, destinationDecimals)
+  const swapped = orders.filter(({ state }) => state === "swapped")
+  if (!bought || swapped.some(({ amount_in }) => !amount_in)) return null
+
+  const sold = swapped.reduce(
+    (sum, { amount_in }) => sum + BigInt(amount_in ?? 0),
+    0n,
+  )
+
+  return sold > 0n
+    ? Big(scaleHuman(sold, fromDecimals)).div(bought).toString()
+    : null
+}
 
 /** Hydration extrinsic that published the order, from scan's `<block>-<index>`. */
 export const getXcOrderTxLink = (

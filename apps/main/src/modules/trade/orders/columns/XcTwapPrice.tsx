@@ -1,4 +1,3 @@
-import Big from "big.js"
 import { FC } from "react"
 
 import { SwapPrice } from "@/modules/trade/orders/columns/SwapPrice"
@@ -7,7 +6,8 @@ import {
   OrderData,
   XcTwapOrderInfo,
 } from "@/modules/trade/orders/lib/orderData"
-import { useXcTwapReceived } from "@/modules/trade/orders/lib/useXcTwapScan"
+import { useXcTwapTradeQuery } from "@/modules/trade/orders/lib/useXcTwapScan"
+import { getXcTwapAveragePrice } from "@/modules/trade/orders/lib/xcTwap"
 
 type XcTwapPriceProps = {
   readonly order: OrderData
@@ -15,12 +15,15 @@ type XcTwapPriceProps = {
 }
 
 export const XcTwapPrice: FC<XcTwapPriceProps> = ({ order, xc }) => {
-  const received = useXcTwapReceived(xc)
-  const sold = order.fromAmountExecuted
+  const { data } = useXcTwapTradeQuery(xc)
 
   const averagePrice =
-    sold && received && Big(sold).gt(0) && Big(received).gt(0)
-      ? Big(sold).div(received).toString()
+    data && xc.destination
+      ? getXcTwapAveragePrice(
+          data,
+          order.from.decimals,
+          xc.destination.decimals,
+        )
       : null
 
   return (
