@@ -13,13 +13,13 @@ export const useXcTwapTradeQuery = (xc: XcTwapOrderInfo) => {
   return useQuery(xcTwapTradeQuery(client, xc.authPath))
 }
 
-/** An xc TWAP's received amount in destination units, or null until scan has it. */
+/** An xc TWAP's bought amount in destination units, or null while there is none. */
 export const useXcTwapReceived = (xc: XcTwapOrderInfo): string | null => {
   const { data } = useXcTwapTradeQuery(xc)
 
   if (!data || !xc.destination) return null
 
-  return getXcTwapReceived(data.trade, xc.destination.decimals)
+  return getXcTwapReceived(data, xc.destination.decimals)
 }
 
 /** Scan's view of an xc TWAP, or null while the first read is in flight. */
