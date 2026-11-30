@@ -89,6 +89,11 @@ export type OnboardingStep =
       rateLimited: boolean
       /** The email screen replaces the hosted links (see `needsEmail`). */
       needsEmail: boolean
+      /**
+       * After a refusal the user may go on to the hosted links (see
+       * `canSkipEmail`). The button and the skip both read this one flag.
+       */
+      emailSkippable: boolean
     }
   | { kind: "ready"; rails: { usd: boolean; eur: boolean } }
 
@@ -103,9 +108,24 @@ export type OnboardingStep =
  */
 export const needsEmail = (data: OnboardingResponse): boolean =>
   data.emailOnFile === false &&
-  (getStageView(data.status) === "action" ||
-    data.rails.usd.gate === "email_required" ||
-    data.rails.eur.gate === "email_required")
+  (getStageView(data.status) === "action" || hasEmailRequiredGate(data))
+
+const hasEmailRequiredGate = (data: OnboardingResponse): boolean =>
+  data.rails.usd.gate === "email_required" ||
+  data.rails.eur.gate === "email_required"
+
+/**
+ * Whether a refused email may be skipped for the hosted links (API doc 4,
+ * POST /v1/customers/me/email: after a refusal "the user can continue to the
+ * hosted links and add the email at the email_required step"): only before
+ * the hosted links (an action stage) and only while no rail gate reads
+ * `email_required`. Where a gate reads it, Bridge needs only the email, so the
+ * links are not the next step and the form stays, in any stage (the stage can
+ * still be `kyc_incomplete`, API doc 4 onboarding: "branch on the gate, not on
+ * the stage").
+ */
+export const canSkipEmail = (data: OnboardingResponse): boolean =>
+  getStageView(data.status) === "action" && !hasEmailRequiredGate(data)
 
 /**
  * The onboarding screen, derived from the latest onboarding read only (API doc
@@ -139,6 +159,7 @@ export const deriveOnboardingStep = (query: {
     links: data.links,
     rateLimited,
     needsEmail: needsEmail(data),
+    emailSkippable: canSkipEmail(data),
   }
 }
 

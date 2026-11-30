@@ -116,18 +116,20 @@ export const BankOnboarding: FC<BankOnboardingProps> = ({
   if (step.kind === "bind")
     return <BankLinkWallet h160={h160} signer={signer} direction={direction} />
   // The email screen replaces the hosted links while Bridge holds no email,
-  // unless the user went on after a refusal (display state only: it applies
-  // before the hosted links and ends once a read says emailOnFile is not false).
+  // unless the user went on after a refusal (display state only: it ends once a
+  // read says emailOnFile is not false). The offer and the skip both read
+  // step.emailSkippable (an action stage and no rail gate reading
+  // email_required), so the button, the skip and the form cannot disagree.
   if (
     step.kind === "verify" &&
     step.needsEmail &&
-    !(emailSkipped && step.view === "action")
+    !(emailSkipped && step.emailSkippable)
   )
     return (
       <BankEmail
         h160={h160}
         onContinue={
-          step.view === "action" ? () => setEmailSkipped(true) : undefined
+          step.emailSkippable ? () => setEmailSkipped(true) : undefined
         }
       />
     )

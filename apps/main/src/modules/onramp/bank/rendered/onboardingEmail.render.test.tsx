@@ -343,32 +343,46 @@ describe("sending the email", () => {
     expect(linksShown()).toBe(false)
   })
 
-  it("a skip at the action stage does not hide the form where the gate reads email_required", async () => {
-    emailAnswer = () => json(409, { error: "email_in_use" })
-    await open()
-    await type(EMAIL)
-    await submit()
-    await click("bank.email.continue")
-    expect(linksShown()).toBe(true)
-    status = "active"
-    gate = "email_required"
-    await act(async () => {
-      await client.invalidateQueries({ queryKey: ["hbr"] })
-    })
-    await flush()
-    expect(formShown()).toBe(true)
-  })
+  // The stage can still be an action stage while the gate reads email_required
+  // (API doc 4 onboarding: "status stays the stage (for example
+  // kyc_incomplete); branch on the gate, not on the stage").
+  it.each(["active", "kyc_incomplete", "kyc_not_started"])(
+    "a skip set before the gate appears does not hide the form once the gate reads email_required (%s)",
+    async (laterStatus) => {
+      emailAnswer = () => json(409, { error: "email_in_use" })
+      await open()
+      await type(EMAIL)
+      await submit()
+      await click("bank.email.continue")
+      expect(linksShown()).toBe(true)
+      status = laterStatus
+      gate = "email_required"
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ["hbr"] })
+      })
+      await flush()
+      expect(formShown()).toBe(true)
+      expect(linksShown()).toBe(false)
+      expect(buttonTexts()).not.toContain("bank.email.continue")
+    },
+  )
 
-  it("past the action stage the refusal offers no skip: the form stays (email_required)", async () => {
-    status = "active"
-    gate = "email_required"
-    emailAnswer = () => json(409, { error: "email_in_use" })
-    await open()
-    await type(EMAIL)
-    await submit()
-    expect(text()).toContain("bank.email.error.inUse")
-    expect(buttonTexts()).not.toContain("bank.email.continue")
-  })
+  it.each(["active", "kyc_incomplete", "kyc_not_started"])(
+    "with the gate already at email_required the refusal offers no skip: the form stays (%s)",
+    async (gateStatus) => {
+      status = gateStatus
+      gate = "email_required"
+      emailAnswer = () => json(409, { error: "email_in_use" })
+      await open()
+      expect(formShown()).toBe(true)
+      await type(EMAIL)
+      await submit()
+      expect(text()).toContain("bank.email.error.inUse")
+      expect(buttonTexts()).not.toContain("bank.email.continue")
+      expect(formShown()).toBe(true)
+      expect(linksShown()).toBe(false)
+    },
+  )
 
   it("sends exactly { email }, reads onboarding again, and the links appear once Bridge holds it", async () => {
     await open()
