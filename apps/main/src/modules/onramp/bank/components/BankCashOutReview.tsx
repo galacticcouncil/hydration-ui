@@ -1,17 +1,33 @@
-import { Alert, Button, Stack, Text } from "@galacticcouncil/ui/components"
-import { getToken } from "@galacticcouncil/ui/utils"
-import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
+import {
+  Alert,
+  AssetLogo,
+  Box,
+  Button,
+  ModalBody,
+  ModalFooter,
+  Stack,
+} from "@galacticcouncil/ui/components"
+import {
+  HYDRATION_CHAIN_KEY,
+  HYDRATION_PARACHAIN_ID,
+  METADATA_CDN_URL,
+  USDC_ASSET_ID,
+} from "@galacticcouncil/utils"
 import {
   isEthereumSigner,
   requestNetworkSwitch,
   useWallet,
 } from "@galacticcouncil/web3-connect"
-import { FC, useCallback, useEffect, useState } from "react"
+import { FC, ReactNode, useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { formatUnits } from "viem"
 
 import { BankCashOutQuote } from "@/modules/onramp/bank/components/BankCashOutQuote"
 import { BankWithdrawalSummary } from "@/modules/onramp/bank/components/BankWithdrawalReceipt"
-import type { RampBuildResponse } from "@/modules/onramp/bank/config/schemas"
+import type {
+  RampBuildResponse,
+  RampQuoteResponse,
+} from "@/modules/onramp/bank/config/schemas"
 import { formatUsdcBaseUnits } from "@/modules/onramp/bank/utils/onramp"
 
 type BankCashOutReviewProps = {
@@ -29,9 +45,11 @@ type BankCashOutReviewProps = {
   /** Sign (the hand-over), or in a demonstration the way on to the status. */
   onSign: () => void
   onLeave: () => void
+  notice?: ReactNode
 }
 
 const CLOCK_MS = 5_000
+const USDC_ICON = `${METADATA_CDN_URL}/v2/polkadot/${HYDRATION_PARACHAIN_ID}/assets/${USDC_ASSET_ID}/icon.svg`
 
 type ActionsProps = {
   chainId: number
@@ -45,11 +63,12 @@ type ActionsProps = {
  * Sign is offered while the wallet is on the prepared chain and validUntil
  * has not passed. The only part of the review that reads the wallet.
  */
-const SignActions: FC<ActionsProps> = ({
+const SignActions: FC<ActionsProps & { hasApprove: boolean }> = ({
   chainId,
   expired,
   onSign,
   onLeave,
+  hasApprove,
 }) => {
   const { t } = useTranslation(["onramp"])
   const wallet = useWallet()
@@ -73,24 +92,35 @@ const SignActions: FC<ActionsProps> = ({
   }, [readChain])
 
   const onChain = walletChain === chainId
+  const needsSwitch = !expired && signer && walletChain !== null && !onChain
 
   return (
     <>
-      <Alert variant="info" description={t("bank.cashOut.review.once")} />
+      {!expired && !needsSwitch && (
+        <Alert
+          variant="info"
+          displayIcon={false}
+          description={t(
+            hasApprove
+              ? "bank.cashOut.review.twoSignatures"
+              : "bank.cashOut.review.oneSignature",
+          )}
+        />
+      )}
       {expired && (
         <Alert
           variant="warning"
           description={t("bank.cashOut.review.expired")}
         />
       )}
-      {!expired && signer && walletChain !== null && !onChain && (
+      {needsSwitch ? (
         <>
           <Alert
             variant="warning"
             description={t("bank.cashOut.review.wrongNetwork")}
           />
           <Button
-            variant="secondary"
+            size="large"
             onClick={() =>
               void requestNetworkSwitch(signer.provider, {
                 chain: HYDRATION_CHAIN_KEY,
@@ -102,10 +132,11 @@ const SignActions: FC<ActionsProps> = ({
             {t("bank.cashOut.review.switchNetwork")}
           </Button>
         </>
+      ) : (
+        <Button size="large" disabled={expired || !onChain} onClick={onSign}>
+          {t("bank.cashOut.review.sign")}
+        </Button>
       )}
-      <Button size="large" disabled={expired || !onChain} onClick={onSign}>
-        {t("bank.cashOut.review.sign")}
-      </Button>
       <Button variant="tertiary" onClick={onLeave}>
         {t("bank.cashOut.review.leave")}
       </Button>
@@ -159,6 +190,7 @@ export const BankCashOutReview: FC<BankCashOutReviewProps> = ({
   demo,
   onSign,
   onLeave,
+  notice,
 }) => {
   const { t } = useTranslation(["onramp"])
   const [now, setNow] = useState(() => Date.now())
@@ -169,58 +201,105 @@ export const BankCashOutReview: FC<BankCashOutReviewProps> = ({
   }, [])
 
   const expired = now >= Date.parse(build.validUntil)
-  const validUntil = new Date(build.validUntil)
+  const validUntil = t(
+    demo
+      ? "bank.cashOut.review.demoValidUntil"
+      : "bank.cashOut.review.validUntil",
+    { value: new Date(build.validUntil) },
+  )
 
   return (
-    <Stack gap="m">
-      <Text fs="p2" fw={500} font="primary">
-        {t("bank.cashOut.review.title")}
-      </Text>
-      <BankWithdrawalSummary
-        label={t("bank.cashOut.quote.bridgeCredited")}
-        amount={t("bank.cashOut.quote.usdc", {
-          amount: formatUsdcBaseUnits(build.quote.bridgeCredited) ?? "-",
-        })}
-        source={t("bank.cashOut.summary.from", {
-          amount: formatUsdcBaseUnits(build.quote.usdcAmount) ?? "-",
-        })}
-        account={accountLine}
-      />
-      <BankCashOutQuote
-        pricing={build}
-        currency={currency}
-        account={accountLine}
-      />
-      <Text fs="p4" color={getToken("text.medium")}>
-        {t(
-          demo
-            ? "bank.cashOut.review.demoValidUntil"
-            : "bank.cashOut.review.validUntil",
-          { value: validUntil },
-        )}
-      </Text>
-      <Stack gap="xs">
-        {hasApprove && (
-          <Text fs="p4">{t("bank.cashOut.review.stepApprove")}</Text>
-        )}
-        <Text fs="p4">
-          {t(
-            hasApprove
-              ? "bank.cashOut.review.stepRedeem"
-              : "bank.cashOut.review.stepRedeemOnly",
+    <BankCashOutReviewLayout
+      pricing={build}
+      currency={currency}
+      account={accountLine}
+      source={t("bank.cashOut.review.source", {
+        amount: formatUnits(BigInt(build.hollarBurn), 18),
+      })}
+      validUntil={validUntil}
+      actions={
+        <>
+          {notice}
+          {demo ? (
+            <DemoActions expired={expired} onSign={onSign} onLeave={onLeave} />
+          ) : (
+            <SignActions
+              hasApprove={hasApprove}
+              chainId={chainId}
+              expired={expired}
+              onSign={onSign}
+              onLeave={onLeave}
+            />
           )}
-        </Text>
-      </Stack>
-      {demo ? (
-        <DemoActions expired={expired} onSign={onSign} onLeave={onLeave} />
-      ) : (
-        <SignActions
-          chainId={chainId}
-          expired={expired}
-          onSign={onSign}
-          onLeave={onLeave}
-        />
-      )}
-    </Stack>
+        </>
+      }
+    />
+  )
+}
+
+type BankCashOutReviewLayoutProps = {
+  pricing: Pick<RampQuoteResponse, "quote" | "payoutLimit">
+  currency: "usd" | "eur"
+  account: string | null
+  source: string
+  validUntil?: string
+  actions: ReactNode
+}
+
+export function BankCashOutReviewLayout({
+  pricing,
+  currency,
+  account,
+  source,
+  validUntil,
+  actions,
+}: BankCashOutReviewLayoutProps) {
+  const { t } = useTranslation(["onramp"])
+  const arrival =
+    currency === "usd" && !pricing.payoutLimit.refillNeeded
+      ? {
+          label: t("bank.cashOut.review.arrivalLabel"),
+          estimate: t("bank.cashOut.review.arrivalEstimate"),
+          note: t("bank.cashOut.review.arrivalNote"),
+        }
+      : undefined
+
+  return (
+    <>
+      <ModalBody
+        noPadding
+        maxHeight={[
+          "none",
+          "max(10rem, calc(90dvh - var(--modal-top-content-height) - 17rem))",
+        ]}
+      >
+        <Stack aria-label={t("bank.cashOut.review.title")} role="region">
+          <Box p="var(--modal-content-padding)">
+            <BankWithdrawalSummary
+              label={t("bank.cashOut.quote.bridgeCredited")}
+              amount={t("bank.cashOut.quote.usdc", {
+                amount:
+                  formatUsdcBaseUnits(pricing.quote.bridgeCredited) ?? "-",
+              })}
+              source={source}
+              amountIcon={<AssetLogo src={USDC_ICON} alt="" size="small" />}
+              arrival={arrival}
+            />
+          </Box>
+          <BankCashOutQuote
+            pricing={pricing}
+            currency={currency}
+            account={account}
+            sourceAsset="HOLLAR"
+            review={{ validUntil }}
+          />
+        </Stack>
+      </ModalBody>
+      <ModalFooter>
+        <Stack width="100%" gap="base">
+          {actions}
+        </Stack>
+      </ModalFooter>
+    </>
   )
 }

@@ -27,11 +27,13 @@ import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { USDC_ASSET_ID } from "@galacticcouncil/utils"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
 import {
   buildFixtureQuote,
   FIXTURE_ADDRESS,
+  FIXTURE_DEMO_VALID_MS,
   FIXTURE_ONRAMP_VIEWS,
 } from "@/modules/onramp/bank/config/fixtures"
 import {
@@ -41,17 +43,14 @@ import {
 import { formatUsdcBaseUnits } from "@/modules/onramp/bank/utils/onramp"
 
 import { bankCashOutAmountSchema } from "./BankCashOut.form"
-import { BankCashOutQuote } from "./BankCashOutQuote"
+import { BankCashOutReviewLayout } from "./BankCashOutReview"
 import { BankDepositInstructions } from "./BankDepositInstructions"
 import { BankDepositPreviewAmount } from "./BankDepositPreviewAmount"
 import { BankDepositSampleReceipt } from "./BankDepositSampleReceipt"
 import { BankMessage } from "./BankMessage"
 import { BankStepShell } from "./BankStepShell"
 import { BankTimeline } from "./BankTimeline"
-import {
-  BankWithdrawalReceipt,
-  BankWithdrawalSummary,
-} from "./BankWithdrawalReceipt"
+import { BankWithdrawalReceipt } from "./BankWithdrawalReceipt"
 
 type Direction = "deposit" | "withdraw"
 type Stage =
@@ -169,9 +168,11 @@ export function BankWalkthrough({
   onClose: () => void
 }) {
   const { gte } = useBreakpoints()
+  const { t } = useTranslation(["onramp"])
   const [index, setIndex] = useState(0)
   const [currency, setCurrency] = useState<Currency>("usd")
   const [amount, setAmount] = useState("100")
+  const [reviewDeadline, setReviewDeadline] = useState<Date>()
   const [depositAmount, setDepositAmount] = useState("500")
   const [firstTime, setFirstTime] = useState(true)
   const [accountType, setAccountType] = useState<"individual" | "business">(
@@ -250,6 +251,10 @@ export function BankWalkthrough({
     complete: "Done",
   }
   const stageActions: Partial<Record<Stage, () => void>> = {
+    account: () => {
+      setReviewDeadline(new Date(Date.now() + FIXTURE_DEMO_VALID_MS))
+      next()
+    },
     bankLink: () => setBankLinkStage("bankLinkReview"),
     bankLinkReview: () => {
       setLinked((current) => [...current, bankToLink])
@@ -487,6 +492,27 @@ export function BankWalkthrough({
               description="Bank details are prefilled for this demo."
             />
           </BankMessage>
+        ) : stage === "review" && quote ? (
+          <BankCashOutReviewLayout
+            pricing={quote}
+            currency={currency}
+            account={selectedAccount}
+            source={withdrawalSource}
+            validUntil={
+              reviewDeadline &&
+              t("bank.cashOut.review.demoValidUntil", { value: reviewDeadline })
+            }
+            actions={
+              <>
+                <Alert
+                  variant="info"
+                  displayIcon={false}
+                  description="Demo withdrawal. No wallet signature is requested."
+                />
+                {action}
+              </>
+            }
+          />
         ) : receipt ? (
           <>
             {deposit ? (
@@ -647,22 +673,6 @@ export function BankWalkthrough({
                     minimumDeposit={details.minimumDeposit}
                     wallet={FIXTURE_ADDRESS}
                   />
-                )}
-                {stage === "review" && quote && (
-                  <>
-                    <BankWithdrawalSummary
-                      label="Estimated payout before bank conversion"
-                      amount={payout}
-                      source={withdrawalSource}
-                      account={selectedAccount}
-                    />
-                    <BankCashOutQuote
-                      pricing={quote}
-                      currency={currency}
-                      sourceAsset="HOLLAR"
-                      account={selectedAccount}
-                    />
-                  </>
                 )}
               </Stack>
             </ModalBody>

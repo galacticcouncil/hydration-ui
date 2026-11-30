@@ -246,7 +246,11 @@ const toReview = async () => {
   await click("bank.flow.continue")
   await waitFor(() => expect(labels()).toContain("bank.cashOut.confirm"))
   await click("bank.cashOut.confirm")
-  await waitFor(() => expect(text()).toContain("bank.cashOut.review.title"))
+  await waitFor(() =>
+    expect(
+      document.querySelector('[aria-label="bank.cashOut.review.title"]'),
+    ).not.toBeNull(),
+  )
   await flush()
 }
 
@@ -264,13 +268,13 @@ describe("fixture service: the cash-out is a demonstration", () => {
   it("invariants 1, 3, 4: the review shows the build, says it is a demonstration, and reaches no wallet", async () => {
     setUp()
     await toReview()
-    // the build: binding quote, valid-until and the two steps
+    // The binding quote retains the key details and expiry in the demo.
     expect(text()).toContain("bank.cashOut.quote.bridgeCredited")
     // R5: the valid-until stays, worded without signing
     expect(text()).toContain("bank.cashOut.review.demoValidUntil")
     expect(text()).not.toContain("bank.cashOut.review.validUntil")
-    expect(text()).toContain("bank.cashOut.review.stepApprove")
-    expect(text()).toContain("bank.cashOut.review.stepRedeem")
+    expect(text()).toContain("bank.cashOut.review.settlement")
+    expect(text()).toContain("bank.cashOut.review.quoteDeadline")
     // the tester is told; the button is not signing; no network switch
     expect(text()).toContain("bank.cashOut.review.demoNote")
     expect(text()).not.toContain("bank.cashOut.review.once")

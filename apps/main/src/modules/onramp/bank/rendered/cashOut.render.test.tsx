@@ -484,7 +484,11 @@ const openCashOut = async () => {
 const toReview = async () => {
   await openCashOut()
   await click("bank.cashOut.confirm")
-  await waitFor(() => expect(text()).toContain("bank.cashOut.review.title"))
+  await waitFor(() =>
+    expect(
+      document.querySelector('[aria-label="bank.cashOut.review.title"]'),
+    ).not.toBeNull(),
+  )
   await flush()
 }
 /** The review's Sign: the cash-out goes to createTransaction. */
@@ -1117,7 +1121,11 @@ describe("fix round 1", () => {
     await amountToQuote("25.5")
     await waitFor(() => expect(text()).toContain("bank.cashOut.confirm"))
     await click("bank.cashOut.confirm")
-    await waitFor(() => expect(text()).toContain("bank.cashOut.review.title"))
+    await waitFor(() =>
+      expect(
+        document.querySelector('[aria-label="bank.cashOut.review.title"]'),
+      ).not.toBeNull(),
+    )
     await flush()
     await handOver()
     expect(stepName()).toBe("bank.cashOut.tx.approveStep")

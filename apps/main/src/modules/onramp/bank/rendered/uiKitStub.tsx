@@ -29,8 +29,12 @@ const dataProps = (props: Record<string, unknown>) =>
 export const ModalBody: FC<ChildrenProps> = ({ children }) => (
   <div>{children}</div>
 )
-export const Stack: FC<ChildrenProps> = ({ children, ...rest }) => (
-  <div {...dataProps(rest)}>{children}</div>
+export const Stack: FC<
+  ChildrenProps & { role?: string; "aria-label"?: string }
+> = ({ children, role, "aria-label": label, ...rest }) => (
+  <div aria-label={label} role={role} {...dataProps(rest)}>
+    {children}
+  </div>
 )
 export const Flex: FC<ChildrenProps> = ({ children, ...rest }) => (
   <div {...dataProps(rest)}>{children}</div>
@@ -50,6 +54,7 @@ export const Text: FC<ChildrenProps> = ({ children, ...rest }) => (
 export const Separator: FC = () => <hr />
 export const Skeleton: FC = () => <i>skeleton</i>
 export const Icon: FC = () => null
+export const AssetLogo: FC = () => null
 
 type ButtonProps = ChildrenProps & {
   onClick?: () => void
@@ -229,6 +234,8 @@ export const SummaryRow: FC<{ label: ReactNode; content: ReactNode }> = ({
     {label}: {content}
   </div>
 )
+export const SummaryRowLabel = Text
+export const SummaryRowValue = Text
 export const Toggle: FC = () => null
 export const Spinner: FC = () => null
 export const Image: FC = () => null

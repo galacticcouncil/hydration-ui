@@ -230,24 +230,24 @@ export const BankCashOut: FC<BankCashOutProps> = ({
         step="review"
         onBack={() => leaveTo(stage.build.ramp.id)}
       >
-        <ModalBody>
-          <BankCashOutReview
-            build={stage.build}
-            currency={stage.currency}
-            hasApprove={stage.hasApprove}
-            chainId={stage.chainId}
-            accountLine={accountLine}
-            demo={demo}
-            onSign={demo ? () => continueDemo(stage.build.ramp.id) : handOver}
-            onLeave={() => leaveTo(stage.build.ramp.id)}
-          />
-          {refused && (
-            <Alert
-              variant="warning"
-              description={t("bank.cashOut.error.couldNotPrepare")}
-            />
-          )}
-        </ModalBody>
+        <BankCashOutReview
+          build={stage.build}
+          currency={stage.currency}
+          hasApprove={stage.hasApprove}
+          chainId={stage.chainId}
+          accountLine={accountLine}
+          demo={demo}
+          onSign={demo ? () => continueDemo(stage.build.ramp.id) : handOver}
+          onLeave={() => leaveTo(stage.build.ramp.id)}
+          notice={
+            refused && (
+              <Alert
+                variant="warning"
+                description={t("bank.cashOut.error.couldNotPrepare")}
+              />
+            )
+          }
+        />
       </BankStepShell>
     )
 

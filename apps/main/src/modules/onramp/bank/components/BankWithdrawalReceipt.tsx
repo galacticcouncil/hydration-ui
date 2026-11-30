@@ -16,6 +16,8 @@ type BankWithdrawalSummaryProps = {
   amount: ReactNode
   source?: string
   account?: string | null
+  arrival?: { label: string; estimate: string; note: string }
+  amountIcon?: ReactNode
 }
 
 type BankWithdrawalReceiptProps = BankWithdrawalSummaryProps & {
@@ -29,6 +31,8 @@ export function BankWithdrawalSummary({
   amount,
   source,
   account,
+  arrival,
+  amountIcon,
 }: BankWithdrawalSummaryProps) {
   return (
     <Stack
@@ -45,19 +49,21 @@ export function BankWithdrawalSummary({
         {label}
       </Text>
       <Flex align="center" gap="base">
-        <Flex
-          align="center"
-          justify="center"
-          width={30}
-          height={30}
-          borderRadius="full"
-          borderWidth={1}
-          borderStyle="solid"
-          borderColor={getToken("details.borders")}
-          sx={{ flexShrink: 0 }}
-        >
-          <Icon component={LandmarkIcon} size="s" />
-        </Flex>
+        {amountIcon ?? (
+          <Flex
+            align="center"
+            justify="center"
+            width={30}
+            height={30}
+            borderRadius="full"
+            borderWidth={1}
+            borderStyle="solid"
+            borderColor={getToken("details.borders")}
+            sx={{ flexShrink: 0 }}
+          >
+            <Icon component={LandmarkIcon} size="s" />
+          </Flex>
+        )}
         <Text font="primary" fs="h6" fw={500} sx={{ overflowWrap: "anywhere" }}>
           {amount}
         </Text>
@@ -71,6 +77,27 @@ export function BankWithdrawalSummary({
         <Text fs="p6" color={getToken("text.low")}>
           {account}
         </Text>
+      )}
+      {arrival && (
+        <>
+          <Separator sx={{ alignSelf: "stretch", mx: "-l" }} />
+          <Flex align="center" justify="center" wrap gap="s">
+            <Text fs="p5" color={getToken("text.medium")}>
+              {arrival.label}
+            </Text>
+            <Text fs="p5" fw={500}>
+              {arrival.estimate}
+            </Text>
+            <Separator
+              orientation="vertical"
+              height={12}
+              sx={{ display: ["none", "block"] }}
+            />
+            <Text fs="p5" color={getToken("text.medium")}>
+              {arrival.note}
+            </Text>
+          </Flex>
+        </>
       )}
     </Stack>
   )
