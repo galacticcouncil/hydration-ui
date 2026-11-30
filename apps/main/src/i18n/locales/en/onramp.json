@@ -562,6 +562,8 @@
   "bank.cashOut.review.wrongNetwork": "Your wallet is on another network. Switch it to Hydration to sign.",
   "bank.cashOut.review.switchNetwork": "Switch to Hydration",
   "bank.cashOut.review.sign": "Confirm in wallet",
+  "bank.cashOut.review.wethNeeded": "Your wallet needs a small WETH balance on Hydration to send this transaction. The fee itself is paid in your fee currency. The swap opens in a new tab; come back here when it is done.",
+  "bank.cashOut.review.getWeth": "Get WETH",
   "bank.cashOut.review.leave": "Not now",
   "bank.cashOut.review.demoNote": "This is a demonstration. Nothing is signed or sent, and no money moves.",
   "bank.cashOut.review.demoContinue": "Continue to the status",

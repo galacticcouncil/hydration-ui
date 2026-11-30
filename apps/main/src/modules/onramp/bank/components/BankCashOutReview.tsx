@@ -18,7 +18,7 @@ import {
   requestNetworkSwitch,
   useWallet,
 } from "@galacticcouncil/web3-connect"
-import { FC, ReactNode, useCallback, useEffect, useState } from "react"
+import { FC, ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
@@ -28,6 +28,12 @@ import type {
   RampBuildResponse,
   RampQuoteResponse,
 } from "@/modules/onramp/bank/config/schemas"
+import {
+  type CashOutGasInput,
+  GET_WETH_HREF,
+  isShortOfWeth,
+  readCashOutGasCheck,
+} from "@/modules/onramp/bank/utils/cashOutGas"
 import { formatUsdcBaseUnits } from "@/modules/onramp/bank/utils/onramp"
 
 type BankCashOutReviewProps = {
@@ -37,6 +43,8 @@ type BankCashOutReviewProps = {
   hasApprove: boolean
   /** The chain the server prepared both transactions for. */
   chainId: number
+  /** The call fields the WETH check estimates (never sent from here). */
+  gas: CashOutGasInput | null
   /**
    * The fixture service's demonstration (`service.mode === "fixture"`): the
    * review reads nothing from the wallet and its button only opens the status.
@@ -53,6 +61,7 @@ const USDC_ICON = `${METADATA_CDN_URL}/v2/polkadot/${HYDRATION_PARACHAIN_ID}/ass
 
 type ActionsProps = {
   chainId: number
+  gas: CashOutGasInput | null
   expired: boolean
   onSign: () => void
   onLeave: () => void
@@ -62,9 +71,21 @@ type ActionsProps = {
  * The real review's actions: the wallet's chain, the network switch and Sign.
  * Sign is offered while the wallet is on the prepared chain and validUntil
  * has not passed. The only part of the review that reads the wallet.
+ *
+ * The WETH check (HBR #158, owner decision 2026-11-30): Hydration refuses a plain
+ * EVM transaction whose signer's eth_getBalance (WETH) is below gas x
+ * maxFeePerGas, whatever the fee currency. On the prepared chain the review
+ * reads that balance and the need (readCashOutGasCheck); when it is short,
+ * Sign is replaced by the reason and "Get WETH" (the swap, in a new tab). Only
+ * a completed read that is short hides Sign: a pending or failed read leaves
+ * Sign as it was (the wallet still decides). Nothing is cached: every read
+ * asks the chain again, and a read starts on mount, on the chain change and
+ * whenever the page becomes visible or focused again (the return from the
+ * swap). The latest read wins.
  */
 const SignActions: FC<ActionsProps & { hasApprove: boolean }> = ({
   chainId,
+  gas,
   expired,
   onSign,
   onLeave,
@@ -94,9 +115,43 @@ const SignActions: FC<ActionsProps & { hasApprove: boolean }> = ({
   const onChain = walletChain === chainId
   const needsSwitch = !expired && signer && walletChain !== null && !onChain
 
+  const [wethShort, setWethShort] = useState(false)
+  const readSeq = useRef(0)
+  const checkWeth = useCallback(async () => {
+    const seq = ++readSeq.current
+    if (!signer || !gas || !onChain || expired) return setWethShort(false)
+    let short = false
+    try {
+      short = isShortOfWeth(
+        await readCashOutGasCheck(
+          (args) => signer.provider.request(args as never),
+          gas,
+        ),
+      )
+    } catch {
+      short = false
+    }
+    if (seq === readSeq.current) setWethShort(short)
+  }, [signer, gas, onChain, expired])
+
+  useEffect(() => {
+    void checkWeth()
+    const again = () => {
+      if (document.visibilityState === "visible") void checkWeth()
+    }
+    window.addEventListener("focus", again)
+    document.addEventListener("visibilitychange", again)
+    return () => {
+      window.removeEventListener("focus", again)
+      document.removeEventListener("visibilitychange", again)
+    }
+  }, [checkWeth])
+
+  const showWethShort = wethShort && onChain && !expired
+
   return (
     <>
-      {!expired && !needsSwitch && (
+      {!expired && !needsSwitch && !showWethShort && (
         <Alert
           variant="info"
           displayIcon={false}
@@ -132,6 +187,21 @@ const SignActions: FC<ActionsProps & { hasApprove: boolean }> = ({
             {t("bank.cashOut.review.switchNetwork")}
           </Button>
         </>
+      ) : showWethShort ? (
+        <>
+          <Alert
+            variant="warning"
+            description={t("bank.cashOut.review.wethNeeded")}
+          />
+          <Button
+            size="large"
+            onClick={() =>
+              void window.open(GET_WETH_HREF, "_blank", "noopener,noreferrer")
+            }
+          >
+            {t("bank.cashOut.review.getWeth")}
+          </Button>
+        </>
       ) : (
         <Button size="large" disabled={expired || !onChain} onClick={onSign}>
           {t("bank.cashOut.review.sign")}
@@ -150,7 +220,7 @@ const SignActions: FC<ActionsProps & { hasApprove: boolean }> = ({
  * network switch. Invariant 4: the note says that nothing is signed or sent
  * and no money moves, and the button is not labelled as signing.
  */
-const DemoActions: FC<Omit<ActionsProps, "chainId">> = ({
+const DemoActions: FC<Omit<ActionsProps, "chainId" | "gas">> = ({
   expired,
   onSign,
   onLeave,
@@ -187,6 +257,7 @@ export const BankCashOutReview: FC<BankCashOutReviewProps> = ({
   accountLine,
   hasApprove,
   chainId,
+  gas,
   demo,
   onSign,
   onLeave,
@@ -226,6 +297,7 @@ export const BankCashOutReview: FC<BankCashOutReviewProps> = ({
             <SignActions
               hasApprove={hasApprove}
               chainId={chainId}
+              gas={gas}
               expired={expired}
               onSign={onSign}
               onLeave={onLeave}

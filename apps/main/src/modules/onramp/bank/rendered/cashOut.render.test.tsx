@@ -15,6 +15,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query"
+import { defaultParseSearch } from "@tanstack/react-router"
 import {
   act,
   cleanup,
@@ -97,11 +98,35 @@ class FakeEthSigner {
   getPermit = vi.fn()
   signAndSubmit = vi.fn()
   signAndSubmitDispatch = vi.fn()
+  /**
+   * The WETH check's reads (eth_getBalance, eth_gasPrice, eth_estimateGas by
+   * calldata). null: every such read throws, as in all tests before HBR #158.
+   */
+  gasReads: {
+    balance: bigint | "throw"
+    gasPrice: bigint
+    estimate: Record<string, bigint>
+  } | null = null
   provider = {
-    request: vi.fn(async ({ method }: { method: string }) => {
-      if (method === "eth_chainId") return this.chainId
-      throw new Error(`unexpected ${method}`)
-    }),
+    request: vi.fn(
+      async ({ method, params }: { method: string; params?: unknown[] }) => {
+        if (method === "eth_chainId") return this.chainId
+        const g = this.gasReads
+        if (g && method === "eth_getBalance") {
+          if (g.balance === "throw") throw new Error("balance read failed")
+          return `0x${g.balance.toString(16)}`
+        }
+        if (g && method === "eth_gasPrice")
+          return `0x${g.gasPrice.toString(16)}`
+        if (g && method === "eth_estimateGas") {
+          const data = (params?.[0] as { data: string }).data
+          const gas = g.estimate[data]
+          if (gas === undefined) throw new Error("execution reverted")
+          return `0x${gas.toString(16)}`
+        }
+        throw new Error(`unexpected ${method}`)
+      },
+    ),
   }
   constructor(public address: string) {}
   signMessage() {
@@ -414,6 +439,8 @@ const fakeFetch = async (url: string, init: RequestInit) => {
 }
 
 let queryClient: QueryClient
+const REAL_CREATE_TRANSACTION =
+  useTransactionsStore.getState().createTransaction
 let signer: FakeEthSigner
 const flush = async () => {
   await act(async () => {
@@ -523,7 +550,12 @@ beforeEach(() => {
   h.storage.clear()
   useStrictEvmLedger.setState({ entries: {} })
   useBankCashOutStore.setState({ records: {} })
-  useTransactionsStore.setState({ transactions: [], pendingTransactions: [] })
+  // A test that stubs createTransaction leaves it set; every test starts on the real one.
+  useTransactionsStore.setState({
+    transactions: [],
+    pendingTransactions: [],
+    createTransaction: REAL_CREATE_TRANSACTION,
+  })
   useHbrSessionStore.getState().setSession({
     token: TOKEN,
     h160: A,
@@ -1358,5 +1390,139 @@ describe("bankAmount: what Bridge reports for a USD bank account (#159)", () => 
       <BankCashOutQuote pricing={pricing} currency="usd" account="ACH" />,
     )
     expect(usd.container.textContent).toContain("bank.cashOut.quote.bankAmount")
+  })
+})
+
+describe("WETH check before Sign (HBR #158, owner decision 2026-11-30)", () => {
+  // Written out, not computed with the code under test: the send path's
+  // limit is estimate + 30% (integer), its maxFeePerGas eth_gasPrice + 5%.
+  const GAS_PRICE = 1_000_000n
+  const MAX_FEE = 1_050_000n
+  const APPROVE_EST = 46_187n // limit 60,043
+  const REDEEM_EST = 208_996n // limit 271,694
+  // approve estimated + the redeem's bound 250,000 (limit 325,000), summed
+  const NEED_TWO = (60_043n + 325_000n) * MAX_FEE
+  const NEED_REDEEM_ONLY = 271_694n * MAX_FEE
+
+  const reads = (balance: bigint | "throw") => {
+    signer.gasReads = {
+      balance,
+      gasPrice: GAS_PRICE,
+      estimate: { [APPROVE_DATA]: APPROVE_EST, [REDEEM_DATA]: REDEEM_EST },
+    }
+  }
+  const calls = (method: string) =>
+    signer.provider.request.mock.calls.filter(([a]) => a.method === method)
+  const signShown = () =>
+    buttons().some((b) => b.textContent === "bank.cashOut.review.sign")
+  const settle = async () => {
+    await flush()
+    await flush()
+  }
+
+  it("exactly the need: Sign is offered and hands over", async () => {
+    reads(NEED_TWO)
+    signer.script = [{ kind: "hold" }]
+    await toReview()
+    await settle()
+    expect(text()).not.toContain("bank.cashOut.review.wethNeeded")
+    expect(button("bank.cashOut.review.sign").disabled).toBe(false)
+    await handOver()
+  })
+
+  it("short by one wei: the reason and Get WETH replace Sign", async () => {
+    reads(NEED_TWO - 1n)
+    await toReview()
+    await settle()
+    expect(text()).toContain("bank.cashOut.review.wethNeeded")
+    expect(signShown()).toBe(false)
+    expect(button("bank.cashOut.review.getWeth").disabled).toBe(false)
+    expect(text()).not.toContain("bank.cashOut.review.twoSignatures")
+    // the balance of the signing H160, and the approve estimated (the redeem is bounded)
+    expect(calls("eth_getBalance")[0]![0].params).toEqual([A, "latest"])
+    expect(
+      calls("eth_estimateGas").map(
+        ([a]) => (a.params as { data: string }[])[0]!.data,
+      ),
+    ).toEqual([APPROVE_DATA])
+  })
+
+  it("redeem only: the redeem is estimated; equal passes, one wei less is short", async () => {
+    buildAnswer = built({ approveTx: null })
+    reads(NEED_REDEEM_ONLY)
+    await toReview()
+    await settle()
+    expect(button("bank.cashOut.review.sign").disabled).toBe(false)
+    expect(
+      calls("eth_estimateGas").map(
+        ([a]) => (a.params as { data: string }[])[0]!.data,
+      ),
+    ).toEqual([REDEEM_DATA])
+    cleanup()
+    reads(NEED_REDEEM_ONLY - 1n)
+    await toReview()
+    await settle()
+    expect(text()).toContain("bank.cashOut.review.wethNeeded")
+    expect(signShown()).toBe(false)
+  })
+
+  it("a failed balance read shows nothing extra and leaves Sign", async () => {
+    reads("throw")
+    await toReview()
+    await settle()
+    expect(calls("eth_getBalance").length).toBeGreaterThan(0)
+    expect(text()).not.toContain("bank.cashOut.review.wethNeeded")
+    expect(button("bank.cashOut.review.sign").disabled).toBe(false)
+  })
+
+  it("Get WETH opens the swap to WETH; coming back reads the balance again", async () => {
+    const open = vi.fn()
+    vi.stubGlobal("open", open)
+    reads(0n)
+    await toReview()
+    await settle()
+    await click("bank.cashOut.review.getWeth")
+    expect(open).toHaveBeenCalledTimes(1)
+    const [href, target] = open.mock.calls[0]!
+    expect(target).toBe("_blank")
+    const url = new URL(href, "https://app.test")
+    expect(url.pathname).toBe("/trade/swap/market")
+    expect(defaultParseSearch(url.search)).toEqual({ assetOut: "20" })
+    const before = calls("eth_getBalance").length
+    reads(NEED_TWO)
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    await settle()
+    expect(calls("eth_getBalance").length).toBe(before + 1)
+    expect(text()).not.toContain("bank.cashOut.review.wethNeeded")
+    expect(button("bank.cashOut.review.sign").disabled).toBe(false)
+  })
+
+  it("the latest read decides: an older short answer that lands late does not hide Sign", async () => {
+    reads(NEED_TWO)
+    const answer = signer.provider.request.getMockImplementation()!
+    let release: (v: string) => void = () => {}
+    let first = true
+    signer.provider.request.mockImplementation(async (args) => {
+      if (args.method === "eth_getBalance" && first) {
+        first = false
+        return new Promise<string>((resolve) => (release = resolve))
+      }
+      return answer(args)
+    })
+    await toReview()
+    await settle()
+    // a second read (the page focused again) answers at once: enough
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    await settle()
+    expect(button("bank.cashOut.review.sign").disabled).toBe(false)
+    // the first read now answers short; it is older, so it changes nothing
+    await act(async () => release(`0x${(NEED_TWO - 1n).toString(16)}`))
+    await settle()
+    expect(text()).not.toContain("bank.cashOut.review.wethNeeded")
+    expect(button("bank.cashOut.review.sign").disabled).toBe(false)
   })
 })

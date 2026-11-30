@@ -31,6 +31,7 @@ import {
   PreparedCashOut,
   reportRedeemHash,
 } from "@/modules/onramp/bank/utils/cashOut"
+import type { CashOutGasInput } from "@/modules/onramp/bank/utils/cashOutGas"
 import {
   buildCashOutTransaction,
   isFixtureCashOut,
@@ -50,6 +51,8 @@ type Stage =
       currency: "usd" | "eur"
       hasApprove: boolean
       chainId: number
+      /** Call fields for the review's WETH check only; never sent from it. */
+      gas: CashOutGasInput
     }
 
 type BankCashOutProps = {
@@ -235,6 +238,7 @@ export const BankCashOut: FC<BankCashOutProps> = ({
           currency={stage.currency}
           hasApprove={stage.hasApprove}
           chainId={stage.chainId}
+          gas={stage.gas}
           accountLine={accountLine}
           demo={demo}
           onSign={demo ? () => continueDemo(stage.build.ramp.id) : handOver}
@@ -289,6 +293,19 @@ export const BankCashOut: FC<BankCashOutProps> = ({
           currency,
           hasApprove: next.approveTx !== null,
           chainId: next.redeemTx.chainId,
+          gas: {
+            from: next.redeemTx.from,
+            approve: next.approveTx && {
+              to: next.approveTx.to,
+              data: next.approveTx.data,
+              value: next.approveTx.value,
+            },
+            redeem: {
+              to: next.redeemTx.to,
+              data: next.redeemTx.data,
+              value: next.redeemTx.value,
+            },
+          },
         })
       },
     })
