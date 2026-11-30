@@ -128,20 +128,22 @@ const json = (status: number, body: unknown) =>
 let emailOnFile: boolean | null
 let status: string
 let gate: string
+// When set, the usd rail reads this gate instead (the eur rail keeps `gate`).
+let usdGate: string | undefined
 let emailAnswer: () => Response
 let onboardingReads = 0
 let emailBodies: unknown[] = []
-const onboarding = () =>
-  json(
-    200,
-    buildFixtureOnboarding({
-      type: "individual",
-      bound: true,
-      status,
-      gate,
-      emailOnFile,
-    }),
-  )
+const onboarding = () => {
+  const body = buildFixtureOnboarding({
+    type: "individual",
+    bound: true,
+    status,
+    gate,
+    emailOnFile,
+  })
+  if (usdGate !== undefined) body.rails.usd.gate = usdGate
+  return json(200, body)
+}
 
 const fakeFetch = async (url: string, init: RequestInit) => {
   const path = url.replace("https://hbr.test", "")
@@ -210,6 +212,7 @@ beforeEach(() => {
   emailOnFile = false
   status = "tos_pending"
   gate = "endorsement_absent"
+  usdGate = undefined
   emailAnswer = () => json(200, { customer: { id: "x", type: "individual" } })
   onboardingReads = 0
   emailBodies = []
@@ -364,6 +367,27 @@ describe("sending the email", () => {
       expect(formShown()).toBe(true)
       expect(linksShown()).toBe(false)
       expect(buttonTexts()).not.toContain("bank.email.continue")
+    },
+  )
+
+  // email_required on the eur rail alone (the usd rail reads another non-ok
+  // gate): the form shows and no skip is offered, the same as on usd.
+  it.each(["active", "kyc_incomplete", "kyc_not_started"])(
+    "email_required on the eur rail alone: the form, and the refusal offers no skip (%s)",
+    async (gateStatus) => {
+      status = gateStatus
+      gate = "email_required"
+      usdGate = "endorsement_absent"
+      emailAnswer = () => json(409, { error: "email_in_use" })
+      await open()
+      expect(formShown()).toBe(true)
+      expect(linksShown()).toBe(false)
+      await type(EMAIL)
+      await submit()
+      expect(text()).toContain("bank.email.error.inUse")
+      expect(buttonTexts()).not.toContain("bank.email.continue")
+      expect(formShown()).toBe(true)
+      expect(linksShown()).toBe(false)
     },
   )
 
