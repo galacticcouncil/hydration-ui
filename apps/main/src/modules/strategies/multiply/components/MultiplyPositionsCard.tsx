@@ -287,7 +287,7 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                 <PositionCard
                   logo={
                     <AssetLogo
-                      id={[pair.collateralAssetId, pair.debtAssetId]}
+                      id={[collateral.logoId, debt.logoId]}
                       size="medium"
                       collapsed
                     />
