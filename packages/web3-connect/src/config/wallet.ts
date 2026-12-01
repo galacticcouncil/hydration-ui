@@ -2,6 +2,7 @@ import btcIcon from "@galacticcouncil/ui/assets/images/Bitcoin.svg"
 import { METADATA_CDN_URL } from "@galacticcouncil/utils"
 
 import {
+  BITCOIN_PROVIDERS,
   EVM_PROVIDERS,
   NEAR_PROVIDERS,
   SOLANA_PROVIDERS,
@@ -134,13 +135,12 @@ export const WALLET_MODES: Record<
     icon: `${METADATA_CDN_URL}/v2/zcash/zec/icon.svg`,
     providers: ZCASH_PROVIDERS,
   },
-  // Address book only: no Bitcoin wallet connects
   [WalletMode.Bitcoin]: {
     chain: true,
     name: "Bitcoin",
     // Bundled: the metadata CDN has no Bitcoin icon
     icon: btcIcon,
-    providers: [],
+    providers: BITCOIN_PROVIDERS,
   },
 }
 
@@ -191,7 +191,7 @@ export const getWalletModeName = (
   return entry.chain ? entry.name : ""
 }
 
-/** Whether any wallet can connect in this mode (Bitcoin, for one, has none). */
+/** Whether any wallet can connect in this mode. */
 export const isWalletModeConnectable = (mode: WalletMode): boolean =>
   WALLET_MODES[mode].providers.length > 0
 
