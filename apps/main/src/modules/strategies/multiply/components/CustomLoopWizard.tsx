@@ -11,6 +11,7 @@ import {
   ModalHeader,
   Paper,
   ScrollArea,
+  SearchInput,
   Separator,
   Stack,
   Summary,
@@ -26,11 +27,13 @@ import {
   WizardStep,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { Fragment, useState } from "react"
+import { Fragment, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AssetLabelFullContainer } from "@/components/AssetLabelFull"
 import { AssetLogo } from "@/components/AssetLogo"
+import { useFilteredSearchAssets } from "@/components/AssetSelectModal/AssetSelectModal.utils"
+import { SearchEmptyState } from "@/components/EmptyState"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyOptionRow } from "@/modules/strategies/multiply/components/MultiplyOptionRow"
 import { SOptionTable } from "@/modules/strategies/multiply/components/MultiplyOptionRow.styled"
@@ -54,6 +57,7 @@ import {
   summarizeCollaterals,
 } from "@/modules/strategies/multiply/utils/loops"
 import { useLooperSettings } from "@/states/looperSettings"
+import { bySearchMatch } from "@/utils/sort"
 
 type Candidate = MultiplyPairRow & {
   collateralAssetId: string
@@ -83,6 +87,8 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
   const [step, setStep] = useState(0)
   const [collateralId, setCollateralId] = useState<string | null>(null)
   const [pickSlug, setPickSlug] = useState<string | null>(null)
+  const [collateralSearch, setCollateralSearch] = useState(NO_SEARCH)
+  const [debtSearch, setDebtSearch] = useState(NO_SEARCH)
 
   const symbol = (id: string) => display(id).symbol
 
@@ -134,13 +140,21 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     ]
   })
 
-  const collaterals = summarizeCollaterals(candidates)
-  const debtLoops = sortDebtLoops(
-    candidates.filter(
-      (c) =>
-        c.collateralAssetId === collateralId &&
-        c.pair.debtAssetId !== collateralId,
+  const collaterals = useSearchedOptions(
+    summarizeCollaterals(candidates),
+    (c) => c.collateralAssetId,
+    collateralSearch.phrase,
+  )
+  const debtLoops = useSearchedOptions(
+    sortDebtLoops(
+      candidates.filter(
+        (c) =>
+          c.collateralAssetId === collateralId &&
+          c.pair.debtAssetId !== collateralId,
+      ),
     ),
+    (c) => c.pair.debtAssetId,
+    debtSearch.phrase,
   )
   const pick = candidates.find((c) => c.pair.slug === pickSlug) ?? null
 
@@ -247,6 +261,15 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     </TableCell>
   )
 
+  const noMatches = ({ phrase }: StepSearch, colSpan: number) =>
+    phrase.trim() && (
+      <TableRow>
+        <TableCell colSpan={colSpan} sx={{ textAlign: "center" }}>
+          <SearchEmptyState searchPhrase={phrase.trim()} />
+        </TableCell>
+      </TableRow>
+    )
+
   // a step is done once it holds a pick; done steps can be reopened
   const done = [!!collateralId, !!pick, false]
   const stepState = (i: number) =>
@@ -285,7 +308,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
             collateralId,
           )}
         >
-          <StepList>
+          <StepList search={collateralSearch} onSearch={setCollateralSearch}>
             <SOptionTable size="compact">
               <TableHeader>
                 <TableRow>
@@ -309,7 +332,9 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                         if (collateralId !== collateralAssetId) {
                           setCollateralId(collateralAssetId)
                           setPickSlug(null)
+                          setDebtSearch(NO_SEARCH)
                         }
+                        setCollateralSearch(NO_SEARCH)
                         setStep(1)
                       }}
                     >
@@ -333,6 +358,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                     </MultiplyOptionRow>
                   ),
                 )}
+                {!collaterals.length && noMatches(collateralSearch, 3)}
               </TableBody>
             </SOptionTable>
           </StepList>
@@ -349,7 +375,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
             pick?.pair.debtAssetId,
           )}
         >
-          <StepList>
+          <StepList search={debtSearch} onSearch={setDebtSearch}>
             <SOptionTable size="compact">
               <TableHeader>
                 <TableRow>
@@ -371,6 +397,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                     disabled={c.unavailable}
                     onSelect={() => {
                       setPickSlug(c.pair.slug)
+                      setDebtSearch(NO_SEARCH)
                       setStep(2)
                     }}
                   >
@@ -390,6 +417,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                     )}
                   </MultiplyOptionRow>
                 ))}
+                {!debtLoops.length && noMatches(debtSearch, 4)}
               </TableBody>
             </SOptionTable>
           </StepList>
@@ -520,13 +548,81 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
   )
 }
 
-const StepList = ({ children }: { children: React.ReactNode }) => (
-  <ScrollArea sx={{ height: "auto" }}>
-    <Box maxHeight={["calc(100dvh - 280px)", "calc(75dvh - 280px)"]}>
-      {children}
-    </Box>
-  </ScrollArea>
-)
+type StepSearch = {
+  phrase: string
+  /** the list's height before searching, held so the modal doesn't move while typing */
+  listHeight: number
+}
+
+const NO_SEARCH: StepSearch = { phrase: "", listHeight: 0 }
+
+/** The options whose displayed asset matches, closest first; ties keep their order. */
+const useSearchedOptions = <T,>(
+  options: T[],
+  getAssetId: (option: T) => string,
+  phrase: string,
+) => {
+  const display = useResolveAssetDisplay()
+  const search = phrase.trim()
+  const matches = useFilteredSearchAssets(
+    options.map((option) => ({ ...display(getAssetId(option)), option })),
+    search,
+  )
+
+  return (search ? matches.toSorted(bySearchMatch(search)) : matches).map(
+    (match) => match.option,
+  )
+}
+
+type StepListProps = {
+  search: StepSearch
+  onSearch: (search: StepSearch) => void
+  children: React.ReactNode
+}
+
+const StepList: React.FC<StepListProps> = ({ search, onSearch, children }) => {
+  const { t } = useTranslation("common")
+  const listRef = useRef<HTMLDivElement>(null)
+
+  return (
+    <>
+      <Box px="var(--modal-content-padding)" pb="base">
+        <SearchInput
+          customSize="small"
+          aria-label={t("search.placeholder.assets")}
+          placeholder={t("search.placeholder.assets")}
+          value={search.phrase}
+          onChange={(e) =>
+            onSearch({
+              phrase: e.target.value,
+              listHeight: search.phrase
+                ? search.listHeight
+                : (listRef.current?.offsetHeight ?? 0),
+            })
+          }
+        />
+      </Box>
+      <ScrollArea sx={{ height: "auto" }}>
+        <Box
+          ref={listRef}
+          maxHeight={LIST_MAX_HEIGHT}
+          sx={{
+            minHeight: search.phrase
+              ? LIST_MAX_HEIGHT.map(
+                  (max) => `min(${search.listHeight}px, ${max})`,
+                )
+              : undefined,
+          }}
+        >
+          {children}
+        </Box>
+      </ScrollArea>
+    </>
+  )
+}
+
+// the rest of the modal, search row included
+const LIST_MAX_HEIGHT = ["calc(100dvh - 320px)", "calc(75dvh - 320px)"]
 
 const STEPS = ["collateral", "borrow", "review"] as const
 
