@@ -20,6 +20,7 @@ import {
 } from "@galacticcouncil/utils"
 
 import {
+  BITCOIN_PROVIDERS,
   NEAR_PROVIDERS,
   SOLANA_PROVIDERS,
   SUI_PROVIDERS,
@@ -99,6 +100,19 @@ const toStoredZcashAccount = ({
   provider,
 })
 
+// Bitcoin addresses have no SS58 form and keep their native form
+const toStoredBitcoinAccount = ({
+  address,
+  name,
+  provider,
+}: WalletAccount): StoredAccount => ({
+  publicKey: address,
+  address,
+  rawAddress: address,
+  name: name ?? "",
+  provider,
+})
+
 const toStoredDefaultAccount = ({
   address,
   name,
@@ -135,6 +149,8 @@ export const toStoredAccount = ({
       return toStoredNearAccount({ address, name, provider })
     case ZCASH_PROVIDERS.includes(provider):
       return toStoredZcashAccount({ address, name, provider })
+    case BITCOIN_PROVIDERS.includes(provider):
+      return toStoredBitcoinAccount({ address, name, provider })
     default:
       return toStoredDefaultAccount({ address, name, provider })
   }

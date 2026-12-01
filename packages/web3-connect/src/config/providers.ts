@@ -5,6 +5,7 @@ export enum WalletProviderType {
   BraveWallet = "bravewallet",
   BraveWalletSol = "bravewallet-sol",
   Enkrypt = "enkrypt",
+  EnkryptBtc = "enkrypt-btc",
   EthereumWalletsNear = "ethereum-wallets-near",
   ExternalWallet = "external",
   FearlessWallet = "fearless-wallet",
@@ -13,6 +14,7 @@ export enum WalletProviderType {
   LedgerNear = "ledger-near",
   MantaWallet = "manta-wallet-js",
   MetaMask = "metamask",
+  MetaMaskBtc = "metamask-btc",
   MetaMaskSol = "metamask-sol",
   MeteorWallet = "meteor-wallet",
   NoirWallet = "noir-wallet",
@@ -20,9 +22,11 @@ export enum WalletProviderType {
   NovaWalletEvm = "nova-wallet-evm",
   NovaWalletH160 = "nova-wallet-h160",
   OKXWallet = "okx-wallet",
+  OKXWalletBtc = "okx-wallet-btc",
   OKXWalletSol = "okx-wallet-sol",
   OKXWalletSui = "okx-wallet-sui",
   Phantom = "phantom",
+  PhantomBtc = "phantom-btc",
   PhantomSui = "phantom-sui",
   PolkadotJS = "polkadot-js",
   Polkagate = "polkagate",
@@ -35,6 +39,7 @@ export enum WalletProviderType {
   TalismanEvm = "talisman-evm",
   TalismanH160 = "talisman-h160",
   TalismanSol = "talisman-sol",
+  TrustWalletBtc = "trustwallet-btc",
   TrustWalletSol = "trustwallet-sol",
   Slush = "slush",
   Suiet = "suiet",
@@ -109,6 +114,15 @@ export const NEAR_PROVIDERS: WalletProviderType[] = [
 
 export const ZCASH_PROVIDERS: WalletProviderType[] = [
   WalletProviderType.NoirWallet,
+]
+
+// Connected only to read a payout address
+export const BITCOIN_PROVIDERS: WalletProviderType[] = [
+  WalletProviderType.MetaMaskBtc,
+  WalletProviderType.PhantomBtc,
+  WalletProviderType.OKXWalletBtc,
+  WalletProviderType.TrustWalletBtc,
+  WalletProviderType.EnkryptBtc,
 ]
 
 export const NOVA_WALLET_BLACKLISTED_PROVIDERS: WalletProviderType[] = [
