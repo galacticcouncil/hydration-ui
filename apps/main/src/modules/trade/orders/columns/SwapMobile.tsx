@@ -9,13 +9,13 @@ import {
 import { XcDestinationLogo } from "@/modules/trade/orders/columns/XcDestinationLogo"
 import {
   isXcDestination,
-  XcDestinationDisplay,
+  XcDestinationLabel,
 } from "@/modules/trade/orders/lib/orderData"
 import { TAsset } from "@/providers/assetsProvider"
 
 type Props = {
   readonly from: TAsset
-  readonly to: TAsset | XcDestinationDisplay
+  readonly to: TAsset | XcDestinationLabel
 }
 
 export const SwapMobile = ({ from, to }: Props) => {

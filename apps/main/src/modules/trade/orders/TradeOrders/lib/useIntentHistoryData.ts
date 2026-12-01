@@ -82,7 +82,7 @@ export const useIntentHistoryData = (
     }),
     combine: toTradesByAuthPath,
   })
-  const getXcDestination = useXcDestinationLookup(xcTrades.size > 0)
+  const getXcDestination = useXcDestinationLookup()
 
   const totalCount = data?.totalCount ?? 0
   const orders = useMemo<Array<OrderData>>(

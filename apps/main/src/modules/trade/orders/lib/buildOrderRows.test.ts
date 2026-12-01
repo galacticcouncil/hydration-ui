@@ -8,6 +8,7 @@ import {
   withXcTwapTrade,
 } from "@/modules/trade/orders/lib/buildOrderRows"
 import {
+  getOrderDestination,
   getXcTwapInfo,
   OrderKind,
   XcDestinationDisplay,
@@ -70,6 +71,9 @@ describe("intentEntryToOrder: xc TWAP", () => {
 
     const xc = order && getXcTwapInfo(order)
     expect(xc?.destination).toBeNull()
+    expect(order && getOrderDestination(order).symbol).toBe(
+      "nep141:zec.omft.near",
+    )
     expect(order && "limitPrice" in order && order.limitPrice).toBeNull()
   })
 
