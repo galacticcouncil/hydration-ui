@@ -18,6 +18,7 @@ import { CollateralForm } from "@/modules/money-market/actions/CollateralForm"
 import { EModeForm } from "@/modules/money-market/actions/EModeForm"
 import { RepayForm } from "@/modules/money-market/actions/RepayForm"
 import { SupplyForm } from "@/modules/money-market/actions/SupplyForm"
+import { SupplyVdotForm } from "@/modules/money-market/actions/SupplyVdotForm"
 import { useRefreshMarket } from "@/modules/money-market/actions/useRefreshMarket"
 import { WithdrawForm } from "@/modules/money-market/actions/WithdrawForm"
 import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
@@ -72,7 +73,8 @@ const ActionForm: FC<{ open: OpenAction; onSubmitted: () => void }> = ({
 /**
  * The modal for whichever action is open, if any. Swap-in supply and
  * pool-share withdraw open the liquidity modals instead of a money-market form
- *; those bring their own header, body and footer.
+ *; those bring their own header, body and footer. vDOT supply opens its own
+ * form, which can also mint vDOT from DOT.
  */
 export const OpenActionModal: FC<{
   open: OpenAction | null
@@ -154,6 +156,14 @@ export const OpenActionModal: FC<{
           }}
         />
       </Modal>
+    )
+  }
+
+  if (route === "supplyVdot" && asset) {
+    return (
+      <ActionModal open onClose={onClose} title={title("supply")}>
+        <SupplyVdotForm asset={asset} onSubmitted={onClose} />
+      </ActionModal>
     )
   }
 

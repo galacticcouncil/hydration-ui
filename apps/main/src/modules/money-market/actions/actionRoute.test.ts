@@ -36,6 +36,7 @@ const reserve = (assetId: string, isIsolated = false) => ({
 const GDOT = reserve("690")
 const PRIME = reserve("43", true)
 const DOT = reserve("5")
+const VDOT = reserve("15")
 
 describe("actionRoute", () => {
   it("opens the stablepool modal for pool-share supply", () => {
@@ -48,6 +49,16 @@ describe("actionRoute", () => {
 
   it("supplies isolated apyUSD through the normal form", () => {
     expect(actionRoute("supply", reserve("46", true), MAIN, true)).toBe("form")
+  })
+
+  it("opens the vDOT form for vDOT supply on the main market", () => {
+    expect(actionRoute("supply", VDOT, MAIN, true)).toBe("supplyVdot")
+  })
+
+  it("keeps vDOT withdraw, other markets and a missing aToken on the form", () => {
+    expect(actionRoute("withdraw", VDOT, MAIN, true)).toBe("form")
+    expect(actionRoute("supply", VDOT, BIL, true)).toBe("form")
+    expect(actionRoute("supply", VDOT, MAIN, false)).toBe("form")
   })
 
   it("opens the remove modal for pool-share withdraw", () => {
