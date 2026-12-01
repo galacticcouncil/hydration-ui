@@ -1,10 +1,10 @@
 import { AssetLogo, AssetLogoProps } from "@galacticcouncil/ui/components"
 import { FC } from "react"
 
-import { XcDestinationDisplay } from "@/modules/trade/orders/lib/orderData"
+import { XcDestinationLabel } from "@/modules/trade/orders/lib/orderData"
 
 type XcDestinationLogoProps = {
-  readonly destination: XcDestinationDisplay
+  readonly destination: XcDestinationLabel
   readonly size?: AssetLogoProps["size"]
 }
 

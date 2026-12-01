@@ -29,6 +29,7 @@ import {
 } from "@/modules/trade/orders/lib/dcaProgress"
 import {
   DcaOrderData,
+  getOrderDestination,
   getXcTwapInfo,
   IntentDcaOrderData,
   OrderStatus,
@@ -156,7 +157,7 @@ export const DcaOrderDetailsModal = ({
               details.isOpenBudget ? details.toAmountExecuted : undefined
             }
             from={details.from}
-            to={xc?.destination ?? details.to}
+            to={getOrderDestination(details)}
             showLogo
           />
           {details.status &&

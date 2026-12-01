@@ -88,10 +88,13 @@ export type XcDestinationDisplay = {
   readonly chainLogo: string
 }
 
+/** Enough to label a destination, even one this build doesn't know. */
+export type XcDestinationLabel = Omit<XcDestinationDisplay, "decimals">
+
 export type XcTwapOrderInfo = {
   readonly authPath: Hex
   readonly terms: Terms
-  /** Null when xc-intents doesn't list the destination right now */
+  /** Null when this build doesn't know the destination */
   readonly destination: XcDestinationDisplay | null
 }
 
@@ -119,12 +122,25 @@ export const orderKey = (order: OrderData): string =>
 export const getXcTwapInfo = (order: OrderData): XcTwapOrderInfo | null =>
   "xc" in order && order.xc ? order.xc : null
 
-/** What the order buys: the xc TWAP's destination asset, else its Hydration asset. */
+/**
+ * What the order buys: the xc TWAP's destination asset, else its Hydration
+ * asset. Never an xc TWAP's `to`, which is only the WETH it bridges through.
+ */
 export const getOrderDestination = (
   order: OrderData,
-): TAsset | XcDestinationDisplay =>
-  getXcTwapInfo(order)?.destination ?? order.to
+): TAsset | XcDestinationLabel => {
+  const xc = getXcTwapInfo(order)
+  if (!xc) return order.to
+
+  return (
+    xc.destination ?? {
+      symbol: xc.terms.destinationAsset,
+      logo: "",
+      chainLogo: "",
+    }
+  )
+}
 
 export const isXcDestination = (
-  asset: TAsset | XcDestinationDisplay,
-): asset is XcDestinationDisplay => "chainLogo" in asset
+  asset: TAsset | XcDestinationLabel,
+): asset is XcDestinationLabel => "chainLogo" in asset
