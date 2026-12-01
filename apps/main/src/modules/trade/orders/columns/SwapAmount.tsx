@@ -8,7 +8,7 @@ import { AssetLogo } from "@/components/AssetLogo"
 import { XcDestinationLogo } from "@/modules/trade/orders/columns/XcDestinationLogo"
 import {
   isXcDestination,
-  XcDestinationDisplay,
+  XcDestinationLabel,
 } from "@/modules/trade/orders/lib/orderData"
 import { TAsset } from "@/providers/assetsProvider"
 
@@ -16,7 +16,7 @@ type Props = {
   readonly fromAmount: string | null
   readonly from: TAsset
   readonly toAmount?: string | null
-  readonly to: TAsset | XcDestinationDisplay
+  readonly to: TAsset | XcDestinationLabel
   readonly showLogo?: boolean
 }
 

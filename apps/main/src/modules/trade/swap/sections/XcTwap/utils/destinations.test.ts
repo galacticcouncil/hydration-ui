@@ -1,7 +1,10 @@
 import { Destination } from "@galacticcouncil/xc-intents"
 import { describe, expect, it } from "vitest"
 
-import { toXcDestinationPairs } from "@/modules/trade/swap/sections/XcTwap/utils/destinations"
+import {
+  toXcDestinationPairs,
+  XC_DESTINATIONS,
+} from "@/modules/trade/swap/sections/XcTwap/utils/destinations"
 
 const destination = (
   symbol: string,
@@ -99,5 +102,19 @@ describe("toXcDestinationPairs", () => {
       btc?.chain.addressValidator("bc1q8x6u5y28vajpgnks5nvfqlqave9kgwyp8f6x92"),
     ).toBe(true)
     expect(btc?.chain.addressValidator("alice.near")).toBe(false)
+  })
+})
+
+describe("XC_DESTINATIONS", () => {
+  it("has every payout asset without reading a price", () => {
+    const pairs = toXcDestinationPairs(XC_DESTINATIONS, logos)
+
+    expect(
+      pairs.map(({ asset }) => [asset.key, asset.symbol, asset.decimals]),
+    ).toEqual([
+      ["nep141:zec.omft.near", "ZEC", 8],
+      ["nep141:nbtc.bridge.near", "BTC", 8],
+      ["nep141:wrap.near", "NEAR", 24],
+    ])
   })
 })

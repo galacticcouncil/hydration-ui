@@ -3,30 +3,27 @@ import { useQuery } from "@tanstack/react-query"
 import { useCallback, useMemo } from "react"
 
 import { useAccountIntents } from "@/api/intents"
-import { useXcIntentsClient } from "@/api/xcIntents"
-import { xcIntentsDestinationsQuery } from "@/api/xcIntents"
+import { assetMetadataQuery } from "@/api/metadata"
 import { buildIntentOrderRows } from "@/modules/trade/orders/lib/buildOrderRows"
 import {
   OrderData,
   XcDestinationDisplay,
 } from "@/modules/trade/orders/lib/orderData"
-import { xcTwapOf } from "@/modules/trade/orders/lib/xcTwap"
 import { DESTINATION_LOGOS } from "@/modules/trade/swap/sections/XcTwap/hooks/useXcTwapAssetPairs"
-import { toXcDestinationPairs } from "@/modules/trade/swap/sections/XcTwap/utils/destinations"
+import {
+  toXcDestinationPairs,
+  XC_DESTINATIONS,
+} from "@/modules/trade/swap/sections/XcTwap/utils/destinations"
 import { useAssets } from "@/providers/assetsProvider"
 import { numericallyDesc } from "@/utils/sort"
 
-export const useXcDestinationLookup = (enabled: boolean) => {
-  const client = useXcIntentsClient()
-  const { data: destinations } = useQuery({
-    ...xcIntentsDestinationsQuery(client),
-    enabled,
-  })
+export const useXcDestinationLookup = () => {
+  const { data: metadata } = useQuery(assetMetadataQuery())
 
   const byLedgerId = useMemo(
     () =>
       new Map<string, XcDestinationDisplay>(
-        toXcDestinationPairs(destinations ?? [], DESTINATION_LOGOS).map(
+        toXcDestinationPairs(XC_DESTINATIONS, DESTINATION_LOGOS).map(
           ({ chain, asset }) => [
             asset.key,
             {
@@ -38,7 +35,9 @@ export const useXcDestinationLookup = (enabled: boolean) => {
           ],
         ),
       ),
-    [destinations],
+    // Logo URLs are empty until the metadata loads
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [metadata],
   )
 
   return useCallback(
@@ -57,11 +56,7 @@ export const useIntentOrdersData = () => {
     isError,
   } = useAccountIntents(account?.address ?? "")
 
-  const hasXcTwap = useMemo(
-    () => !!intents?.some((entry) => xcTwapOf(entry.intent)),
-    [intents],
-  )
-  const getXcDestination = useXcDestinationLookup(hasXcTwap)
+  const getXcDestination = useXcDestinationLookup()
 
   const orders = useMemo<OrderData[]>(() => {
     if (!intents) return []
