@@ -2,6 +2,9 @@ import {
   Extrinsic,
   extrinsicByBlockAndIndexQuery,
   extrinsicByHashQuery,
+  intentQuery,
+  IntentStatus,
+  isNeckworkNotFound,
   NeckworkClient,
 } from "@galacticcouncil/indexer/neckwork"
 import { scanTransfersQuery } from "@galacticcouncil/indexer/scan"
@@ -12,6 +15,7 @@ import {
 } from "@galacticcouncil/utils"
 import { chainsMap } from "@galacticcouncil/xc-cfg"
 import { Parachain } from "@galacticcouncil/xc-core"
+import { XcIntentsClient } from "@galacticcouncil/xc-intents"
 import {
   OcelloidsHttpClient,
   XcJourney,
@@ -21,10 +25,9 @@ import { QueryClient } from "@tanstack/react-query"
 import { PublicClient } from "viem"
 
 import { transfersScanClient } from "@/api/scan"
-import {
-  fetchIntentOrder,
-  resolveIntentOrder,
-} from "@/modules/transactions/utils/toasts/intents"
+import { xcTwapTradeQuery } from "@/api/xcIntents"
+import { getXcScanTradeLink } from "@/modules/trade/orders/lib/xcTwap"
+import { resolveXcSwap } from "@/modules/transactions/utils/toasts/xcSwap"
 import { getExplorerTxLink } from "@/modules/transactions/utils/tx"
 import { getChainXcScanUrn } from "@/modules/xcm/history/utils/journey"
 import { ToastData } from "@/states/toasts"
@@ -274,35 +277,57 @@ const xcscan =
     return resolveJourneyToToastStatus(journey)
   }
 
-const xcSwap = (): ToastProcessorFn => async (toast) => {
-  const sequence =
-    toast.meta.type === TransactionType.XcSwap ? toast.meta.sequence : undefined
-
-  if (!sequence) {
-    return {
-      status: "unknown",
-      processed: true,
-      dateUpdated: new Date().toISOString(),
-    }
-  }
-
-  const order = await fetchIntentOrder(sequence)
-
-  if (!order) {
-    return {
-      status: "unknown",
-      processed: false,
-      dateUpdated: new Date().toISOString(),
-    }
-  }
-
-  const { dateUpdated, ...resolution } = resolveIntentOrder(order)
-
-  return {
-    ...resolution,
-    dateUpdated: dateUpdated ?? new Date().toISOString(),
+const fetchIntentStatus = async (
+  queryClient: QueryClient,
+  neckworkClient: NeckworkClient,
+  intentId: string,
+): Promise<IntentStatus | null> => {
+  try {
+    const intent = await queryClient.fetchQuery({
+      ...intentQuery(neckworkClient, { intentId }),
+      staleTime: 0,
+    })
+    return intent.status
+  } catch (error) {
+    // Not indexed yet
+    if (isNeckworkNotFound(error)) return null
+    throw error
   }
 }
+
+const xcSwap =
+  (
+    queryClient: QueryClient,
+    neckworkClient: NeckworkClient,
+    client: XcIntentsClient,
+  ): ToastProcessorFn =>
+  async (toast) => {
+    const meta =
+      toast.meta.type === TransactionType.XcSwap ? toast.meta : undefined
+    const authPath = meta?.authPath
+    const dateUpdated = new Date().toISOString()
+
+    if (!authPath) {
+      return { status: "unknown", processed: true, dateUpdated }
+    }
+
+    const detail = await queryClient.fetchQuery(
+      xcTwapTradeQuery(client, authPath),
+    )
+    // An intent that expires unfilled never reaches scan
+    const intentStatus =
+      !detail && meta.intentId
+        ? await fetchIntentStatus(queryClient, neckworkClient, meta.intentId)
+        : null
+    const outcome = resolveXcSwap(detail, intentStatus)
+
+    return {
+      status: outcome ?? "unknown",
+      processed: !!outcome,
+      dateUpdated,
+      link: detail ? getXcScanTradeLink(authPath) : undefined,
+    }
+  }
 
 export const processors = {
   evm,

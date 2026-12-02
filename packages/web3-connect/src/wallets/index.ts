@@ -5,7 +5,7 @@ import { Wallet, WalletData } from "@/types/wallet"
 import { AlephZero } from "@/wallets/AlephZeroSigner"
 import { BackpackSol, BackpackSui } from "@/wallets/Backpack"
 import { BraveWallet, BraveWalletSol } from "@/wallets/BraveWallet"
-import { Enkrypt } from "@/wallets/Enkrypt"
+import { Enkrypt, EnkryptBtc } from "@/wallets/Enkrypt"
 import { EthereumWalletsNear } from "@/wallets/EthereumWallets"
 import { ExternalWallet } from "@/wallets/ExternalWallet"
 import { FearlessWallet } from "@/wallets/FearlessWallet"
@@ -13,12 +13,17 @@ import { HotWalletNear } from "@/wallets/HotWallet"
 import { IntearWallet } from "@/wallets/IntearWallet"
 import { LedgerNear } from "@/wallets/Ledger"
 import { MantaWallet } from "@/wallets/MantaWallet"
-import { MetaMask, MetaMaskSol } from "@/wallets/MetaMask"
+import { MetaMask, MetaMaskBtc, MetaMaskSol } from "@/wallets/MetaMask"
 import { MeteorWallet } from "@/wallets/MeteorWallet"
 import { NoirWallet } from "@/wallets/NoirWallet"
 import { NovaWallet, NovaWalletEvm, NovaWalletH160 } from "@/wallets/NovaWallet"
-import { OKXWallet, OKXWalletSol, OKXWalletSui } from "@/wallets/OKXWallet"
-import { Phantom, PhantomSui } from "@/wallets/Phantom"
+import {
+  OKXWallet,
+  OKXWalletBtc,
+  OKXWalletSol,
+  OKXWalletSui,
+} from "@/wallets/OKXWallet"
+import { Phantom, PhantomBtc, PhantomSui } from "@/wallets/Phantom"
 import { PolkadotJS } from "@/wallets/PolkadotJS"
 import { PolkaGate } from "@/wallets/PolkaGate"
 import { RabbyWallet } from "@/wallets/RabbyWallet"
@@ -33,7 +38,7 @@ import {
   TalismanH160,
   TalismanSol,
 } from "@/wallets/Talisman"
-import { TrustWalletSol } from "@/wallets/TrustWallet"
+import { TrustWalletBtc, TrustWalletSol } from "@/wallets/TrustWallet"
 
 export {
   AlephZero,
@@ -42,6 +47,7 @@ export {
   BraveWallet,
   BraveWalletSol,
   Enkrypt,
+  EnkryptBtc,
   EthereumWalletsNear,
   ExternalWallet,
   FearlessWallet,
@@ -50,6 +56,7 @@ export {
   LedgerNear,
   MantaWallet,
   MetaMask,
+  MetaMaskBtc,
   MetaMaskSol,
   MeteorWallet,
   NoirWallet,
@@ -57,9 +64,11 @@ export {
   NovaWalletEvm,
   NovaWalletH160,
   OKXWallet,
+  OKXWalletBtc,
   OKXWalletSol,
   OKXWalletSui,
   Phantom,
+  PhantomBtc,
   PhantomSui,
   PolkadotJS,
   PolkaGate,
@@ -75,6 +84,7 @@ export {
   TalismanEvm,
   TalismanH160,
   TalismanSol,
+  TrustWalletBtc,
   TrustWalletSol,
 }
 
@@ -130,6 +140,13 @@ const wallets = [
 
   // Zcash
   new NoirWallet(),
+
+  // Bitcoin
+  new MetaMaskBtc(),
+  new PhantomBtc(),
+  new OKXWalletBtc(),
+  new TrustWalletBtc(),
+  new EnkryptBtc(),
 
   // Other
   new ReownWalletConnect(),

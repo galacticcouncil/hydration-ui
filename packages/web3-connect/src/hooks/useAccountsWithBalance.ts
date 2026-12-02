@@ -6,6 +6,7 @@ import { partition, pick, sortBy } from "remeda"
 import { useShallow } from "zustand/shallow"
 
 import {
+  BITCOIN_PROVIDERS,
   NEAR_PROVIDERS,
   SOLANA_PROVIDERS,
   SUI_PROVIDERS,
@@ -21,7 +22,7 @@ import { readNoirBalance } from "@/utils/zec"
 /**
  * Chains whose accounts cannot use Hydration, so their balance is the chain's
  * native token instead of the indexer's. Neckwork also rejects a whole batch
- * on a non-hex id, so NEAR and Zcash accounts must never reach it.
+ * on a non-hex id, so NEAR, Zcash and Bitcoin accounts must never reach it.
  */
 const NATIVE_CHAINS = [
   { providers: SOLANA_PROVIDERS, chainKey: "solana", assetKey: "sol" },
@@ -29,6 +30,10 @@ const NATIVE_CHAINS = [
   { providers: NEAR_PROVIDERS, chainKey: "near", assetKey: "near" },
   { providers: ZCASH_PROVIDERS, chainKey: "zec", assetKey: "zec" },
 ]
+
+// No balance is read for these: they only supply a payout address
+const isBalanceless = (account: Account) =>
+  BITCOIN_PROVIDERS.includes(account.provider)
 
 const getNativeChain = (account: Account) =>
   NATIVE_CHAINS.find(({ providers }) => providers.includes(account.provider))
@@ -102,7 +107,11 @@ export const useAccountsWithBalance = (accounts: Account[]) => {
   const { balances: balanceCache, save: cacheBalances } = useBalanceCache()
 
   const [nativeAccounts, fiatAccounts] = useMemo(
-    () => partition(accounts, hasNativeBalance),
+    () =>
+      partition(
+        accounts.filter((account) => !isBalanceless(account)),
+        hasNativeBalance,
+      ),
     [accounts],
   )
 

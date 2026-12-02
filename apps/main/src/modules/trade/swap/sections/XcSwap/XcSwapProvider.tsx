@@ -1,6 +1,6 @@
-import { HYDRATION_CHAIN_KEY, isH160Address } from "@galacticcouncil/utils"
+import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 import { useAccount, WalletMode } from "@galacticcouncil/web3-connect"
-import { XcSwapClient } from "@galacticcouncil/xc-swap"
+import { SwapParams } from "@galacticcouncil/xc-intents"
 import { useSearch } from "@tanstack/react-router"
 import Big from "big.js"
 import { createContext, useContext, useMemo } from "react"
@@ -8,11 +8,11 @@ import { FormProvider } from "react-hook-form"
 
 import { HealthFactorResult } from "@/api/aave"
 import { useKrakenSpotPrice } from "@/api/external/kraken"
+import { useXcIntentsClient } from "@/api/xcIntents"
 import { useMaxSellAmount } from "@/modules/trade/swap/sections/XcSwap/hooks/useMaxSellAmount"
 import { useSubmitByQuote } from "@/modules/trade/swap/sections/XcSwap/hooks/useSubmitByQuote"
 import { useXcDestBalance } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcDestBalance"
 import { useXcSwapAssetPairs } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapAssetPairs"
-import { useXcSwapClient } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapClient"
 import {
   useXcSwapForm,
   XcSwapFormValues,
@@ -34,13 +34,13 @@ import { useTradeSettings } from "@/states/tradeSettings"
 export type { XcSwapQuote }
 
 type XcSwapContextValue = {
-  readonly xcSwap: XcSwapClient | null
   readonly sourceChainAssetPairs: XcChainAssetPair[]
   readonly originAssetMap: Map<string, XcAsset>
   readonly destChainAssetPairs: XcChainAssetPair[]
   readonly isCrossChain: boolean
-  readonly refundTo: string | null
   readonly quote: XcSwapQuote
+  /** What the cross-chain quote was asked with; null until it can run */
+  readonly xcSwapParams: SwapParams | null
   readonly isQuoteLoading: boolean
   readonly isTwapLoading: boolean
   readonly isQuoteRefreshing: boolean
@@ -63,13 +63,12 @@ type XcSwapContextValue = {
 }
 
 const XcSwapContext = createContext<XcSwapContextValue>({
-  xcSwap: null,
   sourceChainAssetPairs: [],
   originAssetMap: new Map(),
   destChainAssetPairs: [],
   isCrossChain: false,
-  refundTo: null,
   quote: null,
+  xcSwapParams: null,
   isQuoteLoading: false,
   isTwapLoading: false,
   isQuoteRefreshing: false,
@@ -130,18 +129,14 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
       single: { swapSlippage },
     },
   } = useTradeSettings()
-  const refundTo = isH160Address(account?.rawAddress)
-    ? account.rawAddress
-    : null
-
-  const { xcSwap, chains } = useXcSwapClient()
+  const client = useXcIntentsClient()
   const {
     sourceChainAssetPairs,
     originAssetMap,
     destChainAssetPairs,
     isOriginLoading,
     isDestLoading,
-  } = useXcSwapAssetPairs(chains, xcSwap)
+  } = useXcSwapAssetPairs()
 
   const { isSelectionLoading, isCrossChain } = useXcSwapSelection({
     form,
@@ -163,6 +158,7 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
 
   const {
     quote,
+    xcSwapParams,
     isQuoteLoading,
     isTwapLoading,
     isQuoteRefreshing,
@@ -170,10 +166,10 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
   } = useXcSwapQuote({
     form,
     rpc,
-    xcSwap,
+    client,
+    account,
     originAssetMap,
     isCrossChain,
-    refundTo,
     swapSlippage,
   })
 
@@ -211,22 +207,18 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
     quote: isQuoteRefreshing ? null : quote,
     maxSwapSellBalance,
     maxTwapSellBalance,
-    xcSwap,
-    originAssetMap,
-    refundTo,
-    swapSlippage,
+    xcSwapParams,
   })
 
   return (
     <XcSwapContext.Provider
       value={{
-        xcSwap,
         sourceChainAssetPairs,
         originAssetMap,
         destChainAssetPairs: destChainAssetPairsWithBalance,
         isCrossChain,
-        refundTo,
         quote,
+        xcSwapParams,
         isQuoteLoading,
         isTwapLoading,
         isQuoteRefreshing,

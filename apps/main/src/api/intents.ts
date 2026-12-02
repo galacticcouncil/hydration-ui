@@ -7,6 +7,9 @@ import { usePapiEntries } from "@/hooks/usePapiEntries"
 import { Papi, TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { useHasIntentPallet } from "@/states/intents"
 
+/** Prefix of every intent query; invalidating it refreshes them all */
+export const INTENTS_QUERY_KEY = ["intents"]
+
 type IntentValue = NonNullable<
   Awaited<ReturnType<Papi["query"]["Intent"]["Intents"]["getValue"]>>
 >
@@ -49,7 +52,7 @@ export const useAccountIntents = (address: string) => {
     isLoading: isValuesLoading,
     isError: isValuesError,
   } = useQuery({
-    queryKey: ["intents", "values", ids.map(String)],
+    queryKey: [...INTENTS_QUERY_KEY, "values", ids.map(String)],
     enabled: hasIntentPallet && ids.length > 0,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
@@ -90,7 +93,7 @@ export const maxIntentDurationQuery = (context: TProviderContext) => {
   return queryOptions({
     enabled: isReady,
     staleTime: Infinity,
-    queryKey: ["intents", "maxAllowedIntentDuration"],
+    queryKey: [...INTENTS_QUERY_KEY, "maxAllowedIntentDuration"],
     queryFn: async () => {
       const maxIntentDuration =
         await papi.constants.Intent.MaxAllowedIntentDuration()
@@ -114,3 +117,30 @@ export const getIntentDeadline = async (
 
   return BigInt(timestamp + clamp(durationMs, { min: 1, max: maxDurationMs }))
 }
+
+/**
+ * An intent as submitted, read from storage at the block that added it, since
+ * a finished intent is gone from current storage. Null when that block's state
+ * doesn't hold it.
+ */
+export const submittedIntentQuery = (
+  { papi, papiClient, isReady }: TProviderContext,
+  intentId: string,
+  block: number,
+) =>
+  queryOptions({
+    queryKey: ["submittedIntent", intentId],
+    enabled: isReady,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const at = await papiClient._request<string>("chain_getBlockHash", [
+        block,
+      ])
+      const intent = await papi.query.Intent.Intents.getValue(
+        BigInt(intentId),
+        { at },
+      )
+      return intent ?? null
+    },
+  })

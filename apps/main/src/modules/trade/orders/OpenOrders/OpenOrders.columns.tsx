@@ -8,15 +8,15 @@ import {
   ExternalLink,
   Flex,
   Icon,
+  Modal,
   TableRowDetailsExpand,
   Tooltip,
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { neckwork } from "@galacticcouncil/utils"
 import { createColumnHelper } from "@tanstack/react-table"
 import Big from "big.js"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AmountMobile } from "@/modules/trade/orders/columns/AmountMobile"
@@ -26,13 +26,19 @@ import { SwapAmount } from "@/modules/trade/orders/columns/SwapAmount"
 import { SwapMobile } from "@/modules/trade/orders/columns/SwapMobile"
 import { SwapPrice } from "@/modules/trade/orders/columns/SwapPrice"
 import { SwapType } from "@/modules/trade/orders/columns/SwapType"
+import { XcTwapPrice } from "@/modules/trade/orders/columns/XcTwapPrice"
+import { XcTwapStatus } from "@/modules/trade/orders/columns/XcTwapStatus"
 import {
+  getOrderDestination,
+  getXcTwapInfo,
   isIntentOrder,
   OrderData,
   OrderKind,
   OrderStatus,
 } from "@/modules/trade/orders/lib/orderData"
 import { useRemoveIntent } from "@/modules/trade/orders/lib/useRemoveIntent"
+import { getOrderExplorerLink } from "@/modules/trade/orders/lib/xcTwap"
+import { XcTwapCancelModalContent } from "@/modules/trade/orders/XcTwapCancelModalContent"
 
 const columnHelper = createColumnHelper<OrderData>()
 
@@ -65,7 +71,7 @@ export const useOpenOrdersColumns = () => {
             fromAmount={fromAmount}
             toAmount={toAmount}
             from={order.from}
-            to={order.to}
+            to={getOrderDestination(order)}
             showLogo
           />
         )
@@ -87,6 +93,10 @@ export const useOpenOrdersColumns = () => {
       ),
       cell: ({ row }) => {
         const order = row.original
+        const xc = getXcTwapInfo(order)
+
+        if (xc) return <XcTwapPrice order={order} xc={xc} />
+
         const { from, to, fromAmountExecuted, toAmountExecuted } = order
 
         const averagePrice =
@@ -133,6 +143,7 @@ export const useOpenOrdersColumns = () => {
               isLimit={
                 "limitPrice" in row.original && !!row.original.limitPrice
               }
+              crossChain={getXcTwapInfo(row.original)?.kind}
             />
           </Flex>
         )
@@ -153,7 +164,7 @@ export const useOpenOrdersColumns = () => {
           return <LimitOrderStatus order={order} />
         }
 
-        return (
+        const dcaStatus = (
           <DcaOrderStatus
             status={order.status}
             sold={order.fromAmountExecuted}
@@ -161,6 +172,13 @@ export const useOpenOrdersColumns = () => {
             isOpenBudget={"isOpenBudget" in order && order.isOpenBudget}
             from={order.from}
           />
+        )
+        const xc = getXcTwapInfo(order)
+
+        return xc ? (
+          <XcTwapStatus order={order} xc={xc} fallback={dcaStatus} />
+        ) : (
+          dcaStatus
         )
       },
     })
@@ -170,6 +188,10 @@ export const useOpenOrdersColumns = () => {
       cell: function Cell({ row }) {
         const removeIntent = useRemoveIntent()
         const order = row.original
+
+        const [isCancelOpen, setIsCancelOpen] = useState(false)
+        const xc = getXcTwapInfo(order)
+        const explorerHref = getOrderExplorerLink(order)
 
         return (
           <Flex align="center" gap="base" justify="flex-end">
@@ -190,32 +212,48 @@ export const useOpenOrdersColumns = () => {
                     }}
                     asChild
                   >
-                    <ExternalLink href={neckwork.intent(order.intentId)}>
+                    <ExternalLink href={explorerHref ?? undefined}>
                       <Icon component={SquareArrowOutUpRight} size="s" />
                     </ExternalLink>
                   </Button>
                 </Tooltip>
-                <Tooltip
-                  text={t("trade:trade.cancelOrder.cta")}
-                  size="small"
-                  asChild
-                  side="top"
-                >
-                  <Button
-                    variant="danger"
-                    outline
-                    sx={{ p: "base" }}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      removeIntent.mutate(order.intentId)
-                    }}
+                {/* A pending xc swap can't be cancelled; its intent expires */}
+                {xc?.kind !== "swap" && (
+                  <Tooltip
+                    text={t("trade:trade.cancelOrder.cta")}
+                    size="small"
+                    asChild
+                    side="top"
                   >
-                    <Icon component={Trash} size="s" />
-                  </Button>
-                </Tooltip>
+                    <Button
+                      variant="danger"
+                      outline
+                      sx={{ p: "base" }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (xc) {
+                          setIsCancelOpen(true)
+                        } else {
+                          removeIntent.mutate(order)
+                        }
+                      }}
+                    >
+                      <Icon component={Trash} size="s" />
+                    </Button>
+                  </Tooltip>
+                )}
               </>
             )}
             <TableRowDetailsExpand />
+            {isIntentOrder(order) && xc && (
+              <Modal open={isCancelOpen} onOpenChange={setIsCancelOpen}>
+                <XcTwapCancelModalContent
+                  order={order}
+                  xc={xc}
+                  onClose={() => setIsCancelOpen(false)}
+                />
+              </Modal>
+            )}
           </Flex>
         )
       },
@@ -224,7 +262,9 @@ export const useOpenOrdersColumns = () => {
     const fromToColumnMobile = columnHelper.display({
       header: t("trade:trade.orders.fromTo.mobile"),
       cell: ({ row }) => {
-        return <SwapMobile from={row.original.from} to={row.original.to} />
+        const order = row.original
+
+        return <SwapMobile from={order.from} to={getOrderDestination(order)} />
       },
     })
 

@@ -3,13 +3,15 @@ import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 import { useSearch } from "@tanstack/react-router"
 import React from "react"
 
-import { krakenPairForPlatform } from "@/api/external/kraken"
+import {
+  KRAKEN_SYMBOLS,
+  krakenPairForPlatform,
+  KrakenPlatform,
+} from "@/api/external/kraken"
 import { ChartState } from "@/components/ChartState"
 import { TradeChart } from "@/modules/trade/swap/components/TradeChart/TradeChart"
 import { XcSwapChart } from "@/modules/trade/swap/components/XcSwapChart/XcSwapChart"
 import { useXcDestinationAsset } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcDestinationAsset"
-import { useXcSwapClient } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapClient"
-import { useXcSwapDestinationAssetsQuery } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapDestinationAssetsQuery"
 import { useAssets } from "@/providers/assetsProvider"
 
 type SwapChartProps = {
@@ -34,22 +36,21 @@ export const SwapChart: React.FC<SwapChartProps> = ({ height }) => {
     from: "/trade/_history",
   })
 
-  const { xcSwap } = useXcSwapClient()
-  const { isLoading: isDestAssetsLoading } =
-    useXcSwapDestinationAssetsQuery(xcSwap)
-
   const sellAsset = getAsset(assetIn)
   const destAsset = useXcDestinationAsset(assetOut)
 
   const isCrossChain = destPlatform !== HYDRATION_CHAIN_KEY
   const hasKrakenChart = !!krakenPairForPlatform(destPlatform)
+  // An assetOut that isn't a destination (e.g. a pasted URL) charts the platform's coin
+  const destSymbol =
+    destAsset?.symbol ?? KRAKEN_SYMBOLS[destPlatform as KrakenPlatform]
 
   if (isCrossChain && hasKrakenChart) {
-    if (!sellAsset || isDestAssetsLoading) {
+    if (!sellAsset) {
       return <CrossChainChartShell height={height} isLoading />
     }
 
-    if (!destAsset) {
+    if (!destSymbol) {
       return <CrossChainChartShell height={height} isEmpty />
     }
 
@@ -59,7 +60,7 @@ export const SwapChart: React.FC<SwapChartProps> = ({ height }) => {
         sellAssetId={assetIn}
         sellSymbol={sellAsset.symbol}
         destPlatform={destPlatform}
-        destSymbol={destAsset.symbol}
+        destSymbol={destSymbol}
       />
     )
   }

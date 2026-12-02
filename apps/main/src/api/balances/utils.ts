@@ -4,6 +4,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query"
 import Big from "big.js"
 import { millisecondsInMinute } from "date-fns/constants"
 import { Binary } from "polkadot-api"
+import { isNonNullish } from "remeda"
 import { firstValueFrom } from "rxjs"
 
 import { TAssetData } from "@/api/assets"
@@ -11,12 +12,14 @@ import {
   mergeBalances,
   watchFilteredAccountBalances,
 } from "@/api/balances/account.utils"
+import { splitReserves } from "@/api/balances/reserves.utils"
 import {
   AccountBalanceFilter,
   Balance,
   BalanceData,
   EMPTY_BALANCES,
   TokenLockType,
+  TokenReserveType,
 } from "@/api/balances/types"
 import { Papi } from "@/api/rpcClient"
 import { ENV } from "@/config/env"
@@ -67,47 +70,60 @@ export const useNativeTokenLocks = () => {
 }
 
 export const tokenReservesQuery = (
-  { papi, isReady }: TProviderContext,
+  { papi, papiClient, isReady }: TProviderContext,
   address: string,
   tokenId: string,
 ) => {
   return queryOptions({
     queryKey: ["reserves", address, tokenId],
     queryFn: async () => {
-      const reserves =
+      // Reserves and intents change together, so both are read at one block
+      const [bestBlock] = await papiClient.getBestBlocks()
+      const at = bestBlock?.hash ?? "best"
+
+      const rawReserves =
         tokenId === NATIVE_ASSET_ID
-          ? await papi.query.Balances.Reserves.getValue(address, {
-              at: "best",
-            })
+          ? await papi.query.Balances.Reserves.getValue(address, { at })
           : await papi.query.Tokens.Reserves.getValue(
               address,
               Number(tokenId),
-              {
-                at: "best",
-              },
+              { at },
             )
 
-      return reserves.map(({ id, amount }) => {
-        const type = Binary.toText(Binary.fromHex(id))
+      const reserves = rawReserves.map(({ id, amount }) => ({
+        type: Binary.toText(Binary.fromHex(id)),
+        amount,
+      }))
 
-        return {
-          type,
-          amount,
-        }
-      })
+      if (!reserves.some(({ type }) => type === TokenReserveType.Intent)) {
+        return splitReserves(reserves, [], tokenId)
+      }
+
+      const entries = await papi.query.Intent.AccountIntents.getEntries(
+        address,
+        { at },
+      )
+      const intents = await papi.query.Intent.Intents.getValues(
+        entries.map(({ keyArgs: [, id] }) => [id] as const),
+        { at },
+      )
+
+      return splitReserves(
+        reserves,
+        intents.filter(isNonNullish).map(({ data }) => data),
+        tokenId,
+      )
     },
     enabled: isReady && !!address,
   })
 }
 
-export const useAccountTokenReserves = (tokenId: string, enabled?: boolean) => {
+export const useAccountTokenReserves = (tokenId: string) => {
   const { account } = useAccount()
 
-  return useQuery({
-    ...tokenReservesQuery(useRpcProvider(), account?.address ?? "", tokenId),
-    select: (reserves) => new Map(reserves.map((r) => [r.type, r.amount])),
-    enabled,
-  })
+  return useQuery(
+    tokenReservesQuery(useRpcProvider(), account?.address ?? "", tokenId),
+  )
 }
 
 export const parseNativeBalanceData = (
