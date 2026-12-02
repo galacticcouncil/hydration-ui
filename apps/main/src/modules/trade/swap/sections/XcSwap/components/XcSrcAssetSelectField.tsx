@@ -1,3 +1,4 @@
+import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { useController, useFormContext } from "react-hook-form"
 
 import { TAssetData } from "@/api/assets"
@@ -12,8 +13,6 @@ type Props = {
   readonly label: string
   readonly assets?: TAssetData[]
   readonly labelAdornment?: React.ReactNode
-  readonly sideChainSrc?: string
-  readonly collapsed?: boolean
   readonly isLoading?: boolean
   readonly maxBalance?: string
   readonly isMaxBalanceLoading?: boolean
@@ -28,8 +27,6 @@ export const XcSrcAssetSelectField: React.FC<Props> = ({
   label,
   assets,
   labelAdornment,
-  sideChainSrc,
-  collapsed,
   isLoading,
   maxBalance,
   isMaxBalanceLoading,
@@ -48,6 +45,7 @@ export const XcSrcAssetSelectField: React.FC<Props> = ({
     name: "sellAmount",
   })
 
+  const { isMobile } = useBreakpoints()
   const sellAsset = assetField.value
   const selectedAsset: TSelectedAsset | null = sellAsset
     ? {
@@ -55,13 +53,12 @@ export const XcSrcAssetSelectField: React.FC<Props> = ({
         iconId: sellAsset.id,
         symbol: sellAsset.symbol,
         decimals: sellAsset.decimals,
-        sideChainSrc,
-        collapsed,
       }
     : null
 
   return (
     <AssetSelect
+      collapseLogo={isMobile}
       label={label}
       labelAdornment={labelAdornment}
       assets={assets ?? tradable}

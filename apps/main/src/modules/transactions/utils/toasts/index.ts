@@ -73,9 +73,7 @@ const getToastProcessorType = (
     case type === TransactionType.Xcm:
       return ToastProcessorType.XcScan
 
-    // Cross-chain swap toasts persisted before xc-intents have no authPath: they keep
-    // their intentscan v1 link and aren't tracked
-    case type === TransactionType.XcSwap && !!toast.meta.authPath:
+    case type === TransactionType.XcSwap:
       return ToastProcessorType.XcSwap
 
     default:
