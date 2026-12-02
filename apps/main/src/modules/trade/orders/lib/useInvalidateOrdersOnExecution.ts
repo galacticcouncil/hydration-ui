@@ -7,7 +7,6 @@ import { filter, map, merge, Observable } from "rxjs"
 import { useAccountIntents } from "@/api/intents"
 import { useObservable } from "@/hooks/useObservable"
 import { useRpcProvider } from "@/providers/rpcProvider"
-import { useHasIntentPallet } from "@/states/intents"
 import { useNeckworkSyncStore } from "@/states/neckwork"
 
 const INVALIDATE_DELAY = 5_000
@@ -37,7 +36,6 @@ export const useInvalidateOrdersOnExecution = () => {
   const queryClient = useQueryClient()
   const { account } = useAccount()
   const { papi, isReady } = useRpcProvider()
-  const hasIntentPallet = useHasIntentPallet()
   const armNeckworkSync = useNeckworkSyncStore((state) => state.arm)
 
   const { data: intents, isLoading: isIntentsLoading } = useAccountIntents(
@@ -82,7 +80,7 @@ export const useInvalidateOrdersOnExecution = () => {
   }, [isIntentsLoading, intentKey, invalidate])
 
   const events$ = useMemo(() => {
-    if (!isReady || !hasIntentPallet) return
+    if (!isReady) return
 
     const { Intent } = papi.event
     const intentSet = () => intentIdsRef.current
@@ -91,7 +89,7 @@ export const useInvalidateOrdersOnExecution = () => {
       ownedEvents(Intent.DcaTradeExecuted, intentSet),
       ownedEvents(Intent.IntentResovedPartially, intentSet),
     )
-  }, [isReady, papi, hasIntentPallet])
+  }, [isReady, papi])
 
   const onExecution = useCallback(
     (blockNumber: number) => {

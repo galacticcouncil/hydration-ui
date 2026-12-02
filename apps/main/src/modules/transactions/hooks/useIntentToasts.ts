@@ -10,7 +10,6 @@ import {
 } from "@/modules/transactions/utils/toasts/intentOutcomes"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
-import { useHasIntentPallet } from "@/states/intents"
 import { ToastData, TransactionToastData, useToasts } from "@/states/toasts"
 import { TransactionIntentMeta, TransactionType } from "@/states/transactions"
 import { scaleHuman } from "@/utils/formatting"
@@ -51,13 +50,12 @@ export const useIntentToasts = (
 ) => {
   const { t } = useTranslation(["common", "trade"])
   const { papi, papiClient, isReady } = useRpcProvider()
-  const hasIntentPallet = useHasIntentPallet()
   const { edit } = useToasts()
   const queryClient = useQueryClient()
   const { getAssetWithFallback } = useAssets()
 
   const tracked = getTrackedIntents(toasts)
-  const enabled = isReady && hasIntentPallet && tracked.length > 0
+  const enabled = isReady && tracked.length > 0
 
   const getToastUpdate = (
     intent: TransactionIntentMeta,
@@ -109,10 +107,10 @@ export const useIntentToasts = (
 
   const outcomes$ = useMemo(
     () =>
-      isReady && hasIntentPallet
+      isReady
         ? watchIntentOutcomes(papiClient.blocks$, papi.event.Intent)
         : undefined,
-    [isReady, hasIntentPallet, papi, papiClient],
+    [isReady, papi, papiClient],
   )
 
   useObservable(outcomes$, {

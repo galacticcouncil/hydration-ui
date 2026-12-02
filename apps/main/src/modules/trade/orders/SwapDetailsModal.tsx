@@ -22,10 +22,10 @@ import {
   SwapStatus,
 } from "@/modules/trade/orders/columns/SwapStatus"
 import { toOrderStatusFromSchedule } from "@/modules/trade/orders/lib/orderData"
-import { RoutedTradeData, SwapData } from "@/modules/trade/orders/lib/types"
+import { SwapData } from "@/modules/trade/orders/lib/types"
 
 type Props = {
-  readonly details: SwapData | RoutedTradeData
+  readonly details: SwapData
 }
 
 export const SwapDetailsModal = ({ details }: Props) => {
