@@ -1,6 +1,5 @@
 import { ArrowDownToLineIcon, Search } from "@galacticcouncil/ui/assets/icons"
 import {
-  Button,
   Flex,
   Icon,
   Input,
@@ -9,7 +8,7 @@ import {
   Text,
 } from "@galacticcouncil/ui/components"
 import { useAccount, Web3ConnectButton } from "@galacticcouncil/web3-connect"
-import { Link, useNavigate, useSearch } from "@tanstack/react-router"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useShallow } from "zustand/shallow"
@@ -79,19 +78,14 @@ export const PortfolioDepositsPage = () => {
             {t("navigation.portfolioDeposits.title")}
           </Text>
         </Flex>
-        <Flex align="center" gap="m">
-          <Input
-            iconStart={Search}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("onramp:deposit.portfolio.search")}
-            aria-label={t("onramp:deposit.portfolio.search")}
-            width={["100%", null, "4xl"]}
-          />
-          <Button asChild variant="secondary">
-            <Link to="/deposit">{t("navigation.deposit.title")}</Link>
-          </Button>
-        </Flex>
+        <Input
+          iconStart={Search}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("onramp:deposit.portfolio.search")}
+          aria-label={t("onramp:deposit.portfolio.search")}
+          width={["100%", null, "4xl"]}
+        />
       </Flex>
       {account && isBankFlowEnabled() && (
         <BankPortfolio

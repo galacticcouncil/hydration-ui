@@ -230,6 +230,8 @@ afterEach(() => {
 const MIXED = "Holder.Secret+Tag@Example.ORG"
 const buttonTexts = () =>
   Array.from(document.querySelectorAll("button")).map((b) => b.textContent)
+const formButtons = () =>
+  Array.from(document.querySelectorAll("form button")).map((b) => b.textContent)
 const click = async (label: string) => {
   const b = Array.from(document.querySelectorAll("button")).find(
     (x) => x.textContent === label,
@@ -304,7 +306,7 @@ describe("sending the email", () => {
     async (code, error, kind) => {
       emailAnswer = () => json(code, { error })
       await open()
-      expect(buttonTexts()).not.toContain("bank.email.continue")
+      expect(buttonTexts()).toContain("bank.email.continue")
       await type(EMAIL)
       await submit()
       expect(text()).toContain(`bank.email.error.${kind}`)
@@ -316,12 +318,51 @@ describe("sending the email", () => {
     },
   )
 
-  it("answers that are not refusals offer no way past the form", async () => {
+  it("Skip for now is offered from the start: it sends nothing and shows the hosted links", async () => {
+    await open()
+    expect(text()).toContain("bank.email.description")
+    expect(formButtons()).toEqual(["bank.email.continue", "bank.email.cta"])
+    await click("bank.email.continue")
+    expect(linksShown()).toBe(true)
+    expect(formShown()).toBe(false)
+    expect(emailBodies).toEqual([])
+  })
+
+  it("the skip stays offered after answers that are not refusals", async () => {
     emailAnswer = () => json(502, { error: "email_uncertain" })
     await open()
     await type(EMAIL)
     await submit()
-    expect(buttonTexts()).not.toContain("bank.email.continue")
+    expect(buttonTexts()).toContain("bank.email.continue")
+  })
+
+  it("while saving: the saving line and label, and no skip", async () => {
+    await open()
+    let release: () => void = () => {}
+    const gateOpen = new Promise<void>((r) => (release = r))
+    const original = globalThis.fetch
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.endsWith("/v1/customers/me/email")) await gateOpen
+        return (original as unknown as typeof fakeFetch)(url, init)
+      }),
+    )
+    await type(EMAIL)
+    await submit()
+    expect(text()).toContain("bank.email.saving")
+    expect(formButtons()).toEqual(["bank.email.savingCta"])
+    release()
+    await flush()
+  })
+
+  it("mandatory (email_required): the follow-up copy, Save email, and no skip", async () => {
+    status = "active"
+    gate = "email_required"
+    await open()
+    expect(formShown()).toBe(true)
+    expect(text()).toContain("bank.email.descriptionRequired")
+    expect(formButtons()).toEqual(["bank.email.ctaRequired"])
   })
 
   it("the skip ends once a read says emailOnFile is not false: a later false shows the form again", async () => {
