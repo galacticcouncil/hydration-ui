@@ -3,6 +3,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@galacticcouncil/ui/components"
+import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 import { useNavigate } from "@tanstack/react-router"
 import { FC, useEffect } from "react"
@@ -36,6 +37,7 @@ type Props = {
 
 export const DcaFields: FC<Props> = ({ maxBalance }) => {
   const { t } = useTranslation(["common", "trade"])
+  const { isMobile } = useBreakpoints()
   const { control, getValues, setValue, reset, trigger, watch } =
     useFormContext<DcaFormValues>()
 
@@ -180,6 +182,7 @@ export const DcaFields: FC<Props> = ({ maxBalance }) => {
       />
       <Box py="l" width="100%">
         <AssetSelectFormField<DcaFormValues>
+          collapseLogo={isMobile}
           assetFieldName="sellAsset"
           amountFieldName="sellAmount"
           assets={tradable}

@@ -7,15 +7,6 @@ import { isHydrationAssetId, XcPlatform } from "@/utils/trade"
 export const DEFAULT_TRADE_ASSET_IN_ID = HOLLAR_ASSET_ID
 export const DEFAULT_TRADE_ASSET_OUT_ID = NATIVE_ASSET_ID
 
-// Market BTC paid out 1Click's native BTC before xc-intents, which pays nBTC
-const LEGACY_XC_ASSET_OUT: Record<string, string> = {
-  "nep141:btc.omft.near": "nep141:nbtc.bridge.near",
-}
-
-/** Maps a destination id from a link saved before xc-intents to its current id. */
-export const normalizeLegacyXcAssetOut = (assetOut: string) =>
-  LEGACY_XC_ASSET_OUT[assetOut] ?? assetOut
-
 type SwapSearch = {
   assetIn: string
   assetOut: string

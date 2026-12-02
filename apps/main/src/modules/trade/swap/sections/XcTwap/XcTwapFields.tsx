@@ -4,6 +4,7 @@ import { FC, useMemo } from "react"
 import { useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import { ChainBadge } from "@/modules/trade/swap/sections/XcSwap/components/ChainBadge"
 import { XcChainAssetSelect } from "@/modules/trade/swap/sections/XcSwap/components/XcChainAssetSelect"
 import { XcSrcAssetSelectField } from "@/modules/trade/swap/sections/XcSwap/components/XcSrcAssetSelectField"
 import { XcSwapRecipientButton } from "@/modules/trade/swap/sections/XcSwap/components/XcSwapRecipientButton"
@@ -19,8 +20,7 @@ export const XcTwapFields: FC = () => {
   const { t } = useTranslation(["common", "trade"])
   const navigate = useNavigate()
   const { watch, getValues, setValue } = useFormContext<XcTwapFormValues>()
-  const { destChainAssetPairs, srcChainLogo, isSelectionLoading, maxBalance } =
-    useXcTwap()
+  const { destChainAssetPairs, isSelectionLoading, maxBalance } = useXcTwap()
   const { tradable } = useAssets()
 
   const sellableAssets = useMemo(
@@ -69,8 +69,6 @@ export const XcTwapFields: FC = () => {
         <XcSrcAssetSelectField
           label={t("trade:dca.assetIn.title")}
           assets={sellableAssets}
-          sideChainSrc={srcChainLogo}
-          collapsed
           maxBalance={maxBalance}
           onAssetChange={handleSellAssetChange}
         />
@@ -78,12 +76,17 @@ export const XcTwapFields: FC = () => {
       <XcTwapSwitcher />
       <Box py="l" width="100%">
         <XcChainAssetSelect
-          label={t("buy")}
+          label={t("trade:xc.twap.field.buyOn")}
+          labelAdornment={
+            <ChainBadge
+              chain={destChain}
+              tooltip={t("trade:xc.swap.field.destChainTooltip")}
+            />
+          }
           chainAssetPairs={destChainAssetPairs}
           selectedChain={destChain}
           selectedAsset={buyAsset}
           modalTitle={t("trade:xc.swap.field.destTitle")}
-          showSideChain
           isAmountHidden
           isLoading={isSelectionLoading}
           onSelectionChange={handleDestSelectionChange}

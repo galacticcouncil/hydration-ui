@@ -21,8 +21,6 @@ export type TSelectedAsset = {
   decimals: number
   symbol: string
   iconId?: string | string[]
-  sideChainSrc?: string
-  collapsed?: boolean
 }
 
 export type AssetSelectBalance = Omit<
@@ -44,6 +42,8 @@ export type AssetSelectProps = Omit<
   setSelectedAsset?: (asset: TAssetData) => void
   balance?: AssetSelectBalance | false
   onLockToggle?: () => void
+  /** merge a multi-icon logo into one circle */
+  collapseLogo?: boolean
 }
 
 export const AssetSelect = ({
@@ -53,6 +53,7 @@ export const AssetSelect = ({
   setSelectedAsset,
   balance: balanceOverride,
   onLockToggle,
+  collapseLogo,
   ...props
 }: AssetSelectProps) => {
   const { t } = useTranslation()
@@ -123,11 +124,7 @@ export const AssetSelect = ({
                 icon: (
                   <AssetLogo
                     id={selectedAsset.iconId ?? selectedAsset.id}
-                    collapsed={selectedAsset.collapsed}
-                    {...(selectedAsset.sideChainSrc && {
-                      chainSrc: selectedAsset.sideChainSrc,
-                      chainPosition: "side",
-                    })}
+                    collapsed={collapseLogo}
                   />
                 ),
               }

@@ -6,7 +6,6 @@ import { tradeOrderTabs } from "@/modules/trade/orders/TradeOrders/TradeOrdersHe
 import {
   DEFAULT_TRADE_ASSET_IN_ID,
   DEFAULT_TRADE_ASSET_OUT_ID,
-  normalizeLegacyXcAssetOut,
 } from "@/modules/trade/swap/lib/swapTabSearch"
 import { isHydrationAssetId, XC_PLATFORMS } from "@/utils/trade"
 
@@ -20,8 +19,7 @@ const searchSchema = z
     assetOut: z
       .string()
       .default(DEFAULT_TRADE_ASSET_OUT_ID)
-      .catch(DEFAULT_TRADE_ASSET_OUT_ID)
-      .transform(normalizeLegacyXcAssetOut),
+      .catch(DEFAULT_TRADE_ASSET_OUT_ID),
     destPlatform: z
       .enum(XC_PLATFORMS)
       .default(HYDRATION_CHAIN_KEY)

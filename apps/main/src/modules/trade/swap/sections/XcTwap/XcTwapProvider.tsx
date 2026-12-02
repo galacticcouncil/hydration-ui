@@ -35,7 +35,6 @@ import { XcPlatform } from "@/utils/trade"
 type XcTwapContextValue = {
   readonly destChainAssetPairs: XcChainAssetPair[]
   /** The sold asset's chain; a TWAP always sells on Hydration */
-  readonly srcChainLogo: string
   readonly isSelectionLoading: boolean
   readonly maxBalance: string
   readonly refundTo: string | null
@@ -56,7 +55,6 @@ type XcTwapContextValue = {
 
 const XcTwapContext = createContext<XcTwapContextValue>({
   destChainAssetPairs: [],
-  srcChainLogo: "",
   isSelectionLoading: true,
   maxBalance: "0",
   refundTo: null,
@@ -88,11 +86,8 @@ export const XcTwapProvider: FC<XcTwapProviderProps> = ({
 }) => {
   const { account } = useAccount()
   const { getAsset } = useAssets()
-  const {
-    chainAssetPairs: destChainAssetPairs,
-    hydrationChain,
-    isDestinationsLoading,
-  } = useXcTwapAssetPairs()
+  const { chainAssetPairs: destChainAssetPairs, isDestinationsLoading } =
+    useXcTwapAssetPairs()
 
   // Every order sells into WETH before it's bridged
   const { limitOrderMaxBalance: maxBalance } = useMaxOrderBalance({
@@ -174,7 +169,6 @@ export const XcTwapProvider: FC<XcTwapProviderProps> = ({
     <XcTwapContext.Provider
       value={{
         destChainAssetPairs,
-        srcChainLogo: hydrationChain.logo,
         isSelectionLoading: isDestinationsLoading || !sellAsset || !buyAsset,
         maxBalance,
         refundTo,

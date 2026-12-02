@@ -131,8 +131,6 @@ export const useSubmitXcSwap = (actions?: TransactionActions) => {
         dstAmount: amounts.amountOut,
         dstAddress: params.recipient,
         authPath: req.authPath,
-        depositAccount: req.depositAccount,
-        depositAddress: req.depositAddress,
       }
 
       const i18nVars = {
