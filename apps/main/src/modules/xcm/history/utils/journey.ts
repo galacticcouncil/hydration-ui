@@ -16,8 +16,6 @@ import { AnyChain, ChainEcosystem } from "@galacticcouncil/xc-core"
 import { XcJourney, XcOcnUrn } from "@galacticcouncil/xc-scan"
 import { isNonNullish, sortBy } from "remeda"
 
-import { XC_SWAP_CONFIG } from "@/config/xcSwap"
-
 export const NEAR_CHAIN_KEY = "near"
 
 // xc-scan names NEAR by the id it maps wormhole chain 15 to, not by the chain
@@ -123,17 +121,9 @@ export const journeyDate = (j: XcJourney) => j.sentAt ?? j.createdAt ?? 0
  */
 const XC_INTENTS_RECEIVER = "0x31ab66509a8a0b5a0fdf33ff4a4297481863035c"
 
-const XC_SWAP_LEG_RECEIVERS = [
-  XC_INTENTS_RECEIVER,
-  // ponytail: drop once legacy cross-chain swap journeys age out of users' history
-  XC_SWAP_CONFIG.receiver,
-]
-
 /** The ntt leg of a cross-chain swap, which the user can't claim. */
 export function isXcSwapLegJourney(journey: XcJourney): boolean {
-  return XC_SWAP_LEG_RECEIVERS.some((receiver) =>
-    stringEquals(journey.to ?? "", receiver),
-  )
+  return stringEquals(journey.to ?? "", XC_INTENTS_RECEIVER)
 }
 
 export function getVisibleJourneys(journeys: XcJourney[]): XcJourney[] {

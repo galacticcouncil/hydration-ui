@@ -164,15 +164,8 @@ export type TransactionXcSwapMeta = TransactionMetaCommon & {
   dstChainFeeSymbol?: string
   /** xc-intents trade key on scan v2; absent on legacy toasts persisted before it */
   authPath?: string
-  /** NEAR deposit account the trade pays out from */
-  depositAccount?: string
-  depositAddress?: string
   /** ICE intent id, from the submit result; absent until the tx is in a block */
   intentId?: string
-  /** Legacy NTT sequence; persisted toasts only */
-  sequence?: string
-  /** Legacy 1Click correlation id; persisted toasts only */
-  correlationId?: string
 }
 
 export type TransactionMeta =

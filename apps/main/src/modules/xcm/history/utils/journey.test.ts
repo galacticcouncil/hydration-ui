@@ -60,14 +60,12 @@ describe("fromXcScanChainId", () => {
 describe("isXcSwapLegJourney", () => {
   const journeyTo = (to: string) => ({ to }) as XcJourney
 
-  it.each([
-    [
-      "the intents v2 Ethereum receiver",
-      "0x31AB66509a8a0b5a0fdf33ff4a4297481863035c",
-    ],
-    ["the legacy receiver", "0x2173f6ece25768e7efc5199f70f8783d88ba63c8"],
-  ])("hides a leg to %s", (_, to) => {
-    expect(isXcSwapLegJourney(journeyTo(to))).toBe(true)
+  it("hides a leg to the intents v2 Ethereum receiver", () => {
+    expect(
+      isXcSwapLegJourney(
+        journeyTo("0x31AB66509a8a0b5a0fdf33ff4a4297481863035c"),
+      ),
+    ).toBe(true)
   })
 
   it("keeps a transfer to the user", () => {
