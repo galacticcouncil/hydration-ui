@@ -116,12 +116,28 @@ export function getFormattedAddresses(journey: XcJourney) {
 
 export const journeyDate = (j: XcJourney) => j.sentAt ?? j.createdAt ?? 0
 
-export function isXcSwapReceiverJourney(journey: XcJourney): boolean {
-  return stringEquals(journey.to ?? "", XC_SWAP_CONFIG.receiver)
+/**
+ * Ethereum contract that redeems the intents v2 dispatcher's ntt legs and
+ * forwards them to 1Click. xc-scan leaves those legs `waiting`, so one would
+ * read as a claim.
+ */
+const XC_INTENTS_RECEIVER = "0x31ab66509a8a0b5a0fdf33ff4a4297481863035c"
+
+const XC_SWAP_LEG_RECEIVERS = [
+  XC_INTENTS_RECEIVER,
+  // ponytail: drop once legacy cross-chain swap journeys age out of users' history
+  XC_SWAP_CONFIG.receiver,
+]
+
+/** The ntt leg of a cross-chain swap, which the user can't claim. */
+export function isXcSwapLegJourney(journey: XcJourney): boolean {
+  return XC_SWAP_LEG_RECEIVERS.some((receiver) =>
+    stringEquals(journey.to ?? "", receiver),
+  )
 }
 
 export function getVisibleJourneys(journeys: XcJourney[]): XcJourney[] {
-  return journeys.filter((j) => !isXcSwapReceiverJourney(j))
+  return journeys.filter((j) => !isXcSwapLegJourney(j))
 }
 
 export function getJourneyExplorerLink(journey: XcJourney): string {

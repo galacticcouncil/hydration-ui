@@ -17,14 +17,22 @@ import {
   isDcaScheduleOrder,
   isIntentOrder,
   type OrderData,
+  type XcTradeKind,
 } from "@/modules/trade/orders/lib/orderData"
 import { scaleHuman } from "@/utils/formatting"
 
 export type XcTwapForward = {
+  readonly kind: XcTradeKind
   readonly terms: Terms
   readonly authPath: Hex
   readonly depositAddress: Address
   readonly maxRelayFee: bigint
+}
+
+/** An ICE `Swap` forwarded to the dispatcher is one xc swap; a `Dca`, an xc TWAP. */
+const XC_TRADE_KINDS: Record<string, XcTradeKind> = {
+  Swap: "swap",
+  Dca: "twap",
 }
 
 const FORWARD_PARAMS = [
@@ -36,8 +44,9 @@ const FORWARD_PARAMS = [
 export const xcTwapOf = (
   intent: AccountIntentEntry["intent"],
 ): XcTwapForward | null => {
+  const kind = XC_TRADE_KINDS[intent.data.type]
   const forward = intent.on_resolved
-  if (intent.data.type !== "Dca" || forward?.type !== "Forward") return null
+  if (!kind || forward?.type !== "Forward") return null
   if (forward.value.contract.toLowerCase() !== DEFAULT_DISPATCHER) return null
 
   try {
@@ -47,6 +56,7 @@ export const xcTwapOf = (
     )
 
     return {
+      kind,
       terms: decodeTerms(packed),
       authPath: authPathOf(packed),
       depositAddress,

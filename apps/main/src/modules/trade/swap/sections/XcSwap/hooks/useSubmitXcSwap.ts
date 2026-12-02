@@ -1,22 +1,25 @@
 import { HYDRATION_CHAIN_KEY, withTimeout } from "@galacticcouncil/utils"
-import { XcSwapClient } from "@galacticcouncil/xc-swap"
+import {
+  ownerOf,
+  SwapParams,
+  XcIntentsRequest,
+  XcIntentsTrade,
+} from "@galacticcouncil/xc-intents"
 import { useMutation } from "@tanstack/react-query"
-import { minutesToMilliseconds } from "date-fns"
-import waitFor from "p-wait-for"
 import { useTranslation } from "react-i18next"
 
-import { useErc20Allowance } from "@/api/evm"
-import { PendingApproval } from "@/components/PendingApproval"
-import { XC_SWAP_CONFIG } from "@/config/xcSwap"
-import { XcSwapFormValues } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapForm"
-import { isXcDestAsset } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapAssets"
+import { INTENTS_QUERY_KEY } from "@/api/intents"
 import {
-  getXcSwapAmountIn,
-  requireXcSwapRecipient,
-  xcSwapQuoteQuery,
-} from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapQuoteQuery"
-import { XcAsset } from "@/modules/trade/swap/sections/XcSwap/types"
+  useXcIntentsClient,
+  xcIntentsSwapQuery,
+  xcTwapOwnerOrdersQuery,
+} from "@/api/xcIntents"
+import { XcSwapFormValues } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapForm"
+import { requireXcSwapRecipient } from "@/modules/trade/swap/sections/XcSwap/lib/xcIntentsSwapParams"
+import { getXcSwapTradeAmounts } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapTradeAmounts"
+import { isStaleEstimateError } from "@/modules/trade/swap/sections/XcTwap/utils/errors"
 import { AnyTransaction } from "@/modules/transactions/types"
+import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import {
   TransactionActions,
@@ -24,35 +27,31 @@ import {
   TransactionXcSwapMeta,
   useTransactionsStore,
 } from "@/states/transactions"
+import { NATIVE_EVM_ASSET_ID } from "@/utils/consts"
 import { getErrorMessage } from "@/utils/errors"
-
-type UseSubmitXcSwapParams = {
-  readonly xcSwap: XcSwapClient
-  readonly originAssetMap: Map<string, XcAsset>
-  readonly refundTo: string | null
-  readonly swapSlippage: number
-}
 
 export type XcSwapSubmitVariables = {
   readonly values: XcSwapFormValues
+  /** The quote's params when submit was pressed */
+  readonly params: SwapParams
   readonly isCurrent: () => boolean
   readonly abandon: () => void
 }
 
 export const BUILD_CALL_TIMEOUT_MS = 30_000
 
-export const useSubmitXcSwap = (
-  { xcSwap, originAssetMap, refundTo, swapSlippage }: UseSubmitXcSwapParams,
-  actions?: TransactionActions,
-) => {
+/** Signs the cross-chain Market swap: one ICE intent forwarded to the dispatcher. */
+export const useSubmitXcSwap = (actions?: TransactionActions) => {
   const { t } = useTranslation(["common", "trade"])
   const { queryClient } = useRpcProvider()
+  const client = useXcIntentsClient()
+  const { getAsset } = useAssets()
   const { createTransaction } = useTransactionsStore()
-  const getErc20Allowance = useErc20Allowance()
 
   return useMutation({
     mutationFn: async ({
       values,
+      params: quoteParams,
       isCurrent,
       abandon,
     }: XcSwapSubmitVariables) => {
@@ -61,151 +60,103 @@ export const useSubmitXcSwap = (
       if (!sellAsset) throw new Error("Source asset is required")
       if (!destChain) throw new Error("Destination chain is required")
       if (!buyAsset) throw new Error("Destination asset is required")
-      if (!destAddress) throw new Error("Destination address is required")
 
-      const recipient = requireXcSwapRecipient(destChain, destAddress)
-
-      const trade = await queryClient.fetchQuery(
-        xcSwapQuoteQuery(xcSwap, {
-          sellAsset,
-          buyAsset: isXcDestAsset(buyAsset) ? buyAsset : null,
-          amountIn: getXcSwapAmountIn(sellAsset, sellAmount),
-          recipient,
-          refundTo,
-          slippage: swapSlippage,
-          originAssetMap,
-        }),
-      )
-      if (!isCurrent()) return
-
-      const buildErrorMeta: TransactionXcSwapMeta = {
-        type: TransactionType.XcSwap,
-        srcChainKey: HYDRATION_CHAIN_KEY,
-        srcAssetSymbol: sellAsset.symbol,
-        srcAmount: sellAmount,
-        srcChainFee: trade.fee.amount.toDecimal(),
-        srcChainFeeSymbol: trade.fee.amount.symbol,
-        dstChainKey: destChain.key,
-        dstChainName: destChain.name,
-        dstAssetSymbol: buyAsset.symbol,
-        dstAmount: trade.amountOut.toDecimal(),
-        dstAddress: destAddress,
+      // The quote may have run on a placeholder recipient
+      const params: SwapParams = {
+        ...quoteParams,
+        recipient: requireXcSwapRecipient(destChain, destAddress),
       }
+      const swapQuery = xcIntentsSwapQuery(client, params)
+      const weth = getAsset(NATIVE_EVM_ASSET_ID)
 
-      let calls: Awaited<ReturnType<typeof trade.buildCall>>["calls"]
-      let depositAddress: string
-      let correlationId: string | undefined
+      let trade: XcIntentsTrade
+      let req: XcIntentsRequest
       try {
-        // the timeout only stops the wait; the firm-quote request
-        // behind buildCall keeps running. Same upgrade path as the indicative
-        // quote (signal through xc-swap).
-        const result = await withTimeout(
-          trade.buildCall(),
-          BUILD_CALL_TIMEOUT_MS,
-        )
-        calls = result.calls
-        depositAddress = result.depositAddress
-        correlationId = result.correlationId
-      } catch (buildError) {
+        trade = await queryClient.fetchQuery(swapQuery)
+        // The refetch lands in the form's quote, which shows the errors
+        if (!isCurrent() || trade.errors.length) return
+
+        // Mints an unfunded 1Click deposit address that never expires,
+        // so it runs on confirm only
+        req = await withTimeout(trade.buildCall(), BUILD_CALL_TIMEOUT_MS)
+      } catch (error) {
         if (!isCurrent()) return
         const isTimeout =
-          buildError instanceof Error && buildError.name === "TimeoutError"
+          error instanceof Error && error.name === "TimeoutError"
+        const isStale = isStaleEstimateError(error)
+
+        // Refetching puts the new fees in front of the user
+        if (isStale) {
+          void queryClient.invalidateQueries({ queryKey: swapQuery.queryKey })
+        }
+
         const review = createTransaction(
           {
             initialError: isTimeout
               ? t("trade:xc.swap.error.routeTimeoutRetry")
-              : getErrorMessage(buildError),
-            meta: buildErrorMeta,
+              : isStale
+                ? t("trade:xc.twap.error.estimateStale")
+                : getErrorMessage(error),
             // tx is unused when initialError is set; review modal skips signing.
             tx: {} as AnyTransaction,
           },
           actions,
         )
-        // The review only settles once it is closed, so abandon right away to
-        // free the submit button and discard a late buildCall result.
-        if (isTimeout) abandon()
+        // The review only settles once closed; free the submit button now
+        // and discard a late result
+        if (isTimeout || isStale) abandon()
         return review
       }
-      // Nothing below awaits before createTransaction, so this covers both the
-      // approve + swap and the swap-only paths.
       if (!isCurrent()) return
+      if (req.kind !== "intent") {
+        throw new Error("Expected an ICE intent for a cross-chain swap")
+      }
 
-      const swapAndBridge = calls[calls.length - 1]
-      if (!swapAndBridge) throw new Error("Failed to build the swap call")
-      const approve = calls.length > 1 ? calls[0] : undefined
+      const amounts = getXcSwapTradeAmounts(trade, {
+        sellDecimals: sellAsset.decimals,
+        destDecimals: trade.destination.decimals,
+        wethDecimals: weth?.decimals ?? 18,
+      })
+
+      const meta: TransactionXcSwapMeta = {
+        type: TransactionType.XcSwap,
+        srcChainKey: HYDRATION_CHAIN_KEY,
+        srcAssetSymbol: sellAsset.symbol,
+        srcAmount: sellAmount,
+        srcChainFee: amounts.relayFee,
+        srcChainFeeSymbol: weth?.symbol ?? "WETH",
+        dstChainKey: destChain.key,
+        dstChainName: destChain.name,
+        dstAssetSymbol: buyAsset.symbol,
+        dstAmount: amounts.amountOut,
+        dstAddress: params.recipient,
+        authPath: req.authPath,
+        depositAccount: req.depositAccount,
+        depositAddress: req.depositAddress,
+      }
 
       const i18nVars = {
         amount: sellAmount,
         symbol: sellAsset.symbol,
-        srcSymbol: sellAsset.symbol,
         dstSymbol: buyAsset.symbol,
         dstChain: destChain.name,
       }
 
-      const toasts = {
-        submitted: t("trade:xc.swap.toast.submitted", i18nVars),
-        success: t("trade:xc.swap.toast.success", i18nVars),
-      }
-
-      const meta: TransactionXcSwapMeta = {
-        ...buildErrorMeta,
-        depositAddress,
-        correlationId,
-      }
-
-      if (approve) {
-        return createTransaction(
-          {
-            tx: [
-              {
-                tx: approve,
-                stepTitle: t("trade:xc.swap.step.approve"),
-                toasts: {
-                  submitted: t("trade:xc.swap.approve.toast.submitted", {
-                    symbol: i18nVars.srcSymbol,
-                  }),
-                  success: t("trade:xc.swap.approve.toast.success", {
-                    symbol: i18nVars.srcSymbol,
-                  }),
-                },
-                meta: {
-                  type: TransactionType.EvmApprove,
-                  srcChainKey: HYDRATION_CHAIN_KEY,
-                },
-                pendingComponent: PendingApproval,
-                beforeNext: async () => {
-                  await waitFor(
-                    async () => {
-                      const allowance = await getErc20Allowance(
-                        approve.to,
-                        approve.from,
-                        XC_SWAP_CONFIG.emitter,
-                      )
-                      return allowance >= trade.amountIn.amount
-                    },
-                    {
-                      interval: 1000,
-                      timeout: {
-                        milliseconds: minutesToMilliseconds(3),
-                        message: t("trade:xc.swap.approve.timeout"),
-                      },
-                    },
-                  )
-                },
-              },
-              {
-                tx: swapAndBridge,
-                stepTitle: t("swap"),
-                toasts,
-                meta,
-              },
-            ],
+      return createTransaction(
+        {
+          tx: req.tx.get(),
+          toasts: {
+            submitted: t("trade:xc.swap.toast.submitted", i18nVars),
+            success: t("trade:xc.swap.toast.success", i18nVars),
           },
-          actions,
-        )
-      }
-
-      return createTransaction({ tx: swapAndBridge, toasts, meta }, actions)
+          meta,
+          invalidateQueries: [
+            INTENTS_QUERY_KEY,
+            xcTwapOwnerOrdersQuery(ownerOf(params.account)).queryKey,
+          ],
+        },
+        actions,
+      )
     },
   })
 }

@@ -106,14 +106,19 @@ export const OpenOrders: FC<Props> = ({
                     periodMs={periodMs}
                   />
                 }
-                onTerminate={() => {
-                  if (getXcTwapInfo(detail)) {
-                    setCancellingXc(detail)
-                    return
-                  }
+                onTerminate={
+                  // A pending xc swap can't be cancelled; its intent expires
+                  getXcTwapInfo(detail)?.kind === "swap"
+                    ? null
+                    : () => {
+                        if (getXcTwapInfo(detail)) {
+                          setCancellingXc(detail)
+                          return
+                        }
 
-                  removeIntent.mutate(detail, { onSuccess: close })
-                }}
+                        removeIntent.mutate(detail, { onSuccess: close })
+                      }
+                }
               />
             )
           ))

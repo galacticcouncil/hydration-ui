@@ -1,13 +1,5 @@
-import type { XcSwapPlatform } from "@galacticcouncil/xc-swap"
-
-// Destination platforms across the trade tabs: xc-swap's (Market), plus BTC,
-// which only xc-intents (TWAP) pays out to
-export const XC_PLATFORMS = [
-  "hydration",
-  "near",
-  "zec",
-  "btc",
-] as const satisfies readonly (XcSwapPlatform | "btc")[]
+// Destination platforms across the trade tabs
+export const XC_PLATFORMS = ["hydration", "near", "zec", "btc"] as const
 
 export type XcPlatform = (typeof XC_PLATFORMS)[number]
 

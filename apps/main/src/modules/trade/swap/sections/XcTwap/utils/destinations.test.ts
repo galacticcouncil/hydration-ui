@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   toXcDestinationPairs,
+  toXcSwapDestinationPairs,
   XC_DESTINATIONS,
 } from "@/modules/trade/swap/sections/XcTwap/utils/destinations"
 
@@ -102,6 +103,23 @@ describe("toXcDestinationPairs", () => {
       btc?.chain.addressValidator("bc1q8x6u5y28vajpgnks5nvfqlqave9kgwyp8f6x92"),
     ).toBe(true)
     expect(btc?.chain.addressValidator("alice.near")).toBe(false)
+  })
+})
+
+describe("toXcSwapDestinationPairs", () => {
+  it("lists every destination and disables the unpriced ones", () => {
+    const pairs = toXcSwapDestinationPairs(
+      [destination("NEAR", "nep141:wrap.near", 24)],
+      logos,
+    )
+
+    expect(
+      pairs.map(({ asset }) => [asset.symbol, !!asset.isUnavailable]),
+    ).toEqual([
+      ["ZEC", true],
+      ["BTC", true],
+      ["NEAR", false],
+    ])
   })
 })
 

@@ -91,7 +91,11 @@ export type XcDestinationDisplay = {
 /** Enough to label a destination, even one this build doesn't know. */
 export type XcDestinationLabel = Omit<XcDestinationDisplay, "decimals">
 
+export type XcTradeKind = "swap" | "twap"
+
 export type XcTwapOrderInfo = {
+  /** A swap is a single scan order: no period, no cancel */
+  readonly kind: XcTradeKind
   readonly authPath: Hex
   readonly terms: Terms
   /** Null when this build doesn't know the destination */
@@ -101,7 +105,7 @@ export type XcTwapOrderInfo = {
 export type IntentDcaOrderData = DcaOrderDataBase &
   IntentOrderDataBase & {
     readonly intentId: bigint
-    /** Set when the intent is a Intent TWAP */
+    /** Set when the intent is an xc TWAP or xc swap */
     readonly xc?: XcTwapOrderInfo
   }
 

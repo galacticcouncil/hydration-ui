@@ -112,3 +112,30 @@ export const getIntentDeadline = async (
 
   return BigInt(timestamp + clamp(durationMs, { min: 1, max: maxDurationMs }))
 }
+
+/**
+ * An intent as submitted, read from storage at the block that added it, since
+ * a finished intent is gone from current storage. Null when that block's state
+ * doesn't hold it.
+ */
+export const submittedIntentQuery = (
+  { papi, papiClient, isReady }: TProviderContext,
+  intentId: string,
+  block: number,
+) =>
+  queryOptions({
+    queryKey: ["submittedIntent", intentId],
+    enabled: isReady,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const at = await papiClient._request<string>("chain_getBlockHash", [
+        block,
+      ])
+      const intent = await papi.query.Intent.Intents.getValue(
+        BigInt(intentId),
+        { at },
+      )
+      return intent ?? null
+    },
+  })
