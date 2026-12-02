@@ -5,7 +5,6 @@ import { getPageMeta } from "@/config/navigation"
 import { PortfolioDepositsPage } from "@/modules/portfolio/deposits/PortfolioDepositsPage"
 
 const searchSchema = z.object({
-  bankDemo: z.enum(["deposit", "withdraw"]).optional().catch(undefined),
   depositStatus: z
     .enum(["all", "pending", "completed", "attention"])
     .catch("all")

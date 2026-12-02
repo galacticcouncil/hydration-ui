@@ -3,7 +3,6 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
-import { useLocation } from "@tanstack/react-router"
 import { ReactNode, useEffect } from "react"
 
 import { assetsQuery, assetsQueryKey } from "@/api/assets"
@@ -54,19 +53,8 @@ function AssetMetadataRefresh() {
 }
 
 export const AssetRegistryGate = ({ children }: { children: ReactNode }) => {
-  const isBankWalkthrough = useLocation({
-    select: ({ pathname, searchStr }) =>
-      import.meta.env.VITE_PORTFOLIO_SAMPLES === "1" &&
-      pathname === "/portfolio/deposits" &&
-      /^(deposit|withdraw)$/.test(
-        new URLSearchParams(searchStr).get("bankDemo") ?? "",
-      ),
-  })
   const { assets, genesisHash: storedGenesisHash } = useAssetRegistry()
   const { genesisHash } = useRpcProvider()
-
-  // The demo is fixture-based and can open before the live registry is ready.
-  if (isBankWalkthrough) return <>{children}</>
 
   // Assets cached for a different chain are useless - fall through to the
   // suspense branch so the registry is refetched for the connected chain.

@@ -210,13 +210,16 @@ export const toBankAccountBody = (
   }
 }
 
-export const useBankAccountForm = (rail: BankRail) =>
+export const useBankAccountForm = (
+  rail: BankRail,
+  defaultValues: BankAccountFormValues = emptyBankAccountForm(rail),
+) =>
   useForm<BankAccountFormValues>({
     // The schema's input is looser than its output (fields of the other rail
     // may be undefined); the form holds the output shape.
     resolver: standardSchemaResolver(
       bankAccountFormSchema,
     ) as unknown as Resolver<BankAccountFormValues>,
-    defaultValues: emptyBankAccountForm(rail),
+    defaultValues,
     mode: "onSubmit",
   })

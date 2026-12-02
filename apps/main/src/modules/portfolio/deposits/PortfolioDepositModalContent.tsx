@@ -12,14 +12,16 @@ import {
 import { getToken } from "@galacticcouncil/ui/utils"
 import { ComponentProps, FC, ReactNode } from "react"
 
-import type { PortfolioDepositSample } from "./PortfolioDepositPreview.mock"
-import { PortfolioDepositStatus } from "./PortfolioDepositStatus"
+import {
+  PortfolioDepositStatus,
+  type PortfolioDepositStatusValue,
+} from "./PortfolioDepositStatus"
 
 type PortfolioDepositModalContentProps = {
   title: string
   logo: ReactNode
   amount: string
-  status: PortfolioDepositSample["status"]
+  status: PortfolioDepositStatusValue
   description: string
   rows: NonNullable<ComponentProps<typeof Summary>["rows"]>
   notice?: string

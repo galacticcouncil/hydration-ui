@@ -41,6 +41,12 @@ export type BankTileTone = "attention" | "pending" | "success" | "neutral"
 export type BankTile = {
   kind: BankTileKind
   tone: BankTileTone
+  /**
+   * The currency a setup step is for, when known (Figma "Ramp / Unfinished
+   * bank setup": "USD bank deposits · …"). Onboarding itself is not per
+   * currency, so derived setup tiles leave it out.
+   */
+  currency?: OnrampCurrency
   /** The on-ramp account a `kind: "account"` tile is about. */
   account?: {
     currency: OnrampCurrency

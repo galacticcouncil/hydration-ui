@@ -10,16 +10,23 @@ import { Chip, ChipVariant, Icon } from "@galacticcouncil/ui/components"
 import { ComponentType, FC } from "react"
 import { useTranslation } from "react-i18next"
 
-import { PortfolioDepositSample } from "./PortfolioDepositPreview.mock"
+export type PortfolioDepositStatusValue =
+  | "awaiting"
+  | "processing"
+  | "confirming"
+  | "claimable"
+  | "completed"
+  | "attention"
+  | "failed"
 
 type PortfolioDepositStatusProps = {
-  status: PortfolioDepositSample["status"]
+  status: PortfolioDepositStatusValue
   label?: string
   compact?: boolean
 }
 
 const statusAppearance: Record<
-  PortfolioDepositSample["status"],
+  PortfolioDepositStatusValue,
   { variant: ChipVariant; icon: ComponentType }
 > = {
   awaiting: { variant: "amber", icon: Clock3Icon },

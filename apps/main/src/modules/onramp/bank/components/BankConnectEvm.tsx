@@ -1,7 +1,6 @@
 import Bank3D from "@galacticcouncil/ui/assets/images/Bank3D.webp"
 import { Button } from "@galacticcouncil/ui/components"
 import { useWeb3ConnectModal, WalletMode } from "@galacticcouncil/web3-connect"
-import { Link } from "@tanstack/react-router"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -34,13 +33,6 @@ export const BankConnectEvm: FC<BankConnectEvmProps> = ({ reason }) => {
             <Button size="large" onClick={() => toggle(WalletMode.EVM)}>
               {t("bank.connectEvm.cta")}
             </Button>
-            {import.meta.env.VITE_PORTFOLIO_SAMPLES === "1" && (
-              <Button size="large" variant="tertiary" asChild>
-                <Link to="/portfolio/deposits" search={{ bankDemo: direction }}>
-                  Try without a wallet
-                </Link>
-              </Button>
-            )}
           </>
         }
       />

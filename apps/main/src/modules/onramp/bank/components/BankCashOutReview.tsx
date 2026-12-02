@@ -1,18 +1,12 @@
 import {
   Alert,
-  AssetLogo,
   Box,
   Button,
   ModalBody,
   ModalFooter,
   Stack,
 } from "@galacticcouncil/ui/components"
-import {
-  HYDRATION_CHAIN_KEY,
-  HYDRATION_PARACHAIN_ID,
-  METADATA_CDN_URL,
-  USDC_ASSET_ID,
-} from "@galacticcouncil/utils"
+import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 import {
   isEthereumSigner,
   requestNetworkSwitch,
@@ -57,7 +51,6 @@ type BankCashOutReviewProps = {
 }
 
 const CLOCK_MS = 5_000
-const USDC_ICON = `${METADATA_CDN_URL}/v2/polkadot/${HYDRATION_PARACHAIN_ID}/assets/${USDC_ASSET_ID}/icon.svg`
 
 type ActionsProps = {
   chainId: number
@@ -354,7 +347,6 @@ export function BankCashOutReviewLayout({
                   formatUsdcBaseUnits(pricing.quote.bridgeCredited) ?? "-",
               })}
               source={source}
-              amountIcon={<AssetLogo src={USDC_ICON} alt="" size="small" />}
               arrival={arrival}
             />
           </Box>

@@ -1,5 +1,6 @@
 import { LandmarkIcon } from "@galacticcouncil/ui/assets/icons"
 import {
+  AssetLogo,
   Box,
   Flex,
   Icon,
@@ -10,6 +11,13 @@ import {
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import type { ReactNode } from "react"
+
+/**
+ * The shared metadata icon (asset 22) paints a white square under its blue
+ * circle, which shows as a light ring on dark surfaces. The bank screens use
+ * this copy without that square, like bank-hollar.svg.
+ */
+export const USDC_ICON = "/images/bank-usdc.svg"
 
 type BankWithdrawalSummaryProps = {
   label: string
@@ -49,21 +57,9 @@ export function BankWithdrawalSummary({
         {label}
       </Text>
       <Flex align="center" gap="base">
-        {amountIcon ?? (
-          <Flex
-            align="center"
-            justify="center"
-            width={30}
-            height={30}
-            borderRadius="full"
-            borderWidth={1}
-            borderStyle="solid"
-            borderColor={getToken("details.borders")}
-            sx={{ flexShrink: 0 }}
-          >
-            <Icon component={LandmarkIcon} size="s" />
-          </Flex>
-        )}
+        {/* Every payout here is in USDC, so the amount carries its logo;
+            the bank sits by the account line below. */}
+        {amountIcon ?? <AssetLogo src={USDC_ICON} alt="" size="small" />}
         <Text font="primary" fs="h6" fw={500} sx={{ overflowWrap: "anywhere" }}>
           {amount}
         </Text>
@@ -74,9 +70,17 @@ export function BankWithdrawalSummary({
         </Text>
       )}
       {account && (
-        <Text fs="p6" color={getToken("text.low")}>
-          {account}
-        </Text>
+        <Flex align="center" justify="center" gap="xs">
+          <Icon
+            component={LandmarkIcon}
+            size="xs"
+            color={getToken("text.low")}
+            aria-hidden
+          />
+          <Text fs="p6" color={getToken("text.low")}>
+            {account}
+          </Text>
+        </Flex>
       )}
       {arrival && (
         <>

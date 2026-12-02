@@ -1,7 +1,7 @@
 import {
   CheckIcon,
+  CirclePlusIcon,
   LandmarkIcon,
-  PencilIcon,
 } from "@galacticcouncil/ui/assets/icons"
 import {
   Alert,
@@ -130,7 +130,7 @@ export const BankAccountPicker: FC<BankAccountPickerProps> = ({
             </Flex>
           ))}
           <OptionCard
-            icon={PencilIcon}
+            icon={CirclePlusIcon}
             label={
               accounts.length > 0
                 ? t("bank.accounts.addAnother")

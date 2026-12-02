@@ -14,6 +14,10 @@ const TONE_APPEARANCE = {
   unknown: { variant: "secondary", icon: null },
 } as const
 
+/** The kit Chip colour of a tone, for a status shown without its icon. */
+export const bankToneVariant = (tone: keyof typeof TONE_APPEARANCE) =>
+  TONE_APPEARANCE[tone].variant
+
 type BankStatusPillProps = {
   /** The text exactly as given: a server label, or our copy for a code. */
   label: string

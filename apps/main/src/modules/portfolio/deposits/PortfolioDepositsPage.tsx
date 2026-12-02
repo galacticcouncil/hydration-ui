@@ -17,7 +17,6 @@ import { useShallow } from "zustand/shallow"
 import { EmptyState } from "@/components/EmptyState"
 import { BankPortfolio } from "@/modules/onramp/bank/components/BankPortfolio"
 import { BankTransferHistory } from "@/modules/onramp/bank/components/BankTransferHistory"
-import { BankWalkthrough } from "@/modules/onramp/bank/components/BankWalkthrough"
 import {
   BankEntry,
   useBankEntryStore,
@@ -30,9 +29,7 @@ import {
 } from "@/modules/onramp/store/useOnrampStore"
 import { OnrampScreen } from "@/modules/onramp/types"
 
-import { PortfolioBankSetupSample } from "./PortfolioBankSetupSample"
 import { PortfolioDepositClaims } from "./PortfolioDepositClaims"
-import { PortfolioDepositPreview } from "./PortfolioDepositPreview"
 import { PortfolioRecoveryCards } from "./PortfolioRecoveryCards"
 import { PortfolioTransferHistory } from "./PortfolioTransferHistory"
 
@@ -44,17 +41,13 @@ export const PortfolioDepositsPage = () => {
     useShallow(selectPendingDepositsByAccount(account?.address)),
   )
   const [search, setSearch] = useState("")
-  const { depositStatus = "all", bankDemo } = useSearch({
-    from: "/portfolio/deposits",
-  })
+  const routeSearch = useSearch({ from: "/portfolio/deposits" })
+  const { depositStatus = "all" } = routeSearch
   const historyProps = {
     search,
     filter: depositStatus,
     filterTo: "/portfolio/deposits" as const,
   }
-  const [samples, setSamples] = useState(
-    import.meta.env.VITE_PORTFOLIO_SAMPLES === "1",
-  )
 
   const open = (entry: BankEntry) => {
     useBankEntryStore.getState().open(entry)
@@ -117,60 +110,6 @@ export const PortfolioDepositsPage = () => {
               }
             />
           )}
-        />
-      )}
-      {import.meta.env.VITE_PORTFOLIO_SAMPLES === "1" && (
-        <Stack gap="s">
-          <Flex align="center" justify="space-between">
-            <Text as="h2" fs="p3" fw={500} color="text.high">
-              Demo activity
-            </Text>
-            <Button
-              size="small"
-              variant="secondary"
-              aria-expanded={samples}
-              onClick={() => setSamples(!samples)}
-            >
-              {samples ? "Hide demo activity" : "Show demo activity"}
-            </Button>
-          </Flex>
-          {samples && (
-            <Stack gap="m">
-              <Flex gap="s" wrap>
-                <Button size="small" variant="secondary" asChild>
-                  <Link
-                    to="/portfolio/deposits"
-                    search={(prev) => ({ ...prev, bankDemo: "deposit" })}
-                  >
-                    Try bank deposit
-                  </Link>
-                </Button>
-                <Button size="small" variant="secondary" asChild>
-                  <Link
-                    to="/portfolio/deposits"
-                    search={(prev) => ({ ...prev, bankDemo: "withdraw" })}
-                  >
-                    Try bank withdrawal
-                  </Link>
-                </Button>
-              </Flex>
-              {!account && <PortfolioBankSetupSample />}
-              <PortfolioDepositPreview {...historyProps} />
-            </Stack>
-          )}
-        </Stack>
-      )}
-      {import.meta.env.VITE_PORTFOLIO_SAMPLES === "1" && bankDemo && (
-        <BankWalkthrough
-          key={bankDemo}
-          direction={bankDemo}
-          onClose={() =>
-            void navigate({
-              to: "/portfolio/deposits",
-              search: (prev) => ({ ...prev, bankDemo: undefined }),
-              replace: true,
-            })
-          }
         />
       )}
       {!account ? (
