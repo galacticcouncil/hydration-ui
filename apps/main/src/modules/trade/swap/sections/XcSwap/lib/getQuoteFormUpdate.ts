@@ -25,7 +25,11 @@ export const getQuoteFormUpdate = ({
   isSingleTrade,
 }: GetQuoteFormUpdateInput): QuoteFormUpdate => {
   if (quote?.kind === "xc") {
-    return { field: "buyAmount", value: quote.swap.amountOut.toDecimal() }
+    const { amountOut, destination } = quote.swap
+    return {
+      field: "buyAmount",
+      value: scaleHuman(amountOut, destination.decimals),
+    }
   }
 
   if (quote?.kind === "oc" && type === TradeType.Buy && sellAsset) {

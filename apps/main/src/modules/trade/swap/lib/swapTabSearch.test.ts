@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import {
   DEFAULT_TRADE_ASSET_IN_ID,
   DEFAULT_TRADE_ASSET_OUT_ID,
+  normalizeLegacyXcAssetOut,
   normalizeSearchForSwapTab,
 } from "@/modules/trade/swap/lib/swapTabSearch"
 import { XcPlatform } from "@/utils/trade"
@@ -64,5 +65,16 @@ describe("normalizeSearchForSwapTab", () => {
   it("leaves an unknown tab alone", () => {
     const input = search("btc", BTC_OUT)
     expect(normalizeSearchForSwapTab("xc", input)).toBe(input)
+  })
+})
+
+describe("normalizeLegacyXcAssetOut", () => {
+  it("maps the 1Click native BTC id to the nBTC destination", () => {
+    expect(normalizeLegacyXcAssetOut("nep141:btc.omft.near")).toBe(BTC_OUT)
+  })
+
+  it("leaves other ids alone", () => {
+    expect(normalizeLegacyXcAssetOut(ZEC_OUT)).toBe(ZEC_OUT)
+    expect(normalizeLegacyXcAssetOut("5")).toBe("5")
   })
 })

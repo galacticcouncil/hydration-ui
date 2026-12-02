@@ -43,3 +43,38 @@ export const getXcTwapErrorView = (
     alert: has("Unpriced") ? "unpriced" : isOther ? "estimateFailed" : null,
   }
 }
+
+export type XcSwapErrorCode =
+  | "invalidRefundAddress"
+  | "unpriced"
+  | "recipientRejected"
+  | "orderTooSmall"
+  | "belowEd"
+  | "estimateFailed"
+
+// Market shows one alert: what the user can't fix first, then recipient, then amount
+const XC_SWAP_ERROR_PRIORITY: ReadonlyArray<
+  [`${XcIntentsError}`, XcSwapErrorCode]
+> = [
+  ["InvalidRefundAddress", "invalidRefundAddress"],
+  ["Unpriced", "unpriced"],
+  ["RecipientRejected", "recipientRejected"],
+  ["OrderTooSmall", "orderTooSmall"],
+  ["BelowExistentialDeposit", "belowEd"],
+]
+
+/** The Market cross-chain swap's one blocking error; TWAP-only errors read as a failed estimate. */
+export const getXcSwapError = (
+  errors: ReadonlyArray<`${XcIntentsError}`>,
+): XcSwapErrorCode | null => {
+  if (!errors.length) return null
+
+  const match = XC_SWAP_ERROR_PRIORITY.find(([error]) => errors.includes(error))
+
+  return match ? match[1] : "estimateFailed"
+}
+
+// buildCall() throws a plain Error ending in "estimate again" when the relay
+// fee rose past the order since the estimate; the SDK has no typed error for it
+export const isStaleEstimateError = (error: unknown) =>
+  error instanceof Error && error.message.endsWith("estimate again")

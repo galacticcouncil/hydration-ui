@@ -23,7 +23,13 @@ export const AssetListItem: React.FC<AssetListItemProps> = ({
   const hasBalance = Number(asset.balance) > 0
 
   return (
-    <SAssetListItem isSelected={isSelected} onClick={onClick} as="button">
+    <SAssetListItem
+      isSelected={isSelected}
+      onClick={asset.isUnavailable ? undefined : onClick}
+      as="button"
+      aria-disabled={asset.isUnavailable}
+      sx={asset.isUnavailable ? { opacity: 0.5, cursor: "not-allowed" } : {}}
+    >
       <Flex align="start" gap="base">
         <XcAssetLogo asset={asset} />
         <Text truncate as="div">

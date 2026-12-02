@@ -5,8 +5,17 @@ import {
 } from "@galacticcouncil/xc-intents"
 
 import { addressValidatorForPlatform } from "@/modules/trade/swap/sections/XcSwap/lib/addressValidatorForPlatform"
-import { XcChainAssetPair } from "@/modules/trade/swap/sections/XcSwap/types"
+import {
+  XcChain,
+  XcChainAssetPair,
+} from "@/modules/trade/swap/sections/XcSwap/types"
 import { XcPlatform } from "@/utils/trade"
+
+export const HYDRATION_CHAIN = {
+  key: "hydration",
+  platform: "hydration",
+  name: "Hydration",
+} as const satisfies Pick<XcChain, "key" | "platform" | "name">
 
 type XcDestinationChain = {
   readonly platform: Exclude<XcPlatform, "hydration">
@@ -66,3 +75,20 @@ export const toXcDestinationPairs = (
       },
     }
   })
+
+/**
+ * Market's destinations: every one xc-intents pays out, so a picked chain never
+ * vanishes; those without a live price are disabled.
+ */
+export const toXcSwapDestinationPairs = (
+  priced: ReadonlyArray<Pick<Destination, "asset">>,
+  logos: XcDestinationLogos,
+): XcChainAssetPair[] => {
+  const pricedAssets = new Set(priced.map(({ asset }) => asset))
+
+  return toXcDestinationPairs(XC_DESTINATIONS, logos).map((pair) =>
+    pricedAssets.has(pair.asset.key)
+      ? pair
+      : { ...pair, asset: { ...pair.asset, isUnavailable: true } },
+  )
+}

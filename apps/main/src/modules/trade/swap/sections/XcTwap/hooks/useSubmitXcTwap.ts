@@ -15,17 +15,13 @@ import { xcTwapEstimateQuery, xcTwapOwnerOrdersQuery } from "@/api/xcIntents"
 import { xcIntentsQueryKeys } from "@/api/xcIntents"
 import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { BUILD_CALL_TIMEOUT_MS } from "@/modules/trade/swap/sections/XcSwap/hooks/useSubmitXcSwap"
+import { isStaleEstimateError } from "@/modules/trade/swap/sections/XcTwap/utils/errors"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { AnyTransaction } from "@/modules/transactions/types"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useTransactionsStore } from "@/states/transactions"
 import { getErrorMessage } from "@/utils/errors"
 import { toDecimal } from "@/utils/formatting"
-
-// buildCall() throws a plain Error ending in "estimate again" when the relay
-// fee rose past the order since the estimate; the SDK has no typed error for it
-const isStaleEstimateError = (error: unknown) =>
-  error instanceof Error && error.message.endsWith("estimate again")
 
 type XcTwapSubmitVariables = {
   readonly values: XcTwapFormValues

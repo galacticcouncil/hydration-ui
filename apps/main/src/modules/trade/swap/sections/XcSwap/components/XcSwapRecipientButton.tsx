@@ -35,7 +35,7 @@ import { useTranslation } from "react-i18next"
 
 import { neckworkClient } from "@/api/neckwork"
 import { XcLogo } from "@/modules/trade/swap/sections/XcSwap/components/ChainAssetSelect/XcLogo"
-import { useNearRecipientValidation } from "@/modules/trade/swap/sections/XcSwap/hooks/useNearRecipientValidation"
+import { useXcRecipientValidation } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcRecipientValidation"
 import { normalizeAddressForPlatform } from "@/modules/trade/swap/sections/XcSwap/lib/addressValidatorForPlatform"
 import { XcChain } from "@/modules/trade/swap/sections/XcSwap/types"
 import { ConnectButton } from "@/modules/xcm/transfer/components/ConnectButton"
@@ -82,7 +82,7 @@ export const XcSwapRecipientButton: React.FC<XcSwapRecipientButtonProps> = ({
   const touchAddress = useAddressStore((state) => state.touch)
 
   const destAddress = field.value.trim()
-  const nearAccountStatus = useNearRecipientValidation(destChain, field.value)
+  const nearAccountStatus = useXcRecipientValidation(destChain, field.value)
   const nearAccountMessage =
     nearAccountStatus === "missing"
       ? t("trade:xc.swap.error.nearAccountNotFound")

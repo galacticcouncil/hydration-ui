@@ -1,5 +1,6 @@
 import { NeckworkClient } from "@galacticcouncil/indexer/neckwork"
 import { CallType } from "@galacticcouncil/xc-core"
+import { XcIntentsClient } from "@galacticcouncil/xc-intents"
 import { QueryClient } from "@tanstack/react-query"
 import { differenceInMinutes } from "date-fns"
 import { PublicClient } from "viem"
@@ -72,7 +73,9 @@ const getToastProcessorType = (
     case type === TransactionType.Xcm:
       return ToastProcessorType.XcScan
 
-    case type === TransactionType.XcSwap:
+    // Cross-chain swap toasts persisted before xc-intents have no authPath: they keep
+    // their intentscan v1 link and aren't tracked
+    case type === TransactionType.XcSwap && !!toast.meta.authPath:
       return ToastProcessorType.XcSwap
 
     default:
@@ -85,12 +88,17 @@ export const createToastProcessorFn = (
   queryClient: QueryClient,
   neckworkClient: NeckworkClient,
   evm: PublicClient,
+  xcIntentsClient: XcIntentsClient,
 ): ToastProcessorFn => {
   const substrateProcessor = processors.substrate(queryClient, neckworkClient)
   const evmProcessor = processors.evm(queryClient, neckworkClient, evm)
   const xcscanProcessor = processors.xcscan(address, xcScanHttpClient)
   const basejumpProcessor = processors.basejump(queryClient)
-  const xcSwapProcessor = processors.xcSwap()
+  const xcSwapProcessor = processors.xcSwap(
+    queryClient,
+    neckworkClient,
+    xcIntentsClient,
+  )
   const invalidProcessor = processors.invalid()
 
   return async (toast) => {

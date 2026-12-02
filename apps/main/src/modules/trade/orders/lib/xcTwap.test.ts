@@ -1,3 +1,4 @@
+import { hexToBytes } from "viem"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -12,6 +13,7 @@ import {
   dcaIntent,
   DISPATCHER,
   forward,
+  SWAP_FORWARD_DATA,
   swapIntent,
 } from "@/modules/trade/orders/lib/xcTwap.fixture"
 
@@ -39,8 +41,36 @@ describe("xcTwapOf", () => {
     ).not.toBeNull()
   })
 
-  it("ignores a Swap with the same forward", () => {
-    expect(xcTwapOf(swapIntent(forward()))).toBeNull()
+  it("classes a forwarded DCA as a TWAP", () => {
+    expect(xcTwapOf(dcaIntent(forward()))?.kind).toBe("twap")
+  })
+
+  it("decodes the forward of a live xc swap", () => {
+    const result = xcTwapOf(
+      swapIntent(forward(DISPATCHER, hexToBytes(SWAP_FORWARD_DATA))),
+    )
+
+    expect(result?.kind).toBe("swap")
+    expect(result?.authPath).toBe(
+      "0xcddd98487cfbe7a7e95c52a9cef24da89af11130a7b887df31b804d59a6fb4ef",
+    )
+    expect(result?.depositAddress.toLowerCase()).toBe(
+      "0xbb90de6070f7ca255b6fa7de671942e575308211",
+    )
+    expect(result?.terms.destinationAsset).toBe("nep141:zec.omft.near")
+    expect(result?.terms.recipient).toBe("t1RPpso7PVchSGWpGXEmcUHRDuTEux1tkvE")
+  })
+
+  it("ignores a Swap without a forward", () => {
+    expect(xcTwapOf(swapIntent(undefined))).toBeNull()
+  })
+
+  it("ignores a Swap forwarded to another contract", () => {
+    expect(
+      xcTwapOf(
+        swapIntent(forward("0x1111111111111111111111111111111111111111")),
+      ),
+    ).toBeNull()
   })
 
   it("ignores a DCA without a forward", () => {

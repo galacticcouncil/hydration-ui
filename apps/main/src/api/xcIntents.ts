@@ -1,6 +1,8 @@
+import { withTimeout } from "@galacticcouncil/utils"
 import {
   createXcIntents,
   DEFAULT_SCAN_URL,
+  SwapParams,
   TwapParams,
   XcIntentsClient,
 } from "@galacticcouncil/xc-intents"
@@ -21,6 +23,17 @@ export const XC_INTENTS_QUERY_KEY_PREFIX = "xcIntents"
 
 export const xcIntentsQueryKeys = {
   destinations: () => [XC_INTENTS_QUERY_KEY_PREFIX, "destinations"],
+  swap: (params: SwapParams | null) => [
+    XC_INTENTS_QUERY_KEY_PREFIX,
+    "swap",
+    params?.account,
+    params?.assetIn,
+    params?.amountIn.toString(),
+    params?.destination,
+    params?.recipient,
+    params?.refundTo,
+    params?.slippage,
+  ],
   twap: (params: TwapParams) => [
     XC_INTENTS_QUERY_KEY_PREFIX,
     "twap",
@@ -33,6 +46,12 @@ export const xcIntentsQueryKeys = {
     params.period,
     params.minDelivery?.toString(),
     params.slippage,
+  ],
+  recipient: (destination: string, recipient: string) => [
+    XC_INTENTS_QUERY_KEY_PREFIX,
+    "recipient",
+    destination,
+    recipient,
   ],
   trade: (authPath: string) => [XC_INTENTS_QUERY_KEY_PREFIX, "trade", authPath],
   ownerOrders: (owner: string) => [
@@ -61,7 +80,13 @@ export const xcScanTradeSchema = z.object({
   auth_path: z.string(),
   /** Packed terms, hex */
   terms: z.string(),
-  status: z.enum(["pending", "closing", "completed", "refunded", "expired"]),
+  /**
+   * closed: closed by the owner before all orders ran. Refunds show in `payouts`, not here.
+   * unknown: one this build doesn't know (e.g. legacy `refunded`), read as not final
+   */
+  status: z
+    .enum(["pending", "closing", "closed", "completed", "expired", "unknown"])
+    .catch("unknown"),
   owner: z.string(),
   recipient: z.string(),
   refund_to: z.string(),
@@ -114,10 +139,12 @@ export type XcScanPayout = z.infer<typeof xcScanPayoutSchema>
 export type XcScanTradeDetail = z.infer<typeof xcScanTradeDetailSchema>
 
 const XC_TWAP_REFETCH_INTERVAL = 30 * millisecondsInSecond
+const XC_SWAP_REFETCH_INTERVAL = 15 * millisecondsInSecond
+const XC_SWAP_TIMEOUT = 30 * millisecondsInSecond
 
 const FINAL_TRADE_STATUSES: ReadonlyArray<XcScanTradeStatus> = [
+  "closed",
   "completed",
-  "refunded",
   "expired",
 ]
 
@@ -136,6 +163,64 @@ export const xcTwapEstimateQuery = (
     queryKey: xcIntentsQueryKeys.twap(params),
     queryFn: () => client.twap(params),
     refetchInterval: XC_TWAP_REFETCH_INTERVAL,
+  })
+
+/**
+ * The Market cross-chain swap estimate. Disabled without params:
+ * `swap()` needs the signer, so there is no quote before connecting.
+ * Rejects with a `TimeoutError` after 30 s.
+ */
+export const xcIntentsSwapQuery = (
+  client: XcIntentsClient,
+  params: SwapParams | null,
+) =>
+  queryOptions({
+    queryKey: xcIntentsQueryKeys.swap(params),
+    queryFn: () => {
+      if (!params) throw new Error("Swap params are required")
+
+      return withTimeout(client.swap(params), XC_SWAP_TIMEOUT)
+    },
+    enabled: !!params,
+    retry: false,
+    refetchInterval: XC_SWAP_REFETCH_INTERVAL,
+  })
+
+// Messages `IntentRouter.checkRecipient` throws for a recipient it won't pay;
+// a path_of rejection counts only when NEAR answered, not when the call failed
+const RECIPIENT_REJECTIONS = [
+  / is no NEAR account id$/,
+  / is no NEAR account: /,
+  / is not deliverable$/,
+  / has no UTXO route for /,
+  / addresses, not /,
+  / rejects .+: near (view |rpc CONTRACT_EXECUTION_ERROR)/,
+]
+
+const isRecipientRejection = (error: unknown) =>
+  error instanceof Error &&
+  RECIPIENT_REJECTIONS.some((pattern) => pattern.test(error.message))
+
+/**
+ * Whether the router pays `recipient`: false when it rejects the recipient
+ * (e.g. a NEAR account that doesn't exist). A check that can't reach NEAR fails.
+ */
+export const xcIntentsRecipientQuery = (
+  client: XcIntentsClient,
+  destination: string,
+  recipient: string,
+) =>
+  queryOptions({
+    queryKey: xcIntentsQueryKeys.recipient(destination, recipient),
+    queryFn: () =>
+      client.validateRecipient(destination, recipient).then(
+        () => true,
+        (error: unknown) => {
+          if (isRecipientRejection(error)) return false
+          throw error
+        },
+      ),
+    staleTime: millisecondsInMinute,
   })
 
 /** One xc TWAP from scan; null until scan has indexed it. */
