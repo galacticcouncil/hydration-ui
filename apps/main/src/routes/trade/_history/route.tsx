@@ -22,7 +22,7 @@ const XC_SWAP_PLATFORMS = [
 
 const searchSchema = z
   .object({
-    tab: z.enum(tradeOrderTabs).default("myActivity"),
+    tab: z.enum(tradeOrderTabs).default("orderHistory").catch("orderHistory"),
     assetIn: z
       .string()
       .default(DEFAULT_TRADE_ASSET_IN_ID)

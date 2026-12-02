@@ -9,8 +9,6 @@ export enum DcaScheduleStatus {
   Cancelled = "Cancelled",
 }
 
-export const DCA_OPEN_ORDER_STATUSES = [DcaScheduleStatus.Created] as const
-
 export const DCA_HISTORY_ORDER_STATUSES = [
   DcaScheduleStatus.Completed,
   DcaScheduleStatus.Terminated,
@@ -77,17 +75,6 @@ export type SwapData = {
   readonly link: string | null
   readonly address: string | null
   readonly date: Date | null
-  readonly status: OrderStatus | null
-}
-
-export type RoutedTradeData = {
-  readonly from: TAsset
-  readonly fromAmount: string
-  readonly to: TAsset
-  readonly toAmount: string
-  readonly fillPrice: string
-  readonly date: Date
-  readonly link: string | null
   readonly status: OrderStatus | null
 }
 

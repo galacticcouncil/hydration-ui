@@ -10,16 +10,14 @@ import { useTranslation } from "react-i18next"
 import { TabItem, TabMenu } from "@/components/TabMenu"
 import { TabMenuItem } from "@/components/TabMenu/TabMenuItem"
 import { PaginationProps } from "@/hooks/useDataTableUrlPagination"
-import { useRpcProvider } from "@/providers/rpcProvider"
 import { TradeHistorySearchParams } from "@/routes/trade/_history/route"
 
 const PAIR_FILTER_ENABLED = false
 
 export const tradeOrderTabs = [
-  "myActivity",
-  "openOrders",
   "orderHistory",
-  "marketTransactions",
+  "openOrders",
+  // ponytail: "marketTransactions" hidden; component kept in MarketTransactions.tsx, re-add here and in TradeOrders.tsx to restore
 ] as const
 
 export type TradeOrderTab = (typeof tradeOrderTabs)[number]
@@ -41,10 +39,8 @@ const ORDER_HISTORY_KIND_KEYS = {
 } as const satisfies Record<OrderHistoryKind, string>
 
 const TAB_TITLE_KEYS = {
-  myActivity: "trade.orders.myTrades",
   openOrders: "trade.orders.openOrders",
   orderHistory: "trade.orders.orderHistory",
-  marketTransactions: "trade.orders.marketTransactions",
 } as const satisfies Record<TradeOrderTab, string>
 
 type PairFilter = "all" | "current"
@@ -70,12 +66,9 @@ export const TradeOrdersHeader: FC<Props> = ({
   const { allPairs, assetIn, assetOut, destPlatform, tab } = useSearch({
     from: "/trade/_history",
   })
-  const { featureFlags } = useRpcProvider()
 
   const showSourceToggle =
-    !!onKindChange &&
-    featureFlags.isIceEnabled &&
-    tab === ("orderHistory" satisfies TradeOrderTab)
+    !!onKindChange && tab === ("orderHistory" satisfies TradeOrderTab)
 
   return (
     <Flex align="center" px="xl">

@@ -5,7 +5,6 @@ import { clamp } from "remeda"
 import { bestNumberQuery } from "@/api/chain"
 import { usePapiEntries } from "@/hooks/usePapiEntries"
 import { Papi, TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
-import { useHasIntentPallet } from "@/states/intents"
 
 type IntentValue = NonNullable<
   Awaited<ReturnType<Papi["query"]["Intent"]["Intents"]["getValue"]>>
@@ -18,9 +17,8 @@ export type AccountIntentEntry = {
 
 const useAccountIntentIds = (address: string) => {
   const { isReady } = useRpcProvider()
-  const hasIntentPallet = useHasIntentPallet()
 
-  const queryEnabled = hasIntentPallet && isReady && !!address
+  const queryEnabled = isReady && !!address
   const { data, isLoading, isError } = usePapiEntries(
     "Intent.AccountIntents",
     [address],
@@ -37,7 +35,6 @@ const useAccountIntentIds = (address: string) => {
 
 export const useAccountIntents = (address: string) => {
   const { papi } = useRpcProvider()
-  const hasIntentPallet = useHasIntentPallet()
   const {
     ids,
     isLoading: isIdsLoading,
@@ -50,7 +47,7 @@ export const useAccountIntents = (address: string) => {
     isError: isValuesError,
   } = useQuery({
     queryKey: ["intents", "values", ids.map(String)],
-    enabled: hasIntentPallet && ids.length > 0,
+    enabled: ids.length > 0,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
     queryFn: async () => {
@@ -67,15 +64,13 @@ export const useAccountIntents = (address: string) => {
   })
 
   const data = useMemo<Array<AccountIntentEntry>>(() => {
-    if (!hasIntentPallet) return []
-
     const byId = new Map(pairs ?? [])
 
     return ids.flatMap((id) => {
       const intent = byId.get(id)
       return intent ? [{ id, intent }] : []
     })
-  }, [ids, pairs, hasIntentPallet])
+  }, [ids, pairs])
 
   return {
     data,
@@ -84,14 +79,11 @@ export const useAccountIntents = (address: string) => {
   }
 }
 
-export const maxIntentDurationQuery = (
-  context: TProviderContext,
-  isIceEnabled: boolean,
-) => {
+export const maxIntentDurationQuery = (context: TProviderContext) => {
   const { papi, isReady } = context
 
   return queryOptions({
-    enabled: isIceEnabled && isReady,
+    enabled: isReady,
     staleTime: Infinity,
     queryKey: ["intents", "maxAllowedIntentDuration"],
     queryFn: async () => {
@@ -111,7 +103,7 @@ export const getIntentDeadline = async (
   durationMs: number,
 ): Promise<bigint> => {
   const [maxDurationMs, { timestamp }] = await Promise.all([
-    rpc.queryClient.ensureQueryData(maxIntentDurationQuery(rpc, true)),
+    rpc.queryClient.ensureQueryData(maxIntentDurationQuery(rpc)),
     rpc.queryClient.ensureQueryData(bestNumberQuery(rpc)),
   ])
 
