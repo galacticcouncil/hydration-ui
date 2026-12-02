@@ -15,7 +15,7 @@ import { xcIntentsQueryKeys } from "@/api/xcIntents"
 import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { DcaOrdersMode } from "@/modules/trade/swap/sections/DCA/useDcaForm"
-import { getXcSwapAmountIn } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapQuoteQuery"
+import { getXcSwapAmountIn } from "@/modules/trade/swap/sections/XcSwap/lib/xcIntentsSwapParams"
 import {
   getXcLeastInAfterSlippage,
   getXcPeriod,

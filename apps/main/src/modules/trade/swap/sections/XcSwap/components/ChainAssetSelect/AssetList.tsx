@@ -40,15 +40,22 @@ export const AssetList: React.FC<AssetListProps> = ({
       itemSize={XC_SWAP_ASSET_ITEM_HEIGHT}
       maxVisibleItems={XC_SWAP_MAX_VISIBLE_ASSET_ITEMS}
       initialScrollIndex={initialScrollIndex}
-      renderItem={(asset) => (
-        <ModalCloseTrigger asChild>
+      renderItem={(asset) => {
+        const item = (
           <AssetListItem
             asset={asset}
             isSelected={selectedAsset?.key === asset.key}
             onClick={() => setSelectedAsset(asset)}
           />
-        </ModalCloseTrigger>
-      )}
+        )
+
+        // An unavailable asset can't be picked, so it doesn't close the modal
+        return asset.isUnavailable ? (
+          item
+        ) : (
+          <ModalCloseTrigger asChild>{item}</ModalCloseTrigger>
+        )
+      }}
     />
   )
 }

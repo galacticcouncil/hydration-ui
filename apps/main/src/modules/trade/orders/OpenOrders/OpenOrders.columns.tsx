@@ -143,7 +143,7 @@ export const useOpenOrdersColumns = () => {
               isLimit={
                 "limitPrice" in row.original && !!row.original.limitPrice
               }
-              isCrossChain={!!getXcTwapInfo(row.original)}
+              crossChain={getXcTwapInfo(row.original)?.kind}
             />
           </Flex>
         )
@@ -217,28 +217,31 @@ export const useOpenOrdersColumns = () => {
                     </ExternalLink>
                   </Button>
                 </Tooltip>
-                <Tooltip
-                  text={t("trade:trade.cancelOrder.cta")}
-                  size="small"
-                  asChild
-                  side="top"
-                >
-                  <Button
-                    variant="danger"
-                    outline
-                    sx={{ p: "base" }}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (xc) {
-                        setIsCancelOpen(true)
-                      } else {
-                        removeIntent.mutate(order)
-                      }
-                    }}
+                {/* A pending xc swap can't be cancelled; its intent expires */}
+                {xc?.kind !== "swap" && (
+                  <Tooltip
+                    text={t("trade:trade.cancelOrder.cta")}
+                    size="small"
+                    asChild
+                    side="top"
                   >
-                    <Icon component={Trash} size="s" />
-                  </Button>
-                </Tooltip>
+                    <Button
+                      variant="danger"
+                      outline
+                      sx={{ p: "base" }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (xc) {
+                          setIsCancelOpen(true)
+                        } else {
+                          removeIntent.mutate(order)
+                        }
+                      }}
+                    >
+                      <Icon component={Trash} size="s" />
+                    </Button>
+                  </Tooltip>
+                )}
               </>
             )}
             <TableRowDetailsExpand />

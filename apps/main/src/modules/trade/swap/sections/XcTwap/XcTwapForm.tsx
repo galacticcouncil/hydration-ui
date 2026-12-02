@@ -17,7 +17,7 @@ import { HealthFactorRiskWarning } from "@/modules/money-market/health-factor/He
 import { TradeFormShell } from "@/modules/trade/swap/components/TradeFormShell/TradeFormShell"
 import { TradeFormSubmit } from "@/modules/trade/swap/components/TradeFormSubmit"
 import { DcaLimitedBudgetFields } from "@/modules/trade/swap/sections/DCA/DcaLimitedBudgetFields"
-import { useNearRecipientValidation } from "@/modules/trade/swap/sections/XcSwap/hooks/useNearRecipientValidation"
+import { useXcRecipientValidation } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcRecipientValidation"
 import { useSubmitXcTwap } from "@/modules/trade/swap/sections/XcTwap/hooks/useSubmitXcTwap"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { XcTwapFields } from "@/modules/trade/swap/sections/XcTwap/XcTwapFields"
@@ -51,7 +51,7 @@ export const XcTwapForm: FC = () => {
     "buyAsset",
     "destAddress",
   ])
-  const nearAccountStatus = useNearRecipientValidation(destChain, destAddress)
+  const nearAccountStatus = useXcRecipientValidation(destChain, destAddress)
   const isNearRecipientReady =
     nearAccountStatus === "notApplicable" || nearAccountStatus === "exists"
 

@@ -32,6 +32,7 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
   if (!scan) return fallback
 
   const status = getXcTwapStatus({
+    kind: xc.kind,
     scanStatus: scan.state,
     intentLive: order.status === OrderStatus.Created,
     held: scan.trade?.held,
@@ -56,6 +57,8 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
         fallback,
         t("trade.orders.xc.status.waitingFirstOrder"),
       )
+    case "waitingFill":
+      return withSubLabel(fallback, t("trade.orders.xc.status.waitingFill"))
     case "unavailable":
       return withSubLabel(
         fallback,
@@ -86,10 +89,10 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
           {t("trade.orders.status.completed")}
         </Status>
       )
-    case "refunded":
+    case "closed":
       return (
         <Status color={getToken("text.low")}>
-          {t("trade.orders.status.refunded")}
+          {t("trade.orders.status.closed")}
         </Status>
       )
     case "expired":

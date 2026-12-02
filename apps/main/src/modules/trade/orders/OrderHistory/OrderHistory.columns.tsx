@@ -125,7 +125,7 @@ export const useOrderHistoryColumns = () => {
                 "limitPrice" in row.original && !!row.original.limitPrice
               }
               isLegacyDca={isDcaScheduleOrder(row.original)}
-              isCrossChain={!!getXcTwapInfo(row.original)}
+              crossChain={getXcTwapInfo(row.original)?.kind}
             />
           </Flex>
         )
