@@ -78,17 +78,6 @@ export type SwapData = {
   readonly status: OrderStatus | null
 }
 
-export type RoutedTradeData = {
-  readonly from: TAsset
-  readonly fromAmount: string
-  readonly to: TAsset
-  readonly toAmount: string
-  readonly fillPrice: string
-  readonly date: Date
-  readonly link: string | null
-  readonly status: OrderStatus | null
-}
-
 export type PastExecutionData = {
   readonly id: string
   readonly status: TransactionStatusVariant

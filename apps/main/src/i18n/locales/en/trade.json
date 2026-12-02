@@ -1,9 +1,4 @@
 {
-  "trade.orders.myActivity": "My recent activity",
-  "trade.orders.myTrades": "My recent trades",
-  "trade.orders.myActivity.fromTo": "Filled from / Filled to",
-  "trade.orders.myActivity.fillPrice": "Fill price",
-  "trade.orders.myActivity.status": "Status/Date",
   "trade.orders.openOrders": "Open orders",
   "trade.orders.openOrders.inOut": "Asset in / Asset out",
   "trade.orders.openOrders.price": "Price",
@@ -299,7 +294,5 @@
   "limit.summary.expiry": "Expires",
   "limit.summary.expiry.open": "When filled or cancelled",
   "limit.footer.message": "Order may not execute right away. It fills once the market reaches your price, and always at that price or better.",
-  "limit.invert": "Invert price denomination",
-  "intents.onboarding.title": "Intents are here!",
-  "intents.onboarding.description": "A new way to place trades that includes limit orders."
+  "limit.invert": "Invert price denomination"
 }

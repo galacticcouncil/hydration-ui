@@ -5,8 +5,6 @@ import { FC, useMemo, useState } from "react"
 import { useDataTableUrlPagination } from "@/hooks/useDataTableUrlPagination"
 import { useIntentOrdersData } from "@/modules/trade/orders/lib/useIntentOrdersData"
 import { useInvalidateOrdersOnExecution } from "@/modules/trade/orders/lib/useInvalidateOrdersOnExecution"
-import { MarketTransactions } from "@/modules/trade/orders/TradeOrders/MarketTransactions"
-import { MyRecentActivity } from "@/modules/trade/orders/TradeOrders/MyRecentActivity"
 import { OpenOrders } from "@/modules/trade/orders/TradeOrders/OpenOrders"
 import { OrderHistory } from "@/modules/trade/orders/TradeOrders/OrderHistory"
 import {
@@ -64,13 +62,6 @@ export const TradeOrders: FC<Props> = (props) => {
       <div sx={{ overflowX: "auto" }}>
         {(() => {
           switch (tab) {
-            case "myActivity":
-              return (
-                <MyRecentActivity
-                  paginationProps={paginationProps}
-                  assetIds={assetIds}
-                />
-              )
             case "openOrders":
               return (
                 <OpenOrders
@@ -86,13 +77,6 @@ export const TradeOrders: FC<Props> = (props) => {
                   paginationProps={paginationProps}
                   assetIds={assetIds}
                   kind={kind}
-                />
-              )
-            case "marketTransactions":
-              return (
-                <MarketTransactions
-                  paginationProps={paginationProps}
-                  assetIds={assetIds}
                 />
               )
           }
