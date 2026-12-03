@@ -22,7 +22,7 @@ import {
 } from "@/modules/trade/swap/sections/XcSwap/types"
 import {
   HYDRATION_CHAIN,
-  toXcDestinationPairs,
+  toXcSwapDestinationPairs,
 } from "@/modules/trade/swap/sections/XcTwap/utils/destinations"
 import { TAsset, useAssets } from "@/providers/assetsProvider"
 
@@ -72,7 +72,7 @@ export const useXcTwapAssetPairs = () => {
       }))
 
     return [
-      ...toXcDestinationPairs(destinations ?? [], DESTINATION_LOGOS),
+      ...toXcSwapDestinationPairs(destinations ?? [], DESTINATION_LOGOS),
       ...hydrationPairs,
     ]
   }, [destinations, hydrationChain, tradable])

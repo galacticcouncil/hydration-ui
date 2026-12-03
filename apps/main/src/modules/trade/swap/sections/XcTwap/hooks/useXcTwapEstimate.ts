@@ -25,6 +25,7 @@ import {
 import {
   getMinDelivery,
   getPayoutCount,
+  resolvePayoutEvery,
 } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { useAssets } from "@/providers/assetsProvider"
@@ -46,7 +47,7 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
   const { account } = useAccount()
   const { getAsset } = useAssets()
   const {
-    dca: { slippage, payoutEvery },
+    dca: { slippage },
   } = useTradeSettings(useShallow(pick(["dca"])))
 
   const [sellAsset, sellAmount, destChain, buyAsset, destAddress, duration] =
@@ -59,6 +60,7 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
       "duration",
     ])
   const orders = form.watch("orders")
+  const payoutEvery = form.watch("payoutEvery")
 
   const [debouncedAmount, isAmountSynced] = useDebouncedValue(sellAmount)
   const amountIn = getXcSwapAmountIn(sellAsset, debouncedAmount) ?? 0n
@@ -140,7 +142,7 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
   const minDelivery =
     routeMin > 0n && previousAmountOut !== null && tranches !== null
       ? getMinDelivery({
-          payoutEvery,
+          payoutEvery: resolvePayoutEvery(payoutEvery, tranches),
           amountOut: previousAmountOut,
           tranches,
           routeMin,

@@ -1,5 +1,4 @@
 import {
-  Button,
   Flex,
   Modal,
   Stack,
@@ -27,11 +26,9 @@ import { HealthFactorChange } from "@/modules/money-market/actions/HealthFactorC
 import { SettingsModal } from "@/modules/trade/swap/components/SettingsModal/SettingsModal"
 import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import { TradeLimitSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/TradeLimitSummaryRow"
-import {
-  formatXcPayoutEvery,
-  getYouReceive,
-} from "@/modules/trade/swap/sections/XcTwap/utils/payout"
+import { getYouReceive } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
+import { XcTwapPayoutFrequency } from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
 import { SwapSectionSeparator } from "@/modules/trade/swap/SwapPage.styled"
 import { useAssets } from "@/providers/assetsProvider"
@@ -56,7 +53,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
   const { watch } = useFormContext<XcTwapFormValues>()
   const { estimate, isEstimateLoading, routeMin, payouts } = useXcTwap()
   const {
-    dca: { slippage, payoutEvery },
+    dca: { slippage },
   } = useTradeSettings(useShallow(pick(["dca"])))
   const { getAsset } = useAssets()
   const weth = getAsset(NATIVE_EVM_ASSET_ID)
@@ -172,50 +169,16 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
           priceImpact={priceImpactPct ?? 0}
           settingsSection="split"
         />
-        {routeMin > 0n && (
-          <SwapSummaryRow
-            label={t("trade:xc.twap.payout.label")}
-            tooltip={
-              <Stack gap="xs">
-                <Text fs="p5">
-                  {t("trade:xc.twap.payout.helper", {
-                    symbol: buyAsset.symbol,
-                    chain: destChain.name,
-                  })}
-                </Text>
-                {payouts > 0 && (
-                  <Text fs="p5">
-                    {t("trade:xc.twap.payout.hint", {
-                      count: payouts,
-                      fee:
-                        payoutFeeUsd !== null
-                          ? t("currency", { value: payoutFeeUsd })
-                          : t("currency", {
-                              value: payoutFee,
-                              symbol: buyAsset.symbol,
-                            }),
-                      chain: destChain.name,
-                    })}
-                  </Text>
-                )}
-              </Stack>
+        {routeMin > 0n && tranches > 0 && (
+          <XcTwapPayoutFrequency
+            tranches={tranches}
+            fee={
+              payoutFeeUsd !== null
+                ? t("currency", { value: payoutFeeUsd })
+                : t("currency", { value: payoutFee, symbol: buyAsset.symbol })
             }
-            content={
-              <SummaryRowValue>
-                <Flex gap="s" align="center">
-                  {formatXcPayoutEvery(payoutEvery)}
-                  <Button
-                    size="micro"
-                    uppercase
-                    outline
-                    variant="accent"
-                    onClick={() => setIsSettingsOpen(true)}
-                  >
-                    {t("edit")}
-                  </Button>
-                </Flex>
-              </SummaryRowValue>
-            }
+            symbol={buyAsset.symbol}
+            chain={destChain.name}
           />
         )}
         <SwapSummaryRow
