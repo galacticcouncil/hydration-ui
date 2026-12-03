@@ -14,6 +14,7 @@ import { useDisplayAssetPrice } from "@/components/AssetPrice"
 import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
+import { XcTwapPayoutFrequency } from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
 import { SwapSectionSeparator } from "@/modules/trade/swap/SwapPage.styled"
 import { toDecimal } from "@/utils/formatting"
@@ -22,7 +23,7 @@ import { toDecimal } from "@/utils/formatting"
 export const XcTwapSummary: FC = () => {
   const { t } = useTranslation(["common", "trade"])
   const { watch } = useFormContext<XcTwapFormValues>()
-  const { estimate, isEstimateLoading } = useXcTwap()
+  const { estimate, isEstimateLoading, routeMin } = useXcTwap()
 
   const [sellAsset, destChain, buyAsset, durationTimeFrame] = watch([
     "sellAsset",
@@ -80,6 +81,13 @@ export const XcTwapSummary: FC = () => {
       </Flex>
       <SwapSectionSeparator sx={{ mt: "s" }} />
       <Summary separator={<SwapSectionSeparator />}>
+        {routeMin > 0n && tranches > 0 && (
+          <XcTwapPayoutFrequency
+            tranches={tranches}
+            symbol={buyAsset.symbol}
+            chain={destChain.name}
+          />
+        )}
         {!isNaN(endDate.valueOf()) && (
           <SwapSummaryRow
             label={t("trade:dca.summary.scheduleEnd")}

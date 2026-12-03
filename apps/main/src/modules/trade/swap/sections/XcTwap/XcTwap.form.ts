@@ -64,8 +64,8 @@ const schema = z
     destAddress: z.string(),
     duration: getTimeFrameSchema(dcaTimeFrameTypes),
     orders: ordersSchema,
-    /** Orders per payout; "end" pays out once, after the last order */
-    payoutEvery: z.union([z.number(), z.literal("end")]),
+    /** "order", a percent of the orders per payout, or "end" (once, after the last order) */
+    payoutEvery: z.union([z.literal("order"), z.number(), z.literal("end")]),
   })
   .superRefine(({ destChain, destAddress }, { addIssue }) => {
     if (!destChain || destChain.platform === HYDRATION_CHAIN_KEY) return
