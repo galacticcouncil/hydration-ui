@@ -77,8 +77,8 @@ export const toXcDestinationPairs = (
   })
 
 /**
- * Market's destinations: every one xc-intents pays out, so a picked chain never
- * vanishes; those without a live price are disabled.
+ * Market's and TWAP's destinations: every one xc-intents pays out, so a picked
+ * chain never vanishes; those without a live price are disabled.
  */
 export const toXcSwapDestinationPairs = (
   priced: ReadonlyArray<Pick<Destination, "asset">>,
