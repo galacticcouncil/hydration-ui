@@ -8,6 +8,7 @@ import {
   ISOLATED_MODE_ASSETS,
   MONEY_MARKET_STRATEGY_ASSETS,
   STHDX_ASSET_ID,
+  VDOT_ASSET_ID,
 } from "@galacticcouncil/utils"
 
 /**
@@ -57,3 +58,11 @@ export const isSwapInReserve = (
       ISOLATED_MODE_ASSETS.includes(
         reserveAssetId(reserve.underlyingAsset, market),
       )))
+
+/**
+ * vDOT on the main market, which can also be minted from DOT through Bifrost
+ * and supplied in one transaction.
+ */
+export const isVdotReserve = (address: string, market: MarketDescriptor) =>
+  market.market === "hydration_v3" &&
+  reserveAssetId(address, market) === VDOT_ASSET_ID
