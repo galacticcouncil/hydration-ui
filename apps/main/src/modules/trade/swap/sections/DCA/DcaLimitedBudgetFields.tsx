@@ -26,7 +26,12 @@ import {
   dcaTimeFrameTypes,
 } from "@/modules/trade/swap/sections/DCA/useDcaForm"
 
-export const DcaLimitedBudgetFields: FC = () => {
+type Props = {
+  /** Order count Auto uses; Custom starts from it */
+  readonly autoOrders?: number | null
+}
+
+export const DcaLimitedBudgetFields: FC<Props> = ({ autoOrders = null }) => {
   const { t } = useTranslation(["common", "trade"])
   const { control, formState, trigger } = useFormContext<DcaFormValues>()
 
@@ -72,7 +77,7 @@ export const DcaLimitedBudgetFields: FC = () => {
                   ? { type: DcaOrdersMode.Auto }
                   : {
                       type: DcaOrdersMode.Custom,
-                      value: null,
+                      value: autoOrders,
                     }) satisfies DcaOrders,
               )
             }

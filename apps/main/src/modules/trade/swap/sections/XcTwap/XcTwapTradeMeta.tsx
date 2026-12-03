@@ -20,7 +20,6 @@ import { pick } from "remeda"
 import { useShallow } from "zustand/shallow"
 
 import { HealthFactorResult } from "@/api/aave"
-import { useKrakenSpotPrice } from "@/api/external/kraken"
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
 import { HealthFactorChange } from "@/modules/money-market/actions/HealthFactorChange"
 import { SettingsModal } from "@/modules/trade/swap/components/SettingsModal/SettingsModal"
@@ -28,7 +27,7 @@ import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import { TradeLimitSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/TradeLimitSummaryRow"
 import { getYouReceive } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
-import { XcTwapPayoutFrequency } from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency"
+import { useXcTwapPayoutFee } from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
 import { SwapSectionSeparator } from "@/modules/trade/swap/SwapPage.styled"
 import { useAssets } from "@/providers/assetsProvider"
@@ -51,7 +50,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
 }) => {
   const { t } = useTranslation(["common", "trade"])
   const { watch } = useFormContext<XcTwapFormValues>()
-  const { estimate, isEstimateLoading, routeMin, payouts } = useXcTwap()
+  const { estimate, isEstimateLoading, payouts } = useXcTwap()
   const {
     dca: { slippage },
   } = useTradeSettings(useShallow(pick(["dca"])))
@@ -74,19 +73,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
   const [relayFeeDisplay, { price: relayFeeUsd, isValid: isRelayPriceValid }] =
     useDisplayAssetPrice(NATIVE_EVM_ASSET_ID, relayFee)
 
-  // Payout: what the destination chain takes per payout, 0 for NEAR
-  const payoutFeeTotal = estimate ? BigInt(payouts) * estimate.fees.payout : 0n
-  const payoutFee = buyAsset
-    ? toDecimal(payoutFeeTotal, buyAsset.decimals)
-    : "0"
-  // Kraken USD price of the destination coin (BTC, ZEC, NEAR)
-  const { data: spotPrice } = useKrakenSpotPrice(destChain?.platform)
-  const payoutFeeUsd =
-    payoutFeeTotal > 0n
-      ? spotPrice
-        ? Big(payoutFee).times(spotPrice).toString()
-        : null
-      : "0"
+  const { payoutFee, payoutFeeUsd, spotPrice } = useXcTwapPayoutFee()
 
   if (!destChain || !buyAsset) return null
   // An estimate with errors has no real amounts or fees (amountOut is 0)
@@ -143,7 +130,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
 
   const totalFee =
     isRelayPriceValid && payoutFeeUsd !== null
-      ? t("currency", { value: Big(relayFeeUsd).plus(payoutFeeUsd).toString() })
+      ? `${t("approx.short")} ${t("currency", { value: Big(relayFeeUsd).plus(payoutFeeUsd).toString() })}`
       : "-"
 
   return (
@@ -169,18 +156,6 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
           priceImpact={priceImpactPct ?? 0}
           settingsSection="split"
         />
-        {routeMin > 0n && tranches > 0 && (
-          <XcTwapPayoutFrequency
-            tranches={tranches}
-            fee={
-              payoutFeeUsd !== null
-                ? t("currency", { value: payoutFeeUsd })
-                : t("currency", { value: payoutFee, symbol: buyAsset.symbol })
-            }
-            symbol={buyAsset.symbol}
-            chain={destChain.name}
-          />
-        )}
         <SwapSummaryRow
           label={t("trade:xc.twap.summary.youReceive")}
           tooltip={t("trade:xc.twap.summary.youReceive.tooltip", {

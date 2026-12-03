@@ -40,6 +40,7 @@ export const XcTwapForm: FC = () => {
     estimateParams,
     isEstimateLoading,
     estimateAlert,
+    tranches,
   } = useXcTwap()
   const { watch, formState, handleSubmit } = useFormContext<XcTwapFormValues>()
   const { submit, isSubmitting } = useSubmitXcTwap(estimateParams)
@@ -187,7 +188,7 @@ export const XcTwapForm: FC = () => {
         }
       >
         {/* Shares the field names DCA uses; no open budget or limit price */}
-        <DcaLimitedBudgetFields />
+        <DcaLimitedBudgetFields autoOrders={tranches} />
         <XcTwapSummary />
         <Flex
           direction="column"
