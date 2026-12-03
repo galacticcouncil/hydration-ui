@@ -1,14 +1,43 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import {
   getMinDelivery,
   getPayoutCount,
+  getPayoutFrequencies,
   getYouReceive,
+  resolvePayoutEvery,
 } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 
-// The helpers are pure; stub the modules payout.ts imports so the app graph isn't loaded.
-vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }))
-vi.mock("@/states/tradeSettings", () => ({}))
+describe("getPayoutFrequencies", () => {
+  it("offers every divisor of the order count, ending at the end", () => {
+    expect(getPayoutFrequencies(20)).toEqual([
+      { everyNOrders: 1, payouts: 20 },
+      { everyNOrders: 2, payouts: 10 },
+      { everyNOrders: 4, payouts: 5 },
+      { everyNOrders: 5, payouts: 4 },
+      { everyNOrders: 10, payouts: 2 },
+      { everyNOrders: "end", payouts: 1 },
+    ])
+  })
+
+  it("is only the end for a prime count", () => {
+    expect(getPayoutFrequencies(7).map((o) => o.everyNOrders)).toEqual([
+      1,
+      "end",
+    ])
+  })
+})
+
+describe("resolvePayoutEvery", () => {
+  it("keeps a divisor", () => {
+    expect(resolvePayoutEvery(5, 20)).toBe(5)
+  })
+
+  it("falls back to the end when the count changes under it", () => {
+    expect(resolvePayoutEvery(5, 21)).toBe("end")
+    expect(resolvePayoutEvery(20, 20)).toBe("end")
+  })
+})
 
 describe("getMinDelivery", () => {
   it("never goes under the route minimum at the end", () => {

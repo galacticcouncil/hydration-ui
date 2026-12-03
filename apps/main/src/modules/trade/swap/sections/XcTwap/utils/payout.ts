@@ -1,5 +1,4 @@
-import i18n from "@/i18n"
-import { XcPayoutEvery } from "@/states/tradeSettings"
+export type XcPayoutEvery = number | "end"
 
 const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b
 
@@ -37,7 +36,26 @@ export const getYouReceive = (
   return received > 0n ? received : 0n
 }
 
-export const formatXcPayoutEvery = (payoutEvery: XcPayoutEvery) =>
-  payoutEvery === "end"
-    ? i18n.t("trade:xc.twap.payout.atEnd")
-    : i18n.t("trade:xc.twap.payout.every", { count: payoutEvery })
+/** Payout options for a TWAP: one per divisor of the order count */
+export const getPayoutFrequencies = (tranches: number) => {
+  const options: { everyNOrders: XcPayoutEvery; payouts: number }[] = []
+
+  for (let n = 1; n < tranches; n++) {
+    if (tranches % n === 0) {
+      options.push({ everyNOrders: n, payouts: tranches / n })
+    }
+  }
+
+  return [...options, { everyNOrders: "end" as const, payouts: 1 }]
+}
+
+/** A choice that no longer divides the order count falls back to the end */
+export const resolvePayoutEvery = (
+  payoutEvery: XcPayoutEvery,
+  tranches: number,
+): XcPayoutEvery =>
+  payoutEvery !== "end" &&
+  payoutEvery < tranches &&
+  tranches % payoutEvery === 0
+    ? payoutEvery
+    : "end"
