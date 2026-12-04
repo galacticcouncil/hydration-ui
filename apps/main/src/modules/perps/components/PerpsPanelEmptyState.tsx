@@ -1,19 +1,8 @@
-import { useWeb3ConnectModal, WalletMode } from "@galacticcouncil/web3-connect"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  EmptyState,
-  EmptyStateAction,
-} from "@/components/EmptyState/EmptyState"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { PerpsPanelTab } from "@/modules/perps/components/PerpsBottomPanel"
-
-const CONNECT_KEYS = {
-  positions: "panel.positions.connect",
-  orders: "panel.orders.connect",
-  balances: "panel.balances.connect",
-  history: "panel.history.connect",
-} as const satisfies Record<PerpsPanelTab, string>
 
 const EMPTY_KEYS = {
   positions: {
@@ -36,30 +25,12 @@ const EMPTY_KEYS = {
 
 type PerpsPanelEmptyStateProps = {
   tab: PerpsPanelTab
-  /** False without an EVM account, which is all Hyperliquid can read. */
-  isConnected: boolean
 }
 
 export const PerpsPanelEmptyState: FC<PerpsPanelEmptyStateProps> = ({
   tab,
-  isConnected,
 }) => {
   const { t } = useTranslation("perps")
-  const { toggle } = useWeb3ConnectModal()
-
-  if (!isConnected) {
-    return (
-      <EmptyState
-        header={t(CONNECT_KEYS[tab])}
-        description={t("panel.connect.description")}
-        action={
-          <EmptyStateAction onClick={() => toggle(WalletMode.EVM)}>
-            {t("panel.connect.cta")}
-          </EmptyStateAction>
-        }
-      />
-    )
-  }
 
   return (
     <EmptyState

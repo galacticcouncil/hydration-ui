@@ -72,7 +72,7 @@ export const PerpsBottomPanel: FC<PerpsBottomPanelProps> = ({
 
   const renderTab = () => {
     if (!isConnected) {
-      return <PerpsPanelEmptyState tab={tab} isConnected={false} />
+      return <PerpsPanelEmptyState tab={tab} />
     }
 
     switch (tab) {

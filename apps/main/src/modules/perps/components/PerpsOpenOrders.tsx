@@ -74,7 +74,7 @@ export const PerpsOpenOrders: FC<PerpsOpenOrdersProps> = ({
     onCancel,
     isCompact: !isWide,
   })
-  const emptyState = <PerpsPanelEmptyState tab="orders" isConnected />
+  const emptyState = <PerpsPanelEmptyState tab="orders" />
 
   if (!isWide) {
     return (

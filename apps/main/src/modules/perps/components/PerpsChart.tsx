@@ -6,10 +6,9 @@ import {
 } from "@galacticcouncil/hyperliquid/queries"
 import { CandleEvent } from "@galacticcouncil/hyperliquid/subscriptions"
 import {
-  ChartTimeRange,
+  Box,
   Flex,
   Separator,
-  Skeleton,
   Stack,
   Text,
   TradingViewChart,
@@ -23,6 +22,8 @@ import { useQuery } from "@tanstack/react-query"
 import { FC, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { ChartState } from "@/components/ChartState/ChartState"
+import { ChartTimeRange } from "@/components/ChartTimeRange/ChartTimeRange"
 import { HYPERLIQUID } from "@/config/hyperliquid"
 import { usePerpsStream } from "@/modules/perps/PerpsPage.stream"
 import { mergeCandle } from "@/modules/perps/utils/candles"
@@ -59,7 +60,7 @@ export const PerpsChart: FC<Props> = ({ symbol, coin, height }) => {
   const { t } = useTranslation("perps")
   const [interval, setInterval] = useState<ChartInterval>("1h")
 
-  const { data, isLoading } = useLiveCandles(coin, interval)
+  const { data, isLoading, isError } = useLiveCandles(coin, interval)
 
   const candles = useMemo<OhlcData[]>(
     () =>
@@ -84,7 +85,7 @@ export const PerpsChart: FC<Props> = ({ symbol, coin, height }) => {
 
   return (
     <Stack gap="s">
-      <Flex justify="space-between" align="center" gap="s" wrap>
+      <Flex justify="space-between" align="center" gap="s" wrap mt="-s">
         <Text fs="p4" fw={500} color={getToken("text.high")}>
           {t("pair", getMarketPair(symbol))}
         </Text>
@@ -95,11 +96,16 @@ export const PerpsChart: FC<Props> = ({ symbol, coin, height }) => {
         />
       </Flex>
       <Separator />
-      {isLoading ? (
-        <Skeleton height={height} />
-      ) : (
-        <TradingViewChart type="Candlestick" data={candles} height={height} />
-      )}
+      <Box sx={{ height }}>
+        <ChartState
+          sx={{ height }}
+          isLoading={isLoading}
+          isError={isError}
+          isEmpty={!candles.length}
+        >
+          <TradingViewChart type="Candlestick" data={candles} height={height} />
+        </ChartState>
+      </Box>
     </Stack>
   )
 }

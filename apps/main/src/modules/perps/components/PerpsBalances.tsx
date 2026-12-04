@@ -25,7 +25,7 @@ export const PerpsBalances: FC<PerpsBalancesProps> = ({
       columns={columns}
       isLoading={isLoading}
       columnVisibility={{ total: isWide, available: isWide }}
-      emptyState={<PerpsPanelEmptyState tab="balances" isConnected />}
+      emptyState={<PerpsPanelEmptyState tab="balances" />}
     />
   )
 }

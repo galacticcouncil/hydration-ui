@@ -26,7 +26,7 @@ export const PerpsPositions: FC<PerpsPositionsProps> = ({
   const { gte } = useBreakpoints()
   const isWide = gte("md")
   const columns = usePerpsPositionsColumns(actions, !isWide)
-  const emptyState = <PerpsPanelEmptyState tab="positions" isConnected />
+  const emptyState = <PerpsPanelEmptyState tab="positions" />
 
   if (!isWide) {
     return (

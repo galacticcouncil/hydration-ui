@@ -1,9 +1,17 @@
 import {
   MIN_ORDER_NOTIONAL_USD,
-  tenthsBpsToPercent,
+  TENTHS_BPS_PER_PERCENT,
 } from "@galacticcouncil/hyperliquid/config"
 import { useApproveBuilderFee } from "@galacticcouncil/hyperliquid/hooks"
-import { Flex, LoadingButton, Tooltip } from "@galacticcouncil/ui/components"
+import {
+  Alert,
+  Button,
+  Flex,
+  LoadingButton,
+  Stack,
+  Text,
+  Tooltip,
+} from "@galacticcouncil/ui/components"
 import {
   isEthereumSigner,
   useWallet,
@@ -28,7 +36,6 @@ type Props = {
 }
 
 const DISABLED_STEPS: ReadonlyArray<TicketCta> = [
-  "evmRequired",
   "loading",
   "enterPrice",
   "enterSize",
@@ -45,7 +52,7 @@ export const PerpsOrderTicketCta: FC<Props> = ({
   isPending,
   onPlace,
 }) => {
-  const { t } = useTranslation("perps")
+  const { t } = useTranslation(["perps", "common"])
   const wallet = useWallet()
   const { toggle } = useWeb3ConnectModal()
   const { pending, edit } = useToasts()
@@ -95,7 +102,8 @@ export const PerpsOrderTicketCta: FC<Props> = ({
       case "connectWallet":
         return t("ticket.cta.connectWallet")
       case "evmRequired":
-        return t("ticket.cta.evmRequired")
+        // Rendered as its own block below.
+        return null
       case "loading":
         return t("ticket.cta.loading")
       case "enableTrading":
@@ -138,13 +146,29 @@ export const PerpsOrderTicketCta: FC<Props> = ({
     }
   }
 
+  if (cta === "evmRequired") {
+    return (
+      <Button
+        size="large"
+        variant="secondary"
+        width="100%"
+        onClick={() => toggle(WalletMode.EVM)}
+      >
+        <Text fs="p3">{t("common:connectWallet.evm")}</Text>
+      </Button>
+    )
+  }
+
   const isBusy =
     cta === "loading" ||
     (cta === "enableTrading" && approve.isPending) ||
     (cta === "place" && isPending)
 
   return (
-    <>
+    <Stack gap="m">
+      {cta === "deposit" && (
+        <Alert variant="warning" description={t("ticket.cta.deposit.alert")} />
+      )}
       <Flex align="center" gap="s">
         <LoadingButton
           variant="primary"
@@ -159,13 +183,13 @@ export const PerpsOrderTicketCta: FC<Props> = ({
         {cta === "enableTrading" && (
           <Tooltip
             text={t("ticket.cta.enableTrading.tooltip", {
-              fee: tenthsBpsToPercent(HYPERLIQUID.fee),
-              max: tenthsBpsToPercent(HYPERLIQUID.maxFee),
+              fee: HYPERLIQUID.fee / TENTHS_BPS_PER_PERCENT,
+              max: HYPERLIQUID.maxFee / TENTHS_BPS_PER_PERCENT,
             })}
           />
         )}
       </Flex>
       <PerpsDeposit open={isDepositOpen} onOpenChange={setIsDepositOpen} />
-    </>
+    </Stack>
   )
 }

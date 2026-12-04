@@ -87,7 +87,7 @@ const MarketRow: FC<RowProps> = ({ market, isWide, onSelect }) => {
         </Text>
       </SSelectButton>
       {!isSpot && (
-        <Chip variant="tertiary" size="small">
+        <Chip variant="tertiary" size="extra-small">
           {t("leverage.value", { value: market.maxLeverage })}
         </Chip>
       )}
@@ -95,7 +95,7 @@ const MarketRow: FC<RowProps> = ({ market, isWide, onSelect }) => {
   )
 
   const price = (
-    <Text fs="p5" align="right" fontVariantNumeric="tabular-nums">
+    <Text fs="p5" fw={500} align="right">
       {mark
         ? t("common:number", {
             value: mark,
@@ -107,14 +107,13 @@ const MarketRow: FC<RowProps> = ({ market, isWide, onSelect }) => {
   )
 
   const changeText = (
-    <Text
-      fs="p5"
-      align="right"
-      fontVariantNumeric="tabular-nums"
-      color={signColor(change)}
-    >
+    <Text fs="p5" align="right" color={signColor(change)}>
       {Number(market.prevDayPx)
-        ? t("common:percent", { value: change, signDisplay: "exceptZero" })
+        ? t("common:percent", {
+            value: change,
+            signDisplay: "exceptZero",
+            threshold: false,
+          })
         : na}
     </Text>
   )
@@ -148,14 +147,17 @@ const MarketRow: FC<RowProps> = ({ market, isWide, onSelect }) => {
         {name}
         {price}
         {changeText}
-        <Text fs="p5" align="right" fontVariantNumeric="tabular-nums">
+        <Text
+          fs="p5"
+          align="right"
+          color={isSpot ? undefined : signColor(Number(market.funding))}
+        >
           {/* Hyperliquid quotes funding hourly but displays the 8h rate. */}
           {isSpot
             ? na
             : t("common:percent", {
                 value: Number(market.funding) * 8 * 100,
-                minimumFractionDigits: 4,
-                maximumFractionDigits: 4,
+                threshold: false,
               })}
         </Text>
         {volume}

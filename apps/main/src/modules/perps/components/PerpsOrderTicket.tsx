@@ -4,10 +4,12 @@ import {
 } from "@galacticcouncil/hyperliquid/config"
 import { getOrderStatuses } from "@galacticcouncil/hyperliquid/order"
 import {
+  Alert,
   Box,
   Button,
   Flex,
   Grid,
+  Icon,
   Input,
   Stack,
   Text,
@@ -18,6 +20,7 @@ import {
   useAccount,
   useWallet,
 } from "@galacticcouncil/web3-connect"
+import { ArrowDown, ArrowUp } from "lucide-react"
 import { FC, useEffect, useState } from "react"
 import { FormProvider } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -299,6 +302,9 @@ export const PerpsOrderTicket: FC<Props> = ({
     tp: tp ? Number(tp) : null,
     sl: sl ? Number(sl) : null,
   })
+  // Margin, leverage and the toggles need an EVM account to read or set.
+  const showAccountControls =
+    !isSpot && cta !== "connectWallet" && cta !== "evmRequired"
 
   const openReview = () =>
     setDraft({
@@ -413,7 +419,7 @@ export const PerpsOrderTicket: FC<Props> = ({
           ))}
         </SFormHeader>
         <SwapSectionSeparator />
-        <Stack gap="m" py="xl">
+        <Stack gap="m" pt="m" pb={showAccountControls ? "base" : "xl"}>
           <Flex gap="s">
             <Button
               size="small"
@@ -421,6 +427,7 @@ export const PerpsOrderTicket: FC<Props> = ({
               onClick={() => onSideChange(true)}
               flex={1}
             >
+              <Icon component={ArrowUp} />
               {t(isSpot ? "ticket.buy" : "ticket.long")}
             </Button>
             <Button
@@ -429,28 +436,33 @@ export const PerpsOrderTicket: FC<Props> = ({
               onClick={() => onSideChange(false)}
               flex={1}
             >
+              <Icon component={ArrowDown} />
               {t(isSpot ? "ticket.sell" : "ticket.short")}
             </Button>
           </Flex>
 
-          {!isSpot && (
-            <Grid columns="repeat(2, minmax(0, 1fr))" gap="s">
-              <PerpsMarginModeDropdown
-                coin={symbol}
-                leverage={leverage}
-                isCross={isCross}
-                isIsolatedOnly={isIsolatedOnly}
-                lockReason={getMarginModeLock()}
-                disabled={!active}
-              />
-              <PerpsLeveragePopover
-                coin={symbol}
-                leverage={leverage}
-                maxLeverage={maxLeverage}
-                isCross={isCross}
-                disabled={!active}
-              />
-            </Grid>
+          {showAccountControls && (
+            <>
+              <SwapSectionSeparator />
+              <Grid columns="repeat(2, minmax(0, 1fr))" gap="s">
+                <PerpsMarginModeDropdown
+                  coin={symbol}
+                  leverage={leverage}
+                  isCross={isCross}
+                  isIsolatedOnly={isIsolatedOnly}
+                  lockReason={getMarginModeLock()}
+                  disabled={!active}
+                />
+                <PerpsLeveragePopover
+                  coin={symbol}
+                  leverage={leverage}
+                  maxLeverage={maxLeverage}
+                  isCross={isCross}
+                  disabled={!active}
+                />
+              </Grid>
+              <SwapSectionSeparator />
+            </>
           )}
 
           <PerpsOrderTicketSize
@@ -481,21 +493,30 @@ export const PerpsOrderTicket: FC<Props> = ({
             </Stack>
           )}
 
-          {!isSpot && (
-            <PerpsOrderTicketReduceOnly
-              coin={baseCoin}
-              hasPosition={hasPosition}
-            />
-          )}
-
-          {!isSpot && (
-            <PerpsOrderTicketTpsl
-              isLong={isBuy}
-              entry={price}
-              quoteCoin={quoteCoin}
-            />
+          {showAccountControls && (
+            <Stack gap="base">
+              <SwapSectionSeparator />
+              <PerpsOrderTicketReduceOnly
+                coin={baseCoin}
+                hasPosition={hasPosition}
+              />
+              <SwapSectionSeparator />
+              <PerpsOrderTicketTpsl
+                isLong={isBuy}
+                entry={price}
+                quoteCoin={quoteCoin}
+              />
+            </Stack>
           )}
         </Stack>
+        {cta === "evmRequired" && (
+          <>
+            <SwapSectionSeparator />
+            <Box py="l">
+              <Alert variant="info" description={t("evmRequired")} />
+            </Box>
+          </>
+        )}
         <SwapSectionSeparator />
         <Box py="l">
           <PerpsOrderTicketCta

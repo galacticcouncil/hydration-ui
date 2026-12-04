@@ -8,6 +8,7 @@ import {
   SBook,
   SBookHeader,
   SBookRow,
+  SBookSkeletonRow,
   SMidRow,
 } from "@/modules/perps/components/PerpsOrderBook.styled"
 import { BookLevel, useOrderBook } from "@/modules/perps/PerpsPage.book"
@@ -87,6 +88,14 @@ const BookRow: FC<RowProps> = ({
   )
 }
 
+const SKELETON_ROWS = Array.from({ length: VISIBLE_LEVELS }, (_, i) => i)
+
+const BookRowSkeleton = () => (
+  <SBookSkeletonRow>
+    <Skeleton />
+  </SBookSkeletonRow>
+)
+
 type Direction = "up" | "down" | null
 
 /** Direction of the last change; kept while the value stays put. */
@@ -165,12 +174,10 @@ export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
     }
   }, [book])
 
-  if (!view) return <Skeleton height="100%" />
-
   const headerColor = getToken("text.low")
 
   return (
-    <SBook gap="0">
+    <SBook gap="xs">
       <SBookHeader>
         <Text fs="p6" fw={500} transform="uppercase" color={headerColor}>
           {t("book.price")}
@@ -195,32 +202,48 @@ export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
         </Text>
       </SBookHeader>
 
-      {[...view.asks].reverse().map((row) => (
-        <BookRow
-          key={`ask-${row.px}`}
-          row={row}
-          maxTotal={view.maxTotal}
-          priceDecimals={view.priceDecimals}
-          sizeDecimals={view.sizeDecimals}
-          isBid={false}
-          onClick={() => onPriceSelect(row.px)}
-        />
-      ))}
+      {view ? (
+        <>
+          {[...view.asks].reverse().map((row) => (
+            <BookRow
+              key={`ask-${row.px}`}
+              row={row}
+              maxTotal={view.maxTotal}
+              priceDecimals={view.priceDecimals}
+              sizeDecimals={view.sizeDecimals}
+              isBid={false}
+              onClick={() => onPriceSelect(row.px)}
+            />
+          ))}
 
-      {/* Keyed by coin so a market switch doesn't read as a price move. */}
-      <MidPrice key={coin} mid={view.mid} decimals={view.priceDecimals} />
+          {/* Keyed by coin so a market switch doesn't read as a price move. */}
+          <MidPrice key={coin} mid={view.mid} decimals={view.priceDecimals} />
 
-      {view.bids.map((row) => (
-        <BookRow
-          key={`bid-${row.px}`}
-          row={row}
-          maxTotal={view.maxTotal}
-          priceDecimals={view.priceDecimals}
-          sizeDecimals={view.sizeDecimals}
-          isBid
-          onClick={() => onPriceSelect(row.px)}
-        />
-      ))}
+          {view.bids.map((row) => (
+            <BookRow
+              key={`bid-${row.px}`}
+              row={row}
+              maxTotal={view.maxTotal}
+              priceDecimals={view.priceDecimals}
+              sizeDecimals={view.sizeDecimals}
+              isBid
+              onClick={() => onPriceSelect(row.px)}
+            />
+          ))}
+        </>
+      ) : (
+        <>
+          {SKELETON_ROWS.map((i) => (
+            <BookRowSkeleton key={`ask-${i}`} />
+          ))}
+          <SMidRow>
+            <Skeleton width="6em" height="1.2em" />
+          </SMidRow>
+          {SKELETON_ROWS.map((i) => (
+            <BookRowSkeleton key={`bid-${i}`} />
+          ))}
+        </>
+      )}
     </SBook>
   )
 }

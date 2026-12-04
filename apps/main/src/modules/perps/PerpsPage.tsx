@@ -1,18 +1,14 @@
 import {
-  Alert,
   Button,
   Drawer,
   DrawerBody,
   Grid,
+  Icon,
   Stack,
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
-import {
-  isEthereumSigner,
-  useAccount,
-  useWallet,
-} from "@galacticcouncil/web3-connect"
 import { useNavigate, useSearch } from "@tanstack/react-router"
+import { ArrowDown, ArrowUp } from "lucide-react"
 import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -40,8 +36,6 @@ const DEFAULT_MARKET = "BTC"
 
 export const PerpsPage = () => {
   const { t } = useTranslation("perps")
-  const wallet = useWallet()
-  const { account } = useAccount()
   const { gte } = useBreakpoints()
   const [isSelectOpen, setIsSelectOpen] = useState(false)
   // Owned here so the Long / Short bar, the ticket and the book share it.
@@ -64,14 +58,6 @@ export const PerpsPage = () => {
   const isSpot = market?.type === "spot"
   useAccountStreams(isSpot ? "" : symbol)
   const orderForm = usePerpsOrderForm(symbol)
-
-  /**
-   * Hyperliquid authenticates by recovering an ECDSA signer, so a Substrate
-   * account cannot trade there. Its "EVM address" is the first 20 bytes of the
-   * sr25519 public key — a real address on Hydration's EVM, but one no key can
-   * ever sign for. Showing that account here would be actively misleading.
-   */
-  const canTrade = isEthereumSigner(wallet?.signer)
 
   // From xl the ticket is a sticky column; below it, a drawer behind the bar.
   const isTicketInline = gte("xl")
@@ -124,14 +110,6 @@ export const PerpsPage = () => {
 
   return (
     <SPerpsPage gap="l" data-trade-bar={hasTradeBar || undefined}>
-      {account && !canTrade && (
-        <Alert
-          variant="info"
-          title={t("evmRequired.title")}
-          description={t("evmRequired.description")}
-        />
-      )}
-
       <Grid
         columns={
           isTicketInline
@@ -173,9 +151,11 @@ export const PerpsPage = () => {
         <>
           <STradeBar gap="s" align="center">
             <Button variant="success" flex={1} onClick={() => openTicket(true)}>
+              <Icon component={ArrowUp} />
               {t(isSpot ? "ticket.buy" : "ticket.long")}
             </Button>
             <Button variant="danger" flex={1} onClick={() => openTicket(false)}>
+              <Icon component={ArrowDown} />
               {t(isSpot ? "ticket.sell" : "ticket.short")}
             </Button>
           </STradeBar>

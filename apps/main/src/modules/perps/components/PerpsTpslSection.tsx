@@ -87,7 +87,6 @@ export const PerpsTpslSection: FC<Props> = ({
   const edgeLabel = t("common:percent", {
     value: pctFromSlider(kind, isLong, sliderMax),
     signDisplay: "exceptZero",
-    maximumFractionDigits: 2,
   })
 
   const onPriceChange = (value: string) => {

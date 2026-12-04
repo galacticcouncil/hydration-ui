@@ -18,9 +18,9 @@ import { PerpsOrderBook } from "@/modules/perps/components/PerpsOrderBook"
 /** Chart height beside the book; the book stretches to match the chart pane. */
 const CHART_HEIGHT = 440
 
-/** Below md one pane shows at a time, at about this height. */
+/** Below md one pane shows at a time, at this height; the chart gets it less its title row (40px). */
 const PANE_HEIGHT = 320
-const PANE_CHART_HEIGHT = 270
+const PANE_CHART_HEIGHT = 280
 
 type Tab = "chart" | "book"
 

@@ -31,7 +31,7 @@ export const PerpsOrderHistory: FC<PerpsOrderHistoryProps> = ({
         filled: isWide,
         price: isWide,
       }}
-      emptyState={<PerpsPanelEmptyState tab="history" isConnected />}
+      emptyState={<PerpsPanelEmptyState tab="history" />}
     />
   )
 }
