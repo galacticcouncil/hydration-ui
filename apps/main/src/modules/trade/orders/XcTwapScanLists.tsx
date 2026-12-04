@@ -13,8 +13,8 @@ import { XcTwapScanRow } from "@/modules/trade/orders/XcTwapScanRow"
 import { scaleHuman } from "@/utils/formatting"
 
 const ORDER_STATE_KEYS = {
-  published: "trade.orders.xc.detail.sent",
-  forwarded: "trade.orders.xc.detail.bridged",
+  published: "trade.orders.xc.detail.published",
+  forwarded: "trade.orders.xc.detail.forwarded",
   swapped: "trade.orders.xc.detail.swapped",
 } as const satisfies Record<XcScanOrder["state"], string>
 

@@ -24,12 +24,10 @@ export const XcTwapPayoutRow: FC<XcTwapPayoutRowProps> = ({
   const { t } = useTranslation(["common", "trade"])
   const amount = getXcPayoutAmount(payout, xc.destination)
 
-  let state: string | null = null
-  if (payout.state === "refunded") {
-    state = t("trade:trade.orders.status.refunded")
-  } else if (isXcPayoutInTransit(destinationAsset, payout)) {
-    state = t("pending")
-  }
+  const isPending = isXcPayoutInTransit(destinationAsset, payout)
+  const state = isPending
+    ? t("pending")
+    : t(`trade:trade.orders.xc.detail.${payout.state}`)
 
   return (
     <XcTwapScanRow
@@ -40,6 +38,7 @@ export const XcTwapPayoutRow: FC<XcTwapPayoutRowProps> = ({
           : (payout.signed?.blockTimestamp ?? null)
       }
       state={state}
+      isStateSuccess={!isPending && payout.state === "delivered"}
       link={getXcPayoutTxLink(destinationAsset, payout)}
     />
   )
