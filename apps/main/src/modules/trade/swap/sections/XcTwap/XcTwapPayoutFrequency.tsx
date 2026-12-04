@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronUp } from "@galacticcouncil/ui/assets/icons"
 import {
   CollapsibleContent,
-  CollapsibleRoot,
   Flex,
   Icon,
   Stack,
@@ -20,13 +19,17 @@ import {
   SRpcRadio,
   SRpcRadioThumb,
 } from "@/components/DataProviderSelect/components/rpc/RpcListItem.styled"
-import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import {
   getPayoutFrequencies,
   resolvePayoutEvery,
   XcPayoutChoice,
 } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
+import {
+  SPayoutFrequency,
+  SPayoutFrequencyHeader,
+  SPayoutOption,
+} from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency.styled"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
 import { SwapSectionSeparator } from "@/modules/trade/swap/SwapPage.styled"
 import { toDecimal } from "@/utils/formatting"
@@ -102,14 +105,13 @@ export const XcTwapPayoutFrequency: FC<Props> = ({
         : t("percent", { value: choice })
 
   return (
-    <CollapsibleRoot open={isOpen} onOpenChange={setIsOpen}>
-      <SwapSummaryRow
+    <SPayoutFrequency open={isOpen} onOpenChange={setIsOpen}>
+      <SPayoutFrequencyHeader
         label={t("trade:xc.twap.payout.label")}
         onClick={(e) => {
           e.preventDefault()
           setIsOpen(!isOpen)
         }}
-        sx={{ cursor: "pointer" }}
         content={
           <Flex gap="s" align="center">
             <SummaryRowDisplayValue>
@@ -121,7 +123,7 @@ export const XcTwapPayoutFrequency: FC<Props> = ({
             <Icon
               component={isOpen ? ChevronUp : ChevronDown}
               size="m"
-              sx={{ mr: "-s" }}
+              mr="-s"
               color={getToken("icons.onContainer")}
             />
           </Flex>
@@ -139,50 +141,28 @@ export const XcTwapPayoutFrequency: FC<Props> = ({
             const isSelected = choice === selected
 
             return (
-              <Flex
+              <SPayoutOption
                 key={choice}
-                asChild
-                align="center"
-                justify="space-between"
-                gap="base"
-                py="base"
-                px="var(--swap-section-padding-inline)"
-                mx="var(--swap-section-inset-inline)"
-                bg={
-                  isSelected
-                    ? getToken("surfaces.containers.dim.dimOnBg")
-                    : undefined
-                }
-                sx={{
-                  cursor: "pointer",
-                  textAlign: "left",
-                  "&:hover": {
-                    bg: getToken("surfaces.containers.dim.dimOnBg"),
-                  },
-                }}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => setValue("payoutEvery", choice)}
               >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  onClick={() => setValue("payoutEvery", choice)}
-                >
-                  <Flex gap="base" align="center">
-                    <SRpcRadio>{isSelected && <SRpcRadioThumb />}</SRpcRadio>
-                    <Flex gap="base" align="baseline">
-                      <Text fs="p4" color={getToken("text.high")}>
-                        {formatOption(choice)}
-                      </Text>
-                      <Text fs="p6" color={getToken("text.low")}>
-                        {t("trade:xc.twap.payout.count", { count: payouts })}
-                      </Text>
-                    </Flex>
+                <Flex gap="base" align="center">
+                  <SRpcRadio>{isSelected && <SRpcRadioThumb />}</SRpcRadio>
+                  <Flex gap="base" align="baseline">
+                    <Text fs="p4" color={getToken("text.high")}>
+                      {formatOption(choice)}
+                    </Text>
+                    <Text fs="p6" color={getToken("text.low")}>
+                      {t("trade:xc.twap.payout.count", { count: payouts })}
+                    </Text>
                   </Flex>
-                  <Text fs="p4" color={getToken("text.high")}>
-                    {formatOptionFee(payouts)}
-                  </Text>
-                </button>
-              </Flex>
+                </Flex>
+                <Text fs="p4" color={getToken("text.high")}>
+                  {formatOptionFee(payouts)}
+                </Text>
+              </SPayoutOption>
             )
           })}
           <Text
@@ -197,6 +177,6 @@ export const XcTwapPayoutFrequency: FC<Props> = ({
           </Text>
         </Stack>
       </CollapsibleContent>
-    </CollapsibleRoot>
+    </SPayoutFrequency>
   )
 }
