@@ -1,7 +1,11 @@
 import {
   AssetInput,
+  DropdownMenuContent,
+  DropdownMenuItem,
   Flex,
   Input,
+  MenuItemLabel,
+  MenuSelectionItem,
   Slider,
   Stack,
 } from "@galacticcouncil/ui/components"
@@ -16,6 +20,7 @@ import {
   formatSizeInput,
   percentFromSize,
   sizeFromPercent,
+  SizeUnit,
   toBaseSize,
 } from "@/modules/perps/components/PerpsOrderTicket.utils"
 
@@ -70,11 +75,42 @@ export const PerpsOrderTicketSize: FC<Props> = ({
     )
   }
 
-  const onUnitSwitch = () => {
-    const next = isBase ? "quote" : "base"
+  const onUnitChange = (next: SizeUnit) => {
+    if (next === sizeUnit) return
     setValue("sizeUnit", next)
     setValue("size", formatSizeInput(baseSize, next, price, szDecimals))
   }
+
+  const unitLogo = (unit: SizeUnit, size?: "small") => (
+    <PerpsCoinLogo
+      coin={unit === "base" ? baseCoin : quoteCoin}
+      isSpot={unit === "base" && isSpot}
+      size={size}
+    />
+  )
+
+  const unitMenu = (
+    <DropdownMenuContent
+      align="start"
+      size="small"
+      sx={{ minWidth: "var(--radix-dropdown-menu-trigger-width)" }}
+    >
+      {(["base", "quote"] as const).map((unit) => (
+        <DropdownMenuItem
+          key={unit}
+          asChild
+          onSelect={() => onUnitChange(unit)}
+        >
+          <MenuSelectionItem>
+            <MenuItemLabel>
+              {unitLogo(unit, "small")}
+              {unit === "base" ? baseCoin : quoteCoin}
+            </MenuItemLabel>
+          </MenuSelectionItem>
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuContent>
+  )
 
   return (
     <Stack gap="s">
@@ -82,14 +118,10 @@ export const PerpsOrderTicketSize: FC<Props> = ({
         label={t("ticket.size")}
         asset={{
           symbol: isBase ? baseCoin : quoteCoin,
-          icon: (
-            <PerpsCoinLogo
-              coin={isBase ? baseCoin : quoteCoin}
-              isSpot={isBase && isSpot}
-            />
-          ),
+          icon: unitLogo(sizeUnit),
         }}
-        onAssetClick={price > 0 ? onUnitSwitch : undefined}
+        // Switching converts at the price, so it waits for one.
+        assetMenu={price > 0 ? unitMenu : undefined}
         value={size}
         onChange={onSizeChange}
         displayValue={

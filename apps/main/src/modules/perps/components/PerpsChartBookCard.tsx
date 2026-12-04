@@ -14,25 +14,28 @@ import { useTranslation } from "react-i18next"
 
 import { PerpsChart } from "@/modules/perps/components/PerpsChart"
 import { PerpsOrderBook } from "@/modules/perps/components/PerpsOrderBook"
+import { SizeUnit } from "@/modules/perps/components/PerpsOrderTicket.utils"
 
 /** Chart height beside the book; the book stretches to match the chart pane. */
-const CHART_HEIGHT = 440
+const CHART_HEIGHT = 480
 
-/** Below md one pane shows at a time, at this height; the chart gets it less its title row (40px). */
+/** Below md one pane shows at a time, at this height; the chart gets it less its title row (20px). */
 const PANE_HEIGHT = 320
-const PANE_CHART_HEIGHT = 280
+const PANE_CHART_HEIGHT = 300
 
 type Tab = "chart" | "book"
 
 type Props = {
   symbol: string
   coin: string
+  sizeUnit: SizeUnit
   onPriceSelect: (price: string) => void
 }
 
 export const PerpsChartBookCard: FC<Props> = ({
   symbol,
   coin,
+  sizeUnit,
   onPriceSelect,
 }) => {
   const { t } = useTranslation("perps")
@@ -40,12 +43,17 @@ export const PerpsChartBookCard: FC<Props> = ({
   const [tab, setTab] = useState<Tab>("chart")
 
   const book = (
-    <PerpsOrderBook symbol={symbol} coin={coin} onPriceSelect={onPriceSelect} />
+    <PerpsOrderBook
+      symbol={symbol}
+      coin={coin}
+      sizeUnit={sizeUnit}
+      onPriceSelect={onPriceSelect}
+    />
   )
 
   if (gte("md")) {
     return (
-      <Paper p="m">
+      <Paper px="m" overflow="hidden">
         <Grid
           columns="minmax(0, 2fr) auto minmax(0, 1fr)"
           columnGap="m"
@@ -60,7 +68,7 @@ export const PerpsChartBookCard: FC<Props> = ({
   }
 
   return (
-    <Paper p="m">
+    <Paper px="m" pt="m" overflow="hidden">
       <Stack gap="m">
         <ToggleGroup
           type="single"

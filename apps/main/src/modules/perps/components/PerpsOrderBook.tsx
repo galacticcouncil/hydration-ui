@@ -1,7 +1,7 @@
 import { Icon, Skeleton, Text } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { ArrowDown, ArrowUp } from "lucide-react"
-import { FC, useMemo, useState } from "react"
+import { FC, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -11,23 +11,31 @@ import {
   SBookSkeletonRow,
   SMidRow,
 } from "@/modules/perps/components/PerpsOrderBook.styled"
+import { SizeUnit } from "@/modules/perps/components/PerpsOrderTicket.utils"
 import { BookLevel, useOrderBook } from "@/modules/perps/PerpsPage.book"
 import { getMarketPair } from "@/modules/perps/utils/pair"
 
 /** Hyperliquid sends 20 levels a side; the card fits 9. */
 const VISIBLE_LEVELS = 9
 
-type Row = BookLevel & { total: number }
+/** `size` and `total` are in the book's unit: the base coin, or USDC. */
+type Row = BookLevel & { size: number; total: number }
 
-/** Digits are only comparable down a column when every row has the same scale. */
-const decimalsOf = (value: string) => (value.split(".")[1] ?? "").length
+/**
+ * Digits are only comparable down a column when every row has the same scale.
+ * Trailing zeros don't count: Hyperliquid sends whole prices as `50636.0`.
+ */
+const decimalsOf = (value: string) =>
+  (value.split(".")[1] ?? "").replace(/0+$/, "").length
 
-const withTotals = (levels: BookLevel[]): Row[] => {
+const withTotals = (levels: BookLevel[], unit: SizeUnit): Row[] => {
   let running = 0
 
   return levels.map((level) => {
-    running += Number(level.sz)
-    return { ...level, total: running }
+    const size =
+      unit === "base" ? Number(level.sz) : Number(level.sz) * Number(level.px)
+    running += size
+    return { ...level, size, total: running }
   })
 }
 
@@ -48,6 +56,8 @@ type RowProps = {
   priceDecimals: number
   sizeDecimals: number
   isBid: boolean
+  /** Whether a row mounting now is a level that just appeared. */
+  isLive: boolean
   onClick: () => void
 }
 
@@ -57,14 +67,18 @@ const BookRow: FC<RowProps> = ({
   priceDecimals,
   sizeDecimals,
   isBid,
+  isLive,
   onClick,
 }) => {
   const fixed = useFixedNumber()
+  // Read once: rows are keyed by price, so a mount is a new level.
+  const [isNew] = useState(isLive)
 
   return (
     <SBookRow
       type="button"
       isBid={isBid}
+      isNew={isNew}
       style={{ backgroundSize: `${(row.total / maxTotal) * 100}% 100%` }}
       onClick={onClick}
     >
@@ -79,7 +93,7 @@ const BookRow: FC<RowProps> = ({
         {fixed(row.px, priceDecimals)}
       </Text>
       <Text fs="p6" font="mono" align="right">
-        {fixed(row.sz, sizeDecimals)}
+        {fixed(row.size, sizeDecimals)}
       </Text>
       <Text fs="p6" font="mono" align="right" color={getToken("text.medium")}>
         {fixed(row.total, sizeDecimals)}
@@ -89,6 +103,9 @@ const BookRow: FC<RowProps> = ({
 }
 
 const SKELETON_ROWS = Array.from({ length: VISIBLE_LEVELS }, (_, i) => i)
+
+/** Blank rows that keep both sides at VISIBLE_LEVELS when the book is thin. */
+const padRows = (levels: unknown[]) => SKELETON_ROWS.slice(levels.length)
 
 const BookRowSkeleton = () => (
   <SBookSkeletonRow>
@@ -147,18 +164,30 @@ const MidPrice: FC<{ mid: number; decimals: number }> = ({ mid, decimals }) => {
 type Props = {
   symbol: string
   coin: string
+  /** Follows the order ticket's size unit. */
+  sizeUnit: SizeUnit
   onPriceSelect: (price: string) => void
 }
 
-export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
+export const PerpsOrderBook: FC<Props> = ({
+  symbol,
+  coin,
+  sizeUnit,
+  onPriceSelect,
+}) => {
   const { t } = useTranslation("perps")
   const book = useOrderBook(coin)
+
+  // False while the snapshot renders, so only levels arriving after it flash.
+  const hasBook = !!book
+  const [isLive, setIsLive] = useState(false)
+  useEffect(() => setIsLive(hasBook), [hasBook])
 
   const view = useMemo(() => {
     if (!book) return null
 
-    const bids = withTotals(book.bids.slice(0, VISIBLE_LEVELS))
-    const asks = withTotals(book.asks.slice(0, VISIBLE_LEVELS))
+    const bids = withTotals(book.bids.slice(0, VISIBLE_LEVELS), sizeUnit)
+    const asks = withTotals(book.asks.slice(0, VISIBLE_LEVELS), sizeUnit)
     const all = [...bids, ...asks]
     const bestBid = Number(bids[0]?.px ?? 0)
     const bestAsk = Number(asks[0]?.px ?? 0)
@@ -169,12 +198,17 @@ export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
       /** Shared by both sides, so the bars show which one is heavier. */
       maxTotal: Math.max(...all.map((l) => l.total)),
       priceDecimals: Math.max(...all.map((l) => decimalsOf(l.px)), 0),
-      sizeDecimals: Math.max(...all.map((l) => decimalsOf(l.sz)), 0),
+      // USDC amounts read as whole dollars.
+      sizeDecimals:
+        sizeUnit === "base"
+          ? Math.max(...all.map((l) => decimalsOf(l.sz)), 0)
+          : 0,
       mid: (bestAsk + bestBid) / 2,
     }
-  }, [book])
+  }, [book, sizeUnit])
 
   const headerColor = getToken("text.low")
+  const unitCoin = getMarketPair(symbol)[sizeUnit]
 
   return (
     <SBook gap="xs">
@@ -189,7 +223,7 @@ export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
           align="right"
           color={headerColor}
         >
-          {t("book.size", { coin: getMarketPair(symbol).base })}
+          {t("book.size", { coin: unitCoin })}
         </Text>
         <Text
           fs="p6"
@@ -198,12 +232,15 @@ export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
           align="right"
           color={headerColor}
         >
-          {t("book.total")}
+          {t("book.total", { coin: unitCoin })}
         </Text>
       </SBookHeader>
 
       {view ? (
         <>
+          {padRows(view.asks).map((i) => (
+            <SBookSkeletonRow key={`ask-pad-${i}`} />
+          ))}
           {[...view.asks].reverse().map((row) => (
             <BookRow
               key={`ask-${row.px}`}
@@ -212,6 +249,7 @@ export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
               priceDecimals={view.priceDecimals}
               sizeDecimals={view.sizeDecimals}
               isBid={false}
+              isLive={isLive}
               onClick={() => onPriceSelect(row.px)}
             />
           ))}
@@ -227,8 +265,12 @@ export const PerpsOrderBook: FC<Props> = ({ symbol, coin, onPriceSelect }) => {
               priceDecimals={view.priceDecimals}
               sizeDecimals={view.sizeDecimals}
               isBid
+              isLive={isLive}
               onClick={() => onPriceSelect(row.px)}
             />
+          ))}
+          {padRows(view.bids).map((i) => (
+            <SBookSkeletonRow key={`bid-pad-${i}`} />
           ))}
         </>
       ) : (

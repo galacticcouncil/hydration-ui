@@ -16,7 +16,7 @@ export const PerpsConnectionFooter: FC = () => {
   const state = useConnectionState()
 
   return (
-    <Text fs="p5" color={getToken("text.medium")} align="right" role="status">
+    <Text fs="p5" color={getToken("text.medium")} align="center" role="status">
       <Trans t={t} i18nKey={`connection.${state}`}>
         <span sx={{ color: stateColor[state] }} />
       </Trans>

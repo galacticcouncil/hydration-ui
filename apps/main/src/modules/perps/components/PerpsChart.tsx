@@ -25,6 +25,7 @@ import { useTranslation } from "react-i18next"
 import { ChartState } from "@/components/ChartState/ChartState"
 import { ChartTimeRange } from "@/components/ChartTimeRange/ChartTimeRange"
 import { HYPERLIQUID } from "@/config/hyperliquid"
+import { PANE_HEADER_HEIGHT } from "@/modules/perps/components/PerpsOrderBook.styled"
 import { usePerpsStream } from "@/modules/perps/PerpsPage.stream"
 import { mergeCandle } from "@/modules/perps/utils/candles"
 import { getMarketPair } from "@/modules/perps/utils/pair"
@@ -84,8 +85,14 @@ export const PerpsChart: FC<Props> = ({ symbol, coin, height }) => {
   )
 
   return (
-    <Stack gap="s">
-      <Flex justify="space-between" align="center" gap="s" wrap mt="-s">
+    <Stack>
+      <Flex
+        justify="space-between"
+        align="center"
+        gap="s"
+        // Fixed, not min: the time range's own vertical padding would grow the row.
+        sx={{ height: PANE_HEADER_HEIGHT }}
+      >
         <Text fs="p4" fw={500} color={getToken("text.high")}>
           {t("pair", getMarketPair(symbol))}
         </Text>
@@ -95,15 +102,21 @@ export const PerpsChart: FC<Props> = ({ symbol, coin, height }) => {
           onSelect={(option) => setInterval(option.key)}
         />
       </Flex>
-      <Separator />
-      <Box sx={{ height }}>
+      <Separator mx="-m" />
+      {/* Bleeds over the card's side padding (and the column gap) so the grid runs edge to edge. */}
+      <Box sx={{ height }} mx="-m">
         <ChartState
           sx={{ height }}
           isLoading={isLoading}
           isError={isError}
           isEmpty={!candles.length}
         >
-          <TradingViewChart type="Candlestick" data={candles} height={height} />
+          <TradingViewChart
+            type="Candlestick"
+            data={candles}
+            height={height}
+            showGrid
+          />
         </ChartState>
       </Box>
     </Stack>

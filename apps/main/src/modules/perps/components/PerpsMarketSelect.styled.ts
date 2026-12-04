@@ -3,7 +3,11 @@ import { css, styled } from "@galacticcouncil/ui/utils"
 export const SMarketRow = styled.div(
   ({ theme }) => css`
     position: relative;
-    padding: ${theme.space.base} ${theme.space.m};
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 ${theme.space.m};
     border-radius: ${theme.radii.m};
 
     &:hover {

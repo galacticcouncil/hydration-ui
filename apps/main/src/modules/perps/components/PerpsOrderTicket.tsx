@@ -10,11 +10,8 @@ import {
   Flex,
   Grid,
   Icon,
-  Input,
   Stack,
-  Text,
 } from "@galacticcouncil/ui/components"
-import { getToken } from "@galacticcouncil/ui/utils"
 import {
   isEthereumSigner,
   useAccount,
@@ -38,11 +35,11 @@ import {
 } from "@/modules/perps/components/PerpsOrderTicket.form"
 import {
   floorTo,
-  PRICE_INPUT_PATTERN,
   spotMaxSize,
   toBaseSize,
 } from "@/modules/perps/components/PerpsOrderTicket.utils"
 import { PerpsOrderTicketCta } from "@/modules/perps/components/PerpsOrderTicketCta"
+import { PerpsOrderTicketLimitPrice } from "@/modules/perps/components/PerpsOrderTicketLimitPrice"
 import { PerpsOrderTicketReduceOnly } from "@/modules/perps/components/PerpsOrderTicketReduceOnly"
 import { PerpsOrderTicketSize } from "@/modules/perps/components/PerpsOrderTicketSize"
 import { PerpsOrderTicketSummary } from "@/modules/perps/components/PerpsOrderTicketSummary"
@@ -81,6 +78,8 @@ type Props = {
   form: PerpsOrderForm
   symbol: string
   markPx: string
+  /** Mid of the best bid and ask; the limit price's "Mid" sets it. */
+  midPx: string
   maxLeverage: number
   /** The market allows isolated margin only. */
   isIsolatedOnly: boolean
@@ -104,6 +103,7 @@ export const PerpsOrderTicket: FC<Props> = ({
   form,
   symbol,
   markPx,
+  midPx,
   maxLeverage,
   isIsolatedOnly,
   szDecimals,
@@ -476,21 +476,15 @@ export const PerpsOrderTicket: FC<Props> = ({
           />
 
           {!isMarket && (
-            <Stack gap="xs">
-              <Text fs="p5" color={getToken("text.medium")}>
-                {t("ticket.limitPrice", { quote: quoteCoin })}
-              </Text>
-              <Input
-                value={limitPrice}
-                placeholder="0"
-                inputMode="decimal"
-                onChange={(e) => {
-                  const value = e.target.value.replace(/,/g, ".")
-                  if (PRICE_INPUT_PATTERN.test(value))
-                    setValue("limitPrice", value)
-                }}
+            <>
+              <SwapSectionSeparator />
+              <PerpsOrderTicketLimitPrice
+                baseCoin={baseCoin}
+                quoteCoin={quoteCoin}
+                isSpot={isSpot}
+                midPx={midPx}
               />
-            </Stack>
+            </>
           )}
 
           {showAccountControls && (

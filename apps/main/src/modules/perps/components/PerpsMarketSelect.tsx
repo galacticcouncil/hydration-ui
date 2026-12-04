@@ -1,21 +1,21 @@
-import { Search } from "@galacticcouncil/ui/assets/icons"
 import {
   Box,
   Chip,
   Flex,
   Grid,
   Icon,
-  Input,
   Modal,
   ModalBody,
   ModalHeader,
+  SearchInput,
   Stack,
   Text,
   ToggleGroup,
   ToggleGroupItem,
+  VirtualizedList,
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
-import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
+import { getToken } from "@galacticcouncil/ui/utils"
 import { Star } from "lucide-react"
 import { FC, ReactNode, RefObject, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -45,6 +45,10 @@ import { signColor } from "@/modules/perps/utils/signColor"
 const CHIPS: MarketChip[] = ["favourites", "all", "perps", "spot", "trending"]
 
 const COLUMNS = "minmax(0, 2fr) repeat(5, minmax(0, 1fr))"
+
+// Rows fill a fixed height so the list can virtualize.
+const ROW_HEIGHT_WIDE = 38
+const ROW_HEIGHT_NARROW = 64
 
 type RowProps = {
   market: PerpsMarket
@@ -180,7 +184,7 @@ const MarketSelectContent: FC<ContentProps> = ({
   searchRef,
   onSelect,
 }) => {
-  const { t } = useTranslation("perps")
+  const { t } = useTranslation(["perps", "common"])
   const [chip, setChip] = useState<MarketChip>("perps")
   const [search, setSearch] = useState("")
   const { markets } = useAllMarkets()
@@ -193,11 +197,11 @@ const MarketSelectContent: FC<ContentProps> = ({
 
   const controls = (
     <Stack gap="m" width="100%">
-      <Input
+      <SearchInput
         ref={searchRef}
         value={search}
         placeholder={t("select.search")}
-        iconStart={Search}
+        clearLabel={t("common:search.clear")}
         // The popover focuses it itself; the drawer needs the attribute.
         autoFocus={!isWide}
         onChange={(e) => setSearch(e.currentTarget.value)}
@@ -227,14 +231,24 @@ const MarketSelectContent: FC<ContentProps> = ({
           : t("select.empty")}
       </Text>
     ) : (
-      filtered.map((market) => (
-        <MarketRow
-          key={`${market.type}-${market.symbol}`}
-          market={market}
-          isWide={isWide}
-          onSelect={() => onSelect(market)}
-        />
-      ))
+      <VirtualizedList
+        items={filtered}
+        itemSize={isWide ? ROW_HEIGHT_WIDE : ROW_HEIGHT_NARROW}
+        maxVisibleItems={isWide ? 9 : 8}
+        getItemKey={(index) =>
+          `${filtered[index]?.type}-${filtered[index]?.symbol}`
+        }
+        renderItem={(market) => (
+          // Inset the row by the popover padding the list spans into.
+          <Box height="100%">
+            <MarketRow
+              market={market}
+              isWide={isWide}
+              onSelect={() => onSelect(market)}
+            />
+          </Box>
+        )}
+      />
     )
 
   if (!isWide) {
@@ -249,7 +263,7 @@ const MarketSelectContent: FC<ContentProps> = ({
   return (
     <Stack gap="m" flex={1} sx={{ minHeight: 0 }}>
       {controls}
-      <Flex direction="column" sx={{ minHeight: 0 }}>
+      <Flex direction="column" sx={{ minHeight: 0 }} ml="-base" mr="-l">
         <Grid columns={COLUMNS} gap="base" px="m" pb="s">
           <Text fs="p6" color={getToken("text.medium")}>
             {t("select.col.market")}
@@ -267,9 +281,7 @@ const MarketSelectContent: FC<ContentProps> = ({
             </Text>
           ))}
         </Grid>
-        <Box maxHeight={pxToRem(400)} overflow="auto" sx={{ minHeight: 0 }}>
-          {rows}
-        </Box>
+        <Box>{rows}</Box>
       </Flex>
     </Stack>
   )

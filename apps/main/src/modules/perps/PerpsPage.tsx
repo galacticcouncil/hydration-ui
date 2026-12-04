@@ -10,6 +10,7 @@ import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { ArrowDown, ArrowUp } from "lucide-react"
 import { useCallback, useState } from "react"
+import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { PerpsBottomPanel } from "@/modules/perps/components/PerpsBottomPanel"
@@ -58,6 +59,7 @@ export const PerpsPage = () => {
   const isSpot = market?.type === "spot"
   useAccountStreams(isSpot ? "" : symbol)
   const orderForm = usePerpsOrderForm(symbol)
+  const sizeUnit = useWatch({ control: orderForm.control, name: "sizeUnit" })
 
   // From xl the ticket is a sticky column; below it, a drawer behind the bar.
   const isTicketInline = gte("xl")
@@ -69,6 +71,7 @@ export const PerpsPage = () => {
       form={orderForm}
       symbol={symbol}
       markPx={market?.markPx ?? "0"}
+      midPx={market?.midPx ?? ""}
       maxLeverage={market?.maxLeverage ?? 1}
       isIsolatedOnly={market?.isIsolatedOnly ?? false}
       szDecimals={market?.szDecimals ?? 0}
@@ -136,16 +139,25 @@ export const PerpsPage = () => {
           <PerpsChartBookCard
             symbol={symbol}
             coin={market?.wire ?? symbol}
+            sizeUnit={sizeUnit}
             onPriceSelect={onPriceSelect}
           />
 
           <PerpsBottomPanel onMarketSelect={selectMarket} />
         </Stack>
 
-        {isTicketInline && <STicketColumn>{ticket}</STicketColumn>}
+        {isTicketInline && (
+          <STicketColumn>
+            <Stack gap="m">
+              {ticket}
+              <PerpsConnectionFooter />
+            </Stack>
+          </STicketColumn>
+        )}
       </Grid>
 
-      <PerpsConnectionFooter />
+      {/* Below xl the ticket is in a drawer; keep the status on the page. */}
+      {!isTicketInline && <PerpsConnectionFooter />}
 
       {hasTradeBar && (
         <>

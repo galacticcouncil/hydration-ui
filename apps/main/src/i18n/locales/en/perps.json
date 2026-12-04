@@ -1,7 +1,7 @@
 {
   "book.price": "Price",
   "book.size": "Size ({{ coin }})",
-  "book.total": "Total",
+  "book.total": "Total ({{ coin }})",
   "chart.interval.15m": "15M",
   "chart.interval.1d": "1D",
   "chart.interval.1h": "1H",
@@ -216,6 +216,7 @@
   "ticket.liquidation": "Est. liquidation",
   "ticket.liquidation.unavailable": "Your account is unified or portfolio-margined, so its collateral sits in spot and the liquidation price can't be estimated here.",
   "ticket.long": "Long",
+  "ticket.mid": "Mid",
   "ticket.marginRequired": "Margin required",
   "ticket.orderValue": "Order value",
   "ticket.reduceOnly": "Reduce only",
