@@ -40,7 +40,6 @@ type XcTwapTradeMetaProps = {
   readonly healthFactor: HealthFactorResult | undefined
 }
 
-// ponytail: hidden until the 20% default floor is settled; flip to show again
 const SHOW_MIN_RECEIVED = false
 
 /** What the Intent TWAP receives and costs; sits below the submit. */
@@ -95,9 +94,6 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
       )
     : "0"
 
-  // ponytail: the estimate doesn't pass maxSlippageBps/floorBps, so the SDK
-  // defaults apply; read them from the params here if they're ever set.
-  // amountOut is already cut by maxSlippage; this is what that cut costs.
   const slippageAllowance = estimate
     ? toDecimal(
         (estimate.amountOut * BigInt(DEFAULT_MAX_SLIPPAGE_BPS)) /
