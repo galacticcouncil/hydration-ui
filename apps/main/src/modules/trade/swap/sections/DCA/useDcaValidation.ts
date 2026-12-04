@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { HealthFactorResult } from "@/api/aave"
 import { aaveSummaryQuery } from "@/api/aave"
+import { TradeOrderError } from "@/api/trade"
 import { TimeFrame } from "@/components/TimeFrame/TimeFrame.utils"
 import {
   getAbsoluteMaxDcaOrders,
@@ -17,6 +18,7 @@ import { useTradeSettings } from "@/states/tradeSettings"
 const PRICE_IMPACT_WARNING_THRESHOLD = -1
 
 export enum DcaValidationError {
+  NotExecutable = "NotExecutable",
   PriceImpact = "PriceImpact",
   MinOrderBudget = "MinOrderBudget",
 }
@@ -54,6 +56,12 @@ export const validateDcaOrder = (
 
   const warnings: Array<DcaValidationWarning> = []
   const errors: Array<DcaValidationError> = []
+
+  // Set by the SDK when one trade of the order hits a pool error on its
+  // route, e.g. an aToken sold into its own fully borrowed reserve.
+  if (order.errors.includes(TradeOrderError.OrderNotExecutable)) {
+    errors.push(DcaValidationError.NotExecutable)
+  }
 
   if (priceImpact < -twapSlippage) {
     errors.push(DcaValidationError.PriceImpact)

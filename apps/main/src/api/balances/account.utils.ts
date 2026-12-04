@@ -135,7 +135,7 @@ export const watchFilteredAccountBalances = (
   )
 }
 
-const ERC20_MAX_WITHDRAW_SYNC_THRESHOLD = 0.01
+const ERC20_MAX_TRANSFER_SYNC_THRESHOLD = 0.01
 
 export type Erc20BalanceSnapshot = {
   isPrimed: boolean
@@ -149,7 +149,7 @@ export const createErc20BalanceSnapshot = (): Erc20BalanceSnapshot => ({
 
 const hasSignificantChange = (previous: bigint, next: bigint): boolean =>
   previous !== next &&
-  percentageDifference(previous, next).gt(ERC20_MAX_WITHDRAW_SYNC_THRESHOLD)
+  percentageDifference(previous, next).gt(ERC20_MAX_TRANSFER_SYNC_THRESHOLD)
 
 export const syncErc20BalanceSnapshot = (
   snapshot: Erc20BalanceSnapshot,
@@ -180,21 +180,21 @@ export const syncErc20BalanceSnapshot = (
   return shouldSync
 }
 
-export const withMaxWithdraw = (
+export const withMaxTransfer = (
   balance: Balance,
   underlyingAssetId: string | undefined,
-  maxWithdrawAll: Record<number, Amount>,
-  isMaxWithdrawFetching = false,
+  maxTransferAll: Record<number, Amount>,
+  isMaxTransferFetching = false,
 ): Balance => {
-  const maxWithdraw = underlyingAssetId
-    ? maxWithdrawAll[Number(underlyingAssetId)]
+  const maxTransfer = underlyingAssetId
+    ? maxTransferAll[Number(underlyingAssetId)]
     : undefined
 
-  if (!maxWithdraw) return balance
+  if (!maxTransfer) return balance
 
-  if (isMaxWithdrawFetching && balance.transferable > maxWithdraw.amount) {
+  if (isMaxTransferFetching && balance.transferable > maxTransfer.amount) {
     return balance
   }
 
-  return { ...balance, transferable: maxWithdraw.amount }
+  return { ...balance, transferable: maxTransfer.amount }
 }
