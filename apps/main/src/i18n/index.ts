@@ -7,6 +7,7 @@ import common from "@/i18n/locales/en/common.json"
 import juicer from "@/i18n/locales/en/juicer.json"
 import liquidity from "@/i18n/locales/en/liquidity.json"
 import onramp from "@/i18n/locales/en/onramp.json"
+import perps from "@/i18n/locales/en/perps.json"
 import staking from "@/i18n/locales/en/staking.json"
 import stats from "@/i18n/locales/en/stats.json"
 import strategies from "@/i18n/locales/en/strategies.json"
@@ -28,6 +29,7 @@ export const resources = {
     strategies,
     onramp,
     juicer,
+    perps,
   },
 } as const
 
