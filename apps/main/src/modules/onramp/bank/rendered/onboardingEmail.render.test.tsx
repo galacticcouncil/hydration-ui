@@ -306,7 +306,7 @@ describe("sending the email", () => {
     async (code, error, kind) => {
       emailAnswer = () => json(code, { error })
       await open()
-      expect(buttonTexts()).toContain("bank.email.continue")
+      expect(buttonTexts()).not.toContain("bank.email.continue")
       await type(EMAIL)
       await submit()
       expect(text()).toContain(`bank.email.error.${kind}`)
@@ -318,22 +318,42 @@ describe("sending the email", () => {
     },
   )
 
-  it("Skip for now is offered from the start: it sends nothing and shows the hosted links", async () => {
+  it("before any answer there is no skip: the form has one button and the links stay hidden", async () => {
     await open()
     expect(text()).toContain("bank.email.description")
-    expect(formButtons()).toEqual(["bank.email.continue", "bank.email.cta"])
-    await click("bank.email.continue")
-    expect(linksShown()).toBe(true)
-    expect(formShown()).toBe(false)
+    expect(formButtons()).toEqual(["bank.email.cta"])
+    expect(linksShown()).toBe(false)
     expect(emailBodies).toEqual([])
   })
 
-  it("the skip stays offered after answers that are not refusals", async () => {
-    emailAnswer = () => json(502, { error: "email_uncertain" })
+  it.each([
+    [400, "email_invalid", "invalid"],
+    [409, "email_already_set", "alreadySet"],
+    [409, "email_update_in_progress", "inProgress"],
+    [429, "rate_limited", "rateLimited"],
+    [502, "bridge_unavailable", "unavailable"],
+    [502, "email_uncertain", "uncertain"],
+  ])("%s %s (%s) offers no way past the form", async (code, error, kind) => {
+    emailAnswer = () => json(code, { error })
+    await open()
+    await type(EMAIL)
+    await submit()
+    expect(text()).toContain(`bank.email.error.${kind}`)
+    expect(buttonTexts()).not.toContain("bank.email.continue")
+    expect(linksShown()).toBe(false)
+  })
+
+  it("a refusal, then an answer that is not one: the skip goes away again", async () => {
+    emailAnswer = () => json(409, { error: "email_in_use" })
     await open()
     await type(EMAIL)
     await submit()
     expect(buttonTexts()).toContain("bank.email.continue")
+    emailAnswer = () => json(409, { error: "email_update_in_progress" })
+    await submit()
+    expect(text()).toContain("bank.email.error.inProgress")
+    expect(buttonTexts()).not.toContain("bank.email.continue")
+    expect(linksShown()).toBe(false)
   })
 
   it("while saving: the saving line and label, and no skip", async () => {

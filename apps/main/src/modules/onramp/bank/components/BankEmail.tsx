@@ -29,12 +29,18 @@ import {
 type BankEmailProps = {
   h160: string
   /**
-   * Before the hosted links: go on to them without an email. Absent where the
-   * email is mandatory (a rail's gate reads `email_required`), and then the
-   * screen is Figma's follow-up after Bridge's review.
+   * Before the hosted links: go on to them without an email, offered only
+   * after Bridge refused the email (owner decision 2026-11-30: the email stays
+   * required; API doc 4, POST email: after a refusal "the user can continue to
+   * the hosted links and add the email at the email_required step"). Absent
+   * where the email is mandatory (a rail's gate reads `email_required`), and
+   * then the screen is Figma's follow-up after Bridge's review.
    */
   onContinue?: () => void
 }
+
+// The refusals after which the user may go on without the email.
+const REFUSALS: readonly SetEmailErrorKind[] = ["inUse", "rejected", "refused"]
 
 /**
  * API doc 2 step 5: shown by the onboarding step only while the read says
@@ -87,7 +93,10 @@ type BankEmailFormProps = {
   pending: boolean
   error: SetEmailErrorKind | null
   onSubmit: (email: string) => void
-  /** "Skip for now", offered whenever the email is not mandatory. */
+  /**
+   * "Skip for now": offered only after a refusal (`REFUSALS`), never before
+   * the first answer and never where the email is mandatory.
+   */
   onSkip?: () => void
 }
 
@@ -102,7 +111,8 @@ export const BankEmailForm: FC<BankEmailFormProps> = ({
   const { t } = useTranslation(["onramp"])
   const [email, setEmail] = useState("")
   const [invalid, setInvalid] = useState(false)
-  const canSkip = !required && !!onSkip && !pending
+  const canSkip =
+    !required && !!onSkip && !pending && !!error && REFUSALS.includes(error)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
