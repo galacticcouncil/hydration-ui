@@ -41,10 +41,10 @@ export const SBookHeader = styled.div(
   ({ theme }) => css`
     ${rowGrid(theme)};
     flex: 0 0 auto;
-    /* Content-box, so the border sits below the shared height like the chart's separator. */
     box-sizing: content-box;
     height: ${PANE_HEADER_HEIGHT};
     border-bottom: 1px solid ${theme.details.separators};
+    margin-bottom: ${theme.space.xs};
   `,
 )
 

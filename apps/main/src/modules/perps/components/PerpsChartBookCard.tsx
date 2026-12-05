@@ -53,7 +53,7 @@ export const PerpsChartBookCard: FC<Props> = ({
 
   if (gte("md")) {
     return (
-      <Paper px="m" overflow="hidden">
+      <Paper px="m" pb="s" overflow="hidden">
         <Grid
           columns="minmax(0, 2fr) auto minmax(0, 1fr)"
           columnGap="m"
@@ -68,7 +68,7 @@ export const PerpsChartBookCard: FC<Props> = ({
   }
 
   return (
-    <Paper px="m" pt="m" overflow="hidden">
+    <Paper p="m" overflow="hidden">
       <Stack gap="m">
         <ToggleGroup
           type="single"
