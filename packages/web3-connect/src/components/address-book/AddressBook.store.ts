@@ -180,22 +180,33 @@ export const useAddressStore = create<AddressStore>()(
           ),
         })),
     }),
-    createZustandStorage({
-      name: "address-book",
-      version: 4,
-      schema: stateSchema,
-      defaultState,
-      migrate: (persistedState, storedVersion) => {
-        switch (storedVersion) {
-          case 2:
-            return migrateLegacyAddressBookV2(persistedState)
-          case 3:
-            return migrateAddressBookV3toV4(persistedState)
-          default:
-            return persistedState as State
+    {
+      ...createZustandStorage({
+        name: "address-book",
+        version: 4,
+        schema: stateSchema,
+        defaultState,
+        migrate: (persistedState, storedVersion) => {
+          switch (storedVersion) {
+            case 2:
+              return migrateLegacyAddressBookV2(persistedState)
+            case 3:
+              return migrateAddressBookV3toV4(persistedState)
+            default:
+              return persistedState as State
+          }
+        },
+      }),
+      merge: (persisted, current) => {
+        const addresses = (persisted as Partial<State> | undefined)?.addresses
+        return {
+          ...current,
+          addresses: Array.isArray(addresses)
+            ? addresses.filter((a) => addressSchema.safeParse(a).success)
+            : current.addresses,
         }
       },
-    }),
+    },
   ),
 )
 

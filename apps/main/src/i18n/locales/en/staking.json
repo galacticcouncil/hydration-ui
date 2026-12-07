@@ -104,6 +104,8 @@
   "gigaStaking.position.accrued.label": "Accrued yield",
   "gigaStaking.position.liquidationPrice.label": "Liquidation price",
   "gigaStaking.position.liquidationPrice.spotDrop": "current +{{value, percent}}",
+  "gigaStaking.position.liquidationPrice.marketBelowOracle": "HDX market price is {{gap, percent}} below the 24h average used for liquidation. If it stays there, your health factor falls to {{healthFactor}}.",
+  "gigaStaking.position.liquidationPrice.belowLiquidation": "HDX is below your liquidation price. Liquidation happens once the 24h average catches up. Repay or add collateral.",
   "gigaStaking.realizeYield.cta": "Realize yield",
   "gigaStaking.realizeYield.tooltip": "Moves the accrued yield into your locked staking position and increases your future rewards and voting power.",
   "gigaStaking.realizeYield.toasts.submitted": "Realizing accrued yield...",
