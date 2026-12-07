@@ -1,11 +1,9 @@
 import {
   Flex,
   Modal,
-  Stack,
   Summary,
   SummaryRowDisplayValue,
   SummaryRowValue,
-  Text,
 } from "@galacticcouncil/ui/components"
 import {
   DEFAULT_FLOOR_BPS,
@@ -24,6 +22,7 @@ import { useDisplayAssetPrice } from "@/components/AssetPrice"
 import { HealthFactorChange } from "@/modules/money-market/actions/HealthFactorChange"
 import { SettingsModal } from "@/modules/trade/swap/components/SettingsModal/SettingsModal"
 import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
+import { FeesTooltip } from "@/modules/trade/swap/sections/XcSwap/components/Summary/FeesTooltip"
 import { TradeLimitSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/TradeLimitSummaryRow"
 import { getYouReceive } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
@@ -126,7 +125,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
 
   const totalFee =
     isRelayPriceValid && payoutFeeUsd !== null
-      ? `${t("approx.short")} ${t("currency", { value: Big(relayFeeUsd).plus(payoutFeeUsd).toString() })}`
+      ? t("currency", { value: Big(relayFeeUsd).plus(payoutFeeUsd).toString() })
       : "-"
 
   return (
@@ -191,27 +190,26 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
           loading={isLoading}
           tooltip={
             !isLoading && (
-              <Stack gap="xs">
-                <Text fs="p5">
-                  {t("trade:xc.twap.summary.feesTooltip.relay", {
+              <FeesTooltip
+                rows={[
+                  {
+                    label: t("trade:xc.twap.summary.feesTooltip.order"),
                     amount: t("currency", { value: relayFee, symbol: "ETH" }),
-                    value: relayFeeDisplay,
-                  })}
-                </Text>
-                <Text fs="p5">
-                  {t("trade:xc.twap.summary.feesTooltip.payout", {
-                    chain: destChain.name,
+                    usd: relayFeeDisplay,
+                  },
+                  {
+                    label: t("trade:xc.twap.summary.feesTooltip.payout"),
                     amount: t("currency", {
                       value: payoutFee,
                       symbol: buyAsset.symbol,
                     }),
-                    value:
+                    usd:
                       payoutFeeUsd !== null
                         ? t("currency", { value: payoutFeeUsd })
                         : "-",
-                  })}
-                </Text>
-              </Stack>
+                  },
+                ]}
+              />
             )
           }
           content={<SummaryRowValue>{totalFee}</SummaryRowValue>}
