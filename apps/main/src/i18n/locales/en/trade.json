@@ -91,6 +91,8 @@
   "trade.orders.dcaDetail.tradesProgress": "{{ executed, number }} of ~{{ total, number }} trades",
   "trade.orders.dcaDetail.tradesCount_one": "{{ count, number }} trade",
   "trade.orders.dcaDetail.tradesCount_other": "{{ count, number }} trades",
+  "trade.orders.dcaDetail.estimatedEnd": "End date (est.)",
+  "trade.orders.dcaDetail.estimatedEndValue": "~{{ value, date(format: 'dd/MM/yy HH:mm') }} ({{ value, relative }})",
   "trade.cancelOrder.title": ["Are you sure you want", "to stop your trade?"],
   "trade.cancelOrder.recap.limitedBudget": [
     "Are you sure you want to close this trade?",

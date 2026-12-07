@@ -139,6 +139,21 @@ export const DcaOrderDetailsModal = ({
     })
   }
 
+  // ponytail: remaining trades × period, ignores the partial current slot and
+  // skipped blocks. Open budgets depend on a wallet balance, so no estimate.
+  const estimatedEnd =
+    !details.isOpenBudget &&
+    tradeProgress &&
+    tradeProgress.remaining > 0 &&
+    blocksPeriod &&
+    blockTimeMs
+      ? Date.now() +
+        blocksPeriod
+          .times(blockTimeMs)
+          .times(tradeProgress.remaining)
+          .toNumber()
+      : null
+
   return (
     <>
       <ModalHeader
@@ -279,6 +294,19 @@ export const DcaOrderDetailsModal = ({
                 </Grid>
               </>
             )}
+          </>
+        )}
+        {estimatedEnd !== null && (
+          <>
+            <ModalContentDivider />
+            <Grid columnTemplate="1fr" gap="xxl" py="xl">
+              <Amount
+                label={t("trade:trade.orders.dcaDetail.estimatedEnd")}
+                value={t("trade:trade.orders.dcaDetail.estimatedEndValue", {
+                  value: estimatedEnd,
+                })}
+              />
+            </Grid>
           </>
         )}
         {progressPercent !== null && (
