@@ -9,81 +9,64 @@ import { useTranslation } from "react-i18next"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm"
-import { MultiplyPayAssetList } from "@/modules/strategies/multiply/components/MultiplyPayAssetList"
-import { type MultiplyPairRow } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
+import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
+import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
 
 type MultiplyDepositModalProps = {
-  row: MultiplyPairRow | null
+  pair: MultiplyPair | null
   onClose: () => void
 }
 
 export const MultiplyDepositModal: React.FC<MultiplyDepositModalProps> = ({
-  row,
+  pair,
+  onClose,
+}) => (
+  <Modal variant="popup" open={!!pair} onOpenChange={onClose}>
+    {/* mounted per open, so the selection starts from the clicked row */}
+    {pair && <MultiplyDepositContent initial={pair} onClose={onClose} />}
+  </Modal>
+)
+
+type MultiplyDepositContentProps = {
+  initial: MultiplyPair
+  onClose: () => void
+}
+
+const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
+  initial,
   onClose,
 }) => {
   const { t } = useTranslation("strategies")
   const display = useResolveAssetDisplay()
-  // the pair is fixed here, so only the pay-asset step is offered
-  const [pay, setPay] = useState<{ slug: string; assetId: string } | null>(null)
-  const [isPicking, setIsPicking] = useState(false)
-  const payAssetId =
-    row && pay?.slug === row.pair.slug
-      ? pay.assetId
-      : row?.pair.collateralAssetId
-
-  // a reopened modal starts paying with the collateral again
-  const close = () => {
-    setIsPicking(false)
-    setPay(null)
-    onClose()
-  }
+  const [requested, setRequested] = useState({
+    collateral: initial.collateralAssetId,
+    debt: initial.debtAssetId,
+  })
+  const { pair, selected } = useLoopSelection(requested, [])
 
   return (
-    <Modal variant="popup" open={!!row} onOpenChange={close}>
+    <>
       <ModalHeader
-        title={
-          !row
-            ? ""
-            : isPicking
-              ? t("multiply.select.step.pay")
-              : t("multiply.open.modalTitle", {
-                  pair: `${display(row.pair.collateralAssetId).symbol}/${display(row.pair.debtAssetId).symbol}`,
-                })
-        }
-        onBack={isPicking ? () => setIsPicking(false) : undefined}
+        title={t("multiply.open.modalTitle", {
+          pair: `${display(pair.collateralAssetId).symbol}/${display(pair.debtAssetId).symbol}`,
+        })}
       />
-      {row && isPicking && (
-        <MultiplyPayAssetList
-          pair={row.pair}
-          selectedAssetId={payAssetId ?? row.pair.collateralAssetId}
-          onSelect={(assetId) => {
-            setPay({ slug: row.pair.slug, assetId })
-            setIsPicking(false)
-          }}
-        />
-      )}
-      {!isPicking && (
-        <ModalBody scrollable={false} noPadding>
-          {row && payAssetId && (
-            <Box px="xl" position="relative">
-              <MultiplyOpenForm
-                key={`${row.pair.slug}-${payAssetId}`}
-                pair={row.pair}
-                payAssetId={payAssetId}
-                metrics={row.data}
-                risk={row.risk}
-                collateralReserve={row.collateralReserve}
-                debtReserve={row.debtReserve}
-                onAssetClick={() => setIsPicking(true)}
-                onPayAssetChange={(assetId) =>
-                  setPay({ slug: row.pair.slug, assetId })
-                }
-                onSuccess={close}
-              />
-            </Box>
-          )}
-        </ModalBody>
-      )}
-    </Modal>
+      <ModalBody scrollable={false} noPadding>
+        <Box px="xl" position="relative">
+          <MultiplyOpenForm
+            key={pair.collateralAssetId}
+            pair={pair}
+            metrics={selected.data}
+            risk={selected.risk}
+            collateralReserve={selected.collateralReserve}
+            debtReserve={selected.debtReserve}
+            onPairChange={(collateral, debt) =>
+              setRequested({ collateral, debt })
+            }
+            onSuccess={onClose}
+          />
+        </Box>
+      </ModalBody>
+    </>
   )
 }

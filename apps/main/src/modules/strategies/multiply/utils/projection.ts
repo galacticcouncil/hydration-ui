@@ -70,28 +70,6 @@ export const projectMultiplyPosition = ({
   }
 }
 
-// Ramp rung count from the ladder's geometric sizing: each rung borrows k of
-// the previous gap, k = LT / deployHf, and the ramp stops once a rung would fall
-// under the intent floor (a share of the deposit). fillRatio is the fair value a
-// fill delivers.
-export const estimateRampRungs = ({
-  leverage,
-  lt,
-  minHf,
-  floorShare = 0.01,
-  fillRatio = 0.995,
-}: {
-  leverage: number
-  lt: number
-  minHf: number
-  floorShare?: number
-  fillRatio?: number
-}) => {
-  if (leverage <= 1) return 0
-  const k = lt / getDeployHealthFactor(lt, minHf, leverage)
-  return Math.floor(Math.log(floorShare / k) / Math.log(k * fillRatio)) + 1
-}
-
 const ONE_PERCENT = 0.01
 
 // minIntentDebt / minIntentAToken for `open`: max(2 × ED, 1% of the deposit),

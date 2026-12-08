@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import {
   canRemoveLoop,
+  getDefaultDebt,
   getFillsUpTo,
   getLoopsToRestore,
   getSwapLossBps,
+  resolveLoopSelection,
   sortDebtLoops,
   summarizeCollaterals,
 } from "@/modules/strategies/multiply/utils/loops"
@@ -125,5 +127,101 @@ describe("canRemoveLoop", () => {
   it("blocks removal while a position is open on the loop", () => {
     expect(canRemoveLoop("custom-22-10", ["custom-22-10"])).toBe(false)
     expect(canRemoveLoop("custom-22-10", ["vdot-dot"])).toBe(true)
+  })
+})
+
+describe("loop selection", () => {
+  const presets: [
+    { collateralAssetId: string; debtAssetId: string },
+    ...{ collateralAssetId: string; debtAssetId: string }[],
+  ] = [
+    { collateralAssetId: "1", debtAssetId: "2" },
+    { collateralAssetId: "15", debtAssetId: "5" },
+  ]
+  const summary = (collateralAssetId: string, debts: string[]) => ({
+    collateralAssetId,
+    valid: debts.map((debtAssetId) => ({ pair: { debtAssetId } })),
+  })
+  // valid debts in max-APY order, as summarizeCollaterals returns them
+  const summaries = [
+    summary("15", ["10", "5"]),
+    summary("22", ["7", "8"]),
+    summary("30", ["9"]),
+    summary("40", []),
+  ]
+  const canBuild = () => true
+  const resolve = (
+    collateral?: string,
+    debt?: string,
+    opts: Partial<Parameters<typeof resolveLoopSelection>[0]> = {},
+  ) =>
+    resolveLoopSelection({
+      collateral,
+      debt,
+      presets,
+      summaries,
+      canBuild,
+      ...opts,
+    })
+  const pair = (collateralAssetId: string, debtAssetId: string) => ({
+    collateralAssetId,
+    debtAssetId,
+  })
+
+  describe("getDefaultDebt", () => {
+    it("prefers the preset's debt when it is valid", () => {
+      expect(getDefaultDebt("15", presets, summaries)).toBe("5")
+    })
+
+    it("otherwise takes the highest-APY valid debt", () => {
+      expect(getDefaultDebt("22", presets, summaries)).toBe("7")
+      expect(getDefaultDebt("15", presets, [summary("15", ["10", "11"])])).toBe(
+        "10",
+      )
+    })
+
+    it("is null without a valid debt", () => {
+      expect(getDefaultDebt("40", presets, summaries)).toBeNull()
+      expect(getDefaultDebt("99", presets, summaries)).toBeNull()
+    })
+  })
+
+  describe("resolveLoopSelection", () => {
+    it("falls back to the first preset for a missing or invalid collateral", () => {
+      expect(resolve()).toEqual(pair("1", "2"))
+      expect(resolve(undefined, "7")).toEqual(pair("1", "2"))
+      expect(resolve("99", "7")).toEqual(pair("1", "2"))
+      expect(resolve("40", "7")).toEqual(pair("1", "2"))
+    })
+
+    it("keeps a valid collateral and debt", () => {
+      expect(resolve("15", "10")).toEqual(pair("15", "10"))
+      expect(resolve("22", "8")).toEqual(pair("22", "8"))
+    })
+
+    it("uses the preset's debt for a missing or invalid debt", () => {
+      expect(resolve("15")).toEqual(pair("15", "5"))
+      expect(resolve("15", "7")).toEqual(pair("15", "5"))
+    })
+
+    it("uses the highest-APY debt when no preset applies", () => {
+      expect(resolve("22")).toEqual(pair("22", "7"))
+      expect(resolve("30", "1")).toEqual(pair("30", "9"))
+    })
+
+    it("keeps a buildable URL pair while loading", () => {
+      expect(resolve("99", "7", { summaries: null })).toEqual(pair("99", "7"))
+    })
+
+    it("falls back to the first preset while loading otherwise", () => {
+      const loading = { summaries: null, canBuild: () => false }
+      expect(resolve("99", "7", loading)).toEqual(pair("1", "2"))
+      expect(resolve("15", undefined, { summaries: null })).toEqual(
+        pair("1", "2"),
+      )
+      expect(resolve(undefined, "7", { summaries: null })).toEqual(
+        pair("1", "2"),
+      )
+    })
   })
 })

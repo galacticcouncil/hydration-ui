@@ -112,3 +112,76 @@ export const getLoopsToRestore = (
 /** A loop can only be removed from the list while no position is open on it. */
 export const canRemoveLoop = (slug: string, positionSlugs: string[]) =>
   !positionSlugs.includes(slug)
+
+type AssetPair = { collateralAssetId: string; debtAssetId: string }
+
+type CollateralSummary = {
+  collateralAssetId: string
+  valid: { pair: { debtAssetId: string } }[]
+}
+
+/**
+ * The debt a collateral starts with: the preset's when a preset has that
+ * collateral and its debt is valid, else the highest-APY valid debt.
+ */
+export const getDefaultDebt = (
+  collateralAssetId: string,
+  presets: AssetPair[],
+  summaries: CollateralSummary[],
+) => {
+  const valid =
+    summaries
+      .find((s) => s.collateralAssetId === collateralAssetId)
+      ?.valid.map((l) => l.pair.debtAssetId) ?? []
+  const preset = presets.find(
+    (p) =>
+      p.collateralAssetId === collateralAssetId &&
+      valid.includes(p.debtAssetId),
+  )
+  return preset?.debtAssetId ?? valid[0] ?? null
+}
+
+/**
+ * The selected pair from `?collateral=&debt=`; falls back to the first preset.
+ * `summaries` is null while loop options load: the URL pair is kept then if
+ * it can be built.
+ */
+export const resolveLoopSelection = ({
+  collateral,
+  debt,
+  presets,
+  summaries,
+  canBuild,
+}: {
+  collateral?: string
+  debt?: string
+  presets: [AssetPair, ...AssetPair[]]
+  summaries: CollateralSummary[] | null
+  canBuild: (collateralAssetId: string, debtAssetId: string) => boolean
+}): AssetPair => {
+  const [first] = presets
+  const fallback = {
+    collateralAssetId: first.collateralAssetId,
+    debtAssetId: first.debtAssetId,
+  }
+
+  if (!summaries)
+    return collateral && debt && canBuild(collateral, debt)
+      ? { collateralAssetId: collateral, debtAssetId: debt }
+      : fallback
+
+  const summary = collateral
+    ? summaries.find((s) => s.collateralAssetId === collateral)
+    : undefined
+  if (!collateral || !summary?.valid.length) return fallback
+
+  const isValidDebt = summary.valid.some((l) => l.pair.debtAssetId === debt)
+  return {
+    collateralAssetId: collateral,
+    debtAssetId:
+      isValidDebt && debt
+        ? debt
+        : (getDefaultDebt(collateral, presets, summaries) ??
+          fallback.debtAssetId),
+  }
+}
