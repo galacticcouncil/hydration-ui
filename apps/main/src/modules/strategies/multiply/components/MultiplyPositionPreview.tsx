@@ -15,10 +15,6 @@ import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
 import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthFactorNumber"
-import {
-  SAmountReveal,
-  SApyText,
-} from "@/modules/strategies/multiply/components/MultiplyPositionPreview.styled"
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
@@ -27,7 +23,6 @@ import { type projectMultiplyPosition } from "@/modules/strategies/multiply/util
 export type Asset = { id: string; symbol: string; logoId: string }
 
 type MultiplyPositionPreviewProps = {
-  amount: number
   leverage: number
   collateral: Asset
   debt: Asset
@@ -42,7 +37,6 @@ type MultiplyPositionPreviewProps = {
 export const MultiplyPositionPreview: React.FC<
   MultiplyPositionPreviewProps
 > = ({
-  amount,
   leverage,
   collateral,
   debt,
@@ -56,15 +50,11 @@ export const MultiplyPositionPreview: React.FC<
   const { t } = useTranslation(["strategies", "common"])
 
   return (
-    <MultiplyAssetsCard
-      collateral={collateral}
-      debt={debt}
-      supplyApy={supplyApy}
-      borrowApy={borrowApy}
-      isLoading={isLoading}
-      amounts={
-        amount > 0 ? [projection.collateral, projection.debt] : undefined
-      }
+    <Stack
+      gap="base"
+      separated
+      withTrailingSeparator
+      separator={<Separator mx="-xl" />}
     >
       <PreviewRow
         label={t("multiply.open.netApy")}
@@ -123,55 +113,6 @@ export const MultiplyPositionPreview: React.FC<
           />
         }
       />
-    </MultiplyAssetsCard>
-  )
-}
-
-/** You supply / you borrow, then the caller's rows, each full width with a divider between. */
-export const MultiplyAssetsCard: React.FC<{
-  collateral: Asset
-  debt: Asset
-  supplyApy: number
-  borrowApy: number
-  /** Collateral and debt amounts; without them only the APYs show. */
-  amounts?: [number, number]
-  isLoading?: boolean
-  children: React.ReactNode
-}> = ({
-  collateral,
-  debt,
-  supplyApy,
-  borrowApy,
-  amounts,
-  isLoading = false,
-  children,
-}) => {
-  const { t } = useTranslation(["strategies", "common"])
-
-  return (
-    <Stack
-      gap="base"
-      separated
-      withTrailingSeparator
-      separator={<Separator mx="-xl" />}
-    >
-      <AssetRow
-        label={t("multiply.open.supply")}
-        asset={collateral}
-        apy={supplyApy}
-        value={amounts?.[0] ?? 0}
-        isEmpty={!amounts}
-        isLoading={isLoading}
-      />
-      <AssetRow
-        label={t("multiply.open.borrow")}
-        asset={debt}
-        apy={borrowApy}
-        value={amounts?.[1] ?? 0}
-        isEmpty={!amounts}
-        isLoading={isLoading}
-      />
-      {children}
     </Stack>
   )
 }
@@ -216,62 +157,6 @@ export const PreviewRow = ({
     )}
   </Flex>
 )
-
-const AssetRow = ({
-  label,
-  asset,
-  apy,
-  value,
-  isEmpty,
-  isLoading,
-}: {
-  label: string
-  asset: Asset
-  apy: number
-  value: number
-  isEmpty: boolean
-  isLoading: boolean
-}) => {
-  const { t } = useTranslation(["strategies", "common"])
-
-  return (
-    <Flex justify="space-between" align="center" py="s">
-      <Stack gap="xs">
-        <Text fs="p6" color={getToken("text.medium")}>
-          {label}
-        </Text>
-        <Flex align="center" gap="s">
-          <AssetLogo id={asset.logoId} size="small" />
-          <Text fs="p5" fw={600} color={getToken("text.high")}>
-            {asset.symbol}
-          </Text>
-        </Flex>
-      </Stack>
-      <Stack align="end">
-        <SAmountReveal isEmpty={isEmpty}>
-          <Text fs="p5" fw={600} color={getToken("text.high")} align="end">
-            {t("common:currency", {
-              prefix: t("common:approx.short"),
-              value,
-              symbol: asset.symbol,
-            })}
-          </Text>
-        </SAmountReveal>
-        {isLoading ? (
-          <Skeleton width={64} />
-        ) : (
-          <SApyText
-            fs={isEmpty ? "p5" : "p6"}
-            fw={isEmpty ? 600 : 400}
-            color={isEmpty ? getToken("text.high") : getToken("text.medium")}
-          >
-            {t("multiply.open.apy", { value: apy * 100 })}
-          </SApyText>
-        )}
-      </Stack>
-    </Flex>
-  )
-}
 
 const NetApyBreakdown = ({
   leverage,
