@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  estimateRampRungs,
   getEntryCost,
   getExitCost,
   getIntentFloors,
@@ -58,22 +57,6 @@ describe("projectMultiplyPosition", () => {
     expect(p.healthFactor).toBeCloseTo(1.32, 6)
     expect(p.liquidationPriceUsd).toBeCloseTo(0.7576, 4)
     expect(p.netApy).toBeCloseTo(0.185, 6)
-  })
-})
-
-describe("estimateRampRungs", () => {
-  // expected rung counts at LT 80% / minHf 1.15, floored at 1% of the deposit
-  it.each([
-    [1.5, 4],
-    [2, 6],
-    [3, 11],
-    [3.28, 12],
-  ])("%s× takes %s rungs", (leverage, rungs) => {
-    expect(estimateRampRungs({ leverage, lt: 0.8, minHf: 1.15 })).toBe(rungs)
-  })
-
-  it("is 0 without leverage", () => {
-    expect(estimateRampRungs({ leverage: 1, lt: 0.8, minHf: 1.15 })).toBe(0)
   })
 })
 

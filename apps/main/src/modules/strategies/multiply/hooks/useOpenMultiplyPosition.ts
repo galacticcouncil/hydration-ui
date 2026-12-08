@@ -19,7 +19,6 @@ import {
   LOOPER_FACTORY_ADDRESS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
-import { useLooperRecoveryStore } from "@/modules/strategies/multiply/hooks/useLooperRecoveryStore"
 import { getIntentFloors } from "@/modules/strategies/multiply/utils/projection"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -135,7 +134,6 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
   const { buildBatchTx } = useVaultEvmCall()
   const createTransaction = useTransactionsStore((s) => s.createTransaction)
   const buildOpenCalls = useOpenCalls(pair)
-  const clearRecovery = useLooperRecoveryStore((s) => s.clear)
 
   return useMutation({
     mutationFn: async ({
@@ -174,19 +172,14 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
 
       // ponytail: no pre-sign dry-run yet; a batch can't be eth_call'ed with its
       // approvals, so the AaveRefused-on-OOG check waits for a deployed factory to test against
-      return createTransaction(
-        {
-          tx: await buildBatchTx(calls, MULTIPLY_OPEN_GAS),
-          toasts: {
-            submitted: t("multiply.open.toast.submitted", toastValues),
-            success: t("multiply.open.toast.success", toastValues),
-          },
-          invalidateQueries: [[MULTIPLY_QUERY_KEY_PREFIX]],
+      return createTransaction({
+        tx: await buildBatchTx(calls, MULTIPLY_OPEN_GAS),
+        toasts: {
+          submitted: t("multiply.open.toast.submitted", toastValues),
+          success: t("multiply.open.toast.success", toastValues),
         },
-        // opening with the collateral finishes an interrupted two-step entry,
-        // but only once it lands
-        { onSuccess: () => clearRecovery(pair.slug) },
-      )
+        invalidateQueries: [[MULTIPLY_QUERY_KEY_PREFIX]],
+      })
     },
   })
 }

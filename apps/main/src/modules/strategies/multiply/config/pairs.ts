@@ -44,7 +44,7 @@ const MULTIPLY_DEFAULTS = {
   feeBudget: parseUnits("100", 12),
 } satisfies Partial<MultiplyPair>
 
-export const MULTIPLY_PAIRS: MultiplyPair[] = [
+export const MULTIPLY_PAIRS: [MultiplyPair, ...MultiplyPair[]] = [
   {
     ...MULTIPLY_DEFAULTS,
     slug: "prime-hollar",
@@ -71,9 +71,6 @@ export const MULTIPLY_PAIRS: MultiplyPair[] = [
     eMode: 2,
   },
 ]
-
-export const getMultiplyPair = (slug: string) =>
-  MULTIPLY_PAIRS.find((pair) => pair.slug === slug)
 
 const CUSTOM_LOOP_PREFIX = "custom-"
 

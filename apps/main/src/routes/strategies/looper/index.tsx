@@ -6,11 +6,8 @@ import { StrategyPageSkeleton } from "@/modules/strategies/components/StrategyPa
 import { MultiplyPage } from "@/modules/strategies/multiply/MultiplyPage"
 
 const searchSchema = z.object({
-  pair: z.string().optional(),
   collateral: z.coerce.string().optional(),
   debt: z.coerce.string().optional(),
-  // the asset the user enters with; missing means the pair's collateral
-  pay: z.coerce.string().optional(),
 })
 
 export const Route = createFileRoute("/strategies/looper/")({
