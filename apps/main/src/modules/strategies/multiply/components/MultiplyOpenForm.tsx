@@ -272,7 +272,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
             name="amount"
             render={({ field, fieldState }) => (
               <AssetInput
-                label={t("multiply.open.deposit")}
+                label={t("multiply.open.collateral")}
                 asset={{
                   symbol: payAsset.symbol,
                   icon: <AssetLogo id={payAsset.logoId} />,

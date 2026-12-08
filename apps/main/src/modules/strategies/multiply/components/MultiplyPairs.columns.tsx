@@ -41,11 +41,14 @@ const RISK_RANK = { low: 0, medium: 1, high: 2 } as const
 const riskRank = (level?: keyof typeof RISK_RANK) =>
   level ? RISK_RANK[level] : undefined
 
-const AssetCell: React.FC<{ id: string }> = ({ id }) => {
+const AssetCell: React.FC<{ id: string; collapsed?: boolean }> = ({
+  id,
+  collapsed,
+}) => {
   const asset = useResolveAssetDisplay()(id)
   return (
     <AssetLabelFullContainer>
-      <AssetLogo id={asset.logoId} />
+      <AssetLogo id={asset.logoId} collapsed={collapsed} />
       <AssetLabel symbol={asset.symbol} />
     </AssetLabelFullContainer>
   )
@@ -70,9 +73,9 @@ export const useMultiplyPairColumns = (
         columnHelper.display({
           id: "collateral",
           enableSorting: false,
-          header: t("multiply.details.collateral"),
+          header: t("multiply.details.loop"),
           cell: ({ row }) => (
-            <AssetCell id={row.original.pair.collateralAssetId} />
+            <AssetCell id={row.original.pair.collateralAssetId} collapsed />
           ),
         }),
         columnHelper.display({
@@ -125,7 +128,7 @@ export const useMultiplyPairColumns = (
           id: "maxLeverage",
           sortUndefined: "last",
           meta: { sx: { textAlign: "right" } },
-          header: t("cards.multiply.maxLeverage"),
+          header: t("cards.multiply.maxLeverageShort"),
           cell: ({ row }) => (
             <Text fs="p4" fw={500}>
               {row.original.data

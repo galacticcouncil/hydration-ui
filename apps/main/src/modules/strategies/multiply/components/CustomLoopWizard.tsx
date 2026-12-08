@@ -92,7 +92,9 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     })),
   )
 
-  const candidates: Candidate[] = (options ?? []).map((option) => {
+  // the wizard offers only loops that can open
+  const candidates: Candidate[] = (options ?? []).flatMap((option) => {
+    if (option.unavailable) return []
     const fill = fills.get(option.pair.slug)
     const cantUnwind = fill ? !fill.unwindFills : false
     // known only once the loop is picked and probed
@@ -150,7 +152,10 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     ? [
         {
           label: t("cards.multiply.maxApy"),
-          value: percent(pick.maxNetApy),
+          value:
+            pick.maxNetApy === null
+              ? "—"
+              : t("common:percent.compact", { value: pick.maxNetApy * 100 }),
           color: apyColor(pick.maxNetApy),
         },
         {
