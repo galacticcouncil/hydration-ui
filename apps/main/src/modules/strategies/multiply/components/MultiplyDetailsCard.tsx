@@ -1,5 +1,4 @@
 import {
-  Box,
   Button,
   CardTable,
   DataTable,
@@ -7,18 +6,32 @@ import {
   Icon,
   Paper,
   Separator,
+  Stack,
   TableContainer,
   Text,
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
+import { getToken } from "@galacticcouncil/ui/utils"
+import { type ColumnDef, type SortingState } from "@tanstack/react-table"
 import { Plus } from "lucide-react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
   type MultiplyPairRow,
   useMultiplyPairColumns,
 } from "@/modules/strategies/multiply/components/MultiplyPairs.columns"
-import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
+import {
+  isCustomLoop,
+  type MultiplyPair,
+} from "@/modules/strategies/multiply/config/pairs"
+
+const GROUP_SORT = { id: "group", desc: false }
+
+const groupColumn: ColumnDef<MultiplyPairRow> = {
+  id: GROUP_SORT.id,
+  accessorFn: (row) => (isCustomLoop(row.pair) ? 1 : 0),
+}
 
 type MultiplyDetailsCardProps = {
   pairs: MultiplyPairRow[]
@@ -39,6 +52,18 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const isLoading =
     pairs.every((p) => p.data === null) && pairs.some((p) => p.isLoading)
 
+  // custom loops stay below the presets whatever the sort: a hidden group
+  // column always sorts first
+  const [sorting, setSorting] = useState<SortingState>([])
+  const groupedSorting = [GROUP_SORT, ...sorting]
+  const presets = pairs.filter((p) => !isCustomLoop(p.pair))
+  const custom = pairs.filter((p) => isCustomLoop(p.pair))
+  const customHeading = (
+    <Text fs="p5" fw={500} color={getToken("text.medium")} mb="-base">
+      {t("multiply.details.customLoops")}
+    </Text>
+  )
+
   return (
     <Paper>
       <Flex p="l" align="center" justify="space-between" gap="m">
@@ -55,20 +80,40 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
         <TableContainer borderRadius="xl">
           <DataTable
             data={pairs}
-            columns={columns}
+            columns={[groupColumn, ...columns]}
+            columnVisibility={{ [GROUP_SORT.id]: false }}
+            sorting={groupedSorting}
+            onSortingChange={(updater) => {
+              const next =
+                typeof updater === "function"
+                  ? updater(groupedSorting)
+                  : updater
+              setSorting(next.filter((s) => s.id !== GROUP_SORT.id))
+            }}
+            renderRowBefore={(row, previous) =>
+              isCustomLoop(row.pair) &&
+              (!previous || !isCustomLoop(previous.pair)) &&
+              customHeading
+            }
             isLoading={isLoading}
             size="small"
           />
         </TableContainer>
       ) : (
-        <Box p="m" asChild>
+        <Stack p="m" gap="m">
           <CardTable
-            data={pairs}
+            data={presets}
             columns={columns}
             isLoading={isLoading}
             statsColumns={2}
           />
-        </Box>
+          {custom.length > 0 && !isLoading && (
+            <>
+              {customHeading}
+              <CardTable data={custom} columns={columns} statsColumns={2} />
+            </>
+          )}
+        </Stack>
       )}
     </Paper>
   )

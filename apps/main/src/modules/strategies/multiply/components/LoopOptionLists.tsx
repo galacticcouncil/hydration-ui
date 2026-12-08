@@ -73,7 +73,7 @@ export const CollateralOptionList: React.FC<CollateralOptionListProps> = ({
             <TableHead>{t("common:asset")}</TableHead>
             <TableHead sx={NUMERIC}>{t("multiply.custom.bestApy")}</TableHead>
             <TableHead sx={NUMERIC}>
-              {t("cards.multiply.maxLeverage")}
+              {t("cards.multiply.maxLeverageShort")}
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -144,7 +144,7 @@ export const DebtOptionList = <T extends LoopOption>({
             <TableHead>{t("multiply.risk.column")}</TableHead>
             <TableHead sx={NUMERIC}>{t("cards.multiply.maxApy")}</TableHead>
             <TableHead sx={NUMERIC}>
-              {t("cards.multiply.maxLeverage")}
+              {t("cards.multiply.maxLeverageShort")}
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -243,7 +243,7 @@ const NoMatches = ({
   )
 
 /** The options whose displayed asset matches, closest first; ties keep their order. */
-const useSearchedOptions = <T,>(
+export const useSearchedOptions = <T,>(
   options: T[],
   getAssetId: (option: T) => string,
   phrase: string,

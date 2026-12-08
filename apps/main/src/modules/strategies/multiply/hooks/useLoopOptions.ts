@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import {
   type MultiplyPairRow,
   useLoopCandidates,
@@ -37,19 +39,22 @@ export const getDebtOptions = <T extends LoopOption>(
   )
 
 /**
- * Every loop that can open, one row per collateral and its debts; `options`
- * and `collaterals` are null while the reserves load.
+ * Every loop of the market, one row per collateral and its debts; loops that
+ * can't open are `unavailable` with a short status in `reason`. `options` and `collaterals`
+ * are null while the reserves load.
  */
 export const useLoopOptions = () => {
+  const { t } = useTranslation("strategies")
   const rows = useLoopCandidates()
 
-  // only loops that can open are offered (hidden reserves never get here);
-  // a collateral left with none drops out
+  // hidden reserves never get here; assets that can't be collateral or
+  // borrowed aren't offered
   const options =
     rows?.flatMap((row): LoopOption[] => {
       const { data, collateralReserve, debtReserve } = row
-      if (!data || data.unavailableReason || !collateralReserve || !debtReserve)
-        return []
+      if (!data || !collateralReserve || !debtReserve) return []
+      const reason = data.unavailableReason
+      if (reason === "notCollateral" || reason === "notBorrowable") return []
       return [
         {
           ...row,
@@ -58,8 +63,9 @@ export const useLoopOptions = () => {
           debtReserve,
           collateralAssetId: row.pair.collateralAssetId,
           maxNetApy: data.maxNetApy,
-          unavailable: false,
-          reason: null,
+          unavailable: !!reason,
+          // a short status for the picker's badge
+          reason: reason && t(`multiply.unavailable.badge.${reason}`),
         },
       ]
     }) ?? null
