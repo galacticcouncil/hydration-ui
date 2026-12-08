@@ -349,7 +349,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
           <Separator mx="-xl" mb="-base" />
 
           <MultiplyPositionPreview
-            amount={collateralAmount}
             leverage={leverage}
             collateral={collateral}
             debt={debt}
@@ -413,10 +412,28 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
           </AuthorizedAction>
         </Stack>
 
-        <CollapsibleRoot open={Number(amount) > 0}>
+        <CollapsibleRoot open={formState.isValid && collateralAmount > 0}>
           <CollapsibleContent>
             <Separator mx="-xl" />
             <Summary separator={<Separator mx="-xl" />}>
+              <SummaryRow
+                label={t("multiply.open.totalCollateral")}
+                loading={isLoading}
+                content={t("common:currency", {
+                  prefix: t("common:approx.short"),
+                  value: projection.collateral,
+                  symbol: collateral.symbol,
+                })}
+              />
+              <SummaryRow
+                label={t("multiply.open.totalDebt")}
+                loading={isLoading}
+                content={t("common:currency", {
+                  prefix: t("common:approx.short"),
+                  value: projection.debt,
+                  symbol: debt.symbol,
+                })}
+              />
               <SummaryRow
                 label={t("common:tradeLimit")}
                 content={
