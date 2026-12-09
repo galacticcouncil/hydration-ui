@@ -151,21 +151,24 @@ const getDisplayPrice = async (
   const vault = featureFlags.juicerEnabled
     ? vaultByShareAssetId(assetId)
     : undefined
-  const price = await getSpotPrice(
+  const pricing = getSpotPrice(
     sdk.api.router,
     vault?.assetId ?? assetId,
     stableCoinId,
   )()
-  if (!vault) return price
+  if (!vault) return pricing
 
-  const spotPrice = await evm
-    .readContract({
-      address: vault.vaultAddress,
-      abi: VAULT_ABI,
-      functionName: "exchangeRate",
-    })
-    .then((rate) => sharePrice(price.spotPrice, rate))
-    .catch(() => null)
+  const [price, rate] = await Promise.all([
+    pricing,
+    evm
+      .readContract({
+        address: vault.vaultAddress,
+        abi: VAULT_ABI,
+        functionName: "exchangeRate",
+      })
+      .catch(() => null),
+  ])
+  const spotPrice = rate === null ? null : sharePrice(price.spotPrice, rate)
 
   return { ...price, tokenIn: assetId, spotPrice }
 }
