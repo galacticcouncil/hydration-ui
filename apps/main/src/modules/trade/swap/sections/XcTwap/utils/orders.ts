@@ -29,7 +29,7 @@ export const getXcTranches = ({
     : Math.min(suggested, getBudgetLimit(amountIn, leastIn))
 
 export const getXcPeriod = (durationMs: number, tranches: number) =>
-  Math.max(MIN_TWAP_PERIOD, Math.floor(durationMs / BLOCK_TIME_MS / tranches))
+  Math.max(MIN_TWAP_PERIOD, Math.ceil(durationMs / BLOCK_TIME_MS / tranches))
 
 export const getXcMaxOrders = (
   durationMs: number,

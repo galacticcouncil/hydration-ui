@@ -160,6 +160,7 @@
   "xc.twap.error.maxOrders_other": "At most {{ count }} orders for this amount",
   "xc.twap.error.belowEd": "Amount per order is too small",
   "xc.twap.error.recipientRejected": "This address can't receive {{ symbol }}.",
+  "xc.error.gasSpike": "Due to elevated Ethereum gas fees, only TWAPs of 24 hours or longer are currently available.",
   "xc.twap.error.unpriced": "{{ symbol }} on {{ chain }} isn't available right now. Try again later.",
   "xc.twap.error.estimateFailed": "Unable to estimate this Intent TWAP. Try again later.",
   "xc.twap.error.estimateStale": "Fees changed since the estimate. Check the updated summary and try again.",

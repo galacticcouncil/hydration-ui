@@ -26,7 +26,16 @@ describe("getXcSwapTradeAmounts", () => {
     })
 
     expect(amounts.amountOut).toBe("2.5")
-    expect(amounts.minAmountOut).toBe("2")
+  })
+
+  it("takes the payout fee off the guaranteed minimum", () => {
+    expect(
+      getXcSwapTradeAmounts(trade, {
+        sellDecimals: 18,
+        destDecimals: 8,
+        wethDecimals: 18,
+      }).minAmountOut,
+    ).toBe("1.9999")
   })
 
   it("adds the relay ceiling and order cost as WETH", () => {

@@ -139,9 +139,11 @@ export const XcTwapForm: FC = () => {
           symbol: buyAsset?.symbol,
           chain: destChain?.name,
         })
-      : estimateAlert === "estimateFailed"
-        ? t("trade:xc.twap.error.estimateFailed")
-        : null
+      : estimateAlert === "gasSpike"
+        ? t("trade:xc.error.gasSpike")
+        : estimateAlert === "estimateFailed"
+          ? t("trade:xc.twap.error.estimateFailed")
+          : null
 
   return (
     <form onSubmit={handleSubmit(submit)}>
