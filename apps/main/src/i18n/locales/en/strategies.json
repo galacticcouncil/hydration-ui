@@ -38,6 +38,8 @@
   "multiply.details.title": "Available loops",
   "multiply.details.loop": "Loop",
   "multiply.details.customLoops": "My custom loops",
+  "multiply.group.cryptoBull": "Crypto Bull",
+  "multiply.group.cryptoBear": "Crypto Bear",
   "multiply.details.collateral": "Collateral",
   "multiply.details.debt": "Debt asset",
   "multiply.details.liquidityAvailable": "Liquidity available",

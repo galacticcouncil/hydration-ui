@@ -25,7 +25,9 @@ import { SMenuLabelText } from "@/modules/strategies/multiply/components/Multipl
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import {
+  findLoopGroup,
   isCustomLoop,
+  isNamedGroup,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
 import { useCustomLoopsStore } from "@/modules/strategies/multiply/hooks/useCustomLoops"
@@ -54,6 +56,20 @@ const AssetCell: React.FC<{ id: string; collapsed?: boolean }> = ({
   )
 }
 
+/** A group's assets as stacked logos, with its name when it has one. */
+const GroupCell: React.FC<{ ids: string[]; label?: string }> = ({
+  ids,
+  label,
+}) => {
+  const display = useResolveAssetDisplay()
+  return (
+    <AssetLabelFullContainer>
+      <AssetLogo id={ids.map((id) => display(id).logoId)} />
+      {label && <AssetLabel symbol={label} />}
+    </AssetLabelFullContainer>
+  )
+}
+
 export const useMultiplyPairColumns = (
   onDeposit: (pair: MultiplyPair) => void,
   onDetails: (pair: MultiplyPair) => void,
@@ -74,15 +90,38 @@ export const useMultiplyPairColumns = (
           id: "collateral",
           enableSorting: false,
           header: t("multiply.details.loop"),
-          cell: ({ row }) => (
-            <AssetCell id={row.original.pair.collateralAssetId} collapsed />
-          ),
+          cell: ({ row }) => {
+            const { pair } = row.original
+            const group = findLoopGroup(
+              pair.collateralAssetId,
+              pair.debtAssetId,
+            )
+            return isNamedGroup(group) ? (
+              <GroupCell
+                ids={group.collaterals}
+                label={t(`multiply.group.${group.name}`)}
+              />
+            ) : (
+              <AssetCell id={pair.collateralAssetId} collapsed />
+            )
+          },
         }),
         columnHelper.display({
           id: "debt",
           enableSorting: false,
           header: t("multiply.details.debt"),
-          cell: ({ row }) => <AssetCell id={row.original.pair.debtAssetId} />,
+          cell: ({ row }) => {
+            const { pair } = row.original
+            const group = findLoopGroup(
+              pair.collateralAssetId,
+              pair.debtAssetId,
+            )
+            return group && group.debts.length > 1 ? (
+              <GroupCell ids={group.debts} />
+            ) : (
+              <AssetCell id={pair.debtAssetId} />
+            )
+          },
         }),
         columnHelper.accessor((row) => riskRank(row.risk?.level), {
           id: "risk",

@@ -45,6 +45,8 @@ import {
   MULTIPLY_MIN_LEVERAGE,
 } from "@/modules/strategies/multiply/config/constants"
 import {
+  findLoopGroup,
+  isInGroup,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -58,7 +60,10 @@ import { type MultiplyPairMetrics } from "@/modules/strategies/multiply/hooks/us
 import { useOpenMultiplyPosition } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
 import { usePayMaxBalance } from "@/modules/strategies/multiply/hooks/usePayAsset"
-import { getDefaultDebt } from "@/modules/strategies/multiply/utils/loops"
+import {
+  getDefaultDebt,
+  summarizeCollaterals,
+} from "@/modules/strategies/multiply/utils/loops"
 import { getLeverageMarks } from "@/modules/strategies/multiply/utils/marks"
 import {
   getCapRoom,
@@ -116,7 +121,15 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const openMutation = useOpenMultiplyPosition(pair)
   const isPending = openMutation.isPending
   const { slippage, setSlippage } = useLooperSettings()
-  const { options, collaterals } = useLoopOptions()
+  // a group's pair picks only within the group; a custom loop from the market
+  const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
+  const { options: marketOptions } = useLoopOptions()
+  const options = group
+    ? marketOptions?.filter((o) =>
+        isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
+      )
+    : marketOptions
+  const collaterals = options && summarizeCollaterals(options)
   const debtOptions = getDebtOptions(options ?? [], pair.collateralAssetId)
   const [picker, setPicker] = useState<"collateral" | "debt" | null>(null)
 
@@ -278,7 +291,9 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                   icon: <AssetLogo id={payAsset.logoId} />,
                 }}
                 onAssetClick={
-                  collaterals ? () => setPicker("collateral") : undefined
+                  collaterals && collaterals.length > 1
+                    ? () => setPicker("collateral")
+                    : undefined
                 }
                 value={field.value}
                 onChange={field.onChange}
@@ -495,11 +510,15 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
           collaterals={collaterals}
           selectedId={pair.collateralAssetId}
           onSelect={(collateralAssetId) => {
-            const debtAssetId = getDefaultDebt(
-              collateralAssetId,
-              MULTIPLY_PAIRS,
-              collaterals,
-            )
+            // in a group, the current debt carries over when it is valid for the new collateral
+            const keepsDebt =
+              group &&
+              collaterals
+                .find((c) => c.collateralAssetId === collateralAssetId)
+                ?.valid.some((l) => l.pair.debtAssetId === pair.debtAssetId)
+            const debtAssetId = keepsDebt
+              ? pair.debtAssetId
+              : getDefaultDebt(collateralAssetId, MULTIPLY_PAIRS, collaterals)
             if (debtAssetId) onPairChange(collateralAssetId, debtAssetId)
           }}
           onClose={() => setPicker(null)}
