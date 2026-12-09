@@ -6,7 +6,7 @@ export type XcTwapErrorView = {
   /** `sellAmount` field error */
   readonly sellAmount: "minBudget" | "belowEd" | null
   /** Blocking alert under the form */
-  readonly alert: "unpriced" | "estimateFailed" | null
+  readonly alert: "unpriced" | "gasSpike" | "estimateFailed" | null
 }
 
 export const XC_TWAP_NO_ERRORS: XcTwapErrorView = {
@@ -29,6 +29,7 @@ export const getXcTwapErrorView = (
     (error) =>
       error !== "RecipientRejected" &&
       error !== "Unpriced" &&
+      error !== "GasSpike" &&
       error !== "BelowExistentialDeposit" &&
       error !== "OrderTooSmall",
   )
@@ -40,13 +41,20 @@ export const getXcTwapErrorView = (
       : has("BelowExistentialDeposit")
         ? "belowEd"
         : null,
-    alert: has("Unpriced") ? "unpriced" : isOther ? "estimateFailed" : null,
+    alert: has("Unpriced")
+      ? "unpriced"
+      : has("GasSpike")
+        ? "gasSpike"
+        : isOther
+          ? "estimateFailed"
+          : null,
   }
 }
 
 export type XcSwapErrorCode =
   | "invalidRefundAddress"
   | "unpriced"
+  | "gasSpike"
   | "recipientRejected"
   | "orderTooSmall"
   | "belowEd"
@@ -58,6 +66,7 @@ const XC_SWAP_ERROR_PRIORITY: ReadonlyArray<
 > = [
   ["InvalidRefundAddress", "invalidRefundAddress"],
   ["Unpriced", "unpriced"],
+  ["GasSpike", "gasSpike"],
   ["RecipientRejected", "recipientRejected"],
   ["OrderTooSmall", "orderTooSmall"],
   ["BelowExistentialDeposit", "belowEd"],

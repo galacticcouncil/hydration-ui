@@ -1,3 +1,4 @@
+import { BLOCK_TIME_MS, MIN_SPIKE_RUN_S } from "@galacticcouncil/xc-intents"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -52,12 +53,20 @@ describe("getXcTranches", () => {
 describe("getXcPeriod", () => {
   it("spreads the duration over the orders", () => {
     // 1 day at 2.2 s = 39 272 blocks
-    expect(getXcPeriod(DAY, 48)).toBe(818)
+    expect(getXcPeriod(DAY, 48)).toBe(819)
   })
 
   it("stretches the period when the count is clamped", () => {
-    expect(getXcPeriod(DAY, 10)).toBe(3_927)
+    expect(getXcPeriod(DAY, 10)).toBe(3_928)
   })
+
+  it.each([1, 3, 7, 24, 100])(
+    "runs %i orders over a day for at least a day",
+    (tranches) => {
+      const runS = (tranches * getXcPeriod(DAY, tranches) * BLOCK_TIME_MS) / 1e3
+      expect(runS).toBeGreaterThanOrEqual(MIN_SPIKE_RUN_S)
+    },
+  )
 
   it("never goes below 15 blocks", () => {
     expect(getXcPeriod(HOUR, 1_000)).toBe(15)

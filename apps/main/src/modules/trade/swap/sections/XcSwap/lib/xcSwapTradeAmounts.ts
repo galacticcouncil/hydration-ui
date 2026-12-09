@@ -1,6 +1,7 @@
 import { XcIntentsTrade } from "@galacticcouncil/xc-intents"
 import Big from "big.js"
 
+import { getYouReceive } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { toDecimal } from "@/utils/formatting"
 
 type XcSwapTradeAmountsInput = Pick<
@@ -24,7 +25,10 @@ export const getXcSwapTradeAmounts = (
 
   return {
     amountOut,
-    minAmountOut: toDecimal(trade.minAmountOut, destDecimals),
+    minAmountOut: toDecimal(
+      getYouReceive(trade.minAmountOut, 1, trade.fees.payout),
+      destDecimals,
+    ),
     /** Relay ceiling plus rail and Wormhole cost, WETH */
     relayFee: toDecimal(
       trade.fees.maxRelayFee + trade.fees.orderCost,

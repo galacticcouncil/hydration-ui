@@ -48,6 +48,12 @@ describe("getXcTwapErrorView", () => {
     })
   })
 
+  it("blocks a short TWAP during a gas spike", () => {
+    expect(getXcTwapErrorView(["GasSpike", "InvalidPeriod"]).alert).toBe(
+      "gasSpike",
+    )
+  })
+
   it("prefers unpriced over a generic failure", () => {
     expect(getXcTwapErrorView(["InvalidPeriod", "Unpriced"]).alert).toBe(
       "unpriced",
@@ -79,6 +85,7 @@ describe("getXcSwapError", () => {
     ["RecipientRejected", "recipientRejected"],
     ["InvalidRefundAddress", "invalidRefundAddress"],
     ["Unpriced", "unpriced"],
+    ["GasSpike", "gasSpike"],
     ["BelowExistentialDeposit", "belowEd"],
     ["OrderTooSmall", "orderTooSmall"],
   ] as const)("maps %s to %s", (error, expected) => {
