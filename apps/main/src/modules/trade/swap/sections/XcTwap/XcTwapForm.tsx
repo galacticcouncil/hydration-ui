@@ -140,7 +140,7 @@ export const XcTwapForm: FC = () => {
           chain: destChain?.name,
         })
       : estimateAlert === "gasSpike"
-        ? t("trade:xc.error.gasSpike")
+        ? t("trade:xc.twap.error.gasSpike")
         : estimateAlert === "estimateFailed"
           ? t("trade:xc.twap.error.estimateFailed")
           : null

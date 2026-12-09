@@ -41,7 +41,7 @@ export const getXcSwapErrorMessage = (
     case "unpriced":
       return t("xc.twap.error.unpriced", vars)
     case "gasSpike":
-      return t("xc.error.gasSpike")
+      return t("xc.swap.error.gasSpike")
     case "recipientRejected":
       return t("xc.twap.error.recipientRejected", vars)
     case "orderTooSmall":
