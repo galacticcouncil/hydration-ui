@@ -14,7 +14,7 @@ import {
 } from "@/modules/strategies/multiply/config/abi"
 import { MULTIPLY_QUERY_KEY_PREFIX } from "@/modules/strategies/multiply/config/constants"
 import {
-  buildCustomLoop,
+  buildLoop,
   findPairByAssets,
   LOOPER_FACTORY_ADDRESS,
   MULTIPLY_PAIRS,
@@ -130,7 +130,7 @@ export const useMultiplyPositions = () => {
             collateralAssetId,
             debtAssetId,
           ) ?? {
-            ...buildCustomLoop({
+            ...buildLoop({
               collateralAssetId,
               debtAssetId,
               collateral: params.collateral,

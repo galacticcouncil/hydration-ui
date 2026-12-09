@@ -39,7 +39,6 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
 import { MultiplyCloseModal } from "@/modules/strategies/multiply/components/MultiplyCloseModal"
 import { MultiplyDepositSummary } from "@/modules/strategies/multiply/components/MultiplyDepositSummary"
-import { type MultiplyPairRow } from "@/modules/strategies/multiply/components/MultiplyPairs.columns"
 import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
 import {
   SChevron,
@@ -51,7 +50,12 @@ import { MultiplyProgress } from "@/modules/strategies/multiply/components/Multi
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { MultiplyWithdrawSummary } from "@/modules/strategies/multiply/components/MultiplyWithdrawSummary"
 import { Ladder, Stall } from "@/modules/strategies/multiply/config/abi"
-import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
+import {
+  findLoopGroup,
+  isNamedGroup,
+  type MultiplyPair,
+} from "@/modules/strategies/multiply/config/pairs"
+import { useMultiplyPairsMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import {
   type MultiplyPosition,
   useMultiplyPositions,
@@ -93,11 +97,13 @@ const stallKey = (stall: Stall) => {
 
 type ModalKind = "deposit" | "withdraw" | "close"
 
-export const MultiplyPositionsCard: React.FC<{
-  pairs: MultiplyPairRow[]
-}> = ({ pairs }) => {
+export const MultiplyPositionsCard: React.FC = () => {
   const { t } = useTranslation("strategies")
   const { data: positions } = useMultiplyPositions()
+  // the positions' own pairs, not the list's rows: a group row shows only its best pair
+  const pairs = useMultiplyPairsMetrics([
+    ...new Map(positions?.map((p) => [p.pair.slug, p.pair])).values(),
+  ])
 
   if (!positions?.length) return null
 
@@ -162,7 +168,10 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   const collateral = display(pair.collateralAssetId)
   const debt = display(pair.debtAssetId)
   const feeAsset = display(pair.feeAssetId)
-  const pairLabel = `${collateral.symbol}/${debt.symbol}`
+  const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
+  const pairLabel = isNamedGroup(group)
+    ? `${t(`multiply.group.${group.name}`)} · ${collateral.symbol}/${debt.symbol}`
+    : `${collateral.symbol}/${debt.symbol}`
   const isExiting = writes.withdraw.isPending || writes.close.isPending
 
   const amount = (value: bigint) => formatUnits(value, collateral.decimals)

@@ -1,10 +1,14 @@
 import {
   DOT_ASSET_ID,
+  ETH_ASSET_ID,
   getAddressFromAssetId,
   HDX_ASSET_ID,
   HOLLAR_ASSET_ID,
+  HUSDC_WH_ASSET_ID,
+  HUSDT_WH_ASSET_ID,
   PRIME_ASSET_ID,
   VDOT_ASSET_ID,
+  WSTETH_ASSET_ID,
 } from "@galacticcouncil/utils"
 import { type Hex, parseUnits } from "viem"
 
@@ -72,12 +76,98 @@ export const MULTIPLY_PAIRS: [MultiplyPair, ...MultiplyPair[]] = [
   },
 ]
 
-const CUSTOM_LOOP_PREFIX = "custom-"
+// Registry ids; the Wormhole stables, not the Asset Hub ones sharing their tickers.
+const TBTC = "1000765"
+const HYPE = "1001355"
+const ZEC = "1001357"
+const SOL = "1000752"
+const NEAR = "1001358"
+const PAXG = "39"
+const USDT_WH = "23"
+const USDC_WH = "21"
+const EURC = "44"
 
-export const getCustomLoopSlug = (
+const CRYPTO = [TBTC, ETH_ASSET_ID, HYPE, ZEC, SOL, NEAR, PAXG]
+const STABLES = [USDT_WH, USDC_WH, EURC]
+
+/** A listed loop: any of its collaterals against any of its debts. */
+export type LoopGroup = {
+  slug: string
+  /** Bull and Bear are shown by name; the others read as their pair */
+  name?: "cryptoBull" | "cryptoBear"
+  collaterals: string[]
+  debts: string[]
+}
+
+// The list's rows, in order. A pair belongs to at most one group.
+export const LOOP_GROUPS: LoopGroup[] = [
+  {
+    slug: "crypto-bull",
+    name: "cryptoBull",
+    collaterals: [
+      TBTC,
+      ETH_ASSET_ID,
+      HYPE,
+      ZEC,
+      SOL,
+      NEAR,
+      WSTETH_ASSET_ID,
+      PAXG,
+    ],
+    debts: [...STABLES, HOLLAR_ASSET_ID],
+  },
+  {
+    slug: "crypto-bear",
+    name: "cryptoBear",
+    collaterals: STABLES,
+    debts: CRYPTO,
+  },
+  { slug: "vdot-dot", collaterals: [VDOT_ASSET_ID], debts: [DOT_ASSET_ID] },
+  {
+    slug: "prime-hollar",
+    collaterals: [PRIME_ASSET_ID],
+    debts: [HOLLAR_ASSET_ID],
+  },
+  {
+    slug: "husdt-wh",
+    collaterals: [HUSDT_WH_ASSET_ID],
+    debts: [USDT_WH, USDC_WH],
+  },
+  {
+    slug: "husdc-wh",
+    collaterals: [HUSDC_WH_ASSET_ID],
+    debts: [USDT_WH, USDC_WH],
+  },
+]
+
+export const isInGroup = (
+  group: LoopGroup,
   collateralAssetId: string,
   debtAssetId: string,
-) => `${CUSTOM_LOOP_PREFIX}${collateralAssetId}-${debtAssetId}`
+) =>
+  group.collaterals.includes(collateralAssetId) &&
+  group.debts.includes(debtAssetId)
+
+export const findLoopGroup = (collateralAssetId: string, debtAssetId: string) =>
+  LOOP_GROUPS.find((g) => isInGroup(g, collateralAssetId, debtAssetId))
+
+export const isNamedGroup = (group?: LoopGroup): group is Required<LoopGroup> =>
+  !!group?.name
+
+const CUSTOM_LOOP_PREFIX = "custom-"
+
+/** The preset's slug, else one under the pair's group, else a custom loop's. */
+export const getLoopSlug = (collateralAssetId: string, debtAssetId: string) => {
+  const preset = findPairByAssets(
+    MULTIPLY_PAIRS,
+    collateralAssetId,
+    debtAssetId,
+  )
+  if (preset) return preset.slug
+  const group = findLoopGroup(collateralAssetId, debtAssetId)
+  const prefix = group ? `${group.slug}-` : CUSTOM_LOOP_PREFIX
+  return `${prefix}${collateralAssetId}-${debtAssetId}`
+}
 
 export const isCustomLoop = (pair: Pick<MultiplyPair, "slug">) =>
   pair.slug.startsWith(CUSTOM_LOOP_PREFIX)
@@ -93,8 +183,8 @@ export const findPairByAssets = (
       p.debtAssetId === debtAssetId,
   )
 
-/** A custom loop: the reserves' own addresses and ids, everything else the defaults. */
-export const buildCustomLoop = (
+/** A loop from the reserves' own addresses and ids, everything else the defaults. */
+export const buildLoop = (
   loop: Pick<
     MultiplyPair,
     | "collateralAssetId"
@@ -109,5 +199,5 @@ export const buildCustomLoop = (
 ): MultiplyPair => ({
   ...MULTIPLY_DEFAULTS,
   ...loop,
-  slug: getCustomLoopSlug(loop.collateralAssetId, loop.debtAssetId),
+  slug: getLoopSlug(loop.collateralAssetId, loop.debtAssetId),
 })

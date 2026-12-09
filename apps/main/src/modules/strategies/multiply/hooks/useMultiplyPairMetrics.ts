@@ -17,7 +17,7 @@ import {
 } from "@/modules/money-market/reserves/reserves"
 import { MULTIPLY_QUERY_KEY_PREFIX } from "@/modules/strategies/multiply/config/constants"
 import {
-  buildCustomLoop,
+  buildLoop,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -193,7 +193,7 @@ export const useLoopBuilder = () => {
     const rawDebt = debt && rawByAsset.get(debt.underlyingAsset.toLowerCase())
     if (!collateral || !debt || !rawCollateral || !rawDebt) return null
 
-    return buildCustomLoop({
+    return buildLoop({
       collateralAssetId,
       debtAssetId,
       collateral: collateral.underlyingAsset as Hex,

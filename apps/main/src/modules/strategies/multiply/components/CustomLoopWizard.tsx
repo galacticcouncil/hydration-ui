@@ -34,6 +34,7 @@ import {
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import {
+  findLoopGroup,
   findPairByAssets,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -175,10 +176,12 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
 
   const create = () => {
     if (!pick) return
-    if (!pick.existing)
+    // a pair a group covers opens under that group, not as a custom row
+    const { collateralAssetId, debtAssetId } = pick.pair
+    if (!pick.existing && !findLoopGroup(collateralAssetId, debtAssetId))
       add({
-        collateralAssetId: pick.pair.collateralAssetId,
-        debtAssetId: pick.pair.debtAssetId,
+        collateralAssetId,
+        debtAssetId,
       })
     onSelect(pick.existing ?? pick.pair)
     onClose()

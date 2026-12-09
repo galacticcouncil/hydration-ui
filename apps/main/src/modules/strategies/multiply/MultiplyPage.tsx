@@ -97,7 +97,7 @@ const MultiplyPageContent: React.FC = () => {
 
       <TwoColumnGrid template="sidebar">
         <Stack gap="xl" minWidth={0} sx={{ order: [1, null, 0] }}>
-          {showPositions && <MultiplyPositionsCard pairs={pairs} />}
+          {showPositions && <MultiplyPositionsCard />}
 
           {showOverview && (
             <>
