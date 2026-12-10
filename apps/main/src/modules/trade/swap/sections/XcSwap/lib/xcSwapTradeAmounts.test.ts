@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  getRelayFee,
   getXcSwapTradeAmounts,
   isXcTradeForAmount,
 } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapTradeAmounts"
@@ -12,6 +13,7 @@ const trade = {
   minAmountOut: 2_00000000n,
   fees: {
     maxRelayFee: 300000000000000n,
+    relayFee: 100000000000000n,
     orderCost: 200000000000000n,
     payout: 10000n,
   },
@@ -38,14 +40,16 @@ describe("getXcSwapTradeAmounts", () => {
     ).toBe("1.9999")
   })
 
-  it("adds the relay ceiling and order cost as WETH", () => {
-    expect(
-      getXcSwapTradeAmounts(trade, {
-        sellDecimals: 18,
-        destDecimals: 8,
-        wethDecimals: 18,
-      }).relayFee,
-    ).toBe("0.0005")
+  it("splits relay, ceiling and delivery as WETH", () => {
+    const amounts = getXcSwapTradeAmounts(trade, {
+      sellDecimals: 18,
+      destDecimals: 8,
+      wethDecimals: 18,
+    })
+
+    expect(amounts.relayFee).toBe("0.0001")
+    expect(amounts.maxRelayFee).toBe("0.0003")
+    expect(amounts.deliveryFee).toBe("0.0002")
   })
 
   it("keeps the payout fee in destination units", () => {
@@ -86,5 +90,15 @@ describe("isXcTradeForAmount", () => {
   it("rejects an estimate left over from another amount", () => {
     expect(isXcTradeForAmount(trade, 99_000000000000000000n)).toBe(false)
     expect(isXcTradeForAmount(trade, null)).toBe(false)
+  })
+})
+
+describe("getRelayFee", () => {
+  it("takes the relay at the moment's gas under the ceiling", () => {
+    expect(getRelayFee({ relayFee: 1n, maxRelayFee: 3n })).toBe(1n)
+  })
+
+  it("caps a gas spike at the ceiling", () => {
+    expect(getRelayFee({ relayFee: 5n, maxRelayFee: 3n })).toBe(3n)
   })
 })

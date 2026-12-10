@@ -6,6 +6,7 @@ import {
   XcIntentsTrade,
 } from "@galacticcouncil/xc-intents"
 import { useMutation } from "@tanstack/react-query"
+import Big from "big.js"
 import { useTranslation } from "react-i18next"
 
 import { INTENTS_QUERY_KEY } from "@/api/intents"
@@ -123,7 +124,9 @@ export const useSubmitXcSwap = (actions?: TransactionActions) => {
         srcChainKey: HYDRATION_CHAIN_KEY,
         srcAssetSymbol: sellAsset.symbol,
         srcAmount: sellAmount,
-        srcChainFee: amounts.relayFee,
+        srcChainFee: Big(amounts.maxRelayFee)
+          .plus(amounts.deliveryFee)
+          .toString(),
         srcChainFeeSymbol: weth?.symbol ?? "WETH",
         dstChainKey: destChain.key,
         dstChainName: destChain.name,
