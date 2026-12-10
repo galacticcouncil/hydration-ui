@@ -211,10 +211,10 @@ export const useMultiplyPairColumns = (
             const deposit = (
               <Button
                 size="small"
-                variant="secondary"
+                variant="tertiary"
                 onClick={() => onDeposit(pair)}
               >
-                {t("common:deposit")}
+                {t("multiply.newPosition")}
               </Button>
             )
             const hasPosition = !canRemoveLoop(pair.slug, positionSlugs)

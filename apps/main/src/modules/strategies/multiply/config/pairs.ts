@@ -1,4 +1,5 @@
 import {
+  APYUSD_ASSET_ID,
   DOT_ASSET_ID,
   ETH_ASSET_ID,
   getAddressFromAssetId,
@@ -7,6 +8,7 @@ import {
   HUSDC_WH_ASSET_ID,
   HUSDT_WH_ASSET_ID,
   PRIME_ASSET_ID,
+  PRIME_STABLESWAP_ASSET_ID,
   VDOT_ASSET_ID,
   WSTETH_ASSET_ID,
 } from "@galacticcouncil/utils"
@@ -87,8 +89,25 @@ const USDT_WH = "23"
 const USDC_WH = "21"
 const EURC = "44"
 
+// USD assets outside eMode, counted as the Stablecoins category when sorting
+// positions into Yield and Directional: SIGIL, 2-Pool-BIL, 2-Pool-apyUSD by id.
+export const USD_PEGGED = [
+  HOLLAR_ASSET_ID,
+  PRIME_ASSET_ID,
+  PRIME_STABLESWAP_ASSET_ID,
+  APYUSD_ASSET_ID,
+  "816",
+  "10055",
+  "146",
+]
+
 const CRYPTO = [TBTC, ETH_ASSET_ID, HYPE, ZEC, SOL, NEAR, PAXG]
 const STABLES = [USDT_WH, USDC_WH, EURC]
+
+// ponytail: EURC counts as stable; its moves against USD are small next to a crypto leg
+/** Its price is taken as fixed when the liquidation point is shown. */
+export const isStableAsset = (assetId: string) =>
+  STABLES.includes(assetId) || USD_PEGGED.includes(assetId)
 
 /** A listed loop: any of its collaterals against any of its debts. */
 export type LoopGroup = {

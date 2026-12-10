@@ -4,6 +4,7 @@ import {
   getEntryCost,
   getExitCost,
   getIntentFloors,
+  getLiquidationDisplay,
   getMaxDeposit,
   getMaxLeverage,
   getSliderMaxLeverage,
@@ -55,8 +56,73 @@ describe("projectMultiplyPosition", () => {
     expect(p.collateral).toBe(3000)
     expect(p.debt).toBe(2000)
     expect(p.healthFactor).toBeCloseTo(1.32, 6)
-    expect(p.liquidationPriceUsd).toBeCloseTo(0.7576, 4)
     expect(p.netApy).toBeCloseTo(0.185, 6)
+  })
+})
+
+describe("getLiquidationDisplay", () => {
+  const prices = { collateralPriceUsd: 90_000, debtPriceUsd: 1 }
+
+  it("prices a Bull loop on the collateral falling", () => {
+    const d = getLiquidationDisplay({
+      ...prices,
+      healthFactor: 1.5,
+      collateralStable: false,
+      debtStable: true,
+    })
+    expect(d).toEqual({
+      kind: "collateralBelow",
+      price: 60_000,
+      percent: expect.closeTo(-33.33, 2),
+    })
+  })
+
+  it("prices a Bear loop on the debt rising", () => {
+    const d = getLiquidationDisplay({
+      collateralPriceUsd: 1,
+      debtPriceUsd: 90_000,
+      healthFactor: 1.6,
+      collateralStable: true,
+      debtStable: false,
+    })
+    expect(d?.kind).toBe("debtAbove")
+    expect(d && "price" in d && d.price).toBeCloseTo(144_000, 6)
+    expect(d?.percent).toBeCloseTo(60, 6)
+  })
+
+  it("reads a stable pair as a depeg", () => {
+    const d = getLiquidationDisplay({
+      collateralPriceUsd: 1,
+      debtPriceUsd: 1,
+      healthFactor: 1.32,
+      collateralStable: true,
+      debtStable: true,
+    })
+    expect(d?.kind).toBe("depeg")
+    expect(d?.percent).toBeCloseTo(24.24, 2)
+  })
+
+  it("prices two volatile legs as their ratio", () => {
+    const d = getLiquidationDisplay({
+      collateralPriceUsd: 6,
+      debtPriceUsd: 4,
+      healthFactor: 1.25,
+      collateralStable: false,
+      debtStable: false,
+    })
+    expect(d?.kind).toBe("ratioBelow")
+    expect(d && "price" in d && d.price).toBeCloseTo(1.2, 6)
+  })
+
+  it("is null without a health factor", () => {
+    expect(
+      getLiquidationDisplay({
+        ...prices,
+        healthFactor: 0,
+        collateralStable: false,
+        debtStable: true,
+      }),
+    ).toBeNull()
   })
 })
 
