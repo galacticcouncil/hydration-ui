@@ -11,6 +11,7 @@ import {
   ModalContentDivider,
   ModalHeader,
   Paper,
+  Select,
   Separator,
   Stack,
   Summary,
@@ -18,7 +19,7 @@ import {
 } from "@galacticcouncil/ui/components"
 import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 import { ChevronRight, Repeat, RotateCw } from "lucide-react"
-import { Fragment } from "react"
+import { Fragment, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { AddressTag } from "@/components/AddressTag/AddressTag"
@@ -29,13 +30,21 @@ import { type ApyRate } from "@/modules/money-market/apy/effectiveApy"
 import { useResolveReserveApy } from "@/modules/money-market/apy/ReserveApyProvider"
 import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { LoopGroupTitle } from "@/modules/strategies/multiply/components/LoopGroupIcon"
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
-import { LOOPER_FACTORY_ADDRESS } from "@/modules/strategies/multiply/config/pairs"
+import {
+  findLoopGroup,
+  isInGroup,
+  isNamedGroup,
+  LOOPER_FACTORY_ADDRESS,
+} from "@/modules/strategies/multiply/config/pairs"
+import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import {
   type MultiplyPairMetrics,
   type MultiplyPairRow,
 } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
+import { sortDebtLoops } from "@/modules/strategies/multiply/utils/loops"
 import {
   getCapRoom,
   getDeployHealthFactor,
@@ -53,24 +62,120 @@ export const MultiplyPairDetailsModal: React.FC<
   MultiplyPairDetailsModalProps
 > = ({ row, onClose }) => {
   const { t } = useTranslation("strategies")
+  const group = row
+    ? findLoopGroup(row.pair.collateralAssetId, row.pair.debtAssetId)
+    : undefined
+  const named = isNamedGroup(group) ? group : null
+  const title = named
+    ? t("multiply.pairDetails.groupTitle", {
+        group: t(`multiply.group.${named.name}`),
+      })
+    : t("multiply.pairDetails.subtitle")
 
   return (
     <Modal variant="popup" open={!!row} onOpenChange={onClose}>
-      <ModalHeader title={t("multiply.pairDetails.subtitle")} />
+      <ModalHeader
+        title={title}
+        customTitle={
+          named && <LoopGroupTitle name={named.name} title={title} />
+        }
+      />
       <ModalBody>
-        {row &&
-          (row.data && row.collateralReserve && row.debtReserve ? (
-            <PairDetails
-              row={row}
-              data={row.data}
-              collateralReserve={row.collateralReserve}
-              debtReserve={row.debtReserve}
-            />
-          ) : (
-            <AppSkeleton />
-          ))}
+        {/* mounted per open, so the picker starts from the clicked row */}
+        {row && <PairDetailsContent initial={row} />}
       </ModalBody>
     </Modal>
+  )
+}
+
+/** A group's row offers each of its pairs, best first; any other row is its own. */
+const PairDetailsContent: React.FC<{ initial: MultiplyPairRow }> = ({
+  initial,
+}) => {
+  const display = useResolveAssetDisplay()
+  const { options } = useLoopOptions()
+  const [slug, setSlug] = useState(initial.pair.slug)
+
+  const group = findLoopGroup(
+    initial.pair.collateralAssetId,
+    initial.pair.debtAssetId,
+  )
+  const groupRows = group
+    ? sortDebtLoops(
+        options?.filter((o) =>
+          isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
+        ) ?? [],
+      )
+    : []
+  const row = groupRows.find((r) => r.pair.slug === slug) ?? initial
+  const { collateralAssetId, debtAssetId } = row.pair
+
+  const symbol = (id: string) => display(id).symbol
+  // Select sizes the icon box; the logo must match it (small = 18px)
+  const assetIcon = (id: string) => {
+    const AssetIcon = () => (
+      <AssetLogo id={display(id).logoId} size="small" hideChain collapsed />
+    )
+    return AssetIcon
+  }
+  const collaterals = [
+    ...new Set(groupRows.map((r) => r.pair.collateralAssetId)),
+  ]
+  // the debts loopable against the chosen collateral, best first
+  const debtRows = groupRows.filter(
+    (r) => r.pair.collateralAssetId === collateralAssetId,
+  )
+
+  return (
+    <Stack gap="l">
+      {groupRows.length > 1 && (
+        <Grid columnTemplate="1fr 1fr" gap="s">
+          <Select
+            fullWidth
+            size="medium"
+            iconSize={pxToRem(18)}
+            value={collateralAssetId}
+            onValueChange={(id) =>
+              setSlug(
+                groupRows.find((r) => r.pair.collateralAssetId === id)!.pair
+                  .slug,
+              )
+            }
+            items={collaterals.map((id) => ({
+              key: id,
+              label: symbol(id),
+              icon: assetIcon(id),
+            }))}
+          />
+          <Select
+            fullWidth
+            size="medium"
+            iconSize={pxToRem(18)}
+            value={debtAssetId}
+            onValueChange={(id) =>
+              setSlug(
+                debtRows.find((r) => r.pair.debtAssetId === id)!.pair.slug,
+              )
+            }
+            items={debtRows.map(({ pair }) => ({
+              key: pair.debtAssetId,
+              label: symbol(pair.debtAssetId),
+              icon: assetIcon(pair.debtAssetId),
+            }))}
+          />
+        </Grid>
+      )}
+      {row.data && row.collateralReserve && row.debtReserve ? (
+        <PairDetails
+          row={row}
+          data={row.data}
+          collateralReserve={row.collateralReserve}
+          debtReserve={row.debtReserve}
+        />
+      ) : (
+        <AppSkeleton />
+      )}
+    </Stack>
   )
 }
 

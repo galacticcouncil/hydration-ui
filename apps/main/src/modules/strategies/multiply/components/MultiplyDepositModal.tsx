@@ -8,8 +8,13 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { LoopGroupTitle } from "@/modules/strategies/multiply/components/LoopGroupIcon"
 import { MultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm"
-import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
+import {
+  findLoopGroup,
+  isNamedGroup,
+  type MultiplyPair,
+} from "@/modules/strategies/multiply/config/pairs"
 import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
 
 type MultiplyDepositModalProps = {
@@ -43,13 +48,24 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
     debt: initial.debtAssetId,
   })
   const { pair, selected } = useLoopSelection(requested, [])
+  const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
+  const named = isNamedGroup(group) ? group : null
+
+  const title = named
+    ? t("multiply.open.groupModalTitle", {
+        group: t(`multiply.group.${named.name}`),
+      })
+    : t("multiply.open.modalTitle", {
+        pair: `${display(pair.collateralAssetId).symbol}/${display(pair.debtAssetId).symbol}`,
+      })
 
   return (
     <>
       <ModalHeader
-        title={t("multiply.open.modalTitle", {
-          pair: `${display(pair.collateralAssetId).symbol}/${display(pair.debtAssetId).symbol}`,
-        })}
+        title={title}
+        customTitle={
+          named && <LoopGroupTitle name={named.name} title={title} />
+        }
       />
       <ModalBody scrollable={false} noPadding>
         <Box px="xl" position="relative">

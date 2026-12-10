@@ -52,6 +52,8 @@ export type SelectProps<TKey extends string> = SButtonProps &
     fullWidth?: boolean
     className?: string
     onCloseAutoFocus?: (event: Event) => void
+    /** the selected item's icon in the trigger; any CSS length */
+    iconSize?: string
   }
 
 export const Select = <TKey extends string = string>({
@@ -67,6 +69,7 @@ export const Select = <TKey extends string = string>({
   variant = "muted",
   outline = true,
   size = "small",
+  iconSize = "1.15em",
   ...triggerProps
 }: SelectProps<TKey>) => {
   const selection = { multiple, value, onValueChange } as SelectionProps<TKey>
@@ -89,7 +92,7 @@ export const Select = <TKey extends string = string>({
           fullWidth={fullWidth}
           {...triggerProps}
         >
-          <Flex as="span" gap="0.4em">
+          <Flex as="span" align="center" gap="0.4em">
             {label && (
               <Text as="span" color={getToken("text.high")}>
                 {label}:
@@ -100,7 +103,7 @@ export const Select = <TKey extends string = string>({
                   <Flex key={item.key} as="span" align="center" gap="0.3em">
                     {item.icon && (
                       <Icon
-                        size="1.15em"
+                        size={iconSize}
                         sx={
                           index === 0
                             ? { marginInlineStart: "-0.5em" }
