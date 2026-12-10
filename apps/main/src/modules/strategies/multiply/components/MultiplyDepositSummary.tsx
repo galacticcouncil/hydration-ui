@@ -23,6 +23,8 @@ type Props = {
   amount: string
   collateralPriceUsd: number
   debtPriceUsd: number
+  // human units withdrawn from the money market first; null when none
+  fromMoneyMarket?: string | null
 }
 
 // What a deposit adds. The position ramps the deposit to its target leverage,
@@ -33,6 +35,7 @@ export const MultiplyDepositSummary: React.FC<Props> = ({
   amount,
   collateralPriceUsd,
   debtPriceUsd,
+  fromMoneyMarket,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const rpc = useRpcProvider()
@@ -80,6 +83,18 @@ export const MultiplyDepositSummary: React.FC<Props> = ({
     <>
       <ModalContentDivider />
       <Summary separator={<ModalContentDivider />}>
+        {fromMoneyMarket && (
+          <SummaryRow
+            label={t("multiply.open.fromMoneyMarket")}
+            tooltip={t("multiply.open.fromMoneyMarketTooltip", {
+              symbol: collateral.symbol,
+            })}
+            content={t("common:currency", {
+              value: fromMoneyMarket,
+              symbol: collateral.symbol,
+            })}
+          />
+        )}
         <SummaryRow
           label={
             entryCost < 0

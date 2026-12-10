@@ -1,8 +1,10 @@
+import { useAccount } from "@galacticcouncil/web3-connect"
 import { useMutation } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { encodeFunctionData, type Hex, parseUnits } from "viem"
 
+import { getDryRunError } from "@/api/dryRun"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { ERC20_ABI } from "@/modules/strategies/bil/config/abi"
 import {
@@ -19,7 +21,9 @@ import {
   LOOPER_FACTORY_ADDRESS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { getIntentFloors } from "@/modules/strategies/multiply/utils/projection"
+import { type AnyPapiTx } from "@/modules/transactions/types"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useLooperSlippageBps } from "@/states/looperSettings"
@@ -27,6 +31,8 @@ import { useTransactionsStore } from "@/states/transactions"
 
 export type OpenMultiplyPositionInput = {
   amount: string
+  /** what of `amount` is withdrawn from the money market first */
+  withdraw: string
   leverage: number
   collateralPriceInDebt: number
 }
@@ -34,6 +40,8 @@ export type OpenMultiplyPositionInput = {
 /** `factory.open`'s amount, floors and fee budget, in base units */
 export type OpenCallArgs = {
   amount: bigint
+  // money-market supply withdrawn into the wallet ahead of the open
+  withdraw?: bigint
   leverage: number
   minIntentDebt: bigint
   minIntentAToken: bigint
@@ -41,7 +49,31 @@ export type OpenCallArgs = {
 }
 
 /**
- * The open sequence: approves the collateral and the fee budget to the factory
+ * Throws when the batch would fail. Its calls are dispatched, so a revert
+ * surfaces only as `EvmCallFailed`; an EVM-wallet permit would still be charged
+ * its whole gas, so it is never signed.
+ */
+export const useAssertDryRun = () => {
+  const rpc = useRpcProvider()
+  const { account } = useAccount()
+  const { t } = useTranslation("strategies")
+
+  return useCallback(
+    async (tx: AnyPapiTx) => {
+      const error = await getDryRunError(rpc, account?.address ?? "", tx, {
+        at: "best",
+      })
+      if (error) {
+        console.error("Multiply dry run failed", error)
+        throw new Error(t("multiply.dryRunFailed"))
+      }
+    },
+    [rpc, account, t],
+  )
+}
+
+/**
+ * The open sequence: withdraws the money-market part, approves the collateral and the fee budget to the factory
  * when the allowance is short (exact amounts — the ERC20 precompile rejects
  * uint256.max), then `factory.open`.
  */
@@ -49,10 +81,12 @@ export const useOpenCalls = (pair: MultiplyPair) => {
   const { evm } = useRpcProvider()
   const { evmAddress } = useVaultEvmCall()
   const slippageBps = useLooperSlippageBps()
+  const buildWithdrawCalls = useMoneyMarketWithdrawCall(pair)
 
   return useCallback(
     async ({
       amount,
+      withdraw = 0n,
       leverage,
       minIntentDebt,
       minIntentAToken,
@@ -62,6 +96,8 @@ export const useOpenCalls = (pair: MultiplyPair) => {
       if (!factory) {
         throw new Error("VITE_LOOPER_FACTORY_ADDRESS is not configured")
       }
+
+      const calls: BatchEvmCall[] = buildWithdrawCalls(withdraw)
 
       const params = {
         collateral: pair.collateral,
@@ -81,8 +117,6 @@ export const useOpenCalls = (pair: MultiplyPair) => {
         minIntentDebt,
         minIntentAToken,
       }
-
-      const calls: BatchEvmCall[] = []
 
       const approvals: [Hex, bigint][] = [
         [pair.collateral, amount],
@@ -122,11 +156,14 @@ export const useOpenCalls = (pair: MultiplyPair) => {
 
       return calls
     },
-    [pair, evm, evmAddress, slippageBps],
+    [pair, evm, evmAddress, slippageBps, buildWithdrawCalls],
   )
 }
 
-/** Opens a Multiply position with the collateral itself, in one batch. */
+/**
+ * Opens a Multiply position with the collateral itself, in one atomic batch
+ * that first withdraws what the wallet lacks from the money market.
+ */
 export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
   const { t } = useTranslation("strategies")
   const { getAssetWithFallback } = useAssets()
@@ -134,10 +171,12 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
   const { buildBatchTx } = useVaultEvmCall()
   const createTransaction = useTransactionsStore((s) => s.createTransaction)
   const buildOpenCalls = useOpenCalls(pair)
+  const assertDryRun = useAssertDryRun()
 
   return useMutation({
     mutationFn: async ({
       amount,
+      withdraw,
       leverage,
       collateralPriceInDebt,
     }: OpenMultiplyPositionInput) => {
@@ -159,6 +198,7 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
 
       const calls = await buildOpenCalls({
         amount: amountBig,
+        withdraw: parseUnits(withdraw, collateral.decimals),
         leverage,
         feeBudget: pair.feeBudget,
         ...floors,
@@ -170,10 +210,11 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
         leverage,
       }
 
-      // ponytail: no pre-sign dry-run yet; a batch can't be eth_call'ed with its
-      // approvals, so the AaveRefused-on-OOG check waits for a deployed factory to test against
+      const tx = await buildBatchTx(calls, MULTIPLY_OPEN_GAS)
+      await assertDryRun(tx)
+
       return createTransaction({
-        tx: await buildBatchTx(calls, MULTIPLY_OPEN_GAS),
+        tx,
         toasts: {
           submitted: t("multiply.open.toast.submitted", toastValues),
           success: t("multiply.open.toast.success", toastValues),

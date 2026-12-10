@@ -32,6 +32,7 @@ import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { TradeLimitEditor } from "@/modules/liquidity/components/TradeLimitRow/TradeLimitRow"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { MoneyMarketFundingAlert } from "@/modules/strategies/multiply/components/MoneyMarketFundingAlert"
 import { useMultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm.form"
 import {
   CollateralPickerModal,
@@ -56,10 +57,10 @@ import {
   getDebtOptions,
   useLoopOptions,
 } from "@/modules/strategies/multiply/hooks/useLoopOptions"
+import { useMoneyMarketFunding } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPairMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import { useOpenMultiplyPosition } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
-import { usePayMaxBalance } from "@/modules/strategies/multiply/hooks/usePayAsset"
 import {
   getDefaultDebt,
   summarizeCollaterals,
@@ -145,8 +146,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const feeAsset = display(pair.feeAssetId)
   const payAsset = display(payAssetId)
 
-  const payMax = usePayMaxBalance(pair)
-  const balance = payMax.maxBalance
+  // the funding needs the amount before the form (whose schema needs the
+  // balance) exists, so the field's value is mirrored here
+  const [fundedAmount, setFundedAmount] = useState("")
+  const funding = useMoneyMarketFunding(pair, fundedAmount)
+  const balance = funding.total
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
 
   const metricsMaxLeverage = metrics?.maxLeverage ?? MULTIPLY_DEFAULT_LEVERAGE
@@ -160,6 +164,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   })
   const { control, handleSubmit, watch, formState, getValues, setValue } = form
   const [amount, leverage] = watch(["amount", "leverage"])
+  useEffect(() => setFundedAmount(amount), [amount])
 
   // a fee estimate landing moves the max; the amount is checked against it again
   useEffect(() => {
@@ -251,7 +256,8 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     !metrics?.unavailableReason &&
     !cantFill &&
     !overMax &&
-    payMax.isResolved &&
+    funding.isResolved &&
+    !funding.isBlocked &&
     Big(amount || "0").lte(balance) &&
     !isPending
 
@@ -275,6 +281,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     openMutation.mutate(
       {
         amount,
+        withdraw: funding.fromMoneyMarket,
         leverage,
         collateralPriceInDebt: collateralPriceUsd / debtPriceUsd,
       },
@@ -315,7 +322,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                     field.onChange(
                       percentageOf(balance, percent, payAsset.decimals),
                     ),
-                  isMaxDisabled: !payMax.isResolved || !(Number(balance) > 0),
+                  isMaxDisabled: !funding.isResolved || !(Number(balance) > 0),
                   isLoading: isBalanceLoading,
                 }}
                 amountError={fieldState.error?.message}
@@ -407,6 +414,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
               })}
             />
           )}
+          <MoneyMarketFundingAlert funding={funding} symbol={payAsset.symbol} />
           {account && !isLoading && !isBalanceLoading && !hasFeeBudget && (
             <Alert
               variant="warning"
@@ -435,6 +443,18 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
           <CollapsibleContent>
             <Separator mx="-xl" />
             <Summary separator={<Separator mx="-xl" />}>
+              {funding.withdraws && (
+                <SummaryRow
+                  label={t("multiply.open.fromMoneyMarket")}
+                  tooltip={t("multiply.open.fromMoneyMarketTooltip", {
+                    symbol: payAsset.symbol,
+                  })}
+                  content={t("common:currency", {
+                    value: funding.fromMoneyMarket,
+                    symbol: payAsset.symbol,
+                  })}
+                />
+              )}
               <SummaryRow
                 label={t("multiply.open.totalCollateral")}
                 loading={isLoading}
