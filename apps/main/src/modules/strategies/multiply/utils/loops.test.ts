@@ -6,6 +6,7 @@ import {
   getFillsUpTo,
   getGroupBest,
   getGroupRisk,
+  getLoopKind,
   getLoopsToRestore,
   getSwapLossBps,
   resolveLoopSelection,
@@ -273,5 +274,29 @@ describe("getGroupRisk", () => {
       getGroupRisk([{ pair: "a", risk: null, hf: 1.1, unavailable: false }]),
     ).toBeNull()
     expect(getGroupRisk([l("a", "low", 0, 1.1, true)])).toBeUndefined()
+  })
+})
+
+describe("getLoopKind", () => {
+  const usd = ["222", "43"]
+  const side = (assetId: string, eMode: number) => ({ assetId, eMode })
+
+  it("is yield within one eMode category", () => {
+    expect(getLoopKind(side("15", 2), side("5", 2), usd)).toBe("yield")
+  })
+
+  it("counts USD-pegged assets outside eMode as stablecoins", () => {
+    expect(getLoopKind(side("43", 0), side("222", 0), usd)).toBe("yield")
+    expect(getLoopKind(side("43", 0), side("10", 1), usd)).toBe("yield")
+  })
+
+  it("is directional across categories or outside eMode", () => {
+    expect(getLoopKind(side("44", 5), side("10", 1), usd)).toBe("directional")
+    expect(getLoopKind(side("1000752", 4), side("10", 1), usd)).toBe(
+      "directional",
+    )
+    expect(getLoopKind(side("1001355", 0), side("1001357", 0), usd)).toBe(
+      "directional",
+    )
   })
 })

@@ -244,3 +244,20 @@ export const getGroupRisk = <P>(loops: GroupRiskLoop<P>[]) => {
     hf: Math.min(...open.map((l) => l.hf)),
   }
 }
+
+const STABLECOINS_EMODE = 1
+
+type LoopSide = { assetId: string; eMode: number }
+
+const eModeOf = (side: LoopSide, usdPegged: string[]) =>
+  usdPegged.includes(side.assetId) ? STABLECOINS_EMODE : side.eMode
+
+/** Yield when both sides share a non-zero eMode category, else a directional trade. */
+export const getLoopKind = (
+  collateral: LoopSide,
+  debt: LoopSide,
+  usdPegged: string[],
+): "yield" | "directional" => {
+  const c = eModeOf(collateral, usdPegged)
+  return c !== 0 && c === eModeOf(debt, usdPegged) ? "yield" : "directional"
+}

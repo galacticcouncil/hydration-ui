@@ -37,6 +37,7 @@ import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthF
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
 import { MultiplyCloseModal } from "@/modules/strategies/multiply/components/MultiplyCloseModal"
+import { MultiplyLiquidation } from "@/modules/strategies/multiply/components/MultiplyLiquidation"
 import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
 import { MultiplyPositionDepositModal } from "@/modules/strategies/multiply/components/MultiplyPositionDepositModal"
 import {
@@ -52,7 +53,9 @@ import { Ladder, Stall } from "@/modules/strategies/multiply/config/abi"
 import {
   findLoopGroup,
   isNamedGroup,
+  isStableAsset,
   type MultiplyPair,
+  USD_PEGGED,
 } from "@/modules/strategies/multiply/config/pairs"
 import { useMultiplyPairsMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import {
@@ -60,7 +63,11 @@ import {
   useMultiplyPositions,
 } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyPositionWrites } from "@/modules/strategies/multiply/hooks/useMultiplyPositionWrites"
-import { getNetApy } from "@/modules/strategies/multiply/utils/projection"
+import { getLoopKind } from "@/modules/strategies/multiply/utils/loops"
+import {
+  getLiquidationDisplay,
+  getNetApy,
+} from "@/modules/strategies/multiply/utils/projection"
 import {
   getMultiplyPositionStatus,
   getMultiplyProgress,
@@ -94,6 +101,8 @@ const stallKey = (stall: Stall) => {
     | "feeBudgetLow"
 }
 
+const LOOP_KINDS = ["yield", "directional"] as const
+
 type ModalKind = "deposit" | "withdraw" | "close"
 
 export const MultiplyPositionsCard: React.FC = () => {
@@ -114,22 +123,55 @@ export const MultiplyPositionsCard: React.FC = () => {
         </Text>
       </Box>
       <Separator />
-      <Flex direction="column" gap="m" p="m">
-        {pairs.map(({ pair, data, collateralReserve, debtReserve }) => {
-          const pairPositions = positions
-            .filter((p) => p.pair.slug === pair.slug)
-            .reverse()
-          if (!pairPositions.length) return null
+      <Flex direction="column" gap="l" p="m">
+        {LOOP_KINDS.map((kind) => {
+          const rows = pairs.flatMap((row) => {
+            const { pair, collateralReserve, debtReserve } = row
+            const pairPositions = positions
+              .filter((p) => p.pair.slug === pair.slug)
+              .reverse()
+            if (!pairPositions.length) return []
+            const rowKind = getLoopKind(
+              {
+                assetId: pair.collateralAssetId,
+                eMode: collateralReserve?.eModeCategoryId ?? 0,
+              },
+              {
+                assetId: pair.debtAssetId,
+                eMode: debtReserve?.eModeCategoryId ?? 0,
+              },
+              USD_PEGGED,
+            )
+            return rowKind === kind ? [{ ...row, pairPositions }] : []
+          })
+          if (!rows.length) return null
           return (
-            <MultiplyPairPositions
-              key={pair.slug}
-              pair={pair}
-              positions={pairPositions}
-              collateralPriceUsd={Number(collateralReserve?.priceInUsd ?? 0)}
-              debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
-              supplyApy={data?.supplyApy ?? null}
-              borrowApy={data?.borrowApy ?? null}
-            />
+            <Flex key={kind} direction="column" gap="m">
+              <Text as="h3" font="primary" fs="p2" fw={500}>
+                {t(`multiply.positions.${kind}`)}
+              </Text>
+              {rows.map(
+                ({
+                  pair,
+                  data,
+                  collateralReserve,
+                  debtReserve,
+                  pairPositions,
+                }) => (
+                  <MultiplyPairPositions
+                    key={pair.slug}
+                    pair={pair}
+                    positions={pairPositions}
+                    collateralPriceUsd={Number(
+                      collateralReserve?.priceInUsd ?? 0,
+                    )}
+                    debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
+                    supplyApy={data?.supplyApy ?? null}
+                    borrowApy={data?.borrowApy ?? null}
+                  />
+                ),
+              )}
+            </Flex>
           )
         })}
       </Flex>
@@ -230,6 +272,14 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           position.healthFactor >= 2n ** 255n
             ? NO_DEBT_HF
             : formatUnits(position.healthFactor, WAD_DECIMALS)
+        // from the live HF; null with no debt, so the stat shows "-"
+        const liquidation = getLiquidationDisplay({
+          healthFactor: hf === NO_DEBT_HF ? 0 : Number(hf),
+          collateralPriceUsd,
+          debtPriceUsd,
+          collateralStable: isStableAsset(pair.collateralAssetId),
+          debtStable: isStableAsset(pair.debtAssetId),
+        })
 
         const statusChip =
           progress !== null ? (
@@ -470,6 +520,18 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                   {stat(
                     t("common:healthFactor"),
                     <HealthFactorNumber value={hf} />,
+                  )}
+                  {stat(
+                    t("multiply.open.liquidationPrice"),
+                    liquidation ? (
+                      <MultiplyLiquidation
+                        liquidation={liquidation}
+                        collateral={collateral.symbol}
+                        debt={debt.symbol}
+                      />
+                    ) : (
+                      "-"
+                    ),
                   )}
                   {stat(
                     t("multiply.positions.leverage"),
