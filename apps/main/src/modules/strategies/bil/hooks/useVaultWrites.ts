@@ -172,6 +172,8 @@ export function useVaultEvmCall(writeOptions: VaultWriteOptions = {}) {
   )
 
   // A single call goes out bare: batch_all around one call adds nothing.
+  // Each call is dispatched: a reverting bare EVM.call does not fail batch_all,
+  // so without it an earlier call (approve, withdraw) would land on its own.
   const buildBatchTx = useCallback(
     async (calls: BatchEvmCall[], callGas?: bigint) => {
       const txs = await buildEvmTxs(calls, callGas)
@@ -179,7 +181,12 @@ export function useVaultEvmCall(writeOptions: VaultWriteOptions = {}) {
       return only && txs.length === 1
         ? only
         : rpc.papi.tx.Utility.batch_all({
-            calls: txs.map((tx) => tx.decodedCall),
+            calls: txs.map(
+              (tx) =>
+                rpc.papi.tx.Dispatcher.dispatch_evm_call({
+                  call: tx.decodedCall,
+                }).decodedCall,
+            ),
           })
     },
     [buildEvmTxs, rpc],

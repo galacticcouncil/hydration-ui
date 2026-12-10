@@ -32,14 +32,13 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
-import { useAccountBalances } from "@/api/balances/account.hooks"
 import { AssetLogo } from "@/components/AssetLogo"
 import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
 import { MultiplyCloseModal } from "@/modules/strategies/multiply/components/MultiplyCloseModal"
-import { MultiplyDepositSummary } from "@/modules/strategies/multiply/components/MultiplyDepositSummary"
 import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
+import { MultiplyPositionDepositModal } from "@/modules/strategies/multiply/components/MultiplyPositionDepositModal"
 import {
   SChevron,
   SPositionHeader,
@@ -158,7 +157,6 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   const { t } = useTranslation(["strategies", "common"])
   const writes = useMultiplyPositionWrites(pair)
   const display = useResolveAssetDisplay()
-  const { getTransferableBalance } = useAccountBalances()
   const [openIds, setOpenIds] = useState<Set<bigint>>(new Set())
   const [modal, setModal] = useState<{
     kind: ModalKind
@@ -506,25 +504,19 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
       })}
 
       {modal?.kind === "deposit" && (
-        <MultiplyAmountModal
+        <MultiplyPositionDepositModal
+          pair={pair}
+          position={modal.position}
           title={t("multiply.deposit.title", { pair: pairLabel })}
-          cta={t("multiply.deposit.cta")}
-          summary={(value) => (
-            <MultiplyDepositSummary
-              pair={pair}
-              position={modal.position}
-              amount={value}
-              collateralPriceUsd={collateralPriceUsd}
-              debtPriceUsd={debtPriceUsd}
-            />
-          )}
-          asset={collateral}
-          max={amount(getTransferableBalance(pair.collateralAssetId))}
-          maxLabel={t("common:balance")}
-          priceUsd={collateralPriceUsd}
+          collateralPriceUsd={collateralPriceUsd}
+          debtPriceUsd={debtPriceUsd}
           isPending={writes.deposit.isPending}
-          onSubmit={(value) => {
-            writes.deposit.mutate({ position: modal.position, amount: value })
+          onSubmit={(value, withdraw) => {
+            writes.deposit.mutate({
+              position: modal.position,
+              amount: value,
+              withdraw,
+            })
             setModal(null)
           }}
           onClose={() => setModal(null)}

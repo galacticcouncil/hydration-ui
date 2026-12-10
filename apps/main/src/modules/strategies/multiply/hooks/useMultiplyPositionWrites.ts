@@ -26,10 +26,13 @@ import {
   LOOPER_FACTORY_ADDRESS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
+import { useAssertDryRun } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
 import { getGiftATokens } from "@/modules/strategies/multiply/utils/gifts"
 import { isRungExpired } from "@/modules/strategies/multiply/utils/status"
 import { useRpcProvider } from "@/providers/rpcProvider"
+import { useTransactionsStore } from "@/states/transactions"
 
 const INVALIDATE = [[MULTIPLY_QUERY_KEY_PREFIX]]
 
@@ -52,7 +55,10 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
   const { evm, papi } = useRpcProvider()
   const display = useResolveAssetDisplay()
   const { config, market } = useMoneyMarket()
-  const { evmAddress, submitBatch } = useVaultEvmCall()
+  const { evmAddress, submitBatch, buildBatchTx } = useVaultEvmCall()
+  const createTransaction = useTransactionsStore((s) => s.createTransaction)
+  const buildWithdrawCalls = useMoneyMarketWithdrawCall(pair)
+  const assertDryRun = useAssertDryRun()
 
   const collateral = display(pair.collateralAssetId)
   const submit = (
@@ -64,13 +70,18 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
     mutationFn: async ({
       position,
       amount,
+      withdraw = "0",
     }: {
       position: MultiplyPosition
       amount: string
+      // what of `amount` comes out of the money market first
+      withdraw?: string
     }) => {
       const factory = LOOPER_FACTORY_ADDRESS!
       const amountBig = parseUnits(amount, collateral.decimals)
-      const calls: BatchEvmCall[] = []
+      const calls = buildWithdrawCalls(
+        parseUnits(withdraw, collateral.decimals),
+      )
 
       const allowance = await evm.readContract({
         address: pair.collateral,
@@ -107,9 +118,15 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
         id: position.id.toString(),
         pair: `${collateral.symbol}/${display(pair.debtAssetId).symbol}`,
       }
-      return submit(calls, {
-        submitted: t("multiply.deposit.toast.submitted", values),
-        success: t("multiply.deposit.toast.success", values),
+      const tx = await buildBatchTx(calls, MULTIPLY_ACTION_GAS)
+      await assertDryRun(tx)
+      return createTransaction({
+        tx,
+        toasts: {
+          submitted: t("multiply.deposit.toast.submitted", values),
+          success: t("multiply.deposit.toast.success", values),
+        },
+        invalidateQueries: INVALIDATE,
       })
     },
   })

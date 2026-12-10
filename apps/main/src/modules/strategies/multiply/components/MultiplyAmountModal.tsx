@@ -13,6 +13,7 @@ import {
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema"
+import { useEffect } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod/v4"
@@ -37,6 +38,9 @@ type MultiplyAmountModalProps = {
   maxLabel: string
   priceUsd: number
   isPending: boolean
+  // holds the submit back beyond the amount's own checks
+  isBlocked?: boolean
+  onAmountChange?: (amount: string) => void
   onSubmit: (amount: string, isMax: boolean) => void
   onClose: () => void
 }
@@ -54,6 +58,8 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   maxLabel,
   priceUsd,
   isPending,
+  isBlocked = false,
+  onAmountChange,
   onSubmit,
   onClose,
 }) => {
@@ -71,6 +77,7 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   })
 
   const amount = watch("amount")
+  useEffect(() => onAmountChange?.(amount), [amount, onAmountChange])
   const isMax = amount === max
   const showMaxNote = isMax && !!maxNote
 
@@ -133,7 +140,7 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
             size="large"
             width="100%"
             isLoading={isPending}
-            disabled={!formState.isValid || isPending}
+            disabled={!formState.isValid || isBlocked || isPending}
           >
             {isMax && maxCta ? maxCta : cta}
           </LoadingButton>
