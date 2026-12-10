@@ -2,7 +2,6 @@ import { Search } from "@galacticcouncil/ui/assets/icons"
 import {
   AssetLabel,
   Box,
-  Chip,
   Flex,
   Input,
   Modal,
@@ -71,13 +70,6 @@ const PickerModal: React.FC<PickerModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation(["common", "strategies"])
-  // ponytail: matched on the badge text, which is all an item carries
-  const badgeVariant = (reason: string) =>
-    reason === t("strategies:multiply.unavailable.badge.reserveFrozen")
-      ? "blue"
-      : reason === t("strategies:multiply.unavailable.badge.noLiquidity")
-        ? "stone"
-        : "orange"
   const display = useResolveAssetDisplay()
   const [ref, { height }] = useMeasure<HTMLDivElement>()
   const maxVisibleItems = Math.floor((height * 0.85) / ROW_HEIGHT)
@@ -144,9 +136,9 @@ const PickerModal: React.FC<PickerModalProps> = ({
                   </Flex>
                   {item.reason ? (
                     <Flex justify="flex-end" sx={{ gridColumn: "2 / -1" }}>
-                      <Chip variant={badgeVariant(item.reason)} size="small">
+                      <Text fs="p5" color={getToken("text.medium")}>
                         {item.reason}
-                      </Chip>
+                      </Text>
                     </Flex>
                   ) : (
                     item.cells

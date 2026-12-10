@@ -2,7 +2,7 @@ import styled from "@emotion/styled"
 import { LOGO_SIZES, LogoSize } from "@galacticcouncil/ui/components"
 import { pxToRem } from "@galacticcouncil/ui/utils"
 
-export const SEModeAssets = styled.span`
+export const SEModeAssets = styled.span<{ anchor: "start" | "end" }>`
   display: inline-flex;
   align-items: center;
 
@@ -14,20 +14,27 @@ export const SEModeAssets = styled.span`
 
   /* spreading moves the icons with transform, not margin, so the stack's
      box (and a table column sized to it) never changes width. Each item
-     carries its index as --i, the wrapper its item count as --n. */
+     carries its index as --i, the wrapper its item count as --n. The
+     anchored item stays put: "start" fans right, "end" fans left so a
+     right-aligned stack stays inside its container. */
   --spread: calc(
     ${({ theme }) => theme.space.s} + ${({ theme }) => theme.space.xs}
   );
   position: relative;
   isolation: isolate;
 
-  > :not(:first-of-type) {
-    margin-left: -${({ theme }) => theme.space.s};
+  --origin: ${({ anchor }) => (anchor === "end" ? "calc(var(--n) - 1)" : 0)};
+
+  > * {
     transition: transform 0.2s ${({ theme }) => theme.easings.outCubic};
   }
 
+  > :not(:first-of-type) {
+    margin-left: -${({ theme }) => theme.space.s};
+  }
+
   &:hover > * {
-    transform: translateX(calc(var(--i) * var(--spread)));
+    transform: translateX(calc((var(--i) - var(--origin)) * var(--spread)));
   }
 
   /* keeps the hover alive over the icons that slid past the box's edge;
@@ -35,13 +42,14 @@ export const SEModeAssets = styled.span`
   &::after {
     content: "";
     position: absolute;
-    inset: 0 auto 0 100%;
+    inset: ${({ anchor }) =>
+      anchor === "end" ? "0 100% 0 auto" : "0 auto 0 100%"};
     width: calc((var(--n) - 1) * var(--spread));
     z-index: -1;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    > :not(:first-of-type) {
+    > * {
       transition: none;
     }
   }

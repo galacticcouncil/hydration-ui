@@ -13,12 +13,15 @@ type Props = {
   /** past this many, the last slot becomes a "+N" circle listing the rest */
   readonly max?: number
   readonly size?: LogoSize
+  /** which edge stays fixed when the stack fans out on hover */
+  readonly anchor?: "start" | "end"
 }
 
 export const EModeAssets: FC<Props> = ({
   assets,
   max = Infinity,
   size = "small",
+  anchor = "start",
 }) => {
   const overflow = assets.length > max
   const shown = overflow ? assets.slice(0, max - 1) : assets
@@ -26,6 +29,7 @@ export const EModeAssets: FC<Props> = ({
 
   return (
     <SEModeAssets
+      anchor={anchor}
       style={{ "--n": shown.length + Number(overflow) } as CSSProperties}
     >
       {shown.map(({ logoId, name, symbol }, i) => (

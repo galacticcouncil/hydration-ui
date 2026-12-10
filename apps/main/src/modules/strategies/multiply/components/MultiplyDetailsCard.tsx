@@ -18,17 +18,26 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
+  type LoopTableRow,
   type MultiplyPairRow,
   useMultiplyPairColumns,
 } from "@/modules/strategies/multiply/components/MultiplyPairs.columns"
 import {
+  findLoopGroup,
   isCustomLoop,
+  isInGroup,
+  isNamedGroup,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
+import {
+  getGroupBest,
+  getGroupRisk,
+} from "@/modules/strategies/multiply/utils/loops"
 
 const GROUP_SORT = { id: "group", desc: false }
 
-const groupColumn: ColumnDef<MultiplyPairRow> = {
+const groupColumn: ColumnDef<LoopTableRow> = {
   id: GROUP_SORT.id,
   accessorFn: (row) => (isCustomLoop(row.pair) ? 1 : 0),
 }
@@ -41,7 +50,7 @@ type MultiplyDetailsCardProps = {
 }
 
 export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
-  pairs,
+  pairs: listed,
   onCustomLoop,
   onDeposit,
   onDetails,
@@ -49,6 +58,43 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const { t } = useTranslation("strategies")
   const { gte } = useBreakpoints()
   const columns = useMultiplyPairColumns(onDeposit, onDetails)
+  const { options } = useLoopOptions()
+
+  // a group row shows its best APY and best leverage across all its loops,
+  // each on its own (they may come from different loops); Bull and Bear also
+  // show the group's worst risk
+  const pairs = listed.map((row): LoopTableRow => {
+    const group = findLoopGroup(
+      row.pair.collateralAssetId,
+      row.pair.debtAssetId,
+    )
+    if (!group || !row.data || !options) return row
+    const loops = options.filter((o) =>
+      isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
+    )
+    const best = getGroupBest(
+      loops.map((o) => ({
+        maxNetApy: o.maxNetApy,
+        maxLeverage: o.data.maxLeverage,
+        unavailable: o.unavailable,
+      })),
+    )
+    const groupRisk = isNamedGroup(group)
+      ? getGroupRisk(
+          loops.map((o) => ({
+            pair: o.pair,
+            risk: o.risk,
+            hf: o.data.maxLeverageHf,
+            unavailable: o.unavailable,
+          })),
+        )
+      : undefined
+    return {
+      ...row,
+      data: best ? { ...row.data, ...best } : row.data,
+      ...(groupRisk !== undefined && { groupRisk }),
+    }
+  })
   const isLoading =
     pairs.every((p) => p.data === null) && pairs.some((p) => p.isLoading)
 

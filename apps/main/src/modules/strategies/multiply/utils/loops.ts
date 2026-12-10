@@ -85,7 +85,11 @@ export const getFillsUpTo = (probes: FillProbe[], marginBps: number) => {
 /** How far below the swap's slippage a quote has to stay to count as filling. */
 export const FILL_MARGIN_BPS = 25
 
-type LoopPair = { slug: string; collateralAssetId: string; debtAssetId: string }
+type LoopPair = {
+  slug: string
+  collateralAssetId: string
+  debtAssetId: string
+}
 
 /**
  * Custom loops the user holds a position on but that aren't in the list
@@ -183,5 +187,60 @@ export const resolveLoopSelection = ({
         ? debt
         : (getDefaultDebt(collateral, presets, summaries) ??
           fallback.debtAssetId),
+  }
+}
+
+/**
+ * A group's headline figures: its best APY and its best leverage among the
+ * loops that can open, each taken on its own; null when none can open.
+ */
+export const getGroupBest = (
+  loops: {
+    maxNetApy: number | null
+    maxLeverage: number
+    unavailable: boolean
+  }[],
+) => {
+  const open = loops.filter((l) => !l.unavailable)
+  if (!open.length) return null
+  const apys = open.flatMap((l) => (l.maxNetApy === null ? [] : [l.maxNetApy]))
+  return {
+    maxNetApy: apys.length ? Math.max(...apys) : null,
+    maxLeverage: Math.max(...open.map((l) => l.maxLeverage)),
+  }
+}
+
+const RISK_RANK = { low: 0, medium: 1, high: 2 } as const
+
+type GroupRiskLoop<P> = {
+  pair: P
+  risk: { level: keyof typeof RISK_RANK; largestFall: number | null } | null
+  hf: number
+  unavailable: boolean
+}
+
+/**
+ * A group's risk across the loops that can open: the worst level, the largest
+ * fall and its pair, and the lowest health factor (the max-leverage one).
+ * Null while any risk loads, undefined when no loop can open.
+ */
+export const getGroupRisk = <P>(loops: GroupRiskLoop<P>[]) => {
+  const open = loops.filter((l) => !l.unavailable)
+  if (!open.length) return undefined
+  if (open.some((l) => !l.risk)) return null
+  const risks = open as (GroupRiskLoop<P> & {
+    risk: NonNullable<GroupRiskLoop<P>["risk"]>
+  })[]
+  const level = risks.reduce((a, l) =>
+    RISK_RANK[l.risk.level] > RISK_RANK[a.risk.level] ? l : a,
+  ).risk.level
+  const worst = risks.reduce((a, l) =>
+    (l.risk.largestFall ?? -1) > (a.risk.largestFall ?? -1) ? l : a,
+  )
+  return {
+    level,
+    largestFall: worst.risk.largestFall,
+    worstPair: worst.pair,
+    hf: Math.min(...open.map((l) => l.hf)),
   }
 }
