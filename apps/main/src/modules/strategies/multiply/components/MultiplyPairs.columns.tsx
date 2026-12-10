@@ -207,7 +207,11 @@ export const useMultiplyPairColumns = (
               </DropdownMenuItem>
             )
             return (
-              <Flex justify="flex-end" gap="s">
+              <Flex
+                justify="flex-end"
+                gap="s"
+                onClick={(e) => e.stopPropagation()}
+              >
                 {deposit}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
