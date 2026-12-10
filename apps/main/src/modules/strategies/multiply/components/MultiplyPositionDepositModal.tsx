@@ -62,7 +62,8 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
         </>
       )}
       asset={collateral}
-      max={funding.total}
+      max={funding.max}
+      balance={funding.balance}
       maxLabel={t("common:balance")}
       priceUsd={collateralPriceUsd}
       isPending={isPending}

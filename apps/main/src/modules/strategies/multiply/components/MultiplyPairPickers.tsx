@@ -28,6 +28,7 @@ import {
   type CollateralOption,
   type LoopOption,
 } from "@/modules/strategies/multiply/hooks/useLoopOptions"
+import { useAssets } from "@/providers/assetsProvider"
 import { useAssetsPrice } from "@/states/displayAsset"
 import { scaleHuman } from "@/utils/formatting"
 
@@ -189,6 +190,7 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
   const { t } = useTranslation(["strategies", "common"])
   const display = useResolveAssetDisplay()
   const { getTransferableBalance } = useAccountBalances()
+  const { getRelatedAToken } = useAssets()
   const { getAssetPrice } = useAssetsPrice(
     collaterals.map((c) => c.collateralAssetId),
   )
@@ -197,8 +199,12 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
   // biggest balance by value first, like the trade page; search then reorders by match
   const byBalance = collaterals
     .map((c) => {
+      // the wallet plus the transferable money-market supply, as the form's
+      // balance; an aToken has its reserve's decimals
+      const aToken = getRelatedAToken(c.collateralAssetId)
       const balance = scaleHuman(
-        getTransferableBalance(c.collateralAssetId),
+        getTransferableBalance(c.collateralAssetId) +
+          (aToken ? getTransferableBalance(aToken.id) : 0n),
         display(c.collateralAssetId).decimals,
       )
       const { price, isValid } = getAssetPrice(c.collateralAssetId)

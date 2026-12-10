@@ -70,7 +70,10 @@ export const useMoneyMarketFunding = (pair: MultiplyPair, amount: string) => {
 
   return {
     wallet,
-    total: Big(wallet).plus(withdrawable).toString(),
+    /** what the user holds: the wallet and the transferable supply */
+    balance: Big(wallet).plus(supplied).toString(),
+    /** what MAX takes: the supply only down to the money market's HF 1.01 */
+    max: Big(wallet).plus(withdrawable).toString(),
     fromMoneyMarket,
     withdraws,
     findings,
