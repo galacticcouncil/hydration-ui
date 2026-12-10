@@ -15,6 +15,13 @@ type XcSwapTradeDecimals = {
   readonly wethDecimals: number
 }
 
+/** Relay at the moment's gas; above the ceiling (gas spike) at most the ceiling is taken. */
+export const getRelayFee = ({
+  relayFee,
+  maxRelayFee,
+}: Pick<XcIntentsTrade["fees"], "relayFee" | "maxRelayFee">) =>
+  relayFee < maxRelayFee ? relayFee : maxRelayFee
+
 /** A swap estimate's bigints in human units, as decimal strings. */
 export const getXcSwapTradeAmounts = (
   trade: XcSwapTradeAmountsInput,
@@ -29,11 +36,12 @@ export const getXcSwapTradeAmounts = (
       getYouReceive(trade.minAmountOut, 1, trade.fees.payout),
       destDecimals,
     ),
-    /** Relay ceiling plus rail and Wormhole cost, WETH */
-    relayFee: toDecimal(
-      trade.fees.maxRelayFee + trade.fees.orderCost,
-      wethDecimals,
-    ),
+    /** Relay at the moment's gas, WETH: moves every block, capped at the ceiling */
+    relayFee: toDecimal(getRelayFee(trade.fees), wethDecimals),
+    /** Relay ceiling, WETH: the most relay taken */
+    maxRelayFee: toDecimal(trade.fees.maxRelayFee, wethDecimals),
+    /** Rail delivery plus Wormhole fee, WETH */
+    deliveryFee: toDecimal(trade.fees.orderCost, wethDecimals),
     /** Destination units */
     payoutFee: toDecimal(trade.fees.payout, destDecimals),
     /** Destination per sold unit; null when nothing is sold */

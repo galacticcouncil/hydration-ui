@@ -24,6 +24,7 @@ import { SettingsModal } from "@/modules/trade/swap/components/SettingsModal/Set
 import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import { FeesTooltip } from "@/modules/trade/swap/sections/XcSwap/components/Summary/FeesTooltip"
 import { TradeLimitSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/TradeLimitSummaryRow"
+import { getRelayFee } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapTradeAmounts"
 import { getYouReceive } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { useXcTwapPayoutFee } from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency"
@@ -59,17 +60,24 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
   const [destChain, buyAsset] = watch(["destChain", "buyAsset"])
   const tranches = estimate?.tranches ?? 0
 
-  // Relay: up to (maxRelayFee + orderCost) per order, in WETH
-  const relayFee =
-    estimate && weth
-      ? toDecimal(
-          (estimate.fees.maxRelayFee + estimate.fees.orderCost) *
-            BigInt(tranches),
-          weth.decimals,
-        )
+  // Per-order fees over all tranches, in WETH
+  const toTotalFee = (perOrder: bigint | undefined) =>
+    perOrder !== undefined && weth
+      ? toDecimal(perOrder * BigInt(tranches), weth.decimals)
       : "0"
+  const relayFee = toTotalFee(estimate && getRelayFee(estimate.fees))
+  const maxRelayFee = toTotalFee(estimate?.fees.maxRelayFee)
+  const deliveryFee = toTotalFee(estimate?.fees.orderCost)
   const [relayFeeDisplay, { price: relayFeeUsd, isValid: isRelayPriceValid }] =
     useDisplayAssetPrice(NATIVE_EVM_ASSET_ID, relayFee)
+  const [deliveryFeeDisplay, { price: deliveryFeeUsd }] = useDisplayAssetPrice(
+    NATIVE_EVM_ASSET_ID,
+    deliveryFee,
+  )
+  const [maxRelayFeeDisplay] = useDisplayAssetPrice(
+    NATIVE_EVM_ASSET_ID,
+    maxRelayFee,
+  )
 
   const { payoutFee, payoutFeeUsd, spotPrice } = useXcTwapPayoutFee()
 
@@ -125,7 +133,12 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
 
   const totalFee =
     isRelayPriceValid && payoutFeeUsd !== null
-      ? t("currency", { value: Big(relayFeeUsd).plus(payoutFeeUsd).toString() })
+      ? t("currency", {
+          value: Big(relayFeeUsd)
+            .plus(deliveryFeeUsd)
+            .plus(payoutFeeUsd)
+            .toString(),
+        })
       : "-"
 
   return (
@@ -193,10 +206,24 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
               <FeesTooltip
                 rows={[
                   {
-                    label: t("trade:xc.twap.summary.feesTooltip.order"),
+                    label: t("trade:xc.twap.summary.feesTooltip.relay"),
                     amount: t("currency", { value: relayFee, symbol: "ETH" }),
                     usd: relayFeeDisplay,
                   },
+                  ...(Big(deliveryFee).gt(0)
+                    ? [
+                        {
+                          label: t(
+                            "trade:xc.twap.summary.feesTooltip.delivery",
+                          ),
+                          amount: t("currency", {
+                            value: deliveryFee,
+                            symbol: "ETH",
+                          }),
+                          usd: deliveryFeeDisplay,
+                        },
+                      ]
+                    : []),
                   {
                     label: t("trade:xc.twap.summary.feesTooltip.payout"),
                     amount: t("currency", {
@@ -209,6 +236,10 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
                         : "-",
                   },
                 ]}
+                note={t("trade:xc.twap.summary.feesTooltip.ceiling", {
+                  amount: t("currency", { value: maxRelayFee, symbol: "ETH" }),
+                  usd: maxRelayFeeDisplay,
+                })}
               />
             )
           }

@@ -106,15 +106,29 @@ const CrossChainSummary = ({ swap }: { readonly swap: XcIntentsTrade }) => {
 
   const sellAsset = watch("sellAsset")
   const { symbol } = swap.destination
-  const { amountOut, minAmountOut, relayFee, payoutFee } =
-    getXcSwapTradeAmounts(swap, {
-      sellDecimals: sellAsset?.decimals ?? 0,
-      destDecimals: swap.destination.decimals,
-      wethDecimals: weth?.decimals ?? 18,
-    })
+  const {
+    amountOut,
+    minAmountOut,
+    relayFee,
+    maxRelayFee,
+    deliveryFee,
+    payoutFee,
+  } = getXcSwapTradeAmounts(swap, {
+    sellDecimals: sellAsset?.decimals ?? 0,
+    destDecimals: swap.destination.decimals,
+    wethDecimals: weth?.decimals ?? 18,
+  })
 
   const [relayFeeDisplay, { price: relayFeeUsd, isValid: isRelayPriceValid }] =
     useDisplayAssetPrice(NATIVE_EVM_ASSET_ID, relayFee)
+  const [deliveryFeeDisplay, { price: deliveryFeeUsd }] = useDisplayAssetPrice(
+    NATIVE_EVM_ASSET_ID,
+    deliveryFee,
+  )
+  const [maxRelayFeeDisplay] = useDisplayAssetPrice(
+    NATIVE_EVM_ASSET_ID,
+    maxRelayFee,
+  )
   // Kraken USD price of the destination coin (BTC, ZEC, NEAR)
   const toUsd = (amount: string) =>
     destSpotPrice ? Big(amount).times(destSpotPrice).toString() : null
@@ -122,7 +136,12 @@ const CrossChainSummary = ({ swap }: { readonly swap: XcIntentsTrade }) => {
 
   const totalFee =
     isRelayPriceValid && payoutFeeUsd !== null
-      ? t("currency", { value: Big(relayFeeUsd).plus(payoutFeeUsd).toString() })
+      ? t("currency", {
+          value: Big(relayFeeUsd)
+            .plus(deliveryFeeUsd)
+            .plus(payoutFeeUsd)
+            .toString(),
+        })
       : "-"
 
   const renderUsd = (amount: string) => {
@@ -178,10 +197,24 @@ const CrossChainSummary = ({ swap }: { readonly swap: XcIntentsTrade }) => {
               <FeesTooltip
                 rows={[
                   {
-                    label: t("trade:xc.twap.summary.feesTooltip.order"),
+                    label: t("trade:xc.twap.summary.feesTooltip.relay"),
                     amount: t("currency", { value: relayFee, symbol: "ETH" }),
                     usd: relayFeeDisplay,
                   },
+                  ...(Big(deliveryFee).gt(0)
+                    ? [
+                        {
+                          label: t(
+                            "trade:xc.twap.summary.feesTooltip.delivery",
+                          ),
+                          amount: t("currency", {
+                            value: deliveryFee,
+                            symbol: "ETH",
+                          }),
+                          usd: deliveryFeeDisplay,
+                        },
+                      ]
+                    : []),
                   {
                     label: t("trade:xc.twap.summary.feesTooltip.payout"),
                     amount: t("currency", { value: payoutFee, symbol }),
@@ -191,6 +224,10 @@ const CrossChainSummary = ({ swap }: { readonly swap: XcIntentsTrade }) => {
                         : "-",
                   },
                 ]}
+                note={t("trade:xc.twap.summary.feesTooltip.ceiling", {
+                  amount: t("currency", { value: maxRelayFee, symbol: "ETH" }),
+                  usd: maxRelayFeeDisplay,
+                })}
               />
             }
             content={<SummaryRowValue>{totalFee}</SummaryRowValue>}
