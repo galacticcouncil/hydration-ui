@@ -95,6 +95,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
               (!previous || !isCustomLoop(previous.pair)) &&
               customHeading
             }
+            onRowClick={(row) => onDetails(row.pair)}
             isLoading={isLoading}
             size="small"
           />
