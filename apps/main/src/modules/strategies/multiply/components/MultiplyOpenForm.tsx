@@ -94,6 +94,8 @@ type MultiplyOpenFormProps = {
    */
   onPairChange: (collateralAssetId: string, debtAssetId: string) => void
   onSuccess?: () => void
+  /** pick collateral and debt only within the pair's loop group */
+  restrictToGroup?: boolean
 }
 
 // what's left under a cap, or null when uncapped
@@ -105,6 +107,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   debtReserve,
   onPairChange,
   onSuccess,
+  restrictToGroup = false,
 }) => {
   // the user always enters with the collateral
   const payAssetId = pair.collateralAssetId
@@ -121,8 +124,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const openMutation = useOpenMultiplyPosition(pair)
   const isPending = openMutation.isPending
   const { slippage, setSlippage } = useLooperSettings()
-  // a group's pair picks only within the group; a custom loop from the market
-  const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
+  // a premade loop's pair picks only within its group; the page form and
+  // custom loops from the market
+  const group = restrictToGroup
+    ? findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
+    : undefined
   const { options: marketOptions } = useLoopOptions()
   const options = group
     ? marketOptions?.filter((o) =>
@@ -317,19 +323,17 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
             )}
           />
 
-          {debtOptions.length > 1 && (
-            <Stack gap="s">
-              <FormLabel>{t("multiply.custom.step.borrow")}</FormLabel>
-              <AssetButton
-                asset={{
-                  symbol: debt.symbol,
-                  icon: <AssetLogo id={debt.logoId} />,
-                }}
-                onClick={() => setPicker("debt")}
-                fullWidth
-              />
-            </Stack>
-          )}
+          <Stack gap="s">
+            <FormLabel>{t("multiply.custom.step.borrow")}</FormLabel>
+            <AssetButton
+              asset={{
+                symbol: debt.symbol,
+                icon: <AssetLogo id={debt.logoId} />,
+              }}
+              onClick={() => setPicker("debt")}
+              fullWidth
+            />
+          </Stack>
 
           <Separator mx="-xl" />
 

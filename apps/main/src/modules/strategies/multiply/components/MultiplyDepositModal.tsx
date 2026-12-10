@@ -80,6 +80,7 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
               setRequested({ collateral, debt })
             }
             onSuccess={onClose}
+            restrictToGroup
           />
         </Box>
       </ModalBody>

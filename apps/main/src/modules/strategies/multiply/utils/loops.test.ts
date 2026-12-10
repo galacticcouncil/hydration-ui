@@ -4,6 +4,8 @@ import {
   canRemoveLoop,
   getDefaultDebt,
   getFillsUpTo,
+  getGroupBest,
+  getGroupRisk,
   getLoopsToRestore,
   getSwapLossBps,
   resolveLoopSelection,
@@ -103,7 +105,11 @@ describe("getFillsUpTo", () => {
 
 describe("getLoopsToRestore", () => {
   const isCustom = (p: { slug: string }) => p.slug.startsWith("custom-")
-  const preset = { slug: "vdot-dot", collateralAssetId: "15", debtAssetId: "5" }
+  const preset = {
+    slug: "vdot-dot",
+    collateralAssetId: "15",
+    debtAssetId: "5",
+  }
   const custom = {
     slug: "custom-22-1001355",
     collateralAssetId: "22",
@@ -223,5 +229,49 @@ describe("loop selection", () => {
         pair("1", "2"),
       )
     })
+  })
+})
+
+describe("getGroupBest", () => {
+  it("takes the best APY and leverage separately, skipping unavailable", () => {
+    expect(
+      getGroupBest([
+        { maxNetApy: 0.2, maxLeverage: 3, unavailable: false },
+        { maxNetApy: 0.1, maxLeverage: 5, unavailable: false },
+        { maxNetApy: 0.9, maxLeverage: 9, unavailable: true },
+        { maxNetApy: null, maxLeverage: 4, unavailable: false },
+      ]),
+    ).toEqual({ maxNetApy: 0.2, maxLeverage: 5 })
+    expect(
+      getGroupBest([{ maxNetApy: 1, maxLeverage: 2, unavailable: true }]),
+    ).toBeNull()
+  })
+})
+
+describe("getGroupRisk", () => {
+  const l = (
+    pair: string,
+    level: "low" | "medium" | "high",
+    largestFall: number | null,
+    hf: number,
+    unavailable = false,
+  ) => ({ pair, risk: { level, largestFall }, hf, unavailable })
+
+  it("takes the worst level, largest fall and lowest hf of open loops", () => {
+    expect(
+      getGroupRisk([
+        l("a", "medium", 0.1, 1.2),
+        l("b", "high", 0.05, 1.1),
+        l("c", "medium", 0.2, 1.3),
+        l("d", "high", 0.9, 1.01, true),
+      ]),
+    ).toEqual({ level: "high", largestFall: 0.2, worstPair: "c", hf: 1.1 })
+  })
+
+  it("is null while a risk loads, undefined with no open loop", () => {
+    expect(
+      getGroupRisk([{ pair: "a", risk: null, hf: 1.1, unavailable: false }]),
+    ).toBeNull()
+    expect(getGroupRisk([l("a", "low", 0, 1.1, true)])).toBeUndefined()
   })
 })

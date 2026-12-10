@@ -35,11 +35,19 @@ import {
 import { useCustomLoopsStore } from "@/modules/strategies/multiply/hooks/useCustomLoops"
 import { type MultiplyPairRow } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import { useMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
-import { canRemoveLoop } from "@/modules/strategies/multiply/utils/loops"
+import {
+  canRemoveLoop,
+  type getGroupRisk,
+} from "@/modules/strategies/multiply/utils/loops"
 
 export type { MultiplyPairRow }
 
-const columnHelper = createColumnHelper<MultiplyPairRow>()
+/** A table row; Bull and Bear carry their group's risk, null while it loads. */
+export type LoopTableRow = MultiplyPairRow & {
+  groupRisk?: ReturnType<typeof getGroupRisk<MultiplyPair>> | null
+}
+
+const columnHelper = createColumnHelper<LoopTableRow>()
 
 const RISK_RANK = { low: 0, medium: 1, high: 2 } as const
 const riskRank = (level?: keyof typeof RISK_RANK) =>
@@ -114,30 +122,54 @@ export const useMultiplyPairColumns = (
             )
           },
         }),
-        columnHelper.accessor((row) => riskRank(row.risk?.level), {
-          id: "risk",
-          sortUndefined: "last",
-          header: t("multiply.risk.column"),
-          cell: ({ row }) => {
-            const { pair, risk, data } = row.original
-            if (!data)
-              return row.original.isLoading ? (
-                <PairRiskIndicator risk={null} />
-              ) : (
-                "—"
+        columnHelper.accessor(
+          (row) =>
+            riskRank(
+              (row.groupRisk === undefined ? row.risk : row.groupRisk)?.level,
+            ),
+          {
+            id: "risk",
+            sortUndefined: "last",
+            header: t("multiply.risk.column"),
+            cell: ({ row }) => {
+              const { pair, risk, data, groupRisk } = row.original
+              if (!data)
+                return row.original.isLoading ? (
+                  <PairRiskIndicator risk={null} />
+                ) : (
+                  "—"
+                )
+              const group = findLoopGroup(
+                pair.collateralAssetId,
+                pair.debtAssetId,
               )
-            // with the reserves loaded, risk is null only while the price history loads
-            if (!risk) return <PairRiskIndicator risk={null} />
-            return (
-              <PairRiskIndicator
-                risk={risk}
-                collateral={display(pair.collateralAssetId).symbol}
-                debt={display(pair.debtAssetId).symbol}
-                hf={data.maxLeverageHf}
-              />
-            )
+              if (groupRisk !== undefined && isNamedGroup(group)) {
+                if (!groupRisk) return <PairRiskIndicator risk={null} />
+                return (
+                  <PairRiskIndicator
+                    risk={groupRisk}
+                    group={group.name}
+                    collateral={
+                      display(groupRisk.worstPair.collateralAssetId).symbol
+                    }
+                    debt={display(groupRisk.worstPair.debtAssetId).symbol}
+                    hf={groupRisk.hf}
+                  />
+                )
+              }
+              // with the reserves loaded, risk is null only while the price history loads
+              if (!risk) return <PairRiskIndicator risk={null} />
+              return (
+                <PairRiskIndicator
+                  risk={risk}
+                  collateral={display(pair.collateralAssetId).symbol}
+                  debt={display(pair.debtAssetId).symbol}
+                  hf={data.maxLeverageHf}
+                />
+              )
+            },
           },
-        }),
+        ),
         columnHelper.accessor((row) => row.data?.maxNetApy ?? undefined, {
           id: "maxApy",
           sortUndefined: "last",
@@ -251,7 +283,7 @@ export const useMultiplyPairColumns = (
             )
           },
         }),
-      ] as ColumnDef<MultiplyPairRow>[],
+      ] as ColumnDef<LoopTableRow>[],
     [t, display, positionSlugs, remove, onDeposit, onDetails],
   )
 }

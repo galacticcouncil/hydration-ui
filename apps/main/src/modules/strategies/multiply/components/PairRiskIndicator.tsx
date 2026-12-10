@@ -13,6 +13,8 @@ import { getLiquidationBuffer } from "@/modules/strategies/multiply/utils/risk"
 type PairRiskIndicatorProps = {
   withLabel?: boolean
   size?: RiskIndicatorSize
+  /** Bull or Bear: the tooltip speaks for the group; collateral and debt are its worst pair */
+  group?: "cryptoBull" | "cryptoBear"
 } & (
   | {
       risk: PairRisk
@@ -35,6 +37,7 @@ type PairRiskIndicatorProps = {
 export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
   withLabel,
   size,
+  group,
   ...props
 }) => {
   const { t } = useTranslation("strategies")
@@ -58,8 +61,25 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
 
   const { risk, collateral, debt, hf, leverage } = props
 
-  const why =
-    risk.level === "low"
+  // Bear's collateral is the stable, so its fall against crypto reads as a crypto rise
+  const asRise = (fall: number) => (1 / (1 - fall) - 1) * 100
+  const buffer = getLiquidationBuffer(hf)
+
+  const why = group
+    ? risk.largestFall === null
+      ? t("multiply.risk.noHistory")
+      : t(`multiply.risk.${group}`, {
+          pair:
+            group === "cryptoBear"
+              ? `${debt}/${collateral}`
+              : `${collateral}/${debt}`,
+          move:
+            group === "cryptoBear"
+              ? asRise(risk.largestFall)
+              : risk.largestFall * 100,
+          buffer: group === "cryptoBear" ? asRise(buffer) : buffer * 100,
+        })
+    : risk.level === "low"
       ? t("multiply.risk.correlated")
       : risk.largestFall === null
         ? t("multiply.risk.noHistory")
@@ -69,7 +89,7 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
             collateral,
             debt,
             fall: risk.largestFall * 100,
-            buffer: getLiquidationBuffer(hf) * 100,
+            buffer: buffer * 100,
           })
 
   return (

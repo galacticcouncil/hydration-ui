@@ -4,12 +4,27 @@ import {
   type MultiplyPairRow,
   useLoopCandidates,
 } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
+import type { MultiplyUnavailableReason } from "@/modules/strategies/multiply/utils/availability"
 import {
   sortDebtLoops,
   summarizeCollaterals,
 } from "@/modules/strategies/multiply/utils/loops"
 
 type Row = MultiplyPairRow
+
+// reasons that won't clear on their own: these loops aren't offered at all
+const HIDDEN_REASONS = [
+  "sameAsset",
+  "isolated",
+  "notCollateral",
+  "notBorrowable",
+  "reserveFrozen",
+] as const
+
+const isHidden = (
+  reason: MultiplyUnavailableReason,
+): reason is (typeof HIDDEN_REASONS)[number] =>
+  (HIDDEN_REASONS as readonly string[]).includes(reason)
 
 export type LoopOption = Row & {
   data: NonNullable<Row["data"]>
@@ -47,14 +62,13 @@ export const useLoopOptions = () => {
   const { t } = useTranslation("strategies")
   const rows = useLoopCandidates()
 
-  // hidden reserves never get here; assets that can't be collateral or
-  // borrowed aren't offered
+  // hidden reserves never get here; loops blocked for good aren't offered
   const options =
     rows?.flatMap((row): LoopOption[] => {
       const { data, collateralReserve, debtReserve } = row
       if (!data || !collateralReserve || !debtReserve) return []
       const reason = data.unavailableReason
-      if (reason === "notCollateral" || reason === "notBorrowable") return []
+      if (reason && isHidden(reason)) return []
       return [
         {
           ...row,
