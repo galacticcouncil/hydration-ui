@@ -150,7 +150,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   // balance) exists, so the field's value is mirrored here
   const [fundedAmount, setFundedAmount] = useState("")
   const funding = useMoneyMarketFunding(pair, fundedAmount)
-  const balance = funding.total
+  const balance = funding.balance
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
 
   const metricsMaxLeverage = metrics?.maxLeverage ?? MULTIPLY_DEFAULT_LEVERAGE
@@ -159,7 +159,8 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     : metricsMaxLeverage
 
   const form = useMultiplyOpenForm({
-    maxBalance: balance,
+    // the balance shows the whole supply; an amount goes only up to MAX
+    maxBalance: funding.max,
     defaultLeverage: Math.min(MULTIPLY_DEFAULT_LEVERAGE, maxLeverage),
   })
   const { control, handleSubmit, watch, formState, getValues, setValue } = form
@@ -169,7 +170,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   // a fee estimate landing moves the max; the amount is checked against it again
   useEffect(() => {
     if (getValues("amount")) form.trigger("amount")
-  }, [balance, getValues, form])
+  }, [funding.max, getValues, form])
 
   // the max arrives with the metrics and factory, after the form mounts or
   // the debt changes; the placeholder max while metrics load must not clamp
@@ -258,7 +259,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     !overMax &&
     funding.isResolved &&
     !funding.isBlocked &&
-    Big(amount || "0").lte(balance) &&
+    Big(amount || "0").lte(funding.max) &&
     !isPending
 
   const amountNum = Number(amount || 0)
@@ -267,7 +268,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     if (metrics?.unavailableReason)
       return t("multiply.open.ctaState.unavailable")
     if (!(amountNum > 0)) return t("multiply.open.ctaState.enterAmount")
-    if (amountNum > Number(balance))
+    if (amountNum > Number(funding.max))
       return t("multiply.open.ctaState.insufficientBalance", {
         symbol: payAsset.symbol,
       })
@@ -317,12 +318,14 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                 balance={{
                   label: t("common:balance"),
                   value: t("common:number", { value: balance }),
-                  onMax: () => field.onChange(balance),
+                  // MAX stops where the money market's health factor allows
+                  onMax: () => field.onChange(funding.max),
                   onPercentage: (percent) =>
                     field.onChange(
-                      percentageOf(balance, percent, payAsset.decimals),
+                      percentageOf(funding.max, percent, payAsset.decimals),
                     ),
-                  isMaxDisabled: !funding.isResolved || !(Number(balance) > 0),
+                  isMaxDisabled:
+                    !funding.isResolved || !(Number(funding.max) > 0),
                   isLoading: isBalanceLoading,
                 }}
                 amountError={fieldState.error?.message}

@@ -33,8 +33,9 @@ type MultiplyAmountModalProps = {
   // rendered below the input, from the amount being entered
   summary?: (amount: string, isMax: boolean) => React.ReactNode
   asset: AssetDisplay
-  // human units
+  // human units: what MAX takes and the amount may reach; the balance shown (defaults to max)
   max: string
+  balance?: string
   maxLabel: string
   priceUsd: number
   isPending: boolean
@@ -55,6 +56,7 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   summary,
   asset,
   max,
+  balance = max,
   maxLabel,
   priceUsd,
   isPending,
@@ -108,7 +110,7 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
                   })}
                   balance={{
                     label: maxLabel,
-                    value: t("number", { value: max }),
+                    value: t("number", { value: balance }),
                     onMax: () => field.onChange(max),
                     isMaxDisabled: !(Number(max) > 0),
                   }}
