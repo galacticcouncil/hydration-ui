@@ -1157,18 +1157,18 @@
     "@thi.ng/memoize" "^4.0.2"
     big.js "^6.2.1"
 
-"@galacticcouncil/xc-cfg@2.10.0-pr384-313f87d":
-  version "2.10.0-pr384-313f87d"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-cfg/-/xc-cfg-2.10.0-pr384-313f87d.tgz#0de01f709749701d4c8884919f5e5fcb2778acc4"
-  integrity sha512-jGMkRrTq7ChPsz9Jg/I/sLBFmNOqZTt2fZ95U7jk4MyzOv2uxrqjUJtcVMfdB6/CItjzs9gD/FJWecLvw3vhPw==
+"@galacticcouncil/xc-cfg@^2.10.0":
+  version "2.10.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-cfg/-/xc-cfg-2.10.0.tgz#a1b2c01e1e717e673d3ab019bb9cf1f884f9c804"
+  integrity sha512-C6Kw35X4GBfPd3yjY99ton7Dz3K1mW4IvITg+hkC0Ili/RyL+y53prFoIAaKzCG9eOAmlBHQB72MStV0W3S9og==
   dependencies:
-    "@galacticcouncil/xc-core" "2.9.0-pr384-313f87d"
+    "@galacticcouncil/xc-core" "^2.9.0"
     "@thi.ng/memoize" "^4.0.2"
 
-"@galacticcouncil/xc-core@2.9.0-pr384-313f87d":
-  version "2.9.0-pr384-313f87d"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-core/-/xc-core-2.9.0-pr384-313f87d.tgz#340880eaf0a948e8f163b3515e347da2f6616638"
-  integrity sha512-4ui7ZAUUoqhNL9Gu2jJvER3kyHKH7VeHvYhOdR3yCEXHhYirvUFgG/QLNOQ3WiG9tV+wjpwwBr2X8n49FpAlOw==
+"@galacticcouncil/xc-core@^2.9.0":
+  version "2.9.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-core/-/xc-core-2.9.0.tgz#74450f6fc152534663813195bbae76be580d2fb6"
+  integrity sha512-LGgu8mvF0V0kFkVhhlZY9GB9kdSItREWmI1yuYunTdgQkPn3ouLuOBIltIF5OuLOkbrZ1EnRBDcKsBQLx3ncWQ==
   dependencies:
     "@mysten/sui" "^1.21.2"
     "@noble/hashes" "^1.6.1"
@@ -1190,12 +1190,12 @@
   resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-scan/-/xc-scan-0.5.0.tgz#2b8b9d48fc6d5ab9f5e5b09617e3ed84e1fa9f9c"
   integrity sha512-OS/TfBaToyHSN6VqlfDxjXnBeI4Nx03OBGNrlS7a6qlutGF28lqGFiQgzqEGRYo5iQcTV2/WmKcBsWaMOl31fg==
 
-"@galacticcouncil/xc-sdk@2.7.1-pr384-313f87d":
-  version "2.7.1-pr384-313f87d"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-sdk/-/xc-sdk-2.7.1-pr384-313f87d.tgz#147e3b05aeedda6321739ff9755971f98bf0bf92"
-  integrity sha512-UC1qB9bdPgtOav4Bvww/fDoWafXyqgVZyFIIuQuaUl+OOHeaAxZ0JgwCiVmpzI40UlI6I4m8vNjavlo6Z/lgLQ==
+"@galacticcouncil/xc-sdk@^2.7.1":
+  version "2.7.1"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-sdk/-/xc-sdk-2.7.1.tgz#3ebc884d0f6a650eb66de3618cbaacd6269b072b"
+  integrity sha512-4SET3124RY83zKO3jNLMdMZ6nwlQOSK5OKNCCbjzPkLglIbH8r/ZPwcamrdJEaI3n5iyYaKH8yLtVipdqz/2gQ==
   dependencies:
-    "@galacticcouncil/xc-core" "2.9.0-pr384-313f87d"
+    "@galacticcouncil/xc-core" "^2.9.0"
 
 "@galacticcouncil/xc-swap@^0.9.0":
   version "0.9.0"

@@ -21,7 +21,9 @@ const REPORT_ERROR_KEYS = [
   // A mint over the headroom or a payout over the allowance queues instead of
   // reverting, but the app can't follow or cancel a queued entry
   "psm.mintHeadroomExceeded",
+  "psm.mintPaused",
   "psm.redeemPaused",
+  "psm.claimsPaused",
   "psm.invalidRecipient",
   "psm.belowMinRedeem",
   "psm.redeemLimitExceeded",

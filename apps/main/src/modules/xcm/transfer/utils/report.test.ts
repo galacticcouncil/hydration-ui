@@ -338,7 +338,9 @@ describe("getXcmReportAlerts", () => {
     it("blocks the pauses, a stranding recipient and an unreadable side", () => {
       const report: TransferValidationReport[] = [
         { chain: "Base", error: "psm.depositsPaused" },
+        { chain: "Hydration", error: "psm.mintPaused" },
         { chain: "Hydration", error: "psm.redeemPaused" },
+        { chain: "Base", error: "psm.claimsPaused" },
         { chain: "Base", error: "psm.invalidRecipient" },
         { chain: "Hydration", error: "psm.unreachable" },
       ]
