@@ -1,5 +1,4 @@
-import { Flex, Separator } from "@galacticcouncil/ui/components"
-import { getToken } from "@galacticcouncil/ui/utils"
+import { Separator } from "@galacticcouncil/ui/components"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -9,6 +8,7 @@ import { useXcTwapTradeQuery } from "@/modules/trade/orders/lib/useXcTwapScan"
 import { getXcOrderTxLink } from "@/modules/trade/orders/lib/xcTwap"
 import { XcTwapPayoutRow } from "@/modules/trade/orders/XcTwapPayoutRow"
 import { XcTwapScanList } from "@/modules/trade/orders/XcTwapScanList"
+import { SXcTwapScanLists } from "@/modules/trade/orders/XcTwapScanLists.styled"
 import { XcTwapScanRow } from "@/modules/trade/orders/XcTwapScanRow"
 import { scaleHuman } from "@/utils/formatting"
 
@@ -34,17 +34,7 @@ export const XcTwapScanLists: FC<XcTwapScanListsProps> = ({ xc }) => {
   const payouts = data?.payouts ?? []
 
   return (
-    <Flex
-      direction="column"
-      overflow="hidden"
-      bg={getToken("surfaces.containers.dim.dimOnBg")}
-      sx={{
-        marginInline: "var(--modal-content-inset)",
-        marginBottom: "var(--modal-content-inset)",
-        borderBottomLeftRadius: "xl",
-        borderBottomRightRadius: "xl",
-      }}
-    >
+    <SXcTwapScanLists>
       <XcTwapScanList
         title={t("trade:trade.orders.xc.detail.orders")}
         items={orders}
@@ -84,6 +74,6 @@ export const XcTwapScanLists: FC<XcTwapScanListsProps> = ({ xc }) => {
           />
         )}
       />
-    </Flex>
+    </SXcTwapScanLists>
   )
 }

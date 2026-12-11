@@ -35,7 +35,7 @@ export const XcTwapCancelModalContent: FC<XcTwapCancelModalContentProps> = ({
           refundTo: shortenAccountAddress(xc.terms.refundTo),
         })}
       />
-      <ModalBody sx={{ display: "flex", justifyContent: "space-between" }}>
+      <ModalBody display="flex" sx={{ justifyContent: "space-between" }}>
         <Button variant="secondary" onClick={onClose}>
           {t("trade.cancelOrder.close")}
         </Button>

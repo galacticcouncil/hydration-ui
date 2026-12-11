@@ -144,7 +144,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
   return (
     <>
       <Summary
-        sx={{ width: "100%" }}
+        width="100%"
         separator={<SwapSectionSeparator />}
         withTrailingSeparator
       >
