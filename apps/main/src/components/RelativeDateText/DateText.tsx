@@ -7,9 +7,15 @@ import { RelativeDateText } from "@/components/RelativeDateText/RelativeDateText
 
 export type DateTextProps = TextProps & {
   date: Date
+  /** under 5 minutes old, show seconds too ("4m 12s ago") */
+  withSeconds?: boolean
 }
 
-export const DateText: React.FC<DateTextProps> = ({ date, ...props }) => {
+export const DateText: React.FC<DateTextProps> = ({
+  date,
+  withSeconds,
+  ...props
+}) => {
   const { t } = useTranslation(["common"])
 
   const now = useRef(new Date()).current
@@ -22,7 +28,12 @@ export const DateText: React.FC<DateTextProps> = ({ date, ...props }) => {
         side="left"
         size="small"
       >
-        <RelativeDateText shortFormat date={date} {...props} />
+        <RelativeDateText
+          shortFormat
+          withSeconds={withSeconds}
+          date={date}
+          {...props}
+        />
       </Tooltip>
     )
   }

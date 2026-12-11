@@ -3,8 +3,8 @@ import {
   SquareArrowOutUpRight,
 } from "@galacticcouncil/ui/assets/icons"
 import {
+  AccountAvatar,
   Button,
-  Chip,
   ExternalLink,
   Flex,
   Icon,
@@ -13,7 +13,12 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { neckwork, shortenAccountAddress } from "@galacticcouncil/utils"
+import {
+  isEvmParachainAccount,
+  neckwork,
+  safeConvertSS58toH160,
+} from "@galacticcouncil/utils"
+import { ShortAddress } from "@galacticcouncil/web3-connect"
 import { createColumnHelper } from "@tanstack/react-table"
 import { FC, useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -21,29 +26,34 @@ import { useTranslation } from "react-i18next"
 import { AssetLogo } from "@/components/AssetLogo"
 import { DateText } from "@/components/RelativeDateText"
 import { SwapAmount } from "@/modules/trade/orders/columns/SwapAmount"
-import { MarketActivityRow } from "@/modules/trade/orders/MarketActivity/useMarketActivityData"
+import { Status } from "@/modules/trade/orders/columns/SwapStatus"
+import { TradeActivityRow } from "@/modules/trade/orders/TradeActivity/useTradeActivityData"
 
-const columnHelper = createColumnHelper<MarketActivityRow>()
+const columnHelper = createColumnHelper<TradeActivityRow>()
 
-const ActivityBadges: FC<{ readonly row: MarketActivityRow }> = ({ row }) => {
+const ActivityBadges: FC<{ readonly row: TradeActivityRow }> = ({ row }) => {
   const { t } = useTranslation("trade")
 
   return (
-    <Flex gap="xs" align="center" wrap>
-      <Chip size="small" variant={row.badge.variant}>
+    <Flex gap="s" align="center" wrap>
+      <Status
+        color={getToken(row.badge.color)}
+        // not sx: a passed sx replaces Text's own, weight and size included
+        style={row.badge.isFaded ? { opacity: 0.7 } : undefined}
+      >
         {t(row.badge.labelKey)}
-      </Chip>
+      </Status>
       {row.isPartial && (
-        <Chip size="small" variant="tertiary">
-          {t("trade.orders.marketActivity.partial")}
-        </Chip>
+        <Status color={getToken("text.low")}>
+          {t("trade.orders.tradeActivity.partial")}
+        </Status>
       )}
     </Flex>
   )
 }
 
 const ActivityAmounts: FC<{
-  readonly row: MarketActivityRow
+  readonly row: TradeActivityRow
   readonly showLogo?: boolean
 }> = ({ row, showLogo }) => {
   const { t } = useTranslation()
@@ -95,14 +105,14 @@ const ActivityAmounts: FC<{
   )
 }
 
-const ActivityAccount: FC<{ readonly row: MarketActivityRow }> = ({ row }) => {
+const ActivityAccount: FC<{ readonly row: TradeActivityRow }> = ({ row }) => {
   const { t } = useTranslation("trade")
 
   if (row.palletId) {
     return (
       <Tooltip text={row.palletId} size="small" asChild>
         <Text fw={500} fs="p6" lh="xs" color={getToken("text.medium")}>
-          {t("trade.orders.marketActivity.protocol")}
+          {t("trade.orders.tradeActivity.protocol")}
         </Text>
       </Tooltip>
     )
@@ -110,20 +120,37 @@ const ActivityAccount: FC<{ readonly row: MarketActivityRow }> = ({ row }) => {
 
   if (!row.address) return <Text fs="p6">—</Text>
 
+  const displayAddress = isEvmParachainAccount(row.address)
+    ? safeConvertSS58toH160(row.address)
+    : row.address
+
   return (
     // Stops the click from also opening the row's own explorer page
     <ExternalLink
       href={neckwork.account(row.address)}
+      underlined={false}
       onClick={(e) => e.stopPropagation()}
+      // The link's hover underline would also run under the avatar, so only
+      // the address text gets it
+      sx={{
+        display: "flex",
+        width: "fit-content",
+        alignItems: "center",
+        gap: "xs",
+        "&:hover": { textDecoration: "none" },
+        // here, not on the Text: a passed sx replaces Text's own styles
+        "&:hover > span": { textDecoration: "underline" },
+      }}
     >
-      <Text as="span" fw={500} fs="p6" lh="xs" color={getToken("text.high")}>
-        {shortenAccountAddress(row.address)}
+      <AccountAvatar address={displayAddress} size={18} />
+      <Text as="span" fw={500} fs="p6" color={getToken("text.medium")}>
+        <ShortAddress address={displayAddress} length={6} />
       </Text>
     </ExternalLink>
   )
 }
 
-export const useMarketActivityColumns = () => {
+export const useTradeActivityColumns = () => {
   const { t } = useTranslation(["common", "trade"])
   const { isMobile } = useBreakpoints()
 
@@ -133,13 +160,13 @@ export const useMarketActivityColumns = () => {
 
     const amountsColumn = columnHelper.display({
       id: "amounts",
-      header: t("trade:trade.orders.marketActivity.activity"),
+      header: t("trade:trade.orders.tradeActivity.activity"),
       cell: ({ row }) => <ActivityAmounts row={row.original} showLogo />,
     })
 
     const valueColumn = columnHelper.display({
       id: "value",
-      header: t("trade:trade.orders.marketActivity.value"),
+      header: t("trade:trade.orders.tradeActivity.value"),
       meta: { sx: { textAlign: "end" } },
       cell: ({ row }) => (
         <Text fw={500} fs="p6" color={getToken("text.high")}>
@@ -150,19 +177,21 @@ export const useMarketActivityColumns = () => {
 
     const accountColumn = columnHelper.display({
       id: "account",
-      header: t("trade:trade.orders.marketActivity.account"),
+      header: t("trade:trade.orders.tradeActivity.account"),
       cell: ({ row }) => <ActivityAccount row={row.original} />,
     })
 
     const typeDateColumn = columnHelper.display({
       id: "typeDate",
-      header: t("trade:trade.orders.marketActivity.typeDate"),
+      header: t("trade:trade.orders.tradeActivity.typeDate"),
       meta: { sx: { textAlign: "end" } },
       cell: ({ row }) => (
         <Flex direction="column" gap="xs" align="flex-end">
           <ActivityBadges row={row.original} />
           <DateText
             date={row.original.date}
+            withSeconds
+            fontVariantNumeric="tabular-nums"
             fw={500}
             fs="p6"
             color={getToken("text.medium")}
@@ -196,7 +225,7 @@ export const useMarketActivityColumns = () => {
 
     const mobileMainColumn = columnHelper.display({
       id: "main",
-      header: t("trade:trade.orders.marketActivity.activity"),
+      header: t("trade:trade.orders.tradeActivity.activity"),
       cell: ({ row }) => (
         <Flex direction="column" gap="xs">
           <ActivityBadges row={row.original} />
@@ -207,7 +236,7 @@ export const useMarketActivityColumns = () => {
 
     const mobileValueTimeColumn = columnHelper.display({
       id: "valueTime",
-      header: t("trade:trade.orders.marketActivity.value"),
+      header: t("trade:trade.orders.tradeActivity.value"),
       meta: { sx: { textAlign: "end" } },
       cell: ({ row }) => (
         <Flex direction="column" gap="xs" align="flex-end">
@@ -216,6 +245,8 @@ export const useMarketActivityColumns = () => {
           </Text>
           <DateText
             date={row.original.date}
+            withSeconds
+            fontVariantNumeric="tabular-nums"
             fw={500}
             fs="p6"
             color={getToken("text.medium")}

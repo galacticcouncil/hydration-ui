@@ -18,7 +18,7 @@ const PAIR_FILTER_ENABLED = false
 export const tradeOrderTabs = [
   "orderHistory",
   "openOrders",
-  "marketActivity",
+  "tradeActivity",
 ] as const
 
 export type TradeOrderTab = (typeof tradeOrderTabs)[number]
@@ -31,7 +31,7 @@ export const useTradeOrdersTab = (): TradeOrderTab => {
   const { tab } = useSearch({ from: "/trade/_history" })
   const { isConnected } = useAccount()
 
-  return tab ?? (isConnected ? "orderHistory" : "marketActivity")
+  return tab ?? (isConnected ? "orderHistory" : "tradeActivity")
 }
 
 /**
@@ -53,7 +53,7 @@ const ORDER_HISTORY_KIND_KEYS = {
 const TAB_TITLE_KEYS = {
   openOrders: "trade.orders.openOrders",
   orderHistory: "trade.orders.orderHistory",
-  marketActivity: "trade.orders.marketActivity",
+  tradeActivity: "trade.orders.tradeActivity",
 } as const satisfies Record<TradeOrderTab, string>
 
 type PairFilter = "all" | "current"

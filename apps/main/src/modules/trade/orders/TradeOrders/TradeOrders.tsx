@@ -5,9 +5,9 @@ import { FC, useMemo, useState } from "react"
 import { useDataTableUrlPagination } from "@/hooks/useDataTableUrlPagination"
 import { useIntentOrdersData } from "@/modules/trade/orders/lib/useIntentOrdersData"
 import { useInvalidateOrdersOnExecution } from "@/modules/trade/orders/lib/useInvalidateOrdersOnExecution"
-import { MarketActivity } from "@/modules/trade/orders/TradeOrders/MarketActivity"
 import { OpenOrders } from "@/modules/trade/orders/TradeOrders/OpenOrders"
 import { OrderHistory } from "@/modules/trade/orders/TradeOrders/OrderHistory"
+import { TradeActivity } from "@/modules/trade/orders/TradeOrders/TradeActivity"
 import {
   OrderHistoryKind,
   TradeOrdersHeader,
@@ -82,8 +82,8 @@ export const TradeOrders: FC<Props> = (props) => {
                   kind={kind}
                 />
               )
-            case "marketActivity":
-              return <MarketActivity />
+            case "tradeActivity":
+              return <TradeActivity />
           }
         })()}
       </div>
