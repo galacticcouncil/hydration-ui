@@ -1,4 +1,5 @@
-import { XcSwapClient, XcSwapTrade } from "@galacticcouncil/xc-swap"
+import { Account } from "@galacticcouncil/web3-connect"
+import { XcIntentsClient, XcIntentsTrade } from "@galacticcouncil/xc-intents"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo } from "react"
 import { UseFormReturn } from "react-hook-form"
@@ -11,44 +12,41 @@ import {
   TradeOrder,
   TradeType,
 } from "@/api/trade"
+import { xcIntentsSwapQuery } from "@/api/xcIntents"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { XcSwapFormValues } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapForm"
 import { getQuoteFormUpdate } from "@/modules/trade/swap/sections/XcSwap/lib/getQuoteFormUpdate"
 import { isTwapEnabled } from "@/modules/trade/swap/sections/XcSwap/lib/isTwapEnabled"
+import { getXcIntentsSwapParams } from "@/modules/trade/swap/sections/XcSwap/lib/xcIntentsSwapParams"
+import { getXcSwapAmountIn } from "@/modules/trade/swap/sections/XcSwap/lib/xcIntentsSwapParams"
 import { isXcDestAsset } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapAssets"
-import {
-  getXcSwapAmountIn,
-  getXcSwapQuoteRecipient,
-  xcSwapQuoteQuery,
-} from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapQuoteQuery"
+import { isXcTradeForAmount } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapTradeAmounts"
 import { XcAsset } from "@/modules/trade/swap/sections/XcSwap/types"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { scaleHuman } from "@/utils/formatting"
 
-const XC_QUOTE_REFETCH_MS = 15_000
-
 export type XcSwapQuote =
-  | { kind: "xc"; swap: XcSwapTrade }
+  | { kind: "xc"; swap: XcIntentsTrade }
   | { kind: "oc"; swap: Trade; twap: TradeOrder | undefined }
   | null
 
 type UseXcSwapQuoteParams = {
   form: UseFormReturn<XcSwapFormValues>
   rpc: ReturnType<typeof useRpcProvider>
-  xcSwap: XcSwapClient
+  client: XcIntentsClient
+  account: Account | null
   originAssetMap: Map<string, XcAsset>
   isCrossChain: boolean
-  refundTo: string | null
   swapSlippage: number
 }
 
 export const useXcSwapQuote = ({
   form,
   rpc,
-  xcSwap,
+  client,
+  account,
   originAssetMap,
   isCrossChain,
-  refundTo,
   swapSlippage,
 }: UseXcSwapQuoteParams) => {
   const { isReady } = rpc
@@ -73,22 +71,26 @@ export const useXcSwapQuote = ({
     "destAddress",
   ])
 
-  const recipient = getXcSwapQuoteRecipient(destChain, destAddress)
-
   const [debouncedAmountIn, isAmountInSynced] = useDebouncedValue(sellAmount)
   const [debouncedAmountOut, isAmountOutSynced] = useDebouncedValue(buyAmount)
 
   const amountIn = getXcSwapAmountIn(sellAsset, debouncedAmountIn)
 
-  const xcQuoteEnabled =
-    isCrossChain &&
-    isReady &&
-    !!refundTo &&
-    !!recipient &&
-    !!sellAsset &&
-    isXcDestAsset(buyAsset) &&
-    amountIn !== null &&
-    amountIn > 0n
+  // WETH isn't in originAssetMap: selling it takes the unsupported dispatch path
+  const xcSwapParams = getXcIntentsSwapParams({
+    account,
+    assetIn:
+      sellAsset && originAssetMap.has(sellAsset.id)
+        ? Number(sellAsset.id)
+        : null,
+    amountIn,
+    destination: isXcDestAsset(buyAsset) ? (buyAsset.oneClickId ?? null) : null,
+    destChain,
+    destAddress,
+    slippage: swapSlippage,
+  })
+
+  const xcQuoteEnabled = isCrossChain && isReady && !!xcSwapParams
 
   const {
     data: xcTrade,
@@ -96,17 +98,8 @@ export const useXcSwapQuote = ({
     isFetching: isXcQuoteFetching,
     error: xcQuoteError,
   } = useQuery({
-    ...xcSwapQuoteQuery(xcSwap, {
-      sellAsset,
-      buyAsset: isXcDestAsset(buyAsset) ? buyAsset : null,
-      amountIn,
-      recipient,
-      refundTo,
-      slippage: swapSlippage,
-      originAssetMap,
-    }),
+    ...xcIntentsSwapQuery(client, xcSwapParams),
     enabled: xcQuoteEnabled,
-    refetchInterval: XC_QUOTE_REFETCH_MS,
     placeholderData: amountIn ? keepPreviousData : undefined,
   })
 
@@ -174,9 +167,7 @@ export const useXcSwapQuote = ({
     : isTwapInitialLoading
 
   const validXcTrade =
-    xcTrade && amountIn !== null && xcTrade.amountIn.amount === amountIn
-      ? xcTrade
-      : undefined
+    xcTrade && isXcTradeForAmount(xcTrade, amountIn) ? xcTrade : undefined
 
   const validOmnipoolTrade =
     omnipoolTrade &&
@@ -241,5 +232,12 @@ export const useXcSwapQuote = ({
     }
   }, [quote, buyAsset, sellAsset, form, isSingleTrade, type, isQuoteRefreshing])
 
-  return { quote, isQuoteLoading, isTwapLoading, isQuoteRefreshing, quoteError }
+  return {
+    quote,
+    xcSwapParams,
+    isQuoteLoading,
+    isTwapLoading,
+    isQuoteRefreshing,
+    quoteError,
+  }
 }

@@ -9,6 +9,7 @@ import { isNumber } from "remeda"
 import { useAccountBalances } from "@/api/balances"
 import { TradeType } from "@/api/trade"
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
+import { ChainBadge } from "@/modules/trade/swap/sections/XcSwap/components/ChainBadge"
 import { XcChainAssetSelectFormField } from "@/modules/trade/swap/sections/XcSwap/components/XcChainAssetSelect"
 import { XcSrcAssetSelectField } from "@/modules/trade/swap/sections/XcSwap/components/XcSrcAssetSelectField"
 import { XcSwapRecipientButton } from "@/modules/trade/swap/sections/XcSwap/components/XcSwapRecipientButton"
@@ -180,8 +181,12 @@ export const XcSwapFields: React.FC<Props> = ({ destChainAssetPairs }) => {
       <Box py="l" width="100%">
         <XcSrcAssetSelectField
           label={isCrossChain ? t("from") : t("sell")}
-          sideChainSrc={isCrossChain ? srcChain?.logo : undefined}
-          collapsed={isCrossChain}
+          labelAdornment={
+            <ChainBadge
+              chain={isCrossChain ? srcChain : null}
+              tooltip={t("trade:xc.swap.field.sourceChainTooltip")}
+            />
+          }
           isLoading={isSelectionLoading}
           maxBalance={isSingleTrade ? maxSwapSellBalance : maxTwapSellBalance}
           isMaxBalanceLoading={
@@ -207,7 +212,12 @@ export const XcSwapFields: React.FC<Props> = ({ destChainAssetPairs }) => {
           assetFieldName="buyAsset"
           amountFieldName="buyAmount"
           label={isCrossChain ? t("to") : t("buy")}
-          showSideChain={isCrossChain}
+          labelAdornment={
+            <ChainBadge
+              chain={isCrossChain ? destChain : null}
+              tooltip={t("trade:xc.swap.field.destChainTooltip")}
+            />
+          }
           chainAssetPairs={destChainAssetPairs}
           modalTitle={t("trade:xc.swap.field.destTitle")}
           balance={

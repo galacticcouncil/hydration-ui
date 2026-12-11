@@ -12,6 +12,14 @@ export enum TokenReserveType {
   DCA = "dcaorder",
   XCM = "depositc",
   OTC = "otcorder",
+  Intent = "ICE_int#",
+}
+
+export type TokenReserves = {
+  readonly twap: bigint
+  readonly limit: bigint
+  readonly otc: bigint
+  readonly xcm: bigint
 }
 
 export type BalanceData = {

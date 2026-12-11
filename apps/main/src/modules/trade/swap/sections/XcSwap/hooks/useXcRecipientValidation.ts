@@ -1,28 +1,31 @@
-import { EvmAddr, NearAddr } from "@galacticcouncil/utils"
+import { DESTINATION_ASSETS } from "@galacticcouncil/xc-intents"
 import { useQuery } from "@tanstack/react-query"
 
-import { nearAccountQuery } from "@/api/near"
+import { useXcIntentsClient, xcIntentsRecipientQuery } from "@/api/xcIntents"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { XcChain } from "@/modules/trade/swap/sections/XcSwap/types"
 
-// 1Click pays wNEAR out as native NEAR, which creates an implicit (hex or
-// 0x…) account, so only named accounts have to exist beforehand
-const isImplicitAccount = (address: string) =>
-  NearAddr.isImplicit(address) || EvmAddr.isValid(address)
-
-export const useNearRecipientValidation = (
+/**
+ * Checks a NEAR recipient with the router before quoting: wNEAR is paid out
+ * only to an account that already exists. Other chains' rejections come back
+ * on the estimate as `RecipientRejected`.
+ */
+export const useXcRecipientValidation = (
   destChain: XcChain | null,
   destAddress: string,
 ) => {
+  const client = useXcIntentsClient()
   const address = destAddress.trim()
   const [debouncedAddress, isAddressSynced] = useDebouncedValue(address)
   const shouldCheck =
-    destChain?.platform === "near" &&
-    destChain.addressValidator(address) &&
-    !isImplicitAccount(address)
+    destChain?.platform === "near" && destChain.addressValidator(address)
 
   const { data, isPending, isError } = useQuery({
-    ...nearAccountQuery(destChain?.key ?? "", debouncedAddress),
+    ...xcIntentsRecipientQuery(
+      client,
+      DESTINATION_ASSETS.NEAR,
+      debouncedAddress,
+    ),
     enabled: shouldCheck && isAddressSynced,
   })
 

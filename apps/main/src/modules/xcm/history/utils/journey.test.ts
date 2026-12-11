@@ -1,10 +1,12 @@
 import { chainsMap } from "@galacticcouncil/xc-cfg"
 import { ChainEcosystem } from "@galacticcouncil/xc-core"
+import { XcJourney } from "@galacticcouncil/xc-scan"
 import { describe, expect, it, vi } from "vitest"
 
 import {
   fromXcScanChainId,
   getChainXcScanUrn,
+  isXcSwapLegJourney,
 } from "@/modules/xcm/history/utils/journey"
 
 // The urn helpers are pure; stub the ui modules so the icon graph isn't loaded.
@@ -52,5 +54,25 @@ describe("fromXcScanChainId", () => {
     [ChainEcosystem.Polkadot, "2034"],
   ])("passes the %s id %s through", (ecosystem, chainId) => {
     expect(fromXcScanChainId({ ecosystem, chainId })).toBe(chainId)
+  })
+})
+
+describe("isXcSwapLegJourney", () => {
+  const journeyTo = (to: string) => ({ to }) as XcJourney
+
+  it("hides a leg to the intents v2 Ethereum receiver", () => {
+    expect(
+      isXcSwapLegJourney(
+        journeyTo("0x31AB66509a8a0b5a0fdf33ff4a4297481863035c"),
+      ),
+    ).toBe(true)
+  })
+
+  it("keeps a transfer to the user", () => {
+    expect(
+      isXcSwapLegJourney(
+        journeyTo("0x553f022201fa7c88e6cc10d1c688b157d6fa7775"),
+      ),
+    ).toBe(false)
   })
 })

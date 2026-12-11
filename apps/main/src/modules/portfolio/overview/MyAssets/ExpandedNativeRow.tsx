@@ -4,6 +4,7 @@ import {
   Landmark,
   Layers,
   LockOpen,
+  Target,
   User,
 } from "@galacticcouncil/ui/assets/icons"
 import { Amount, Flex } from "@galacticcouncil/ui/components"
@@ -13,7 +14,7 @@ import Big from "big.js"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
-import { TokenReserveType, useAccountTokenReserves } from "@/api/balances"
+import { useAccountTokenReserves } from "@/api/balances"
 import { useUnlockableNativeTokens } from "@/api/locks"
 import { AssetDetailUnlock } from "@/modules/portfolio/overview/MyAssets/AssetDetailUnlock"
 import { useNativeAssetLocks } from "@/modules/portfolio/overview/MyAssets/ExpandedNativeRow.data"
@@ -36,7 +37,6 @@ export const ExpandedNativeRow: FC<Props> = ({ asset }) => {
   const unlockable = useUnlockableNativeTokens()
 
   const { data: reserves } = useAccountTokenReserves(asset.id)
-  const xcm = reserves?.get(TokenReserveType.XCM) ?? 0n
 
   const { data: identity } = useQuery({
     ...getIdentityQuery(rpc.papi, account?.address ?? ""),
@@ -46,10 +46,10 @@ export const ExpandedNativeRow: FC<Props> = ({ asset }) => {
   const identityReserves = identity?.deposit ?? 0n
   const assetPrice = useAssetPrice(asset.id).price || "0"
 
-  const dca = reserves?.get(TokenReserveType.DCA) ?? 0n
-  const otc = reserves?.get(TokenReserveType.OTC) ?? 0n
+  const { twap = 0n, limit = 0n, otc = 0n, xcm = 0n } = reserves ?? {}
   const xcmAmountHuman = scaleHuman(xcm, asset.decimals)
-  const dcaAmountHuman = scaleHuman(dca, asset.decimals)
+  const twapAmountHuman = scaleHuman(twap, asset.decimals)
+  const limitAmountHuman = scaleHuman(limit, asset.decimals)
   const otcAmountHuman = scaleHuman(otc, asset.decimals)
   const identityAmountHuman = scaleHuman(identityReserves, asset.decimals)
 
@@ -60,12 +60,28 @@ export const ExpandedNativeRow: FC<Props> = ({ asset }) => {
         label={t("myAssets.expandedNative.lockedInDCA")}
         labelIcon={Landmark}
         value={t("common:number", {
-          value: dcaAmountHuman,
+          value: twapAmountHuman,
         })}
         displayValue={t("common:currency", {
-          value: Big(dcaAmountHuman).times(assetPrice).toString(),
+          value: Big(twapAmountHuman).times(assetPrice).toString(),
         })}
       />
+      {limit > 0n && (
+        <>
+          <ExpandedRowSeparator />
+          <Amount
+            variant="horizontalLabel"
+            label={t("myAssets.expandedNative.lockedInLimit")}
+            labelIcon={Target}
+            value={t("common:number", {
+              value: limitAmountHuman,
+            })}
+            displayValue={t("common:currency", {
+              value: Big(limitAmountHuman).times(assetPrice).toString(),
+            })}
+          />
+        </>
+      )}
       {otc > 0n && (
         <>
           <ExpandedRowSeparator />

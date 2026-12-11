@@ -1,106 +1,68 @@
 import { SELL_ONLY_ASSETS } from "@galacticcouncil/utils"
-import { XcSwapAsset, XcSwapClient } from "@galacticcouncil/xc-swap"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 
-import { getXcSwapAssetLogoUrl } from "@/modules/trade/swap/sections/XcSwap/config/meta"
-import { useXcSwapDestinationAssetsQuery } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapDestinationAssetsQuery"
+import { useXcIntentsClient, xcIntentsDestinationsQuery } from "@/api/xcIntents"
 import {
   XcAsset,
-  XcChain,
   XcChainAssetPair,
 } from "@/modules/trade/swap/sections/XcSwap/types"
+import {
+  DESTINATION_LOGOS,
+  toHydrationXcAsset,
+  useHydrationXcChain,
+} from "@/modules/trade/swap/sections/XcTwap/hooks/useXcTwapAssetPairs"
+import { toXcSwapDestinationPairs } from "@/modules/trade/swap/sections/XcTwap/utils/destinations"
 import { useAssets } from "@/providers/assetsProvider"
-import { useRpcProvider } from "@/providers/rpcProvider"
+import { NATIVE_EVM_ASSET_ID } from "@/utils/consts"
 
-export const useXcSwapAssetPairs = (
-  chains: Record<string, XcChain>,
-  xcSwap: XcSwapClient,
-) => {
-  const { isReady } = useRpcProvider()
-  const { getAsset } = useAssets()
+/**
+ * Market's From and To pickers. Any tradable asset sells on Hydration; a
+ * cross-chain swap takes all but WETH (`originAssetMap`), whose dispatch path
+ * isn't supported.
+ */
+export const useXcSwapAssetPairs = () => {
+  const client = useXcIntentsClient()
+  const { tradable } = useAssets()
+  const hydrationChain = useHydrationXcChain()
+  const { data: destinations, isLoading: isDestLoading } = useQuery(
+    xcIntentsDestinationsQuery(client),
+  )
 
-  const { data: originAssets, isLoading: isOriginLoading } = useQuery({
-    queryKey: ["xcSwap", "originAssets"],
-    queryFn: () => xcSwap.getOriginAssets(),
-    enabled: isReady,
-    staleTime: Infinity,
-  })
-
-  const { data: destAssets, isLoading: isDestLoading } =
-    useXcSwapDestinationAssetsQuery(xcSwap)
-
-  const sourceChainAssetPairs = useMemo<XcChainAssetPair[]>(() => {
-    const hydration = chains["hydration"]
-    if (!hydration || !originAssets) return []
-
-    return originAssets.map((asset: XcSwapAsset): XcChainAssetPair => {
-      const id = String(asset.id)
-      const meta = getAsset(id)
-
-      return {
-        chain: hydration,
-        asset: {
-          key: id,
-          symbol: asset.symbol,
-          name: meta?.name ?? asset.symbol,
-          decimals: asset.decimals,
-          logo: meta?.iconSrc ?? "",
-          chain: asset.chain,
-          id: asset.id,
-          address: asset.address,
-        },
-      }
-    })
-  }, [chains, originAssets, getAsset])
+  const sourceChainAssetPairs = useMemo<XcChainAssetPair[]>(
+    () =>
+      tradable.map((asset) => ({
+        chain: hydrationChain,
+        asset: toHydrationXcAsset(asset),
+      })),
+    [hydrationChain, tradable],
+  )
 
   const originAssetMap = useMemo<Map<string, XcAsset>>(
     () =>
       new Map(
-        sourceChainAssetPairs.map((pair) => [
-          String(pair.asset.id),
-          pair.asset,
-        ]),
+        sourceChainAssetPairs
+          .filter(({ asset }) => asset.key !== NATIVE_EVM_ASSET_ID)
+          .map(({ asset }) => [asset.key, asset]),
       ),
     [sourceChainAssetPairs],
   )
 
-  const destChainAssetPairs = useMemo<XcChainAssetPair[]>(() => {
-    const crossChain = (destAssets ?? []).reduce<XcChainAssetPair[]>(
-      (acc, asset: XcSwapAsset) => {
-        const chain = chains[asset.chain]
-        if (!chain) return acc
-
-        acc.push({
-          chain,
-          asset: {
-            key: asset.oneClickId ?? asset.key,
-            symbol: asset.symbol,
-            name: chain.name,
-            decimals: asset.decimals,
-            logo: getXcSwapAssetLogoUrl(asset.chain, asset.symbol),
-            chain: asset.chain,
-            oneClickId: asset.oneClickId,
-          },
-        })
-        return acc
-      },
-      [],
-    )
-
-    const onChainDestPairs = sourceChainAssetPairs.filter(
-      ({ asset }) =>
-        asset.id === undefined || !SELL_ONLY_ASSETS.includes(String(asset.id)),
-    )
-
-    return [...crossChain, ...onChainDestPairs]
-  }, [chains, destAssets, sourceChainAssetPairs])
+  const destChainAssetPairs = useMemo<XcChainAssetPair[]>(
+    () => [
+      ...toXcSwapDestinationPairs(destinations ?? [], DESTINATION_LOGOS),
+      ...sourceChainAssetPairs.filter(
+        ({ asset }) => !SELL_ONLY_ASSETS.includes(asset.key),
+      ),
+    ],
+    [destinations, sourceChainAssetPairs],
+  )
 
   return {
     sourceChainAssetPairs,
     originAssetMap,
     destChainAssetPairs,
-    isOriginLoading,
+    isOriginLoading: false,
     isDestLoading,
   }
 }

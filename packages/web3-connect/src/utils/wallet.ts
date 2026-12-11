@@ -1,4 +1,5 @@
 import {
+  BtcAddr,
   EvmAddr,
   isEvmParachainAccount,
   isH160Address,
@@ -19,6 +20,7 @@ import {
 } from "@galacticcouncil/utils"
 
 import {
+  BITCOIN_PROVIDERS,
   NEAR_PROVIDERS,
   SOLANA_PROVIDERS,
   SUI_PROVIDERS,
@@ -32,6 +34,7 @@ export {
   getWalletModeIcon,
   getWalletModeName,
   getWalletModesByProviderType,
+  isWalletModeConnectable,
 } from "@/config/wallet"
 import {
   Account,
@@ -97,6 +100,19 @@ const toStoredZcashAccount = ({
   provider,
 })
 
+// Bitcoin addresses have no SS58 form and keep their native form
+const toStoredBitcoinAccount = ({
+  address,
+  name,
+  provider,
+}: WalletAccount): StoredAccount => ({
+  publicKey: address,
+  address,
+  rawAddress: address,
+  name: name ?? "",
+  provider,
+})
+
 const toStoredDefaultAccount = ({
   address,
   name,
@@ -133,6 +149,8 @@ export const toStoredAccount = ({
       return toStoredNearAccount({ address, name, provider })
     case ZCASH_PROVIDERS.includes(provider):
       return toStoredZcashAccount({ address, name, provider })
+    case BITCOIN_PROVIDERS.includes(provider):
+      return toStoredBitcoinAccount({ address, name, provider })
     default:
       return toStoredDefaultAccount({ address, name, provider })
   }
@@ -169,6 +187,9 @@ export const getWalletModeByAddress = (address: string) => {
       return WalletMode.Solana
     case SuiAddr.isValid(address):
       return WalletMode.Sui
+    // Before NEAR: bech32 addresses are also valid NEAR account names
+    case BtcAddr.isValid(address):
+      return WalletMode.Bitcoin
     case NearAddr.isValid(address):
       return WalletMode.Near
     case ZecAddr.isValid(address):

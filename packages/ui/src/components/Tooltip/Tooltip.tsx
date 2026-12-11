@@ -62,6 +62,12 @@ export const Tooltip = ({
     return children
   }
 
+  const content = (
+    <Text as="div" fw={500} fs={tooltipTextFontSize[size]}>
+      {text}
+    </Text>
+  )
+
   if (isMobile && size !== "small") {
     const openDrawer = (e: React.MouseEvent | React.PointerEvent) => {
       if (preventDefault) {
@@ -79,7 +85,7 @@ export const Tooltip = ({
         customTitle=" "
         title="Tooltip"
       >
-        <DrawerBody>{text}</DrawerBody>
+        <DrawerBody>{content}</DrawerBody>
       </Drawer>
     )
 
@@ -154,13 +160,7 @@ export const Tooltip = ({
           alignOffset={alignOffset}
           collisionPadding={12}
         >
-          {typeof text === "string" ? (
-            <Text fw={500} fs={tooltipTextFontSize[size]}>
-              {text}
-            </Text>
-          ) : (
-            text
-          )}
+          {content}
         </SContent>
       </Portal>
     </Root>

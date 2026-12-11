@@ -21,5 +21,10 @@ export const SAssetListItem = styled(Flex, {
     &:hover {
       background: ${theme.details.separators};
     }
+
+    &[aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
   `,
 )

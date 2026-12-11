@@ -1,7 +1,7 @@
-import { XcSwapError } from "@galacticcouncil/xc-swap"
 import { TFunction } from "i18next"
 
 import { Trade } from "@/api/trade"
+import { XcSwapErrorCode } from "@/modules/trade/swap/sections/XcTwap/utils/errors"
 
 type OnChainSwapError = Trade["swaps"][number]["errors"][number]
 
@@ -23,32 +23,32 @@ export const getOnChainSwapErrorMessage = (
   }
 }
 
+type XcSwapErrorVars = {
+  /** Destination asset symbol */
+  readonly symbol: string
+  /** Destination chain name */
+  readonly chain: string
+}
+
 export const getXcSwapErrorMessage = (
-  error: XcSwapError,
+  error: XcSwapErrorCode,
   t: TFunction<"trade">,
+  vars: XcSwapErrorVars,
 ): string => {
   switch (error) {
-    case XcSwapError.MinWethNotMet:
-      return t("xc.swap.error.minWethNotMet")
-    case XcSwapError.RelayFeeTooHigh:
-      return t("xc.swap.error.relayFeeTooHigh")
-    case XcSwapError.RelayFeeExceedsAmount:
-      return t("xc.swap.error.relayFeeExceedsAmount")
-    case XcSwapError.BelowDeliveryPrice:
-      return t("xc.swap.error.belowDeliveryPrice")
-    case XcSwapError.BelowTrimUnit:
-      return t("xc.swap.error.belowTrimUnit")
-    case XcSwapError.RailPaused:
-      return t("xc.swap.error.railPaused")
-    case XcSwapError.RailRateLimited:
-      return t("xc.swap.error.railRateLimited")
-    case XcSwapError.AmountTooLow:
-      return t("xc.swap.error.amountTooLow")
-    case XcSwapError.RecipientInvalid:
-      return t("xc.swap.error.recipientInvalid")
-    case XcSwapError.QuoteFailed:
-      return t("xc.swap.error.quoteFailed")
-    default:
-      return error
+    case "invalidRefundAddress":
+      return t("xc.swap.error.invalidRefundAddress")
+    case "unpriced":
+      return t("xc.twap.error.unpriced", vars)
+    case "gasSpike":
+      return t("xc.swap.error.gasSpike")
+    case "recipientRejected":
+      return t("xc.twap.error.recipientRejected", vars)
+    case "orderTooSmall":
+      return t("xc.swap.error.orderTooSmall")
+    case "belowEd":
+      return t("xc.swap.error.belowEd")
+    case "estimateFailed":
+      return t("xc.swap.error.estimateFailed")
   }
 }

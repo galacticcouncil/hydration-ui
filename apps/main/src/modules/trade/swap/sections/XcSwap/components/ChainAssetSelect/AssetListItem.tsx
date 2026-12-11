@@ -1,5 +1,11 @@
 import { Minus } from "@galacticcouncil/ui/assets/icons"
-import { AssetLabel, Flex, Icon, Text } from "@galacticcouncil/ui/components"
+import {
+  AssetLabel,
+  Flex,
+  Icon,
+  Text,
+  Tooltip,
+} from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { useTranslation } from "react-i18next"
 
@@ -19,11 +25,16 @@ export const AssetListItem: React.FC<AssetListItemProps> = ({
   isSelected,
   onClick,
 }) => {
-  const { t } = useTranslation("common")
+  const { t } = useTranslation(["common", "trade"])
   const hasBalance = Number(asset.balance) > 0
 
-  return (
-    <SAssetListItem isSelected={isSelected} onClick={onClick} as="button">
+  const item = (
+    <SAssetListItem
+      isSelected={isSelected}
+      onClick={asset.isUnavailable ? undefined : onClick}
+      as="button"
+      aria-disabled={asset.isUnavailable}
+    >
       <Flex align="start" gap="base">
         <XcAssetLogo asset={asset} />
         <Text truncate as="div">
@@ -62,5 +73,16 @@ export const AssetListItem: React.FC<AssetListItemProps> = ({
         )}
       </Text>
     </SAssetListItem>
+  )
+
+  return asset.isUnavailable ? (
+    <Tooltip
+      text={t("trade:xc.swap.asset.unavailable", { symbol: asset.symbol })}
+      asChild
+    >
+      {item}
+    </Tooltip>
+  ) : (
+    item
   )
 }

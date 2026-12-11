@@ -1,4 +1,5 @@
 import { Box, Stack } from "@galacticcouncil/ui/components"
+import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { SELL_ONLY_ASSETS } from "@galacticcouncil/utils"
 import { useNavigate } from "@tanstack/react-router"
 import { FC } from "react"
@@ -26,6 +27,7 @@ export const LimitFields: FC<Props> = ({
   maxSellBalance,
 }) => {
   const { t } = useTranslation(["common", "trade"])
+  const { isMobile } = useBreakpoints()
   const { tradable } = useAssets()
   const navigate = useNavigate()
 
@@ -41,6 +43,7 @@ export const LimitFields: FC<Props> = ({
     <Stack>
       <Box py="l" width="100%">
         <AssetSelectFormField<LimitFormValues>
+          collapseLogo={isMobile}
           assetFieldName="sellAsset"
           amountFieldName="sellAmount"
           label={t("sell")}
@@ -74,6 +77,7 @@ export const LimitFields: FC<Props> = ({
 
       <Box py="l" width="100%">
         <AssetSelectFormField<LimitFormValues>
+          collapseLogo={isMobile}
           assetFieldName="buyAsset"
           amountFieldName="buyAmount"
           label={t("buy")}
