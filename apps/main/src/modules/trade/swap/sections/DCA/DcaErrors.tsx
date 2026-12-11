@@ -17,6 +17,7 @@ export const DcaErrors: FC<Props> = ({ priceImpact, errors }) => {
   }
 
   const errorDescriptions: Record<DcaValidationError, string> = {
+    [DcaValidationError.NotExecutable]: t("trade:dca.errors.notExecutable"),
     [DcaValidationError.PriceImpact]: t("trade:dca.errors.priceImpact", {
       percentage: t("percent", { value: priceImpact }),
     }),

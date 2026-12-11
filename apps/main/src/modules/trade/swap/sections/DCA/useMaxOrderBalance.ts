@@ -1,9 +1,9 @@
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useQuery } from "@tanstack/react-query"
+import Big from "big.js"
 
 import { useAccountBalances } from "@/api/balances"
 import { useAccountFeePaymentAssetId } from "@/api/payments"
-import { minimumOrderBudgetQuery } from "@/api/trade"
 import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { DEFAULT_DCA_DURATION } from "@/modules/trade/swap/sections/DCA/useDcaForm"
 import { useMaxBalanceWithFee } from "@/modules/transactions/hooks/useMaxBalanceWithFee"
@@ -31,27 +31,28 @@ export const useMaxOrderBalance = ({
     rpc.isReady && !!account && accountFeePaymentAssetId === Number(assetIn)
   const meta = getAssetWithFallback(assetIn)
 
+  const balance = scaleHuman(
+    getTransferableBalance(assetIn).toString(),
+    meta.decimals,
+  )
+
   const { data: tx } = useQuery({
-    enabled,
-    queryKey: ["maxOrderAmount", assetIn, assetOut, twapSlippage],
+    enabled: enabled && Big(balance).gt(0),
+    queryKey: ["maxOrderAmount", assetIn, assetOut, twapSlippage, balance],
     queryFn: async () => {
-      const minAmount = await rpc.queryClient.ensureQueryData(
-        minimumOrderBudgetQuery(rpc, meta.id, meta.decimals),
-      )
-
-      const minAmountHuman = scaleHuman(minAmount.toString(), meta.decimals)
-
+      // The fee does not depend on the amount; price the order a Max
+      // click would build.
       const openBudgetDcaOrder =
         await rpc.sdk.api.scheduler.getOpenBudgetDcaOrder(
           Number(assetIn),
           Number(assetOut),
-          minAmountHuman,
+          balance,
           getTimeFrameMillis(DEFAULT_DCA_DURATION),
         )
       const dcaOrder = await rpc.sdk.api.scheduler.getDcaOrder(
         Number(assetIn),
         Number(assetOut),
-        minAmountHuman,
+        balance,
         getTimeFrameMillis(DEFAULT_DCA_DURATION),
         undefined,
       )
@@ -81,11 +82,6 @@ export const useMaxOrderBalance = ({
   const limitOrderBalanceWithFee = useMaxBalanceWithFee(tx?.dcaOrderTx ?? null)
   const openBudgetOrderBalanceWithFee = useMaxBalanceWithFee(
     tx?.openBudgetDcaOrderTx ?? null,
-  )
-
-  const balance = scaleHuman(
-    getTransferableBalance(assetIn).toString(),
-    meta.decimals,
   )
 
   if (!enabled) {

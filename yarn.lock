@@ -1100,10 +1100,10 @@
     big.js "^6.2.1"
     lru-cache "^11.2.2"
 
-"@galacticcouncil/descriptors@^2.9.0":
-  version "2.9.0"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/descriptors/-/descriptors-2.9.0.tgz#dc615ca4667205b0b484a85b21810357f076932c"
-  integrity sha512-RH7NZWfMksyWcBwyzMg84H1qPGyG32W6A/feAcGQvt69AmpTHieWyXtmfp/uRdsBgufkUfu/xtgSwnUxNBFUJQ==
+"@galacticcouncil/descriptors@^2.12.0":
+  version "2.12.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/descriptors/-/descriptors-2.12.0.tgz#2ed48b530f1fbe149a81271ce050d428ab3f233c"
+  integrity sha512-gTUzsluoG/urNEuN6YvD3rqltNiWwMPSdCqf24jfqJ4mPBz+HIZdlTa8Db5IsvEY9as/bliWK08+d/RcGN9Jlw==
 
 "@galacticcouncil/math-hsm@^1.2.0":
   version "1.2.0"
@@ -1120,10 +1120,10 @@
   resolved "https://registry.yarnpkg.com/@galacticcouncil/math-liquidity-mining/-/math-liquidity-mining-1.3.0.tgz#a7e7c7f9c6b53e4debafb4322e6ffaab046ae0ad"
   integrity sha512-tTEIjBfCihigiy3BTAZ75e2p1An6u6hEZAZ4LYNB81gftFiRN3nEF0dcHgtjt56ivVXgeDS1pBWYTm4aw2A20w==
 
-"@galacticcouncil/math-omnipool@^1.4.0":
-  version "1.4.0"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/math-omnipool/-/math-omnipool-1.4.0.tgz#b8005d9eb74bf3338d841e1ee4ba80665590243b"
-  integrity sha512-Agqe2uJc4Wqt0mTS0rT6kxHdr9M2R6ArxJ0G+WZtqJJtsKXwm8fuNyMRMhFRnStZDS6Q1FNrK3yskgVvqo4YzQ==
+"@galacticcouncil/math-omnipool@^1.5.0":
+  version "1.5.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/math-omnipool/-/math-omnipool-1.5.0.tgz#1a1953438396f06cd76f8184249da91dd8b38402"
+  integrity sha512-PN1TN0C0F2Pf+oE6irBgklZfJ/ytJQeyJW+aFJuTOGxh5dnThROXom/S7a5N14PKUEFPxgCgE7THGK8FFWEv2A==
 
 "@galacticcouncil/math-stableswap@^2.5.0":
   version "2.5.0"
@@ -1140,15 +1140,15 @@
   resolved "https://registry.yarnpkg.com/@galacticcouncil/math-xyk/-/math-xyk-1.3.0.tgz#96d3b3e63a93544c7e60d3fa9e1be9a576a20efe"
   integrity sha512-ZYVSyI5W2pQKCqpkaRM7t1AJqtPyxQ0P04T2+KpBEEABMRjSpQz2x44s1tk6r3DdFR8dICeZJEh5BI7eQYlT6w==
 
-"@galacticcouncil/sdk-next@^2.6.1":
-  version "2.6.1"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/sdk-next/-/sdk-next-2.6.1.tgz#8a2486d5374b360aba3787da77bdf006454bac81"
-  integrity sha512-2lG4HxjlgmCuvnI5iwT8HKK55fAw6vR3/omaeztLNj/IvEFIEPCRTMrcDPUgaGYqCL1OfLWKNVqReNDPE0bDHg==
+"@galacticcouncil/sdk-next@^3.0.0":
+  version "3.0.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/sdk-next/-/sdk-next-3.0.0.tgz#147297b5097c07b5232c9500f754ee780669c157"
+  integrity sha512-NFo/ZIFk3RRbO9rs7gwF+DK1+t9QLCDyAp8TOLT8ZpXzg7ygv5YlLsZzfjuQSHxcELuipqgJNV8/E7Db/mk9xg==
   dependencies:
     "@galacticcouncil/math-hsm" "^1.2.0"
     "@galacticcouncil/math-lbp" "^1.3.0"
     "@galacticcouncil/math-liquidity-mining" "^1.3.0"
-    "@galacticcouncil/math-omnipool" "^1.4.0"
+    "@galacticcouncil/math-omnipool" "^1.5.0"
     "@galacticcouncil/math-stableswap" "^2.5.0"
     "@galacticcouncil/math-staking" "^1.3.0"
     "@galacticcouncil/math-xyk" "^1.3.0"
@@ -1157,18 +1157,18 @@
     "@thi.ng/memoize" "^4.0.2"
     big.js "^6.2.1"
 
-"@galacticcouncil/xc-cfg@^2.9.1":
-  version "2.9.1"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-cfg/-/xc-cfg-2.9.1.tgz#87bd531d62feaf73f13ffa165fcc8683cd348ed7"
-  integrity sha512-Ycb1lDwXlLM+SimpyGmDe3G5bvlJkx9dIhjz1PcPyi+ffveJ0qq80F46wiObFWmxPzNmR0LjLRD7nGnk9bpnNw==
+"@galacticcouncil/xc-cfg@^2.10.0":
+  version "2.10.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-cfg/-/xc-cfg-2.10.0.tgz#a1b2c01e1e717e673d3ab019bb9cf1f884f9c804"
+  integrity sha512-C6Kw35X4GBfPd3yjY99ton7Dz3K1mW4IvITg+hkC0Ili/RyL+y53prFoIAaKzCG9eOAmlBHQB72MStV0W3S9og==
   dependencies:
-    "@galacticcouncil/xc-core" "^2.8.0"
+    "@galacticcouncil/xc-core" "^2.9.0"
     "@thi.ng/memoize" "^4.0.2"
 
-"@galacticcouncil/xc-core@^2.8.0":
-  version "2.8.0"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-core/-/xc-core-2.8.0.tgz#acdf90b1964ee36e1a355922ea7855b1278a0634"
-  integrity sha512-JNMvqVr4DiDSXBMt5pZWm2p8ZVIgt1nPRyE/Qzxkz+Pcd/BhrXFL4lK4LqrkaY1KVHaWfXI/RQ7g4hCzBicLzw==
+"@galacticcouncil/xc-core@^2.9.0":
+  version "2.9.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-core/-/xc-core-2.9.0.tgz#74450f6fc152534663813195bbae76be580d2fb6"
+  integrity sha512-LGgu8mvF0V0kFkVhhlZY9GB9kdSItREWmI1yuYunTdgQkPn3ouLuOBIltIF5OuLOkbrZ1EnRBDcKsBQLx3ncWQ==
   dependencies:
     "@mysten/sui" "^1.21.2"
     "@noble/hashes" "^1.6.1"
@@ -1190,12 +1190,12 @@
   resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-scan/-/xc-scan-0.5.0.tgz#2b8b9d48fc6d5ab9f5e5b09617e3ed84e1fa9f9c"
   integrity sha512-OS/TfBaToyHSN6VqlfDxjXnBeI4Nx03OBGNrlS7a6qlutGF28lqGFiQgzqEGRYo5iQcTV2/WmKcBsWaMOl31fg==
 
-"@galacticcouncil/xc-sdk@^2.7.0":
-  version "2.7.0"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-sdk/-/xc-sdk-2.7.0.tgz#1ebb56382e7524f5e32bf97c796bd3830d4afc96"
-  integrity sha512-4Mg0sq/xBlooUXpCJ1m/1mCqgQU1u7yWfGQlYbMV+D0xo8jsVFOvMliu36S+6N6m3baxClrf209TRlsCbL3vVw==
+"@galacticcouncil/xc-sdk@^2.7.1":
+  version "2.7.1"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-sdk/-/xc-sdk-2.7.1.tgz#3ebc884d0f6a650eb66de3618cbaacd6269b072b"
+  integrity sha512-4SET3124RY83zKO3jNLMdMZ6nwlQOSK5OKNCCbjzPkLglIbH8r/ZPwcamrdJEaI3n5iyYaKH8yLtVipdqz/2gQ==
   dependencies:
-    "@galacticcouncil/xc-core" "^2.8.0"
+    "@galacticcouncil/xc-core" "^2.9.0"
 
 "@galacticcouncil/xc-swap@^0.9.0":
   version "0.9.0"
