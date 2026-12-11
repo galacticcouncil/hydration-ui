@@ -10,6 +10,7 @@ import { getIntentDeadline } from "@/api/intents"
 import { bestBuyQuery, bestSellQuery, TradeType } from "@/api/trade"
 import { SellAllAlert } from "@/modules/trade/swap/sections/XcSwap/components/SellAllAlert"
 import { getIceSwapAmounts } from "@/modules/trade/swap/sections/XcSwap/lib/iceAmounts"
+import { isIceRoutable } from "@/modules/trade/swap/sections/XcSwap/lib/iceRouting"
 import { SwapSubmitValues } from "@/modules/trade/swap/sections/XcSwap/types"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -99,7 +100,16 @@ export const useSubmitSwap = (actions?: TransactionActions) => {
         getErc20AToken(sellAsset.id)?.underlyingAssetId === buyAsset.id ||
         getErc20AToken(buyAsset.id)?.underlyingAssetId === sellAsset.id
 
-      if (!isATokenPair) {
+      // ICE only sees pools in its routing table (XYK is opt-in), so a route
+      // through a pool it can't see would leave the intent unsolved forever
+      const useIce =
+        !isATokenPair &&
+        isIceRoutable(
+          swap.swaps,
+          await rpc.papi.query.ICE.SolverRouting.getEntries(),
+        )
+
+      if (useIce) {
         const iceAmounts = getIceSwapAmounts(swap, swapSlippage)
 
         // Swap intents are exact-in: amount_in is always spent, amount_out is
