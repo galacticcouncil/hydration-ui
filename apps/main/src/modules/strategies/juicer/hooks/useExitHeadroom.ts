@@ -1,5 +1,11 @@
 import { queryOptions } from "@tanstack/react-query"
-import { erc20Abi, getContract, type Hex, parseAbiItem } from "viem"
+import {
+  erc20Abi,
+  getContract,
+  type Hex,
+  parseAbiItem,
+  zeroAddress,
+} from "viem"
 
 import {
   EXECUTION_CONTROLLER_ABI,
@@ -134,7 +140,7 @@ export const exitHeadroomQuery = (
   queryOptions({
     queryKey: juicerQueryKeys.exitHeadroom(vault.vaultAddress),
     enabled: isReady,
-    queryFn: async (): Promise<HeadroomSnapshot> => {
+    queryFn: async (): Promise<HeadroomSnapshot | null> => {
       const block = await evm.getBlock()
       const options = { blockNumber: block.number }
       const subLoop = getContract({
@@ -161,6 +167,8 @@ export const exitHeadroomQuery = (
             contract.read.yieldAccounting(),
           ]),
         ])
+      // not launched: no ledger to read, and no exits to judge
+      if (mainDebt === zeroAddress) return null
       const balanceOf = (token: Hex) =>
         evm.readContract({
           address: token,
@@ -255,5 +263,7 @@ export const exitHeadroomQuery = (
         observedAt: Number(block.timestamp) * 1000,
       }
     },
+    // consumers treat a missing snapshot as unknown headroom
+    select: (snapshot) => snapshot ?? undefined,
     refetchInterval: 30_000,
   })

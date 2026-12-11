@@ -62,6 +62,11 @@ export const readDepositCapacity = async (
     client.readContract({ ...contract, functionName: "deleverTarget" }),
     client.readContract({ ...contract, functionName: "mainDebt" }),
   ])
+  // older implementations (mainnet until upgraded) cap totalAssets
+  // and have no stayingAssets(); drop the fallback once every vault is upgraded
+  const staying = await client
+    .readContract({ ...contract, functionName: "stayingAssets" })
+    .catch(() => total)
   if (collateral.toLowerCase() !== asset.toLowerCase())
     throw new Error("The configured collateral does not match this vault")
   const deploying =
@@ -78,7 +83,7 @@ export const readDepositCapacity = async (
   return {
     blockNumber: at.blockNumber,
     cap,
-    maximum: cap > total ? cap - total : 0n,
+    maximum: cap > staying ? cap - staying : 0n,
     // Governance must bootstrap a fresh vault before opening public deposits.
     ready: supply > 0n && mainDebt !== zeroAddress,
     blocker,

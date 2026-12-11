@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
+import { formatUnits } from "viem"
 
 import { LINKS } from "@/config/navigation"
 import { SJuiceButton } from "@/modules/portfolio/overview/MyStrategies/MyStrategies.styled"
@@ -15,7 +16,10 @@ import {
   remainingCapacity,
   vaultDepositState,
 } from "@/modules/strategies/juicer/hooks/useJuicerVaults"
-import { vaultStatsQuery } from "@/modules/strategies/juicer/hooks/useVaultReads"
+import {
+  depositCapacityQuery,
+  vaultStatsQuery,
+} from "@/modules/strategies/juicer/hooks/useVaultReads"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
@@ -40,23 +44,31 @@ export const JuicerAssetCta: FC<JuicerAssetCtaProps> = ({
   const { featureFlags, isReady } = rpc
   const vault =
     vaultProp ?? JUICER_VAULTS.find((vault) => vault.assetId === assetId)
+  const queried = vault ?? JUICER_VAULTS[0]!
+  const { decimals } = getAssetWithFallback(queried.assetId)
+  const enabled = isReady && featureFlags.juicerEnabled && !!vault
   const { data } = useQuery({
-    ...vaultStatsQuery(
-      rpc,
-      vault ?? JUICER_VAULTS[0]!,
-      getAssetWithFallback((vault ?? JUICER_VAULTS[0]!).assetId).decimals,
-    ),
-    enabled: isReady && featureFlags.juicerEnabled && !!vault,
+    ...vaultStatsQuery(rpc, queried, decimals),
+    enabled,
+  })
+  const { data: capacity } = useQuery({
+    ...depositCapacityQuery(rpc, queried),
+    enabled,
   })
 
   // a deposit invitation only while deposit() would actually go through —
   // the same gate as the strategy table and the deposit form
+  // room comes from the capacity read, the one place the cap rule lives
   const state = vaultDepositState(
-    data && {
-      ...data,
-      cap: data.tvlCap,
-      ...remainingCapacity(data.totalAssets, data.tvlCap),
-    },
+    data &&
+      capacity && {
+        ...data,
+        cap: data.tvlCap,
+        ...remainingCapacity(
+          data.tvlCap - Number(formatUnits(capacity.maximum, decimals)),
+          data.tvlCap,
+        ),
+      },
   )
   if (!isReady || !featureFlags.juicerEnabled || !vault || state !== "open")
     return null

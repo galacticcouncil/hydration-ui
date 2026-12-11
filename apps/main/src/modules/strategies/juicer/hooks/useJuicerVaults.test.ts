@@ -23,6 +23,7 @@ const stats = (
   cap: 2,
   remaining: 1,
   remainingPct: 50,
+  launched: true,
   paused: false,
   depositsPaused: false,
   mainCollUsd: null,
@@ -63,6 +64,10 @@ describe("Vault deposit state", () => {
   it("fails closed when the stop or the stats cannot be read", () => {
     expect(vaultDepositState(stats({ deficitStop: null }))).toBe("unavailable")
     expect(vaultDepositState(undefined)).toBe("unavailable")
+  })
+
+  it("keeps a vault closed until governance launches it", () => {
+    expect(vaultDepositState(stats({ launched: false }))).toBe("unavailable")
   })
 
   it("reports a full vault only when deposits are otherwise open", () => {

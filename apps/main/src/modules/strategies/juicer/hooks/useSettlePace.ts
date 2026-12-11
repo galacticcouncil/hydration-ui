@@ -1,7 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 import { formatUnits, type Hex, parseAbiItem } from "viem"
 
-import { VAULT_DEPLOY_BLOCK } from "@/modules/strategies/juicer/config/constants"
 import { type JuicerVaultConfig } from "@/modules/strategies/juicer/config/vaults"
 import { juicerQueryKeys } from "@/modules/strategies/juicer/utils/queryKeys"
 import { type SettleLog } from "@/modules/strategies/juicer/utils/withdrawalEta"
@@ -60,10 +59,10 @@ export const vaultSettleLogsQuery = (
     enabled: isReady,
     queryFn: async (): Promise<{ head: bigint; logs: SettleLog[] }> => {
       const head = await evm.getBlockNumber()
+      // no deploy-block floor: on mainnet the window starts past both vaults'
+      // deploys, and a refork like lark restarts block numbers
       const windowStart =
-        head - PACE_WINDOW_BLOCKS > VAULT_DEPLOY_BLOCK
-          ? head - PACE_WINDOW_BLOCKS
-          : VAULT_DEPLOY_BLOCK
+        head > PACE_WINDOW_BLOCKS ? head - PACE_WINDOW_BLOCKS : 0n
       const scan = paceScans.get(vault.vaultAddress) ?? {
         from: windowStart,
         to: windowStart - 1n,

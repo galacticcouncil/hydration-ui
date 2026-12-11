@@ -199,6 +199,9 @@ export const vaultStatsQuery = (
       return {
         totalAssets: Number(formatUnits(totalAssets, decimals)),
         totalSupply: Number(formatUnits(totalSupply, decimals)),
+        // governance wires the ledger and bootstraps supply before deposits open,
+        // the same rule as readDepositCapacity's ready
+        launched: hasMainDebt && totalSupply > 0n,
         // exchangeRate is WAD-scaled (1e18), not collateral decimals.
         exchangeRate: Number(formatUnits(exchangeRateWad, 18)),
         queueLength: Number(queueLength),
