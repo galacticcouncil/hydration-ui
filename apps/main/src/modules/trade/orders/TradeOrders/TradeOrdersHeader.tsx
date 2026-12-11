@@ -3,6 +3,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@galacticcouncil/ui/components"
+import { useAccount } from "@galacticcouncil/web3-connect"
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
@@ -17,10 +18,21 @@ const PAIR_FILTER_ENABLED = false
 export const tradeOrderTabs = [
   "orderHistory",
   "openOrders",
-  // ponytail: "marketTransactions" hidden; component kept in MarketTransactions.tsx, re-add here and in TradeOrders.tsx to restore
+  "marketActivity",
 ] as const
 
 export type TradeOrderTab = (typeof tradeOrderTabs)[number]
+
+/**
+ * The tab in the URL, else Order history with a wallet and the global Market
+ * activity without one (the personal tabs have nothing to show then).
+ */
+export const useTradeOrdersTab = (): TradeOrderTab => {
+  const { tab } = useSearch({ from: "/trade/_history" })
+  const { isConnected } = useAccount()
+
+  return tab ?? (isConnected ? "orderHistory" : "marketActivity")
+}
 
 /**
  * Order History shows ONE source at a time. The two endpoints each page over
@@ -41,6 +53,7 @@ const ORDER_HISTORY_KIND_KEYS = {
 const TAB_TITLE_KEYS = {
   openOrders: "trade.orders.openOrders",
   orderHistory: "trade.orders.orderHistory",
+  marketActivity: "trade.orders.marketActivity",
 } as const satisfies Record<TradeOrderTab, string>
 
 type PairFilter = "all" | "current"
@@ -63,9 +76,10 @@ export const TradeOrdersHeader: FC<Props> = ({
   const { t } = useTranslation("trade")
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { allPairs, assetIn, assetOut, destPlatform, tab } = useSearch({
+  const { allPairs, assetIn, assetOut, destPlatform } = useSearch({
     from: "/trade/_history",
   })
+  const tab = useTradeOrdersTab()
 
   const showSourceToggle =
     !!onKindChange && tab === ("orderHistory" satisfies TradeOrderTab)
@@ -94,6 +108,7 @@ export const TradeOrdersHeader: FC<Props> = ({
             size="small"
             item={item}
             variant="muted"
+            isActive={item.search?.tab === tab}
             badge={
               item.search?.tab === ("openOrders" satisfies TradeOrderTab) &&
               openOrdersCount > 0

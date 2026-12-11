@@ -25,6 +25,8 @@ export interface paths {
          *
          *     **`uniswap_v3_fee`** (product `uniswap-v3`, not in the incumbent's matrix) is the protocol's take from the concentrated-liquidity (Uniswap v3) pools on Hydration's EVM, per log: a Gamma vault's fee share — the ERC-20 `Transfer` of `fees / feeDivisor` of the LP fees its positions earned, from a vault the chain announced, to the Treasury's EVM address — and the pool-level protocol fee (`setFeeProtocol`, referendum 403), booked WHERE IT ACCRUES: a share of every swap fee, `gross fee / feeProtocol` as of that swap, attributed to the swapper who paid it. The vault share is a realization; the pool share is not, and the two are separable by `feeDestination`-independent means — the accrued rows carry `dest='accrued'`. `CollectProtocol` is deliberately NOT booked: it moves fee that this stream already recognised at accrual, so counting it would double it. That makes the stream independent of whether governance has got round to collecting — on Hydration the factory owner is the Aave manager account, so collection needs a referendum and lags accrual indefinitely. The rest of a swap fee stays with the pool's liquidity providers and is not revenue.
          *
+         *     **`juicer_protocol_fee`** (product `juicer`, not in the incumbent's matrix) is the Juicer strategy's fee to the protocol, per accrual log of its fee controller: `ProtocolFeeAccrued` — a harvest's share of the collateral bought with the loop's realized yield, in that vault's collateral — and `SourceFeeAccrued` — the HOLLAR an exit pays from its realized source yield. It is booked when ACCRUED; `claimProtocolFees` only pays out what was already counted. Every vault reports into the one controller, so a vault on a new collateral joins this series with its own asset. The HOLLAR interest Juicer's debt pays is `borrow_apr`'s, net of the Juicer borrow discount, and never this stream's.
+         *
          *     **Valuation** is event-time: each amount is priced at the 1h candle that had already closed when it happened. The incumbent prices off the money-market oracle, so values agree in magnitude rather than to the cent. Measured against it: Omnipool `asset` 1.04x over a year and 1.05x over the full range; `pepl_liquidation_profit` 1.03x over a year; the hub `protocol` fee 0.72x on a recent week and 1.47x-1.72x over long ones, for two separate reasons. Coverage: between 2025-02-16 and 2026-02-16 the runtime emitted TWO hub fee legs per fill (one burned, one to the treasury) and this series counts both while the incumbent counts only the burned one — measured over 2026-01-10 to 2026-01-16, ours 5,009.48 against its 2,482.25, while our `burned` alone is 2,504.74, or 1.009x its figure. Pricing: with coverage held equal that 1.009x shows the two H2O prices agreed then, so the recent 0.72x is a present-day divergence in H2O/USD, which is anchored on a thin position.
          *
          *     **Recognition differs on `borrow_apr`.** This series recognises interest as it ACCRUES; the incumbent recognises it when a borrower REPAYS. Measured, ours runs ~4.4x the incumbent over one week and converges to ~1.8x over a year. The accrual is the figure verified against a closed form (HOLLAR debt x borrow rate).
@@ -39,9 +41,9 @@ export interface paths {
                     bucketSize: "1hour" | "6hour" | "24hour" | "7day" | "30day";
                     endTime: string;
                     feeDestination?: "protocol" | "total" | "lp" | "burned";
-                    productType: "omnipool" | "money-market" | "hollar" | "uniswap-v3";
+                    productType: "omnipool" | "money-market" | "hollar" | "uniswap-v3" | "juicer";
                     startTime: string;
-                    streamType: ("asset" | "protocol" | "liquidation_penalty" | "pepl_liquidation_profit" | "asset_reserve" | "borrow_apr" | "hsm_revenue" | "uniswap_v3_fee") | "total";
+                    streamType: ("asset" | "protocol" | "liquidation_penalty" | "pepl_liquidation_profit" | "asset_reserve" | "borrow_apr" | "hsm_revenue" | "uniswap_v3_fee" | "juicer_protocol_fee") | "total";
                 };
                 header?: never;
                 path?: never;
@@ -605,7 +607,7 @@ export interface paths {
          * Homepage TVL, volume, XCM volume and counts
          * @description The five figures hydration.net's homepage renders. A drop-in replacement for `api.hydradx.io/hydration-web/v1/stats` — identical path, field names and JSON types — served from this indexer's own models. The definitions below differ from the incumbent's in three places, deliberately.
          *
-         *     **`tvl`** is current pooled value at current prices (Omnipool excluding the H2O hub leg, plus Stableswap and XYK) PLUS the money market's supplied side, de-duplicated in BOTH directions. The pooled total and the money-market total overlap two ways, and counting either twice would publish the same liquidity twice: part of the money market is pool-SHARE tokens deposited as collateral, each a claim on a pool already in the pooled figure; and part of the POOLS is money-market aTokens, because Hydration's pools are themselves suppliers — pool 690 holds aDOT, 4200 holds aETH, the stablepools hold aUSDT/aUSDC/aEURC/aSOL, and the Omnipool holds asset 1001 (aDOT) directly. Both are material, and both are subtracted; `/v1/stats/platform` publishes their current amounts. Staked HDX supplied to the GIGAHDX market is NOT an overlap and stays in: that HDX is locked in its holder's own wallet and no pool holds it. `/v1/stats/platform` publishes the components, and `totalUsd + moneyMarketSupplyUsd - moneyMarketFoldedUsd - pooledATokenUsd` equals this field to the cent — but only WITHIN ONE COMPUTATION, and two HTTP requests cannot be made to share one. This response is memoised 600s (stale-while-revalidate to 1800s) while `/v1/stats/platform` recomputes about every 60s, so a back-to-back pair matches exactly only while platform is still serving the generation this fold was built from — typically only in the first minute, after which every pair disagrees until this endpoint recomputes. Two recipes that look like they should work and do NOT: a query-string cache-buster (it bypasses the HTTP micro-cache only — both services memoise under fixed keys), and polling until this endpoint's ETag changes and then reading platform at once (it still disagrees, because stale-while-revalidate means the new value is computed before the request that first serves it). **So do not chase an exact match — check the magnitude.** The gap is whatever the components moved in between, and it is small and bounded: in practice well under **0.02%** of the total. Treat agreement inside ~0.02% as correct, an exact match as a bonus that says the two happened to align, and anything larger as worth investigating.
+         *     **`tvl`** is current pooled value at current prices (Omnipool excluding the H2O hub leg, plus Stableswap and XYK) PLUS the money market's supplied side, de-duplicated in BOTH directions. The pooled total and the money-market total overlap two ways, and counting either twice would publish the same liquidity twice: part of the money market is pool-SHARE tokens deposited as collateral, each a claim on a pool already in the pooled figure; and part of the POOLS is money-market aTokens, because Hydration's pools are themselves suppliers — pool 690 holds aDOT, 4200 holds aETH, the stablepools hold aUSDT/aUSDC/aEURC/aSOL, and the Omnipool holds asset 1001 (aDOT) directly. Both are material, and both are subtracted; `/v1/stats/platform` publishes their current amounts. A pool another pool holds (the Omnipool's GETH, the aToken over pool 4200's share) is counted once inside the pooled total itself (`nestedPoolUsd` there). Staked HDX supplied to the GIGAHDX market is NOT an overlap and stays in: that HDX is locked in its holder's own wallet and no pool holds it. `/v1/stats/platform` publishes the components, and `totalUsd + moneyMarketSupplyUsd - moneyMarketFoldedUsd - pooledATokenUsd` equals this field to the cent — but only WITHIN ONE COMPUTATION, and two HTTP requests cannot be made to share one. This response is memoised 600s (stale-while-revalidate to 1800s) while `/v1/stats/platform` recomputes about every 60s, so a back-to-back pair matches exactly only while platform is still serving the generation this fold was built from — typically only in the first minute, after which every pair disagrees until this endpoint recomputes. Two recipes that look like they should work and do NOT: a query-string cache-buster (it bypasses the HTTP micro-cache only — both services memoise under fixed keys), and polling until this endpoint's ETag changes and then reading platform at once (it still disagrees, because stale-while-revalidate means the new value is computed before the request that first serves it). **So do not chase an exact match — check the magnitude.** The gap is whatever the components moved in between, and it is small and bounded: in practice well under **0.02%** of the total. Treat agreement inside ~0.02% as correct, an exact match as a bonus that says the two happened to align, and anything larger as worth investigating.
          *
          *     **`vol_30d`** is NETTED routed volume: each trade counts once, at the larger of its two boundary sides, so a multi-hop route is one trade and an Omnipool swap is not counted twice for its two hub hops. Trades whose every fill is an aToken mint or redeem are excluded — those are 1:1 money-market wraps, not swaps. The incumbent feed sums one side of every FILL instead, which runs about 2.9× higher (measured 2026-08-13: $18.90M here against $53.97M there, a ratio of 0.350). The window ends at the newest indexed swap fill rather than at wall clock or an independently advancing blocks head, so model catch-up cannot shorten it.
          *
@@ -737,7 +739,7 @@ export interface paths {
         };
         /**
          * defillama passthrough
-         * @description DefiLlama yield charts for a pool uuid, Hydration chain TVL history, and the hydration-dex volume summary. Allow-listed paths only — anything else is 404: ^(yields)\/(chart\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$ | ^(api)\/(v2\/historicalChainTvl\/HydraDX)$ | ^(api)\/(summary\/dexs\/hydration-dex)$. Responses are cached in this process for 600s and are never stored by a shared cache. An upstream 4xx is passed through; a 5xx or a timeout is reported as 502, and neither is cached. No caller header is forwarded upstream.
+         * @description DefiLlama yield charts for a pool uuid, Hydration chain TVL history, and the hydration-dex volume summary. Allow-listed paths only — anything else is 404: ^(yields)\/(chart\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$ | ^(api)\/(v2\/historicalChainTvl\/HydraDX)$ | ^(api)\/(summary\/dexs\/hydration-dex)$. Responses are cached in this process for 600s and are never stored by a shared cache. An upstream 4xx is passed through; a 5xx, a redirect or a timeout is reported as 502, and none is cached. No caller header is forwarded upstream.
          */
         get: {
             parameters: {
@@ -779,7 +781,7 @@ export interface paths {
         };
         /**
          * kamino passthrough
-         * @description Kamino yield history for one yield source (`yields/<source>/history`). Allow-listed paths only — anything else is 404: ^(yields\/[0-9A-Za-z]+\/history)$. Responses are cached in this process for 600s and are never stored by a shared cache. An upstream 4xx is passed through; a 5xx or a timeout is reported as 502, and neither is cached. No caller header is forwarded upstream.
+         * @description Kamino yield history for one yield source (`yields/<source>/history`). Allow-listed paths only — anything else is 404: ^(yields\/[0-9A-Za-z]+\/history)$. Responses are cached in this process for 600s and are never stored by a shared cache. An upstream 4xx is passed through; a 5xx, a redirect or a timeout is reported as 502, and none is cached. No caller header is forwarded upstream.
          */
         get: {
             parameters: {
@@ -821,7 +823,7 @@ export interface paths {
         };
         /**
          * subsquare passthrough
-         * @description A voter's OpenGov vote history and the referendum list from Subsquare's Hydration API. Allow-listed paths only — anything else is 404: ^(users\/[0-9A-Za-z]+\/referenda\/votes)$ | ^(gov2\/referendums)$. Responses are cached in this process for 60s and are never stored by a shared cache. An upstream 4xx is passed through; a 5xx or a timeout is reported as 502, and neither is cached. No caller header is forwarded upstream.
+         * @description A voter's OpenGov vote history and the referendum list from Subsquare's Hydration API. Allow-listed paths only — anything else is 404: ^(users\/[0-9A-Za-z]+\/referenda\/votes)$ | ^(gov2\/referendums)$. Responses are cached in this process for 60s and are never stored by a shared cache. An upstream 4xx is passed through; a 5xx, a redirect or a timeout is reported as 502, and none is cached. No caller header is forwarded upstream.
          */
         get: {
             parameters: {
@@ -1090,7 +1092,7 @@ export interface paths {
         };
         /**
          * Current valued balances for up to 50 accounts
-         * @description Batched replacement for a per-account balance fan-out. `transferableUsd` values, at current prices: free pallet balances, the ERC-20-backed wallet pot (assets such as HOLLAR whose balances live in contract storage), and money-market SUPPLIED balances — the aToken side, a token the account holds; money-market debt is a separate liability, reported on its own and never netted out of it. `lockedUsd` values reserved pallet balances. `lpUsd` values Omnipool LP claims — what the account's positions would withdraw at current pool state, bare and farm-deposited alike, including each position's hub (H2O) leg. `uniswapV3Usd` values the account's concentrated-liquidity (Uniswap v3) holdings on Hydration's EVM: the principal left in each position NFT it holds (increases minus decreases of both tokens) and its Gamma vault shares redeemed pro-rata over the vault's totals, across every EVM form of the account (its bound address and the runtime's AccountId32 truncation). Fees a position has earned but not collected are NOT included — no log restates them. It is read from the venue's own event logs at their head, not from a snapshot, so it is never null. `xykLpUsd` values the account's XYK (constant-product) LP principal: the LP tokens in its wallet, free and reserved, plus the LP shares it has deposited in XYK liquidity-mining farms (which leave the wallet on deposit, so the two are disjoint), each redeemed pro-rata against the pool's reserves at the newest per-block pool snapshot and its outstanding LP shares, at current prices. A position is valued only when BOTH of its pool's assets have a current price, and otherwise contributes nothing — most XYK pools pair a priced asset with an unpriced one, and half a position is not a figure the explorer or the Data API states either. XYK LP tokens have no price of their own and are never counted in `transferableUsd` or `lockedUsd`; this field is the only place their value appears, and the farm rewards those deposits earn stay in `farmRewardsUsd`. `farmRewardsUsd` values the account's unclaimed liquidity-mining rewards (Omnipool and XYK farms) at current prices: the CLAIMABLE-NOW amount — what one claim of each farm entry would pay at the snapshot block, loyalty multiplier applied and already-claimed rewards subtracted, including any claim indexed since that block — never the full-loyalty maximum (claiming early forfeits nothing; only withdrawing a deposit does). An entry below the reward asset's existential deposit whose owner holds less than that deposit contributes nothing: the runtime would pay it to the treasury. A reward is not a balance until claimed, and a claim moves exactly what it pays into `transferableUsd`, so nothing is counted twice. A reward asset without a current price contributes nothing. `moneyMarketRewardsUsd` values the account's unclaimed money-market (lending) incentives at current prices: the chain's own RewardsController.getAllUserRewards for every EVM form of the account — what one claimAllRewards would pay at the snapshot block, including an amount below the reward asset's existential deposit (a claim including it reverts until the account holds that deposit; it is owed, not forfeited), less any claim indexed since that block. The same not-a-balance-until-claimed rule applies.
+         * @description Batched replacement for a per-account balance fan-out. `transferableUsd` values, at current prices: free pallet balances, the ERC-20-backed wallet pot (assets such as HOLLAR whose balances live in contract storage), and money-market SUPPLIED balances — the aToken side, a token the account holds; money-market debt is a separate liability, reported on its own and never netted out of it. `lockedUsd` values reserved pallet balances. `lpUsd` values Omnipool LP claims — what the account's positions would withdraw at current pool state, bare and farm-deposited alike, including each position's hub (H2O) leg. `uniswapV3Usd` values the account's concentrated-liquidity (Uniswap v3) holdings on Hydration's EVM: the principal left in each position NFT it holds (increases minus decreases of both tokens) and its Gamma vault shares redeemed pro-rata over the vault's totals, across every EVM form of the account (its bound address and the runtime's AccountId32 truncation). Fees a position has earned but not collected are NOT included — no log restates them. It is read from the venue's own event logs at their head, not from a snapshot, so it is never null. `xykLpUsd` values the account's XYK (constant-product) LP principal: the LP tokens in its wallet, free and reserved, plus the LP shares it has deposited in XYK liquidity-mining farms (which leave the wallet on deposit, so the two are disjoint), each redeemed pro-rata against the pool's reserves at the newest per-block pool snapshot and its outstanding LP shares, at current prices. A position is valued only when BOTH of its pool's assets have a current price, and otherwise contributes nothing — most XYK pools pair a priced asset with an unpriced one, and half a position is not a figure the explorer or the Data API states either. XYK LP tokens have no price of their own and are never counted in `transferableUsd` or `lockedUsd`; this field is the only place their value appears, and the farm rewards those deposits earn stay in `farmRewardsUsd`. `farmRewardsUsd` values the account's unclaimed liquidity-mining rewards (Omnipool and XYK farms) at current prices: the CLAIMABLE-NOW amount — what one claim of each farm entry would pay at the snapshot block, loyalty multiplier applied and already-claimed rewards subtracted, including any claim indexed since that block — never the full-loyalty maximum (claiming early forfeits nothing; only withdrawing a deposit does). An entry below the reward asset's existential deposit whose owner holds less than that deposit contributes nothing: the runtime would pay it to the treasury. A reward is not a balance until claimed, and a claim moves exactly what it pays into `transferableUsd`, so nothing is counted twice. A reward asset without a current price contributes nothing. `moneyMarketRewardsUsd` values the account's unclaimed money-market (lending) incentives at current prices: the chain's own RewardsController.getAllUserRewards for every EVM form of the account — what one claimAllRewards would pay at the snapshot block — plus what the main market's rewards distributor owes it under its accepted root (the off-chain PRIME programme for HUSDC/HUSDT suppliers, Polkadot and Wormhole), including an amount below the reward asset's existential deposit (a claim including it reverts until the account holds that deposit; it is owed, not forfeited), less any claim indexed since that block. The same not-a-balance-until-claimed rule applies.
          *
          *     `totalUsd` is transferable + locked + LP + Uniswap v3 + XYK LP + farm rewards + money-market incentives: GROSS assets. It is rounded from the exact sum, so it can differ by up to a cent from adding the seven rounded fields — trust `totalUsd`, and treat the identity as holding to within a cent. `debtUsd` is money-market debt across every configured market, reported on its own and NOT netted out of any other field (deviation from the data lake; documented). The Hydration account picker's value is therefore `totalUsd - debtUsd`. `lockedUsd` covers reserved balances only, because the frozen component is not carried by the latest-balance model.
          *
@@ -1136,6 +1138,130 @@ export interface paths {
                                 uniswapV3Usd: string;
                                 xykLpUsd: string | null;
                             }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activity/trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trade activity, newest first (finalized, cursor-paged)
+         * @description Every trade activity on chain, newest first — the row set of the explorer's Activity page, Trade tab: market swaps (Router routes, direct pool trades, Hollar Stability Module trades, direct concentrated-liquidity swaps), DCA executions (and failed ones), OTC orders (placed, filled, pulled), ICE intents (placed, filled, cancelled, expired, DCA-intent trades) and cross-chain swaps. Classified exactly as the explorer classifies them, so a router hop, a fee purchase or a DCA keeper leg is never a row of its own.
+         *
+         *     HOW IT DIFFERS FROM /v1/trades: that route lists market swaps only, pages by offset with a `totalCount`, and filters by account and asset. This one lists the explorer's whole trade family, pages by cursor, links every row to its explorer page, and takes no filter.
+         *
+         *     WHO THE ROWS ARE: everyone who trades, the protocol included — roughly half of all rows are the protocol's own small conversions (the fee processor and the referral pot converting collected fees, typically under $1 each). Every row is returned; there is no filter.
+         *
+         *     FINALIZED ONLY: every row is in a finalized block, so a served row never changes or disappears. The newest page therefore trails wall-clock time by the chain's finality plus the explorer's rebuild of the shared window — typically about 40–100 s.
+         *
+         *     PAGING (cursor only): read the first page without `before` — the newest rows — then pass each response's `nextCursor` as `before` until `hasMore` is false. Order is (block, event) descending, and a cursor page holds exactly the rows strictly older than the cursor, so a walk visits every row once — no duplicate and no gap however the head moves meanwhile — and reaches the start of the indexed history. A cursor page more than a few minutes below the head is final and cached for an hour; one nearer the head follows the head like the first page. There is no offset and no total: the trade family cannot be counted without classifying the chain's whole history, so none is published rather than an estimate. `offset`, `from` and `to` are refused.
+         *
+         *     LINKS: `explorerPath` is the page the explorer's own Activity table links the row to, as a path relative to the explorer site's origin (it starts with `/`; prefix the origin to link it): a DCA execution or failed execution → `/dca/<scheduleId>`; an intent row → `/intent/<intentId>`; a cross-chain swap → `/extrinsic/<block>-<extrinsicIndex>`; a swap → `/swap/<block>-e<eventIndex>`; an OTC row → `/otc-place/…`, `/otc-fill/…` or `/otc-pull/<block>-e<eventIndex>`. A row without an event index takes `/<slug>/<block>-<extrinsicIndex>`; null when the explorer offers no page.
+         *
+         *     No protocol revenue is attached.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description A `nextCursor` from a previous page: return the rows strictly older than it. Omit for the newest rows. */
+                    before?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Older rows exist after this page. False only at the start of the indexed history. */
+                            hasMore: boolean;
+                            items: {
+                                /** @description Who acted: the trader (the proxied or multisig account when the extrinsic ran on behalf of one), the order owner for OTC and intent rows. Null when the explorer names nobody. */
+                                account: string | null;
+                                /** @description Raw on-chain integer units of `assetIn`. */
+                                amountIn: string | null;
+                                /** @description Raw on-chain integer units of `assetOut`. */
+                                amountOut: string | null;
+                                assetIn: string | null;
+                                assetOut: string | null;
+                                blockHeight: number;
+                                /** @description `crossChainSwap` rows only. Resolved off chain after the fact; null fields until it is, and a page held in a cache can show an earlier state for as long as it is held. */
+                                crossChain: {
+                                    /** @description Raw units of the destination asset, in `destinationDecimals`. */
+                                    destinationAmount: string | null;
+                                    destinationChain: string | null;
+                                    destinationDecimals: number | null;
+                                    destinationSymbol: string | null;
+                                    /** @description The settlement status as the cross-chain solver reports it: KNOWN_DEPOSIT_TX, PENDING_DEPOSIT, INCOMPLETE_DEPOSIT, PROCESSING, SUCCESS, REFUNDED or FAILED. */
+                                    status: string | null;
+                                } | null;
+                                /** @description `dca` and `dcaFailed` rows: the DCA schedule. */
+                                dcaScheduleId: number | null;
+                                eventIndex: number | null;
+                                /** @description The explorer page this row links to, as the explorer's own Activity table links it — a path relative to the explorer site's origin, starting with `/` (shapes in the route description); null when the explorer has none. */
+                                explorerPath: string | null;
+                                /** @description Null for a block-hook action (a DCA execution, a scheduled settlement). */
+                                extrinsicIndex: number | null;
+                                /** @description Stable row id: `<blockHeight>-<eventIndex>` (the event the row is read from), or `<blockHeight>-x<extrinsicIndex>` for a row without an event index. */
+                                id: string;
+                                /** @description Intent rows only. */
+                                intent: {
+                                    /** @description The intent id (u128, decimal string). */
+                                    id: string;
+                                    /**
+                                     * @description `swap`: a limit order; `dca`: a DCA intent.
+                                     * @enum {string}
+                                     */
+                                    kind: "swap" | "dca";
+                                    /** @description This row is a fill that resolved only part of the order (the chain's partial-resolution event). */
+                                    partialFill: boolean;
+                                    /** @description The ORDER may be filled in parts (its own flag, the same on every row of the intent). */
+                                    partiallyFillable: boolean;
+                                } | null;
+                                /**
+                                 * @description `swap` — a market trade: a Router route or a direct pool trade (Omnipool, Stableswap, XYK, LBP), a Hollar Stability Module trade, or a direct swap against a concentrated-liquidity (Uniswap v3) pool. One row per user-level trade: a multi-hop route is one row in the pair the user named.
+                                 *     `dca` — one execution of a DCA schedule (the DCA pallet era); `dcaScheduleId` names the schedule.
+                                 *     `dcaFailed` — a DCA execution that did not trade; `amountOut` is null, `amountIn` is the amount it would have sold.
+                                 *     `otcPlace` / `otcFill` / `otcPull` — an OTC order placed, filled (`otc.partial` for a partial fill), or pulled by its owner. A place and a pull carry the ORDER's terms (what it offers and asks), not a trade.
+                                 *     `intentPlace` / `intentFill` / `intentCancel` / `intentExpire` / `intentDcaTrade` — an ICE intent (limit order or DCA intent; `intent.kind`) placed, filled (`intent.partialFill` when the fill resolved only part of it), cancelled, expired, or one trade of a DCA intent. A place, cancel and expire carry the intent's terms.
+                                 *     `crossChainSwap` — a swap out to another chain through NEAR Intents: `assetIn`/`amountIn` are the Hydration side the chain records; `assetOut`/`amountOut` are null, and `crossChain` carries the destination as resolved off chain (null fields until it is).
+                                 * @enum {string}
+                                 */
+                                kind: "swap" | "dca" | "dcaFailed" | "otcPlace" | "otcFill" | "otcPull" | "intentPlace" | "intentFill" | "intentCancel" | "intentExpire" | "intentDcaTrade" | "crossChainSwap";
+                                /** @description OTC rows only. */
+                                otc: {
+                                    orderId: number;
+                                    /** @description A partial fill (OTC.PartiallyFilled). */
+                                    partial: boolean;
+                                } | null;
+                                timestamp: string;
+                                /** @description USD value at event time (2 decimals), as the explorer values the row; null when no price was known. */
+                                valueUsd: string | null;
+                            }[];
+                            limit: number;
+                            /** @description Pass as `before` to read the next (older) page; null exactly when `hasMore` is false. */
+                            nextCursor: string | null;
                         };
                     };
                 };
@@ -1212,7 +1338,7 @@ export interface paths {
          * DCA schedules of one owner, with computed status
          * @description Owner is REQUIRED: the status filter and the ordering are computed over the owner's WHOLE set of schedules before the page is cut (filtering after a LIMIT would make page 2 depend on how many rows page 1 dropped), and only an owner-scoped set is small enough for that to stay bounded. A request without one is a 400, never an unbounded scan.
          *
-         *     `status` is computed server-side from the schedule's events, never stored: `completed` when the pallet reported DCA.Completed, `cancelled` when a DCA.Terminated event came from a SIGNED extrinsic (the owner's own dca.terminate call), `terminated` when it came from a block hook (the pallet ending the schedule on an error), and `created` while it is still live. The signed-extrinsic signal is what the explorer's DCA page uses, so both surfaces label the same schedule the same way; the older data-lake heuristic (terminated with the last execution still only planned ⇒ cancelled) is the fallback when that signal is unavailable, and it mislabels an error termination that left a pending plan.
+         *     `status` is computed server-side from the schedule's events, never stored: `completed` when the pallet reported DCA.Completed, `cancelled` when a DCA.Terminated event came from a SIGNED extrinsic (the owner's own dca.terminate call), `terminated` when it came from a block hook (the pallet ending the schedule on an error) or when the schedule was still running at runtime 459, which removed the DCA pallet and converted or refunded every remaining schedule without a DCA event, and `created` while it is still live. The signed-extrinsic signal is what the explorer's DCA page uses, so both surfaces label the same schedule the same way; the older data-lake heuristic (terminated with the last execution still only planned ⇒ cancelled) is the fallback when that signal is unavailable, and it mislabels an error termination that left a pending plan.
          *
          *     `isRollingBudget: true` means the schedule has no total budget: it keeps spending whatever the owner holds. It is `null`, together with `singleTradeAmount`, `budget` and `periodBlocks`, when the schedule's terms were never recorded on chain — see PRE-ROUTER SCHEDULES below, the only case where that happens. `executedAmountIn`/`executedAmountOut` sum the schedule's DCA.TradeExecuted events and are always known, whatever the terms are. Sorted by most recent event first; a schedule with no events yet sorts last.
          *
@@ -1592,6 +1718,287 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/governance/accounts/{account}/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An account's OpenGov votes, one row per referendum
+         * @description The account's OpenGov votes as they STOOD, one row per referendum (per voting account), newest referendum first: for a concluded referendum the vote at its conclusion — what counted, and what a conviction lock is measured from — and for a running one the vote standing now. A vote changed during the referendum is its last version.
+         *
+         *     REMOVED VOTES: a vote removed while the referendum was still running is not listed (it neither counted nor locks). A vote removed after the referendum ended is listed: it counted, and removing it was the voter unlocking.
+         *
+         *     DELEGATIONS: only votes the account cast itself are listed. Voting power it delegated to another account is that account's vote, and a delegation's lock is its own (released a conviction period after undelegating), so it is not attributed to any referendum here.
+         *
+         *     Votes cast directly, in a batch, through a proxy or multisig, or as a gasless permit are all included. An H160 (20-byte) address is read as the account it belongs to (its bound account, or its truncated AccountId32), together with that account's other EVM form.
+         *
+         *     Each row carries the referendum's current `status`, `statusBlockHeight` (when it entered that state; see GET /v1/governance/referenda for the vocabulary) and `concludedBlockHeight` (its end).
+         *
+         *     LOCKS: a conviction vote on a concluded referendum stays locked for the conviction's lock period counted from the referendum's END — `concludedBlockHeight`, not the later enactment block an `executed` referendum's `statusBlockHeight` names — and only when the vote was on the winning side (aye on an approved or executed referendum, nay on a rejected one). A losing vote, a cancelled, killed or timed-out referendum's votes, and a conviction-0 vote lock nothing past the end; a running referendum's vote is locked while it runs.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description At most 1000 — more than there are referenda, so one call returns an account's whole history. */
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path: {
+                    account: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                abstainBalance: string;
+                                /** @description The account that cast the vote: the requested account, or one of its EVM forms (the runtime's truncated AccountId32, a bound H160's account). */
+                                account: string;
+                                /** @description Standard votes: the side. Null for split votes. */
+                                aye: boolean | null;
+                                ayeBalance: string;
+                                /** @description The capital the vote holds, raw HDX units: the standard balance, or the sum of a split vote's legs. */
+                                balance: string;
+                                /** @description 0 (none, 0.1x votes, no lock) to 6 (6x votes). Split votes carry no conviction: 0. */
+                                conviction: number;
+                                /** @enum {string} */
+                                convictionName: "none" | "locked1x" | "locked2x" | "locked3x" | "locked4x" | "locked5x" | "locked6x";
+                                /** @enum {string} */
+                                kind: "standard" | "split" | "splitAbstain";
+                                nayBalance: string;
+                                /** @description The referendum's current state, as GET /v1/governance/referenda/{index} states it. */
+                                referendum: {
+                                    /** @description The referendum's end: its concluding event's block (null while running). A conviction lock is measured from here. */
+                                    concludedBlockHeight: number | null;
+                                    concludedTimestamp: string | null;
+                                    /** @description The referendum's explorer page, relative to the explorer site's origin: `/referendum/opengov/<index>`. */
+                                    explorerPath: string;
+                                    /** @enum {string|null} */
+                                    status: "preparing" | "deciding" | "confirming" | "approved" | "executed" | "rejected" | "cancelled" | "killed" | "timedOut" | null;
+                                    /** @description The block the referendum entered `status`. */
+                                    statusBlockHeight: number | null;
+                                    statusTimestamp: string | null;
+                                    title: string | null;
+                                    trackId: number | null;
+                                };
+                                referendumIndex: number;
+                                /** @description The block of the vote that stood (the account's last vote on the referendum). */
+                                votedBlockHeight: number;
+                                votedExtrinsicIndex: number | null;
+                                votedTimestamp: string;
+                            }[];
+                            totalCount: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/governance/referenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OpenGov referenda, newest first
+         * @description Every OpenGov referendum, newest (highest index) first, with its title, track, current state and tally. `totalCount` is exact.
+         *
+         *     Filters: `status=ongoing` (preparing, deciding, confirming), `finished` (every other state) or `all` (default); `ids`, a comma-separated list of up to 100 indexes, answers exactly those that exist (an index that does not is absent, not an error) — one call for a set of titles.
+         *
+         *     `status` — the referendum's current state, and `statusBlockHeight`/`statusTimestamp` the block it ENTERED that state:
+         *     - `preparing`: submitted, not yet deciding (in its prepare period, or waiting for a decision deposit or a decision slot) — since the Referenda.Submitted block;
+         *     - `deciding`: in its decision period — since Referenda.DecisionStarted, or since the last Referenda.ConfirmAborted when a confirmation was aborted;
+         *     - `confirming`: in its confirmation period — since the last Referenda.ConfirmStarted;
+         *     - `approved`: confirmed, its enactment not (or not successfully) dispatched — since Referenda.Approved, else Referenda.Confirmed. `enactment: "unavailable"` marks a call the scheduler could not find;
+         *     - `executed`: approved and its enactment dispatched — since that dispatch (Scheduler.Dispatched), whether the call succeeded (`enactment: "ok"`) or failed (`"failed"`);
+         *     - `rejected`, `cancelled`, `killed`, `timedOut`: since that Referenda event.
+         *     `preparing`, `deciding` and `confirming` are the running states. `status` is null only when no indexed lifecycle event names a state.
+         *     `concludedBlockHeight` is the referendum's END (its confirmed, rejected, cancelled, killed or timed-out event). For an `executed` referendum it precedes `statusBlockHeight` (the enactment runs after the end); a conviction lock is counted from the end.
+         *
+         *     FRESHNESS: the list is rebuilt from the indexed lifecycle every few seconds; a running referendum's tally is the pallet's live tally read at that cadence.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Comma-separated referendum indexes, at most 100. */
+                    ids?: string;
+                    limit?: number;
+                    offset?: number;
+                    status?: "ongoing" | "finished" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** @description The concluding event's block (confirmed, rejected, cancelled, killed, timed out); null while running. */
+                                concludedBlockHeight: number | null;
+                                concludedTimestamp: string | null;
+                                /**
+                                 * @description An approved referendum's enactment: dispatched and succeeded, dispatched and failed, or the call was unavailable to the scheduler. Null otherwise.
+                                 * @enum {string|null}
+                                 */
+                                enactment: "ok" | "failed" | "unavailable" | null;
+                                /** @description The referendum's page on the explorer site, as a path relative to the site's origin (it starts with `/`): `/referendum/opengov/<index>`. Prefix the explorer origin to link it. */
+                                explorerPath: string;
+                                index: number;
+                                /** @enum {string|null} */
+                                status: "preparing" | "deciding" | "confirming" | "approved" | "executed" | "rejected" | "cancelled" | "killed" | "timedOut" | null;
+                                /** @description The block the referendum entered `status` (see the status table). */
+                                statusBlockHeight: number | null;
+                                statusTimestamp: string | null;
+                                submittedBlockHeight: number | null;
+                                submittedTimestamp: string | null;
+                                tally: {
+                                    /** @description Conviction-weighted aye votes, raw HDX units. */
+                                    ayes: string;
+                                    /** @description Conviction-weighted nay votes, raw HDX units. */
+                                    nays: string;
+                                    /**
+                                     * @description `final`: the tally the concluding event published. `live`: the pallet's current tally of a running referendum (preparing ones included). `snapshot`: the decision-start tally, published when the live one could not be read.
+                                     * @enum {string}
+                                     */
+                                    source: "final" | "live" | "snapshot";
+                                    /** @description Aye plus abstain capital (before conviction), raw HDX units; null when the event that carried the tally did not state it. */
+                                    support: string | null;
+                                } | null;
+                                /** @description The referendum's title as its description post states it, one line; null when there is none. */
+                                title: string | null;
+                                trackId: number | null;
+                                /** @description The track's runtime name (`root`, `whitelisted_caller`, …). */
+                                trackName: string | null;
+                            }[];
+                            totalCount: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/governance/referenda/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One OpenGov referendum
+         * @description The row GET /v1/governance/referenda publishes for this index; 404 when no such referendum exists.
+         *
+         *     `status` — the referendum's current state, and `statusBlockHeight`/`statusTimestamp` the block it ENTERED that state:
+         *     - `preparing`: submitted, not yet deciding (in its prepare period, or waiting for a decision deposit or a decision slot) — since the Referenda.Submitted block;
+         *     - `deciding`: in its decision period — since Referenda.DecisionStarted, or since the last Referenda.ConfirmAborted when a confirmation was aborted;
+         *     - `confirming`: in its confirmation period — since the last Referenda.ConfirmStarted;
+         *     - `approved`: confirmed, its enactment not (or not successfully) dispatched — since Referenda.Approved, else Referenda.Confirmed. `enactment: "unavailable"` marks a call the scheduler could not find;
+         *     - `executed`: approved and its enactment dispatched — since that dispatch (Scheduler.Dispatched), whether the call succeeded (`enactment: "ok"`) or failed (`"failed"`);
+         *     - `rejected`, `cancelled`, `killed`, `timedOut`: since that Referenda event.
+         *     `preparing`, `deciding` and `confirming` are the running states. `status` is null only when no indexed lifecycle event names a state.
+         *     `concludedBlockHeight` is the referendum's END (its confirmed, rejected, cancelled, killed or timed-out event). For an `executed` referendum it precedes `statusBlockHeight` (the enactment runs after the end); a conviction lock is counted from the end.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    index: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description The concluding event's block (confirmed, rejected, cancelled, killed, timed out); null while running. */
+                            concludedBlockHeight: number | null;
+                            concludedTimestamp: string | null;
+                            /**
+                             * @description An approved referendum's enactment: dispatched and succeeded, dispatched and failed, or the call was unavailable to the scheduler. Null otherwise.
+                             * @enum {string|null}
+                             */
+                            enactment: "ok" | "failed" | "unavailable" | null;
+                            /** @description The referendum's page on the explorer site, as a path relative to the site's origin (it starts with `/`): `/referendum/opengov/<index>`. Prefix the explorer origin to link it. */
+                            explorerPath: string;
+                            index: number;
+                            /** @enum {string|null} */
+                            status: "preparing" | "deciding" | "confirming" | "approved" | "executed" | "rejected" | "cancelled" | "killed" | "timedOut" | null;
+                            /** @description The block the referendum entered `status` (see the status table). */
+                            statusBlockHeight: number | null;
+                            statusTimestamp: string | null;
+                            submittedBlockHeight: number | null;
+                            submittedTimestamp: string | null;
+                            tally: {
+                                /** @description Conviction-weighted aye votes, raw HDX units. */
+                                ayes: string;
+                                /** @description Conviction-weighted nay votes, raw HDX units. */
+                                nays: string;
+                                /**
+                                 * @description `final`: the tally the concluding event published. `live`: the pallet's current tally of a running referendum (preparing ones included). `snapshot`: the decision-start tally, published when the live one could not be read.
+                                 * @enum {string}
+                                 */
+                                source: "final" | "live" | "snapshot";
+                                /** @description Aye plus abstain capital (before conviction), raw HDX units; null when the event that carried the tally did not state it. */
+                                support: string | null;
+                            } | null;
+                            /** @description The referendum's title as its description post states it, one line; null when there is none. */
+                            title: string | null;
+                            trackId: number | null;
+                            /** @description The track's runtime name (`root`, `whitelisted_caller`, …). */
+                            trackName: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/intents": {
         parameters: {
             query?: never;
@@ -1777,7 +2184,7 @@ export interface paths {
          * Lifecycle events of one intent, newest first
          * @description Every event of the order's life, newest first: its submission, each dca trade, each full or partial resolution, its completion, cancellation or expiry, and a failed forward callback. A DCA fill table is the `dca_trade` rows; a swap intent's fills are `resolved` and `partially_resolved`.
          *
-         *     Amounts are the EVENT's, not the order's, and an event that traded nothing reports them as null rather than 0 — a submission, a cancellation, an expiry, and `Intent.DcaCompleted`, whose final trade states its amounts only in the solution's settlement transfers. `remainingBudget` is the pallet's own figure after a dca trade, and "0" on the completion, which by definition spent the rest.
+         *     Amounts are the EVENT's, not the order's, and an event that traded nothing reports them as null rather than 0 — a submission, a cancellation, and an expiry. `Intent.DcaCompleted` is the dca's final trade, whose event states no amounts: its `amountIn`/`amountOut` are read from the solution's settlement (the owner's input paid into the solver pot, else what the final trade spends — the per-period amount capped by the budget left — and the asset_out paid back), and are null only when the settlement cannot attribute them. `remainingBudget` is the pallet's own figure after a dca trade, and "0" on the completion, which by definition spent the rest.
          *
          *     Only the submission names the pair, so `assetIn`/`assetOut` sit on the envelope: they label every amount in the page. An unknown id is a 404.
          */
@@ -2875,9 +3282,11 @@ export interface paths {
          * Chain-wide TVL, 24H volume, HOLLAR supply, protocol revenue and user revenue
          * @description TVL is CURRENT pooled value at current prices; the Omnipool figure excludes the H2O hub leg, which is the pool's internal accounting unit rather than deposited value. A pool whose legs cannot all be priced contributes nothing to its venue instead of making the venue unknown. `uniswapV3Usd` is the concentrated-liquidity (Uniswap v3) pools on Hydration's EVM, valued from the holdings their own Mint/Burn/Collect/Swap logs imply; it is part of `totalUsd` like the three pallet venues.
          *
+         *     Each venue figure is what that venue's pools hold. Pools also hold each other: the Omnipool lists GETH and GSOL, the money-market aTokens over Stableswap pool shares, and Uniswap v3 pools pair HOLLAR with them. Such a leg is the inner pool's reserves again, so `totalUsd` counts it once: `nestedPoolUsd` is the value of every leg that is another counted pool's share or LP token, or the aToken over one (capped at what that pool itself counts), and `totalUsd = omnipoolUsd + stableswapUsd + xykUsd + uniswapV3Usd - nestedPoolUsd`. A leg whose pool is not counted (unpriced) is not nested, and a receipt over a plain asset (aDOT) is not a pool share.
+         *
          *     `moneyMarketSupplyUsd` is every money-market reserve's supplied side at current prices, across all three isolated markets (core, GIGAHDX, BIL), reconstructed from the aToken anchor plus indexed scaled deltas. It is null, never 0, when the reserve-state model has no rows (the aToken anchor has not been snapshotted) or when nothing in it could be priced, and a reserve the pool has delisted is excluded rather than frozen at its last balance.
          *
-         *     It is deliberately NOT part of `totalUsd`, which stays the pooled total, because the two OVERLAP IN BOTH DIRECTIONS. `moneyMarketFoldedUsd` is the part of the money market that is Stableswap share tokens deposited as collateral — a claim on a pool already inside `stableswapUsd`. `pooledATokenUsd` is the inverse: the pools are themselves money-market suppliers and hold the receipts (pool 690 holds aDOT, the stablepools hold aUSDT/aUSDC, the Omnipool holds asset 1001), so that value is inside `moneyMarketSupplyUsd` too. Both are material — each is a sizeable fraction of both totals, so adding the two totals without them would publish the same liquidity twice; read the current amounts from the fields themselves. Staking-backed stHDX is NOT an overlap — that HDX is locked in its holder's own wallet and no pool holds it.
+         *     It is deliberately NOT part of `totalUsd`, which stays the pooled total, because the two OVERLAP IN BOTH DIRECTIONS. `moneyMarketFoldedUsd` is the part of the money market that is Stableswap share tokens deposited as collateral — a claim on a pool already inside `stableswapUsd`. `pooledATokenUsd` is the inverse: the pools are themselves money-market suppliers and hold the receipts (pool 690 holds aDOT, the stablepools hold aUSDT/aUSDC, the Omnipool holds asset 1001), so that value is inside `moneyMarketSupplyUsd` too. An aToken leg already in `nestedPoolUsd` (GETH in the Omnipool) is not in it again. Both are material — each is a sizeable fraction of both totals, so adding the two totals without them would publish the same liquidity twice; read the current amounts from the fields themselves. Staking-backed stHDX is NOT an overlap — that HDX is locked in its holder's own wallet and no pool holds it.
          *
          *     The two fold components are published so the surfaces reconcile: `totalUsd + moneyMarketSupplyUsd - moneyMarketFoldedUsd - pooledATokenUsd` equals `/hydration-web/v1/stats`'s `tvl` to the cent WITHIN ONE COMPUTATION — that endpoint folds these very strings — but two HTTP requests cannot be made to share one computation. This response recomputes about every 60s while that one is memoised 600s (stale-while-revalidate to 1800s), so a back-to-back pair agrees exactly only while it is still serving the generation its fold was built from; most pairs taken over several minutes do not. Neither obvious workaround helps — a query-string cache-buster bypasses the HTTP micro-cache only (both services memoise under fixed keys), and polling until that endpoint's ETag changes and then reading this one at once still disagrees, because stale-while-revalidate computes the new value before the request that first serves it. **So check the MAGNITUDE, not equality:** the gap is whatever the components moved in between, in practice well under 0.02% of the total. Agreement inside ~0.02% is correct — checkable in two requests — an exact match is a bonus, and anything larger is worth investigating. Both folds are restricted to pools that HAVE a TVL: poolService gives a pool none unless every leg is priced, so an unpriced pool added nothing and nothing of it may be subtracted.
          *
@@ -2887,9 +3296,9 @@ export interface paths {
          *
          *     `hollar.totalSupply` is the HOLLAR outstanding — minted through the money-market facilitators and the HSM, less what repayments and HSM buybacks burned — i.e. the ERC-20's `totalSupply`, as a raw integer string in the token's own units (asset `222`, 18 decimals; resolve decimals via `/v1/assets`). It is reconstructed from the indexed ERC-20 wallet balances, with no per-request RPC, and is the same read `/coingecko/v1/totalsupply/hollar` publishes in whole tokens. Null — never 0 — when that balance model has no rows.
          *
-         *     `protocolRevenue` is the protocol's revenue over the trailing 24 hours, 7 days, 30 days and all time: Omnipool trade fees (the protocol's share and the H2O fee), liquidation penalties and the protocol liquidator's profit, the reserve-factor share of borrow interest, HOLLAR borrow interest, HSM revenue, ICE matched fees, Uniswap v3 protocol fees, network fees and XCM execution fees (what the XCM weight trader charged a message for running here). Each amount is valued in USD at event time (the 1h candle closed when it happened) and only the protocol's own share counts — the liquidity providers' part of a trade fee is not revenue — and a payment the protocol's own accounts made to it (the Treasury's HOLLAR interest, for example) is excluded. These are exactly the totals the explorer's Protocol Revenue page (/revenue/protocol) shows, from one shared computation. HOLLAR borrow interest accrues hourly, so its share lags up to about two hours; every other stream is current to the indexed head. The per-stream, bucketed series is `/api/v1/fees/charts`, which keeps its incumbent's stream matrix and does not apply the own-account exclusion, so its sums can differ from these totals.
+         *     `protocolRevenue` is the protocol's revenue over the trailing 24 hours, 7 days, 30 days and all time: Omnipool trade fees (the protocol's share and the H2O fee), liquidation penalties and the protocol liquidator's profit, the reserve-factor share of borrow interest, HOLLAR borrow interest (net of the borrow discount HOLLAR's debt token grants the enrolled Juicer vaults and their loop), HSM revenue, Juicer fees (the strategy fee controller's share of the yield Juicer realized — a harvest's collateral fee and an exit's HOLLAR fee — booked when accrued, not when claimed), ICE matched fees, Uniswap v3 protocol fees, network fees and XCM execution fees (what the XCM weight trader charged a message for running here). Each amount is valued in USD at event time (the 1h candle closed when it happened) and only the protocol's own share counts — the liquidity providers' part of a trade fee is not revenue — and a payment the protocol's own accounts made to it (the Treasury's HOLLAR interest, for example) is excluded. These are exactly the totals the explorer's Protocol Revenue page (/revenue/protocol) shows, from one shared computation. HOLLAR borrow interest accrues hourly, so its share lags up to about two hours; every other stream is current to the indexed head. The per-stream, bucketed series is `/api/v1/fees/charts`, which keeps its incumbent's stream matrix and does not apply the own-account exclusion, so its sums can differ from these totals.
          *
-         *     `userRevenue` is what USERS earned on Hydration over the trailing 24, 168 and 720 CLOSED hours and all time, NET: income (LP fees their positions captured, liquidity-mining rewards, lending interest and incentives, yield-bearing token accrual, HDX staking and GIGAHDX yield and voting rewards, referrer commissions) minus what they paid for it (borrow interest, LP exit and imbalance fees, forfeited staking rewards), each valued in USD at the hour's closed candle. It is booked on an ACCRUAL basis — when the chain's own arithmetic says an amount is owed, never when it is claimed (a claim only realizes it); referrer commissions are the exception and are booked at claim time, since no per-trade event states them. Only holder class `user` counts: the protocol's own accounts and custody no user holds (the Omnipool hub channel, sibling-chain sovereign accounts, unrecorded voting rewards, money-market rewards accrued to a custody contract no claimant can claim) are excluded. Yield that accrued while a token's rate sat flat for 14 days or more is spread over that stretch. HDX staking is booked GROSS as it accrues: the share a staker is finally paid depends on governance action points no event states, so the unpaid part is booked negative (forfeited) at the claim or exit — a window can show staking income whose forfeit lands in a later window. Trading P&L, impermanent loss, swap and network fees and liquidations are not user revenue. The figures come from an hourly fold with no raw tail: `publishedThrough` is the end of the newest folded hour and every window ends there, so the windows are "the last N closed hours through `publishedThrough`", not "to now". A window whose hours are not all folded is null — never a plausible 0 — and `allTimeUsd` is null unless `coverage.complete` (no unfolded hour since `coverage.from`). Money-market streams are covered from block 8,200,000 (2025-07-04) and Omnipool LP fees from 2023-08-04; `coverage.unmeasured` names what is not measured — eras no source states, and each token whose accrual the fold marked unmeasured in the last 30 published days with the reason (for example apyUSD, whose peg never moved). User Revenue and `protocolRevenue` are NOT additive: an Omnipool trade fee's LP-retained part is user revenue while the protocol's part is protocol revenue, and protocol-owned liquidity in the HDX sub-pool is a protocol-revenue stream whose capture is also booked in the fold (to the protocol class). These are exactly the totals the explorer's /revenue page shows.
+         *     `userRevenue` is what USERS earned on Hydration over the trailing 24, 168 and 720 CLOSED hours and all time, NET: income (LP fees their positions captured, liquidity-mining rewards, lending interest and incentives, yield-bearing token accrual, HDX staking and GIGAHDX yield and voting rewards, referrer commissions) minus what they paid for it (borrow interest, LP exit and imbalance fees, forfeited staking rewards), each valued in USD at the hour's closed candle. It is booked on an ACCRUAL basis — when the chain's own arithmetic says an amount is owed, never when it is claimed (a claim only realizes it); referrer commissions are the exception and are booked at claim time, since no per-trade event states them. A strategy vault's positions earn for its share holders, not for the contract: the Juicer's loop and vaults pass their income (and their HOLLAR interest, at the borrow discount the debt token grants them) to the holders of each vault's shares, less the protocol's fee share of the loop's yield, which is the protocol's. Only holder class `user` counts: the protocol's own accounts and custody no user holds (the Omnipool hub channel, sibling-chain sovereign accounts, unrecorded voting rewards, money-market rewards accrued to a custody contract no claimant can claim) are excluded. Yield that accrued while a token's rate sat flat for 14 days or more is spread over that stretch. HDX staking is booked GROSS as it accrues: the share a staker is finally paid depends on governance action points no event states, so the unpaid part is booked negative (forfeited) at the claim or exit — a window can show staking income whose forfeit lands in a later window. Trading P&L, impermanent loss, swap and network fees and liquidations are not user revenue. The figures come from an hourly fold with no raw tail: `publishedThrough` is the end of the newest folded hour and every window ends there, so the windows are "the last N closed hours through `publishedThrough`", not "to now". A window whose hours are not all folded is null — never a plausible 0 — and `allTimeUsd` is null unless `coverage.complete` (no unfolded hour since `coverage.from`). Money-market streams are covered from block 8,200,000 (2025-07-04) and Omnipool LP fees from 2023-08-04; `coverage.unmeasured` names what is not measured — eras no source states, and each token whose accrual the fold marked unmeasured in the last 30 published days with the reason (for example apyUSD, whose peg never moved). User Revenue and `protocolRevenue` are NOT additive: an Omnipool trade fee's LP-retained part is user revenue while the protocol's part is protocol revenue, and protocol-owned liquidity in the HDX sub-pool is a protocol-revenue stream whose capture is also booked in the fold (to the protocol class). These are exactly the totals the explorer's /revenue page shows.
          */
         get: {
             parameters: {
@@ -2921,6 +3330,7 @@ export interface paths {
                             tvl: {
                                 moneyMarketFoldedUsd: string | null;
                                 moneyMarketSupplyUsd: string | null;
+                                nestedPoolUsd: string | null;
                                 omnipoolUsd: string | null;
                                 pooledATokenUsd: string | null;
                                 stableswapUsd: string | null;
@@ -3020,6 +3430,8 @@ export interface paths {
          *
          *     `swapper` is resolved in order of authority: Broadcast.Swapped's swapper (the account the router traded FOR, which is the proxied or multisig account when the extrinsic ran on behalf of one), then the owner of the DCA execution the swap belongs to, then the extrinsic's signatory, then the pool event's own `who`. A hook-dispatched swap older than the Broadcast events (block 6,837,789) that no DCA execution claims reports null rather than being credited to a pallet.
          *
+         *     `trader` is who the trade was for: `swapper`, except on an ICE intent solution's route swap, whose `swapper` is the ICE solver's pot (the account the router traded for, which `swapper` keeps reporting) — there `trader` is the intent owner when the solution settled one owner's intents, and stays the pot when it settled several, whose routes belong to no single one of them. Resolved from the indexed intent orders, as the explorer attributes an intent's trade.
+         *
          *     `operationType` is the side the user fixed: a pool event names it, a routed trade's call names it, and a batched or hook-dispatched route leaves it null rather than guessed.
          *
          *     `dca` names the schedule a hook-dispatched execution belongs to, matched to its DCA.TradeExecuted event by block and per-trade amount.
@@ -3029,6 +3441,8 @@ export interface paths {
          *     With an address the query is scoped to the account-first model, which files a trade under the extrinsic's signatory (and its EVM effective signer); either half of a bound EVM identity finds the same trades. DCA executions are NOT in that model — they are the DCA path's rows — so a schedule owner sees them on the global feed and under /v1/dca, not here.
          *
          *     Without an address the global feed is served. `totalCount` counts the same filter the page uses and is cached for 30 s per filter.
+         *
+         *     HOW IT DIFFERS FROM /v1/activity/trades: this route lists market swaps only, pages by offset with a `totalCount`, and filters by account and asset. /v1/activity/trades lists the explorer's whole trade family (DCA, OTC, intents and cross-chain swaps beside the swaps), pages by cursor, links every row to its explorer page, and takes no filter.
          */
         get: {
             parameters: {
@@ -3069,6 +3483,7 @@ export interface paths {
                                 operationType: "exactIn" | "exactOut" | null;
                                 swapper: string | null;
                                 timestamp: string;
+                                trader: string | null;
                             }[];
                             totalCount: number;
                         };
@@ -3101,6 +3516,8 @@ export interface paths {
          *
          *     `swapper` is resolved in order of authority: Broadcast.Swapped's swapper (the account the router traded FOR, which is the proxied or multisig account when the extrinsic ran on behalf of one), then the owner of the DCA execution the swap belongs to, then the extrinsic's signatory, then the pool event's own `who`. A hook-dispatched swap older than the Broadcast events (block 6,837,789) that no DCA execution claims reports null rather than being credited to a pallet.
          *
+         *     `trader` is who the trade was for: `swapper`, except on an ICE intent solution's route swap, whose `swapper` is the ICE solver's pot (the account the router traded for, which `swapper` keeps reporting) — there `trader` is the intent owner when the solution settled one owner's intents, and stays the pot when it settled several, whose routes belong to no single one of them. Resolved from the indexed intent orders, as the explorer attributes an intent's trade.
+         *
          *     `operationType` is the side the user fixed: a pool event names it, a routed trade's call names it, and a batched or hook-dispatched route leaves it null rather than guessed.
          *
          *     `dca` names the schedule a hook-dispatched execution belongs to, matched to its DCA.TradeExecuted event by block and per-trade amount.
@@ -3110,6 +3527,8 @@ export interface paths {
          *     With an address the query is scoped to the account-first model, which files a trade under the extrinsic's signatory (and its EVM effective signer); either half of a bound EVM identity finds the same trades. DCA executions are NOT in that model — they are the DCA path's rows — so a schedule owner sees them on the global feed and under /v1/dca, not here.
          *
          *     Without an address the global feed is served. `totalCount` counts the same filter the page uses and is cached for 30 s per filter.
+         *
+         *     HOW IT DIFFERS FROM /v1/activity/trades: this route lists market swaps only, pages by offset with a `totalCount`, and filters by account and asset. /v1/activity/trades lists the explorer's whole trade family (DCA, OTC, intents and cross-chain swaps beside the swaps), pages by cursor, links every row to its explorer page, and takes no filter.
          */
         get: {
             parameters: {
@@ -3150,6 +3569,7 @@ export interface paths {
                                 operationType: "exactIn" | "exactOut" | null;
                                 swapper: string | null;
                                 timestamp: string;
+                                trader: string | null;
                             }[];
                             totalCount: number;
                         };

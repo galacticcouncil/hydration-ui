@@ -5,19 +5,22 @@ import { FC, useMemo, useState } from "react"
 import { useDataTableUrlPagination } from "@/hooks/useDataTableUrlPagination"
 import { useIntentOrdersData } from "@/modules/trade/orders/lib/useIntentOrdersData"
 import { useInvalidateOrdersOnExecution } from "@/modules/trade/orders/lib/useInvalidateOrdersOnExecution"
+import { MarketActivity } from "@/modules/trade/orders/TradeOrders/MarketActivity"
 import { OpenOrders } from "@/modules/trade/orders/TradeOrders/OpenOrders"
 import { OrderHistory } from "@/modules/trade/orders/TradeOrders/OrderHistory"
 import {
   OrderHistoryKind,
   TradeOrdersHeader,
+  useTradeOrdersTab,
 } from "@/modules/trade/orders/TradeOrders/TradeOrdersHeader"
 
 type Props = PaperProps
 
 export const TradeOrders: FC<Props> = (props) => {
-  const { tab, allPairs, assetIn, assetOut } = useSearch({
+  const { allPairs, assetIn, assetOut } = useSearch({
     from: "/trade/_history",
   })
+  const tab = useTradeOrdersTab()
   const paginationProps = useDataTableUrlPagination(
     "/trade/_history",
     "page",
@@ -79,6 +82,8 @@ export const TradeOrders: FC<Props> = (props) => {
                   kind={kind}
                 />
               )
+            case "marketActivity":
+              return <MarketActivity />
           }
         })()}
       </div>

@@ -63,6 +63,7 @@ export const OrderHistory: FC<Props> = ({
   return (
     <>
       <DataTable<OrderData>
+        size="small"
         data={orders}
         columns={columns}
         isLoading={isLoading}
