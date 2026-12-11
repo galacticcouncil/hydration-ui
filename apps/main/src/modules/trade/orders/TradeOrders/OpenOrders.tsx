@@ -52,6 +52,7 @@ export const OpenOrders: FC<Props> = ({
   return (
     <>
       <DataTable
+        size="small"
         data={allOrders}
         columns={columns}
         isLoading={isLoading}

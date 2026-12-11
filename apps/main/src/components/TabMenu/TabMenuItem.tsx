@@ -19,6 +19,7 @@ export type Props = {
   readonly activeVariant?: ButtonVariant
   readonly className?: string
   readonly ignoreCurrentSearch?: boolean
+  readonly isActive?: boolean
 }
 
 export const TabMenuItem: FC<Props> = ({
@@ -29,6 +30,7 @@ export const TabMenuItem: FC<Props> = ({
   variant = "muted",
   className,
   ignoreCurrentSearch,
+  isActive: isActiveOverride,
 }) => {
   const { to, title, icon: IconComponent, search, resetScroll, exact } = item
 
@@ -68,7 +70,7 @@ export const TabMenuItem: FC<Props> = ({
   return (
     <Button
       className={className}
-      variant={isActive ? activeVariant : variant}
+      variant={(isActiveOverride ?? isActive) ? activeVariant : variant}
       size={size}
       asChild
       sx={{ minWidth: "2xl", flexShrink: 0 }}
