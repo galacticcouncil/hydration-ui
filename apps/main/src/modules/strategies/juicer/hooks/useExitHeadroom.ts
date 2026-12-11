@@ -99,29 +99,31 @@ const readDeployment = async (
     abi: SUBLOOP_ABI,
     client: evm,
   })
-  const [[bandGapBps], controller, primeAToken] = await Promise.all([
-    subLoop.read.rebalanceBand([vault.vaultAddress], options),
-    subLoop.read.executionController(options),
-    subLoop.read.primeAToken(options),
-  ])
-  const execution = getContract({
-    address: controller,
-    abi: EXECUTION_CONTROLLER_ABI,
-    client: evm,
-  })
-  // the entry lane each rebalance's borrow is fitted to
-  const lane = await execution.read.lane([
-    SUBLOOP_ADDRESS,
-    HOLLAR_ADDRESS,
-    primeAToken,
-  ])
-  const [, , sliceHollar] = await execution.read.limits([lane], options)
-  return {
-    credit,
-    bandGapBps,
-    sliceHollar,
-    sliceSeconds: await measureDeploySeconds(evm, vault.vaultAddress, head),
+  const readSliceHollar = async () => {
+    const [controller, primeAToken] = await Promise.all([
+      subLoop.read.executionController(options),
+      subLoop.read.primeAToken(options),
+    ])
+    const execution = getContract({
+      address: controller,
+      abi: EXECUTION_CONTROLLER_ABI,
+      client: evm,
+    })
+    // the entry lane each rebalance's borrow is fitted to
+    const lane = await execution.read.lane([
+      SUBLOOP_ADDRESS,
+      HOLLAR_ADDRESS,
+      primeAToken,
+    ])
+    const [, , sliceHollar] = await execution.read.limits([lane], options)
+    return sliceHollar
   }
+  const [[bandGapBps], sliceHollar, sliceSeconds] = await Promise.all([
+    subLoop.read.rebalanceBand([vault.vaultAddress], options),
+    readSliceHollar(),
+    measureDeploySeconds(evm, vault.vaultAddress, head),
+  ])
+  return { credit, bandGapBps, sliceHollar, sliceSeconds }
 }
 
 /** What a waiting exit is judged on as the keeper will start it, at one block. */
@@ -140,22 +142,25 @@ export const exitHeadroomQuery = (
         abi: SUBLOOP_ABI,
         client: evm,
       })
-      // off, or a loop from before headroom exits: every exit unwinds, and its
-      // claim on the loop is still what the estimate needs
-      const [enabled, gapBps] = await subLoop.read
-        .exitHeadroom([vault.vaultAddress], options)
-        .catch(() => [false, 0] as const)
       const contract = getContract({
         address: vault.vaultAddress,
         abi: VAULT_ABI,
         client: evm,
       })
-      const [collateral, aToken, mainDebt, accounting] = await Promise.all([
-        contract.read.asset(),
-        contract.read.collateralAToken(),
-        contract.read.mainDebt(),
-        contract.read.yieldAccounting(),
-      ])
+      const [[enabled, gapBps], [collateral, aToken, mainDebt, accounting]] =
+        await Promise.all([
+          // off, or a loop from before headroom exits: every exit unwinds, and
+          // its claim on the loop is still what the estimate needs
+          subLoop.read
+            .exitHeadroom([vault.vaultAddress], options)
+            .catch(() => [false, 0] as const),
+          Promise.all([
+            contract.read.asset(),
+            contract.read.collateralAToken(),
+            contract.read.mainDebt(),
+            contract.read.yieldAccounting(),
+          ]),
+        ])
       const balanceOf = (token: Hex) =>
         evm.readContract({
           address: token,
