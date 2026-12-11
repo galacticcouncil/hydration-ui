@@ -204,7 +204,7 @@ export const useOpenOrdersColumns = () => {
                   side="top"
                 >
                   <Button
-                    sx={{ p: "base" }}
+                    p="base"
                     variant="muted"
                     outline
                     onClick={(e) => {
@@ -228,7 +228,7 @@ export const useOpenOrdersColumns = () => {
                     <Button
                       variant="danger"
                       outline
-                      sx={{ p: "base" }}
+                      p="base"
                       onClick={(e) => {
                         e.stopPropagation()
                         if (xc) {

@@ -79,7 +79,7 @@ export const XcTwapSummary: FC = () => {
           )}
         </Text>
       </Flex>
-      <SwapSectionSeparator sx={{ mt: "s" }} />
+      <SwapSectionSeparator mt="s" />
       <Summary separator={<SwapSectionSeparator />}>
         {routeMin > 0n && tranches > 0 && (
           <XcTwapPayoutFrequency

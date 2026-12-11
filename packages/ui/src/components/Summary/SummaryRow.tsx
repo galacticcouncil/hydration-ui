@@ -66,7 +66,7 @@ export const SummaryRow = ({
 
     return renderTooltip(
       <Box
-        sx={{ width: "fit-content" }}
+        width="fit-content"
         onClick={isMobile ? (e) => e.stopPropagation() : undefined}
       >
         {labelContent}
