@@ -71,9 +71,12 @@ export const validateDcaOrder = (
 
   const maxOrders = getAbsoluteMaxDcaOrders(duration)
 
+  // The SDK flags a trade below the chain's per-trade minimum (the
+  // existential deposit of the asset sold or bought).
   if (
-    order.tradeCount <= maxOrders &&
-    order.tradeCount > Math.max(order.maxTradeCount, MIN_DCA_ORDERS)
+    order.errors.includes(TradeOrderError.OrderTooSmall) ||
+    (order.tradeCount <= maxOrders &&
+      order.tradeCount > Math.max(order.maxTradeCount, MIN_DCA_ORDERS))
   ) {
     errors.push(DcaValidationError.MinOrderBudget)
   }

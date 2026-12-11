@@ -8,7 +8,6 @@ import {
 } from "@galacticcouncil/main/src/components/TimeFrame/TimeFrame.utils"
 import { Account, useAccount } from "@galacticcouncil/web3-connect"
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema"
-import { useQueryClient } from "@tanstack/react-query"
 import Big from "big.js"
 import { millisecondsInDay, millisecondsInHour } from "date-fns/constants"
 import { useEffect } from "react"
@@ -17,11 +16,9 @@ import { useTranslation } from "react-i18next"
 import { z } from "zod/v4"
 
 import { useAccountBalances } from "@/api/balances"
-import { minimumOrderBudgetQuery } from "@/api/trade"
 import i18n from "@/i18n"
 import { useTradeForm } from "@/modules/trade/swap/lib/useTradeForm"
 import { TAsset, useAssets } from "@/providers/assetsProvider"
-import { useRpcProvider } from "@/providers/rpcProvider"
 import { scaleHuman } from "@/utils/formatting"
 import {
   maxBalanceError,
@@ -167,8 +164,6 @@ const useSchema = (
   openBudgetOrderMaxBalance: string,
 ) => {
   const { t } = useTranslation(["common", "trade"])
-  const rpc = useRpcProvider()
-  const queryClient = useQueryClient()
 
   const { getTransferableBalance } = useAccountBalances()
 
@@ -199,34 +194,6 @@ const useSchema = (
       }
 
       const isOpenBudget = orders.type === DcaOrdersMode.OpenBudget
-
-      {
-        const minAmount = await queryClient.ensureQueryData(
-          minimumOrderBudgetQuery(rpc, sellAsset.id, sellAsset.decimals),
-        )
-
-        const minAmountHuman = scaleHuman(
-          // min amount for open budget is 500 HDX, vs 1000 HDX for limited budget
-          (isOpenBudget ? minAmount / 2n : minAmount).toString(),
-          sellAsset.decimals,
-        )
-
-        const isValid = Big(sellAmount).gte(minAmountHuman)
-
-        if (!isValid) {
-          ctx.issues.push({
-            code: "custom",
-            input: sellAmount,
-            path: ["sellAmount" satisfies keyof DcaFormValues],
-            message: t("trade:dca.errors.minBudgetTooLow", {
-              value: t("currency", {
-                value: minAmountHuman,
-                symbol: sellAsset.symbol,
-              }),
-            }),
-          })
-        }
-      }
 
       if (!isOpenBudget) {
         return
