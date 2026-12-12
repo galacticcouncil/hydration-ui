@@ -26,6 +26,10 @@ const schema = z.object({
     .regex(/^(0x[0-9a-fA-F]{40})?$/)
     .default(""),
   VITE_REWARDS_DISTRIBUTOR_URL: z.url().or(z.literal("")).default(""),
+  VITE_HL_TESTNET: coerceToBoolean,
+  VITE_HL_BUILDER_ADDR: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  VITE_HL_BUILDER_FEE: z.coerce.number().int().min(0).max(100),
+  VITE_HL_BUILDER_MAX_FEE: z.coerce.number().int().min(0).max(100),
 })
 
 export const ENV = schema.parse(import.meta.env)
