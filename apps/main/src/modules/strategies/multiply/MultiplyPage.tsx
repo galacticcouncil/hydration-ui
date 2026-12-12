@@ -1,0 +1,167 @@
+import {
+  Box,
+  Paper,
+  Stack,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@galacticcouncil/ui/components"
+import { useBreakpoints } from "@galacticcouncil/ui/theme"
+import { Navigate, useNavigate, useSearch } from "@tanstack/react-router"
+import { useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import { TwoColumnGrid } from "@/modules/layout/components/TwoColumnGrid/TwoColumnGrid"
+import { ReserveApyProvider } from "@/modules/money-market/apy/ReserveApyProvider"
+import { CustomLoopWizard } from "@/modules/strategies/multiply/components/CustomLoopWizard"
+import { MultiplyAboutCard } from "@/modules/strategies/multiply/components/MultiplyAboutCard"
+import { MultiplyDepositModal } from "@/modules/strategies/multiply/components/MultiplyDepositModal"
+import { MultiplyDetailsCard } from "@/modules/strategies/multiply/components/MultiplyDetailsCard"
+import { MultiplyHeader } from "@/modules/strategies/multiply/components/MultiplyHeader"
+import { MultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm"
+import { MultiplyPairDetailsModal } from "@/modules/strategies/multiply/components/MultiplyPairDetailsModal"
+import { MultiplyPositionsCard } from "@/modules/strategies/multiply/components/MultiplyPositionsCard"
+import {
+  isCustomLoop,
+  type MultiplyPair,
+} from "@/modules/strategies/multiply/config/pairs"
+import {
+  useCustomLoopsStore,
+  useMultiplyPairs,
+} from "@/modules/strategies/multiply/hooks/useCustomLoops"
+import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
+import { useMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
+import { getLoopsToRestore } from "@/modules/strategies/multiply/utils/loops"
+import { useRpcProvider } from "@/providers/rpcProvider"
+
+const MultiplyPageContent: React.FC = () => {
+  const { t } = useTranslation("strategies")
+  const search = useSearch({ from: "/strategies/looper/" })
+  const navigate = useNavigate({ from: "/strategies/looper/" })
+  const allPairs = useMultiplyPairs()
+  const { data: positions } = useMultiplyPositions()
+  const [isWizardOpen, setIsWizardOpen] = useState(false)
+  const [depositPair, setDepositPair] = useState<MultiplyPair | null>(null)
+  const [detailsSlug, setDetailsSlug] = useState<string | null>(null)
+  const addLoop = useCustomLoopsStore((s) => s.add)
+
+  // the URL pair, or a fallback derived from it (the URL is not rewritten)
+  const {
+    pair,
+    selected,
+    rows: pairs,
+  } = useLoopSelection(
+    { collateral: search.collateral, debt: search.debt },
+    allPairs,
+  )
+
+  const selectPair = (collateral: string, debt: string) =>
+    navigate({ search: { collateral, debt }, replace: true })
+
+  // A position on a loop missing from the list (another device, or removed)
+  // puts the loop back, so the table, selector and positions agree.
+  useEffect(() => {
+    getLoopsToRestore(
+      (positions ?? []).map((p) => p.pair),
+      allPairs,
+      isCustomLoop,
+    ).forEach(addLoop)
+  }, [positions, allPairs, addLoop])
+
+  // below md the grid stacks into one column, so the page splits into tabs
+  const { gte } = useBreakpoints()
+  const stacked = !gte("md")
+  const [tab, setTab] = useState<"overview" | "positions">("overview")
+  const hasPositions = !!positions?.length
+  const showOverview = !stacked || !hasPositions || tab === "overview"
+  const showPositions = !stacked || (hasPositions && tab === "positions")
+
+  return (
+    <Stack gap="xxl">
+      <MultiplyHeader />
+
+      {stacked && hasPositions && (
+        <ToggleGroup
+          type="single"
+          fullWidth
+          value={tab}
+          onValueChange={(value) => value && setTab(value)}
+        >
+          <ToggleGroupItem value="overview">
+            {t("multiply.tab.overview")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="positions">
+            {t("multiply.tab.myPositions")}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
+
+      <TwoColumnGrid template="sidebar">
+        <Stack gap="xl" minWidth={0} sx={{ order: [1, null, 0] }}>
+          {showPositions && <MultiplyPositionsCard />}
+
+          {showOverview && (
+            <>
+              <MultiplyDetailsCard
+                pairs={pairs}
+                onCustomLoop={() => setIsWizardOpen(true)}
+                onDeposit={setDepositPair}
+                onDetails={(next) => setDetailsSlug(next.slug)}
+              />
+
+              <MultiplyAboutCard />
+            </>
+          )}
+        </Stack>
+
+        {showOverview && (
+          <Box minWidth={0}>
+            <Paper px="xl">
+              <MultiplyOpenForm
+                key={pair.collateralAssetId}
+                pair={pair}
+                metrics={selected.data}
+                risk={selected.risk}
+                collateralReserve={selected.collateralReserve}
+                debtReserve={selected.debtReserve}
+                onPairChange={selectPair}
+              />
+            </Paper>
+          </Box>
+        )}
+      </TwoColumnGrid>
+
+      {isWizardOpen && (
+        <CustomLoopWizard
+          onClose={() => setIsWizardOpen(false)}
+          onSelect={(next) =>
+            selectPair(next.collateralAssetId, next.debtAssetId)
+          }
+        />
+      )}
+
+      <MultiplyDepositModal
+        pair={depositPair}
+        onClose={() => setDepositPair(null)}
+      />
+
+      <MultiplyPairDetailsModal
+        row={pairs.find((p) => p.pair.slug === detailsSlug) ?? null}
+        onClose={() => setDetailsSlug(null)}
+      />
+    </Stack>
+  )
+}
+
+export const MultiplyPage: React.FC = () => {
+  const { featureFlags, isReady } = useRpcProvider()
+
+  if (isReady && !featureFlags.looperEnabled) {
+    return <Navigate to="/strategies" />
+  }
+
+  return (
+    <ReserveApyProvider>
+      <MultiplyPageContent />
+    </ReserveApyProvider>
+  )
+}
