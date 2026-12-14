@@ -41,7 +41,7 @@ export const JUICER_VAULTS: JuicerVaultConfig[] = [
   },
   {
     assetId: "1000765",
-    vaultAddress: "0x538d2755b5fb9a4f7c5769bdcf5103e569d6e241",
+    vaultAddress: "0x507b64e0f1b2044be9971bb3112349f79e796ee9",
     shareAssetId: "5552",
     shareSymbol: "jBTC",
     shareName: "Juicer BTC",
