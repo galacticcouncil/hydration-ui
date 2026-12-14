@@ -14,8 +14,9 @@ import {
   Tooltip,
   TooltipIcon,
   ValueStats,
+  ValueStatsBottomValue,
 } from "@galacticcouncil/ui/components"
-import { FC } from "react"
+import { FC, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
@@ -95,7 +96,6 @@ export const MyPositionsCard: FC<MyPositionsCardProps> = ({
             return (
               <PositionCard
                 key={deposit.key}
-                // one column: the stats spread evenly between the value and the actions
                 columns={1}
                 {...logoAndSymbol(deposit.vault)}
                 stats={
@@ -161,7 +161,6 @@ export const MyPositionsCard: FC<MyPositionsCardProps> = ({
               return (
                 <PositionCard
                   key={vault.vaultAddress}
-                  // one column: the stats spread evenly between the value and the actions
                   columns={1}
                   {...logoAndSymbol(vault)}
                   stats={
@@ -195,25 +194,27 @@ export const MyPositionsCard: FC<MyPositionsCardProps> = ({
                             )}
                           </Flex>
                         }
-                        bottomLabel={
-                          accrualPaused
-                            ? t("positions.statusLine", {
-                                value,
-                                status: t("positions.accrualPaused"),
-                              })
-                            : accruing !== null && harvestBlocked
+                        customBottomLabel={
+                          <StatNote>
+                            {accrualPaused
                               ? t("positions.statusLine", {
                                   value,
-                                  status: t(
-                                    `positions.harvest.${harvestState}.label`,
-                                  ),
+                                  status: t("positions.accrualPaused"),
                                 })
-                              : apy !== null && apy > 0
+                              : accruing !== null && harvestBlocked
                                 ? t("positions.statusLine", {
                                     value,
-                                    status: t("positions.earning"),
+                                    status: t(
+                                      `positions.harvest.${harvestState}.label`,
+                                    ),
                                   })
-                                : value
+                                : apy !== null && apy > 0
+                                  ? t("positions.statusLine", {
+                                      value,
+                                      status: t("positions.earning"),
+                                    })
+                                  : value}
+                          </StatNote>
                         }
                       />
                       <ValueStats
@@ -228,17 +229,17 @@ export const MyPositionsCard: FC<MyPositionsCardProps> = ({
                               : t("common:percent", { value: apy })}
                           </Text>
                         }
-                        // the rate is pooled: borrowing below target LTV
-                        // lowers everyone's rate, so say how far below
-                        bottomLabel={
-                          accrualPaused
-                            ? t("positions.accrualPausedNote")
-                            : deployedFraction !== null &&
-                                deployedFraction < 0.995
-                              ? t("positions.col.netApy.deployed", {
-                                  value: deployedFraction * 100,
-                                })
-                              : t("positions.col.netApy.note")
+                        customBottomLabel={
+                          <StatNote>
+                            {accrualPaused
+                              ? t("positions.accrualPausedNote")
+                              : deployedFraction !== null &&
+                                  deployedFraction < 0.995
+                                ? t("positions.col.netApy.deployed", {
+                                    value: deployedFraction * 100,
+                                  })
+                                : t("positions.col.netApy.note")}
+                          </StatNote>
                         }
                       />
                     </SStats>
@@ -271,6 +272,12 @@ export const MyPositionsCard: FC<MyPositionsCardProps> = ({
     </Card>
   )
 }
+
+const StatNote: FC<{ children: ReactNode }> = ({ children }) => (
+  <ValueStatsBottomValue sx={{ whiteSpace: "normal", lineHeight: "s" }}>
+    {children}
+  </ValueStatsBottomValue>
+)
 
 type ProgressStage = "submitting" | "submitted" | "filled" | "deposited"
 
