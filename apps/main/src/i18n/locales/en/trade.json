@@ -186,6 +186,8 @@
   "xc.twap.error.unpriced": "{{ symbol }} on {{ chain }} isn't available right now. Try again later.",
   "xc.twap.error.estimateFailed": "Unable to estimate this Intent TWAP. Try again later.",
   "xc.twap.error.estimateStale": "Fees changed since the estimate. Check the updated summary and try again.",
+  "xc.twap.error.orderLoss": "Each order would return about {{ percentage, percent }} less than the market price, which is more than your slippage allows. Use smaller orders or raise your slippage.",
+  "xc.twap.warning.orderLoss": "Each order would return about {{ percentage, percent }} less than the market price. Use smaller orders to reduce the loss, or confirm that you want to proceed anyway.",
   "xc.twap.cta.minBudget": "Minimum budget not met",
   "xc.twap.cta.orderTooSmall": "Order too small",
   "xc.twap.summary.youReceive": "You receive (est.)",

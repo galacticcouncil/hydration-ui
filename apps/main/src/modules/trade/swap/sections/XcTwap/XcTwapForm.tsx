@@ -9,6 +9,8 @@ import Big from "big.js"
 import { FC, useEffect, useState } from "react"
 import { useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
+import { pick } from "remeda"
+import { useShallow } from "zustand/shallow"
 
 import { healthFactorQuery } from "@/api/aave"
 import { bestSellQuery } from "@/api/trade"
@@ -17,14 +19,17 @@ import { HealthFactorRiskWarning } from "@/modules/money-market/health-factor/He
 import { TradeFormShell } from "@/modules/trade/swap/components/TradeFormShell/TradeFormShell"
 import { TradeFormSubmit } from "@/modules/trade/swap/components/TradeFormSubmit"
 import { DcaLimitedBudgetFields } from "@/modules/trade/swap/sections/DCA/DcaLimitedBudgetFields"
+import { DcaPriceImpactWarning } from "@/modules/trade/swap/sections/DCA/DcaPriceImpactWarning"
 import { useXcRecipientValidation } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcRecipientValidation"
 import { useSubmitXcTwap } from "@/modules/trade/swap/sections/XcTwap/hooks/useSubmitXcTwap"
+import { getXcOrderLoss } from "@/modules/trade/swap/sections/XcTwap/utils/orders"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { XcTwapFields } from "@/modules/trade/swap/sections/XcTwap/XcTwapFields"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
 import { XcTwapSummary } from "@/modules/trade/swap/sections/XcTwap/XcTwapSummary"
 import { XcTwapTradeMeta } from "@/modules/trade/swap/sections/XcTwap/XcTwapTradeMeta"
 import { useRpcProvider } from "@/providers/rpcProvider"
+import { useTradeSettings } from "@/states/tradeSettings"
 import { NATIVE_EVM_ASSET_ID } from "@/utils/consts"
 import { toDecimal } from "@/utils/formatting"
 import { maxBalanceError } from "@/utils/validators"
@@ -68,8 +73,11 @@ export const XcTwapForm: FC = () => {
     }),
   )
 
-  // Price impact of one order's sell into WETH
-  const { data: orderSwap } = useQuery(
+  const {
+    dca: { slippage },
+  } = useTradeSettings(useShallow(pick(["dca"])))
+
+  const { data: orderSwap, isLoading: isOrderSwapLoading } = useQuery(
     bestSellQuery(rpc, {
       assetIn: sellAsset?.id ?? "",
       assetOut: NATIVE_EVM_ASSET_ID,
@@ -80,12 +88,21 @@ export const XcTwapForm: FC = () => {
     }),
   )
 
+  const orderLoss =
+    orderSwap && estimate && !estimate.errors.length
+      ? getXcOrderLoss(orderSwap, slippage)
+      : null
+
+  const [orderLossAccepted, setOrderLossAccepted] = useState(false)
   const [healthFactorRiskAccepted, setHealthFactorRiskAccepted] =
     useState(false)
 
   useEffect(() => {
     const subscription = watch((_, { type }) => {
-      if (type === "change") setHealthFactorRiskAccepted(false)
+      if (type !== "change") return
+
+      setOrderLossAccepted(false)
+      setHealthFactorRiskAccepted(false)
     })
 
     return () => subscription.unsubscribe()
@@ -98,7 +115,12 @@ export const XcTwapForm: FC = () => {
     isNearRecipientReady &&
     !!estimate &&
     !estimate.errors.length &&
-    !estimateAlert
+    !estimateAlert &&
+    !!orderLoss &&
+    orderLoss.level !== "error"
+
+  const isOrderLossCheckSatisfied =
+    orderLoss?.level !== "warning" || orderLossAccepted
 
   const isHealthFactorConsentRequired =
     !!healthFactor?.isUserConsentRequired &&
@@ -152,10 +174,15 @@ export const XcTwapForm: FC = () => {
         submit={
           isWalletCompatible ? (
             <TradeFormSubmit
-              isEnabled={isFormValid && isHealthFactorCheckSatisfied}
+              isEnabled={
+                isFormValid &&
+                isOrderLossCheckSatisfied &&
+                isHealthFactorCheckSatisfied
+              }
               isLoading={
                 isSubmitting ||
                 isEstimateLoading ||
+                isOrderSwapLoading ||
                 // No result reads as "no consent needed", so wait for it
                 isHealthFactorLoading ||
                 !isAmountSynced ||
@@ -199,6 +226,24 @@ export const XcTwapForm: FC = () => {
           sx={{ "&:empty": { display: "none" } }}
         >
           {alertMessage && <Alert variant="error" description={alertMessage} />}
+          {orderLoss?.level === "error" && (
+            <Alert
+              variant="error"
+              description={t("trade:xc.twap.error.orderLoss", {
+                percentage: orderLoss.pct,
+              })}
+            />
+          )}
+          {orderLoss?.level === "warning" && (
+            <DcaPriceImpactWarning
+              canContinue={isFormValid}
+              message={t("trade:xc.twap.warning.orderLoss", {
+                percentage: orderLoss.pct,
+              })}
+              accepted={orderLossAccepted}
+              onAcceptedChange={setOrderLossAccepted}
+            />
+          )}
           {shouldRenderHealthFactorWarning && (
             <HealthFactorRiskWarning
               canContinue={isFormValid}

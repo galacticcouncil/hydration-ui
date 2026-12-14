@@ -5,6 +5,7 @@ import {
   getXcLeastInAfterSlippage,
   getXcMaxOrders,
   getXcMinBudget,
+  getXcOrderLoss,
   getXcPeriod,
   getXcTranches,
 } from "@/modules/trade/swap/sections/XcTwap/utils/orders"
@@ -103,5 +104,25 @@ describe("getXcLeastInAfterSlippage", () => {
 
   it("keeps leastIn without slippage", () => {
     expect(getXcLeastInAfterSlippage(4_969_115n, 0)).toBe(4_969_115n)
+  })
+})
+
+describe("getXcOrderLoss", () => {
+  const hdx = { priceImpactPct: -0.48, tradeFeePct: 1.33 }
+  const small = { priceImpactPct: 0.05, tradeFeePct: 0.32 }
+
+  it("blocks an order whose fee, not its impact, exceeds the slippage", () => {
+    const { pct, level } = getXcOrderLoss(hdx, 1)
+
+    expect(pct).toBeCloseTo(1.8, 1)
+    expect(level).toBe("error")
+  })
+
+  it("warns above 1% when the slippage covers it", () => {
+    expect(getXcOrderLoss(hdx, 3).level).toBe("warning")
+  })
+
+  it("passes a small order", () => {
+    expect(getXcOrderLoss(small, 1).level).toBeNull()
   })
 })

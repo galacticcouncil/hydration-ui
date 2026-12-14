@@ -1,3 +1,4 @@
+import type { Trade } from "@galacticcouncil/sdk-next/sor"
 import { BLOCK_TIME_MS, MIN_TWAP_PERIOD } from "@galacticcouncil/xc-intents"
 
 import type { DcaOrdersMode } from "@/modules/trade/swap/sections/DCA/useDcaForm"
@@ -56,4 +57,31 @@ export const getXcLeastInAfterSlippage = (
   const kept = 10_000n - BigInt(Math.round(slippagePct * 100))
 
   return kept > 0n ? (leastIn * 10_000n + kept - 1n) / kept : leastIn
+}
+
+const ORDER_LOSS_WARNING_PCT = 1
+
+/**
+ * How far below the market price one order's output lands, and whether that
+ * blocks it. The chain holds the output after pool fees to the TWAP slippage,
+ * so the price impact alone, which leaves the fees out, is not enough.
+ */
+export const getXcOrderLoss = (
+  {
+    priceImpactPct,
+    tradeFeePct,
+  }: Pick<Trade, "priceImpactPct" | "tradeFeePct">,
+  slippagePct: number,
+): { readonly pct: number; readonly level: "error" | "warning" | null } => {
+  const pct = 100 - ((100 + priceImpactPct) * (100 - tradeFeePct)) / 100
+
+  return {
+    pct,
+    level:
+      pct > slippagePct
+        ? "error"
+        : pct > ORDER_LOSS_WARNING_PCT
+          ? "warning"
+          : null,
+  }
 }
