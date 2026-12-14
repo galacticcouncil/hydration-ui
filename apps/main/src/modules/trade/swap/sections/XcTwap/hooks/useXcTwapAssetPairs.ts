@@ -72,7 +72,7 @@ export const useXcTwapAssetPairs = () => {
       }))
 
     return [
-      ...toXcSwapDestinationPairs(destinations ?? [], DESTINATION_LOGOS),
+      ...toXcSwapDestinationPairs(destinations, DESTINATION_LOGOS),
       ...hydrationPairs,
     ]
   }, [destinations, hydrationChain, tradable])

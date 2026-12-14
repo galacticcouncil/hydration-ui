@@ -50,7 +50,10 @@ export const XcTwapSummary: FC = () => {
 
   const isLoading = !estimate || isEstimateLoading
   const duration = getTimeFrameMillis(durationTimeFrame)
-  const endDate = new Date(Date.now() + duration)
+  // The first order runs right away, so the last one is an interval early
+  const endDate = new Date(
+    Date.now() + duration - (tranches > 0 ? duration / tranches : 0),
+  )
 
   return (
     <div>
@@ -112,6 +115,7 @@ export const XcTwapSummary: FC = () => {
         {!isNaN(endDate.valueOf()) && (
           <SwapSummaryRow
             label={t("trade:dca.summary.scheduleEnd")}
+            loading={isLoading}
             content={t("date.datetime.short", { value: endDate })}
           />
         )}

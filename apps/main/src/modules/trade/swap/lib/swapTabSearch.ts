@@ -1,7 +1,7 @@
 import { HOLLAR_ASSET_ID, HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 
 import type { SwapTabParam } from "@/config/navigation"
-import { NATIVE_ASSET_ID } from "@/utils/consts"
+import { NATIVE_ASSET_ID, NATIVE_EVM_ASSET_ID } from "@/utils/consts"
 import { isHydrationAssetId, XcPlatform } from "@/utils/trade"
 
 export const DEFAULT_TRADE_ASSET_IN_ID = HOLLAR_ASSET_ID
@@ -84,8 +84,9 @@ export const normalizeSearchForSwapTab = <T extends SwapSearch>(
     return normalizeSearchForOnChainSwapTab(search)
   }
 
-  // A Intent TWAP sells a Hydration asset
-  return isHydrationAssetId(search.assetIn)
+  // An Intent TWAP sells a Hydration asset into WETH, so not WETH itself
+  return isHydrationAssetId(search.assetIn) &&
+    search.assetIn !== NATIVE_EVM_ASSET_ID
     ? search
     : { ...search, assetIn: DEFAULT_TRADE_ASSET_IN_ID }
 }

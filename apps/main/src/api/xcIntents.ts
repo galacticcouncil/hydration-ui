@@ -140,7 +140,7 @@ export type XcScanTradeDetail = z.infer<typeof xcScanTradeDetailSchema>
 
 const XC_TWAP_REFETCH_INTERVAL = 30 * millisecondsInSecond
 const XC_SWAP_REFETCH_INTERVAL = 15 * millisecondsInSecond
-const XC_SWAP_TIMEOUT = 30 * millisecondsInSecond
+const XC_ESTIMATE_TIMEOUT = 30 * millisecondsInSecond
 
 const FINAL_TRADE_STATUSES: ReadonlyArray<XcScanTradeStatus> = [
   "closed",
@@ -155,13 +155,15 @@ export const xcIntentsDestinationsQuery = (client: XcIntentsClient) =>
     staleTime: millisecondsInMinute,
   })
 
+/** The TWAP estimate. Rejects with a `TimeoutError` after 30 s. */
 export const xcTwapEstimateQuery = (
   client: XcIntentsClient,
   params: TwapParams,
 ) =>
   queryOptions({
     queryKey: xcIntentsQueryKeys.twap(params),
-    queryFn: () => client.twap(params),
+    queryFn: () => withTimeout(client.twap(params), XC_ESTIMATE_TIMEOUT),
+    retry: false,
     refetchInterval: XC_TWAP_REFETCH_INTERVAL,
   })
 
@@ -179,7 +181,7 @@ export const xcIntentsSwapQuery = (
     queryFn: () => {
       if (!params) throw new Error("Swap params are required")
 
-      return withTimeout(client.swap(params), XC_SWAP_TIMEOUT)
+      return withTimeout(client.swap(params), XC_ESTIMATE_TIMEOUT)
     },
     enabled: !!params,
     retry: false,

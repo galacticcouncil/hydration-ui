@@ -50,7 +50,7 @@ export const useXcSwapAssetPairs = () => {
 
   const destChainAssetPairs = useMemo<XcChainAssetPair[]>(
     () => [
-      ...toXcSwapDestinationPairs(destinations ?? [], DESTINATION_LOGOS),
+      ...toXcSwapDestinationPairs(destinations, DESTINATION_LOGOS),
       ...sourceChainAssetPairs.filter(
         ({ asset }) => !SELL_ONLY_ASSETS.includes(asset.key),
       ),

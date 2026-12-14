@@ -78,15 +78,19 @@ export const toXcDestinationPairs = (
 
 /**
  * Market's and TWAP's destinations: every one xc-intents pays out, so a picked
- * chain never vanishes; those without a live price are disabled.
+ * chain never vanishes; those without a live price are disabled. Undefined while
+ * prices are loading or failed to load, which disables none.
  */
 export const toXcSwapDestinationPairs = (
-  priced: ReadonlyArray<Pick<Destination, "asset">>,
+  priced: ReadonlyArray<Pick<Destination, "asset">> | undefined,
   logos: XcDestinationLogos,
 ): XcChainAssetPair[] => {
+  const pairs = toXcDestinationPairs(XC_DESTINATIONS, logos)
+  if (!priced) return pairs
+
   const pricedAssets = new Set(priced.map(({ asset }) => asset))
 
-  return toXcDestinationPairs(XC_DESTINATIONS, logos).map((pair) =>
+  return pairs.map((pair) =>
     pricedAssets.has(pair.asset.key)
       ? pair
       : { ...pair, asset: { ...pair.asset, isUnavailable: true } },

@@ -38,6 +38,12 @@ describe("normalizeSearchForSwapTab", () => {
     ).toEqual(search("near", "wrap.near", DEFAULT_TRADE_ASSET_IN_ID))
   })
 
+  it("doesn't sell WETH in an Intent TWAP", () => {
+    expect(
+      normalizeSearchForSwapTab("twap", search("btc", BTC_OUT, "20")),
+    ).toEqual(search("btc", BTC_OUT, DEFAULT_TRADE_ASSET_IN_ID))
+  })
+
   it("keeps BTC on the Market tab", () => {
     const input = search("btc", BTC_OUT, "eth")
     expect(normalizeSearchForSwapTab("market", input)).toBe(input)

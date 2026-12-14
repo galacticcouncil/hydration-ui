@@ -121,6 +121,16 @@ describe("toXcSwapDestinationPairs", () => {
       ["NEAR", false],
     ])
   })
+
+  it("disables none while the prices are unknown", () => {
+    const pairs = toXcSwapDestinationPairs(undefined, logos)
+
+    expect(pairs.map(({ asset }) => !!asset.isUnavailable)).toEqual([
+      false,
+      false,
+      false,
+    ])
+  })
 })
 
 describe("XC_DESTINATIONS", () => {

@@ -22,7 +22,10 @@ import { DcaLimitedBudgetFields } from "@/modules/trade/swap/sections/DCA/DcaLim
 import { DcaPriceImpactWarning } from "@/modules/trade/swap/sections/DCA/DcaPriceImpactWarning"
 import { useXcRecipientValidation } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcRecipientValidation"
 import { useSubmitXcTwap } from "@/modules/trade/swap/sections/XcTwap/hooks/useSubmitXcTwap"
-import { getXcOrderLoss } from "@/modules/trade/swap/sections/XcTwap/utils/orders"
+import {
+  getXcOrderLoss,
+  XC_TWAP_MIN_ORDERS,
+} from "@/modules/trade/swap/sections/XcTwap/utils/orders"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { XcTwapFields } from "@/modules/trade/swap/sections/XcTwap/XcTwapFields"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
@@ -217,7 +220,7 @@ export const XcTwapForm: FC = () => {
         }
       >
         {/* Shares the field names DCA uses; no open budget or limit price */}
-        <DcaLimitedBudgetFields autoOrders={tranches} />
+        <DcaLimitedBudgetFields autoOrders={tranches ?? XC_TWAP_MIN_ORDERS} />
         <XcTwapSummary />
         <Flex
           direction="column"

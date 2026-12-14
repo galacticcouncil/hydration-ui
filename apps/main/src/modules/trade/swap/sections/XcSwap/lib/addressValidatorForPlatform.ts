@@ -25,4 +25,14 @@ export const addressValidatorForPlatform = (
 export const normalizeAddressForPlatform = (
   platform: XcPlatform,
   addr: string,
-): string => (platform === "near" ? toNearAccountId(addr) : addr)
+): string => {
+  switch (platform) {
+    case "near":
+      return toNearAccountId(addr)
+    case "btc":
+      // QR codes carry all-caps bech32, which the router refuses
+      return /^\s*BC1[^a-z]*$/.test(addr) ? addr.toLowerCase() : addr
+    default:
+      return addr
+  }
+}
