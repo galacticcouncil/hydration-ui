@@ -235,14 +235,15 @@ export const SOverlay = styled.div`
   pointer-events: none;
 `
 
-export const SSubline = styled.div<{ isError: boolean }>(
-  ({ theme, isError }) => css`
+export const SSubline = styled.div<{ isError: boolean; isOverlay: boolean }>(
+  ({ theme, isError, isOverlay }) => css`
     ${truncate};
     grid-area: sub;
     align-self: center;
     position: relative;
     z-index: 1;
     min-height: ${SUBLINE_ROW_HEIGHT};
+    pointer-events: ${isOverlay ? "none" : "auto"};
 
     font-size: ${theme.fontSizes.p6};
     line-height: 1;

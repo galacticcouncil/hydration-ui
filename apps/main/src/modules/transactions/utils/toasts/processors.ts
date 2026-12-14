@@ -12,19 +12,20 @@ import {
 } from "@galacticcouncil/utils"
 import { chainsMap } from "@galacticcouncil/xc-cfg"
 import { Parachain } from "@galacticcouncil/xc-core"
+import { XcIntentsClient } from "@galacticcouncil/xc-intents"
 import {
   OcelloidsHttpClient,
   XcJourney,
   XcJourneyBuilder,
 } from "@galacticcouncil/xc-scan"
 import { QueryClient } from "@tanstack/react-query"
+import { differenceInMinutes } from "date-fns"
 import { PublicClient } from "viem"
 
 import { transfersScanClient } from "@/api/scan"
-import {
-  fetchIntentOrder,
-  resolveIntentOrder,
-} from "@/modules/transactions/utils/toasts/intents"
+import { xcTwapTradeQuery } from "@/api/xcIntents"
+import { getXcScanTradeLink } from "@/modules/trade/orders/lib/xcTwap"
+import { resolveXcSwap } from "@/modules/transactions/utils/toasts/xcSwap"
 import { getExplorerTxLink } from "@/modules/transactions/utils/tx"
 import { getChainXcScanUrn } from "@/modules/xcm/history/utils/journey"
 import { ToastData } from "@/states/toasts"
@@ -274,35 +275,33 @@ const xcscan =
     return resolveJourneyToToastStatus(journey)
   }
 
-const xcSwap = (): ToastProcessorFn => async (toast) => {
-  const sequence =
-    toast.meta.type === TransactionType.XcSwap ? toast.meta.sequence : undefined
+const xcSwap =
+  (queryClient: QueryClient, client: XcIntentsClient): ToastProcessorFn =>
+  async (toast) => {
+    const meta =
+      toast.meta.type === TransactionType.XcSwap ? toast.meta : undefined
+    const authPath = meta?.authPath
+    const dateUpdated = new Date().toISOString()
 
-  if (!sequence) {
+    if (!authPath) {
+      return { status: "unknown", processed: true, dateUpdated }
+    }
+
+    const detail = await queryClient.fetchQuery(
+      xcTwapTradeQuery(client, authPath),
+    )
+    const outcome = resolveXcSwap(
+      detail,
+      differenceInMinutes(new Date(), new Date(toast.dateCreated)),
+    )
+
     return {
-      status: "unknown",
-      processed: true,
-      dateUpdated: new Date().toISOString(),
+      status: outcome ?? "unknown",
+      processed: !!outcome,
+      dateUpdated,
+      link: detail ? getXcScanTradeLink(authPath) : undefined,
     }
   }
-
-  const order = await fetchIntentOrder(sequence)
-
-  if (!order) {
-    return {
-      status: "unknown",
-      processed: false,
-      dateUpdated: new Date().toISOString(),
-    }
-  }
-
-  const { dateUpdated, ...resolution } = resolveIntentOrder(order)
-
-  return {
-    ...resolution,
-    dateUpdated: dateUpdated ?? new Date().toISOString(),
-  }
-}
 
 export const processors = {
   evm,

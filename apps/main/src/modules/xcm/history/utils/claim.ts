@@ -53,7 +53,7 @@ import {
   resolveNetwork,
 } from "@/modules/xcm/history/utils/assets"
 import {
-  isXcSwapReceiverJourney,
+  isXcSwapLegJourney,
   NEAR_CHAIN_KEY,
   XcJourneyStop,
   XcJourneyWhStop,
@@ -146,7 +146,7 @@ export function getClaimableJourneys(
 ) {
   return journeys.filter(
     (journey) =>
-      !isXcSwapReceiverJourney(journey) && isJourneyClaimable(journey, nowMs),
+      !isXcSwapLegJourney(journey) && isJourneyClaimable(journey, nowMs),
   )
 }
 
