@@ -147,12 +147,7 @@ export const useOrderHistoryColumns = () => {
         return (
           <Flex direction="column" gap="xs" align="end">
             {xc ? (
-              <XcTwapStatus
-                order={order}
-                xc={xc}
-                fallback={dcaStatus}
-                align="end"
-              />
+              <XcTwapStatus order={order} xc={xc} fallback={dcaStatus} />
             ) : (
               dcaStatus
             )}

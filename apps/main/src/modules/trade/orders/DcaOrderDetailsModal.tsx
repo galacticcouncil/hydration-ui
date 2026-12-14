@@ -182,7 +182,6 @@ export const DcaOrderDetailsModal = ({
                 order={details}
                 xc={xc}
                 fallback={<DcaOrderStatus status={details.status} />}
-                align="end"
               />
             ) : (
               <DcaOrderStatus status={details.status} />

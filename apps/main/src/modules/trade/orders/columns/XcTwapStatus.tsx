@@ -1,4 +1,4 @@
-import { Flex, Text } from "@galacticcouncil/ui/components"
+import { Flex, Tooltip } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { FC, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -18,14 +18,12 @@ type XcTwapStatusProps = {
   readonly xc: XcTwapOrderInfo
   /** Today's chain / neckwork status, kept for Active and when scan has nothing */
   readonly fallback: ReactNode
-  readonly align?: "start" | "end"
 }
 
 export const XcTwapStatus: FC<XcTwapStatusProps> = ({
   order,
   xc,
   fallback,
-  align = "start",
 }) => {
   const { t } = useTranslation(["trade", "common"])
   const scan = useXcTwapScan(xc)
@@ -41,13 +39,11 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
     held: scan.trade?.held,
   })
 
-  const withSubLabel = (label: ReactNode, subLabel: string | null) => (
-    <Flex direction="column" gap="xs" align={align}>
+  const withTooltip = (label: ReactNode, message: string | null) => (
+    <Flex align="center" gap="s">
       {label}
-      {subLabel && (
-        <Text fs="p6" lh={1} color={getToken("text.low")}>
-          {subLabel}
-        </Text>
+      {message && (
+        <Tooltip text={message} size="small" delayDuration={0} preventDefault />
       )}
     </Flex>
   )
@@ -58,21 +54,21 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
 
   switch (status) {
     case "active":
-      return withSubLabel(fallback, returnedLabel)
+      return withTooltip(fallback, returnedLabel)
     case "waitingFirstOrder":
-      return withSubLabel(
+      return withTooltip(
         fallback,
         returnedLabel ?? t("trade.orders.xc.status.waitingFirstOrder"),
       )
     case "waitingFill":
-      return withSubLabel(fallback, t("trade.orders.xc.status.waitingFill"))
+      return withTooltip(fallback, t("trade.orders.xc.status.waitingFill"))
     case "unavailable":
-      return withSubLabel(
+      return withTooltip(
         fallback,
         returnedLabel ?? t("trade.orders.xc.status.detailsUnavailable"),
       )
     case "payingOut":
-      return withSubLabel(
+      return withTooltip(
         <Status color={getToken("accents.success.emphasis")}>
           {t("trade.orders.xc.status.payingOut")}
         </Status>,
@@ -80,7 +76,7 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
       )
     case "cancelling": {
       const settleAt = scan.trade?.settle_at
-      return withSubLabel(
+      return withTooltip(
         <Status color={getToken("text.medium")}>
           {t("trade.orders.xc.status.cancelling")}
         </Status>,
@@ -92,21 +88,21 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
       )
     }
     case "completed":
-      return withSubLabel(
+      return withTooltip(
         <Status color={getToken("text.tint.quart")}>
           {t("trade.orders.status.completed")}
         </Status>,
         returnedLabel,
       )
     case "closed":
-      return withSubLabel(
+      return withTooltip(
         <Status color={getToken("text.low")}>
           {t("trade.orders.status.closed")}
         </Status>,
         returnedLabel,
       )
     case "expired":
-      return withSubLabel(
+      return withTooltip(
         <Status color={getToken("text.low")}>
           {t("trade.orders.status.expired")}
         </Status>,

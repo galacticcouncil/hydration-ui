@@ -59,12 +59,7 @@ export const AmountMobile: FC<Props> = ({
         (order?.kind === OrderKind.Limit && status === OrderStatus.Created ? (
           <LimitOrderStatus order={order} />
         ) : order && xc ? (
-          <XcTwapStatus
-            order={order}
-            xc={xc}
-            fallback={dcaStatus}
-            align="end"
-          />
+          <XcTwapStatus order={order} xc={xc} fallback={dcaStatus} />
         ) : (
           dcaStatus
         ))}
