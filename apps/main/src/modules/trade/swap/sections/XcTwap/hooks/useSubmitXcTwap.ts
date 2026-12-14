@@ -16,6 +16,10 @@ import { xcIntentsQueryKeys } from "@/api/xcIntents"
 import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { BUILD_CALL_TIMEOUT_MS } from "@/modules/trade/swap/sections/XcSwap/hooks/useSubmitXcSwap"
 import { isStaleEstimateError } from "@/modules/trade/swap/sections/XcTwap/utils/errors"
+import {
+  getSelectedPayout,
+  XcPayoutChoice,
+} from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { AnyTransaction } from "@/modules/transactions/types"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -31,9 +35,12 @@ type XcTwapSubmitVariables = {
 
 /**
  * Schedules the Intent TWAP. The operation belongs to the
- * estimate params it started with; any change abandons it.
+ * estimate params and payout choice it started with; any change abandons it.
  */
-export const useSubmitXcTwap = (params: TwapParams | null) => {
+export const useSubmitXcTwap = (
+  params: TwapParams | null,
+  payoutEvery: XcPayoutChoice,
+) => {
   const { t } = useTranslation(["common", "trade"])
   const { queryClient } = useRpcProvider()
   const client = useXcIntentsClient()
@@ -60,6 +67,22 @@ export const useSubmitXcTwap = (params: TwapParams | null) => {
         )
         // The refetch lands in the form's estimate, which shows the errors
         if (!isCurrent() || trade.errors.length) return
+
+        const { minDelivery } = getSelectedPayout(trade, values.payoutEvery)
+        if (minDelivery !== undefined) {
+          trade = await withTimeout(
+            client.twap({ ...params, minDelivery }),
+            BUILD_CALL_TIMEOUT_MS,
+          )
+          if (!isCurrent()) return
+          if (trade.errors.length) {
+            // Not the form's estimate, so refetch that one to show the errors
+            void queryClient.invalidateQueries({
+              queryKey: xcTwapEstimateQuery(client, params).queryKey,
+            })
+            return
+          }
+        }
 
         // Mints an unfunded 1Click deposit address that never expires
         req = await withTimeout(trade.buildCall(), BUILD_CALL_TIMEOUT_MS)
@@ -127,7 +150,7 @@ export const useSubmitXcTwap = (params: TwapParams | null) => {
 
   // A late result for other inputs is discarded and the button frees
   const paramsKey = params ? xcIntentsQueryKeys.twap(params).join() : null
-  useEffect(() => abandon, [abandon, paramsKey])
+  useEffect(() => abandon, [abandon, paramsKey, payoutEvery])
 
   const submit = (values: XcTwapFormValues) => {
     if (!params) return

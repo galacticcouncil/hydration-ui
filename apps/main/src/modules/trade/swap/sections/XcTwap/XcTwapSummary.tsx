@@ -2,9 +2,7 @@ import {
   Flex,
   Skeleton,
   Summary,
-  SummaryRowDisplayValue,
   SummaryRowLabel,
-  SummaryRowValue,
   Text,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
@@ -18,6 +16,7 @@ import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import { useXcTwapPayoutFee } from "@/modules/trade/swap/sections/XcTwap/hooks/useXcTwapPayoutFee"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
+import { XcTwapPayoutFrequency } from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
 import { SwapSectionSeparator } from "@/modules/trade/swap/SwapPage.styled"
 import { toDecimal } from "@/utils/formatting"
@@ -28,7 +27,7 @@ export const XcTwapSummary: FC = () => {
   const { watch } = useFormContext<XcTwapFormValues>()
   const { estimate, isEstimateLoading } = useXcTwap()
 
-  const { payoutFee, payoutFeeUsd } = useXcTwapPayoutFee()
+  const { payoutFee } = useXcTwapPayoutFee()
 
   const [sellAsset, destChain, buyAsset, durationTimeFrame] = watch([
     "sellAsset",
@@ -89,27 +88,12 @@ export const XcTwapSummary: FC = () => {
       </Flex>
       <SwapSectionSeparator mt="s" />
       <Summary separator={<SwapSectionSeparator />}>
-        {Big(payoutFee).gt(0) && (
-          <SwapSummaryRow
-            label={t("trade:xc.twap.payout.label")}
-            content={
-              <Flex gap="s" align="center">
-                <SummaryRowDisplayValue>
-                  {t("trade:xc.twap.payout.fees", {
-                    fee:
-                      payoutFeeUsd !== null
-                        ? t("currency", { value: payoutFeeUsd })
-                        : t("currency", {
-                            value: payoutFee,
-                            symbol: buyAsset.symbol,
-                          }),
-                  })}
-                </SummaryRowDisplayValue>
-                <SummaryRowValue>
-                  {t("trade:xc.twap.payout.everyOrder")}
-                </SummaryRowValue>
-              </Flex>
-            }
+        {estimate && Big(payoutFee).gt(0) && (
+          <XcTwapPayoutFrequency
+            estimate={estimate}
+            buyAsset={buyAsset}
+            chain={destChain.name}
+            orderInterval={duration / estimate.tranches}
           />
         )}
         {!isNaN(endDate.valueOf()) && (

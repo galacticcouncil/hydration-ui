@@ -79,7 +79,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
     maxRelayFee,
   )
 
-  const { payoutFee, payoutFeeUsd, spotPrice } = useXcTwapPayoutFee()
+  const { payouts, payoutFee, payoutFeeUsd, spotPrice } = useXcTwapPayoutFee()
 
   if (!destChain || !buyAsset) return null
   // An estimate with errors has no real amounts or fees (amountOut is 0)
@@ -89,14 +89,14 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
 
   const youReceive = estimate
     ? toDecimal(
-        getYouReceive(estimate.amountOut, tranches, estimate.fees.payout),
+        getYouReceive(estimate.amountOut, payouts, estimate.fees.payout),
         buyAsset.decimals,
       )
     : "0"
   // The SDK's hard floor, net of the same payout fees as youReceive
   const minReceive = estimate
     ? toDecimal(
-        getYouReceive(estimate.minAmountOut, tranches, estimate.fees.payout),
+        getYouReceive(estimate.minAmountOut, payouts, estimate.fees.payout),
         buyAsset.decimals,
       )
     : "0"

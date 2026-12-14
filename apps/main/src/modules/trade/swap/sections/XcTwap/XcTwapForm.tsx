@@ -51,7 +51,10 @@ export const XcTwapForm: FC = () => {
     tranches,
   } = useXcTwap()
   const { watch, formState, handleSubmit } = useFormContext<XcTwapFormValues>()
-  const { submit, isSubmitting } = useSubmitXcTwap(estimateParams)
+  const { submit, isSubmitting } = useSubmitXcTwap(
+    estimateParams,
+    watch("payoutEvery"),
+  )
 
   const [sellAsset, sellAmount, destChain, buyAsset, destAddress] = watch([
     "sellAsset",

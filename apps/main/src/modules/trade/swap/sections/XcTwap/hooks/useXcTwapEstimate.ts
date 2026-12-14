@@ -101,9 +101,7 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
     tranches !== null &&
     tranches >= XC_TWAP_MIN_ORDERS
 
-  // No minDelivery: it defaults to the route minimum, which every order reaches.
-  // The router holds anything below it until the deadline, so a larger one
-  // could delay the last payout by a day.
+  // No minDelivery: it doesn't change the amounts, so the submit adds it
   const params = {
     account: account?.address ?? "",
     assetIn: Number(sellAsset?.id),
