@@ -9,6 +9,7 @@ import {
   OrderStatus,
   XcTwapOrderInfo,
 } from "@/modules/trade/orders/lib/orderData"
+import { useXcReturnedFills } from "@/modules/trade/orders/lib/useXcReturnedFills"
 import { useXcTwapScan } from "@/modules/trade/orders/lib/useXcTwapScan"
 import { getXcTwapStatus } from "@/modules/trade/orders/lib/xcTwapStatus"
 
@@ -28,6 +29,7 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
 }) => {
   const { t } = useTranslation(["trade", "common"])
   const scan = useXcTwapScan(xc)
+  const returnedFills = useXcReturnedFills(order, xc)
 
   if (!scan) return fallback
 
@@ -50,26 +52,31 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
     </Flex>
   )
 
+  const returnedLabel = returnedFills.length
+    ? t("trade.orders.xc.status.returned", { count: returnedFills.length })
+    : null
+
   switch (status) {
     case "active":
-      return fallback
+      return withSubLabel(fallback, returnedLabel)
     case "waitingFirstOrder":
       return withSubLabel(
         fallback,
-        t("trade.orders.xc.status.waitingFirstOrder"),
+        returnedLabel ?? t("trade.orders.xc.status.waitingFirstOrder"),
       )
     case "waitingFill":
       return withSubLabel(fallback, t("trade.orders.xc.status.waitingFill"))
     case "unavailable":
       return withSubLabel(
         fallback,
-        t("trade.orders.xc.status.detailsUnavailable"),
+        returnedLabel ?? t("trade.orders.xc.status.detailsUnavailable"),
       )
     case "payingOut":
-      return (
+      return withSubLabel(
         <Status color={getToken("accents.success.emphasis")}>
           {t("trade.orders.xc.status.payingOut")}
-        </Status>
+        </Status>,
+        returnedLabel,
       )
     case "cancelling": {
       const settleAt = scan.trade?.settle_at
@@ -85,22 +92,25 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
       )
     }
     case "completed":
-      return (
+      return withSubLabel(
         <Status color={getToken("text.tint.quart")}>
           {t("trade.orders.status.completed")}
-        </Status>
+        </Status>,
+        returnedLabel,
       )
     case "closed":
-      return (
+      return withSubLabel(
         <Status color={getToken("text.low")}>
           {t("trade.orders.status.closed")}
-        </Status>
+        </Status>,
+        returnedLabel,
       )
     case "expired":
-      return (
+      return withSubLabel(
         <Status color={getToken("text.low")}>
           {t("trade.orders.status.expired")}
-        </Status>
+        </Status>,
+        returnedLabel,
       )
   }
 }

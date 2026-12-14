@@ -37,6 +37,7 @@ import {
 import { useLimitFillStatus } from "@/modules/trade/orders/lib/useLimitFillStatus"
 import { getOrderExplorerLink } from "@/modules/trade/orders/lib/xcTwap"
 import { DcaOrderProgress } from "@/modules/trade/orders/PastExecutions/DcaOrderProgress"
+import { XcReturnedAlert } from "@/modules/trade/orders/XcReturnedAlert"
 import { XcTwapReceivedAmount } from "@/modules/trade/orders/XcTwapReceivedAmount"
 import { XcTwapScanLists } from "@/modules/trade/orders/XcTwapScanLists"
 import { XcTwapTermsRows } from "@/modules/trade/orders/XcTwapTermsRows"
@@ -205,6 +206,7 @@ export const DcaOrderDetailsModal = ({
             />
           )}
         </Grid>
+        {xc && <XcReturnedAlert order={details} xc={xc} />}
         {xc && <XcTwapTermsRows xc={xc} />}
         <ModalContentDivider />
         <Grid columnTemplate="1fr 1px 1fr" gap="xxl" py="xl">
@@ -339,7 +341,7 @@ export const DcaOrderDetailsModal = ({
             </Button>
           )}
         </Flex>
-        {xc ? <XcTwapScanLists xc={xc} /> : pastExecutions}
+        {xc ? <XcTwapScanLists order={details} xc={xc} /> : pastExecutions}
       </ModalBody>
     </>
   )

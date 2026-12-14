@@ -158,11 +158,18 @@ export const getXcTwapAveragePrice = (
 }
 
 /** Hydration extrinsic that published the order, from scan's `<block>-<index>`. */
+export const getXcOrderExtrinsic = (
+  order: Pick<XcScanOrder, "published">,
+): { readonly block: number; readonly index: number } | null => {
+  const match = order.published?.extrinsic?.match(/^(\d+)-(\d+)$/)
+  return match ? { block: Number(match[1]), index: Number(match[2]) } : null
+}
+
 export const getXcOrderTxLink = (
   order: Pick<XcScanOrder, "published">,
 ): string | null => {
-  const match = order.published?.extrinsic?.match(/^(\d+)-(\d+)$/)
-  return match ? neckwork.extrinsic(Number(match[1]), Number(match[2])) : null
+  const extrinsic = getXcOrderExtrinsic(order)
+  return extrinsic ? neckwork.extrinsic(extrinsic.block, extrinsic.index) : null
 }
 
 const DEST_TX_URLS: Record<string, string> = {
