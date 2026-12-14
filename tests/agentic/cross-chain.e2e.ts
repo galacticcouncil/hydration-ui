@@ -19,7 +19,7 @@ describe("cross-chain (agentic)", { tags: ["agentic"] }, () => {
       screen,
       "/cross-chain?srcChain=hydration&srcAsset=dot&destChain=assethub&destAsset=dot",
     )
-    await expectCrossChainReady(screen, "hydration")
+    await expectCrossChainReady(screen)
     await skipIfBalanceBelow(screen.getByTestId("xcm-source"), 1)
     // The form starts without a recipient; the agent has to pick one.
     await agent.act("send 1 DOT to the recipient {recipient}", {
