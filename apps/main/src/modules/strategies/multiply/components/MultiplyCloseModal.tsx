@@ -15,6 +15,7 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { MultiplyWithdrawSummary } from "@/modules/strategies/multiply/components/MultiplyWithdrawSummary"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
+import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 
 type Props = {
   pair: MultiplyPair
@@ -40,6 +41,8 @@ export const MultiplyCloseModal: React.FC<Props> = ({
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
   const debt = display(pair.debtAssetId)
+  const { positions: rewarded } = useMultiplyRewards()
+  const hasRewards = rewarded.some((r) => r.address === position.address)
 
   return (
     <Modal variant="popup" open onOpenChange={onClose} disableInteractOutside>
@@ -63,6 +66,14 @@ export const MultiplyCloseModal: React.FC<Props> = ({
             description={t("multiply.withdraw.maxNote", { debt: debt.symbol })}
           />
         </Box>
+        {hasRewards && (
+          <Box pt="m">
+            <Alert
+              variant="info"
+              description={t("multiply.rewards.closeNote")}
+            />
+          </Box>
+        )}
       </ModalBody>
       <Separator />
       <ModalFooter>

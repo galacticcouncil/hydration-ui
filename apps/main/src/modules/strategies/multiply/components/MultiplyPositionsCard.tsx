@@ -1,7 +1,6 @@
 import { Ellipsis } from "@galacticcouncil/ui/assets/icons"
 import {
   Amount,
-  Box,
   Button,
   Chip,
   ChipProps,
@@ -47,6 +46,7 @@ import {
   STAT_COLUMN_WIDTH,
 } from "@/modules/strategies/multiply/components/MultiplyPositionsCard.styled"
 import { MultiplyProgress } from "@/modules/strategies/multiply/components/MultiplyProgress"
+import { MultiplyRewardsClaim } from "@/modules/strategies/multiply/components/MultiplyRewardsClaim"
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { MultiplyWithdrawSummary } from "@/modules/strategies/multiply/components/MultiplyWithdrawSummary"
 import { Ladder, Stall } from "@/modules/strategies/multiply/config/abi"
@@ -63,6 +63,7 @@ import {
   useMultiplyPositions,
 } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyPositionWrites } from "@/modules/strategies/multiply/hooks/useMultiplyPositionWrites"
+import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 import { getLoopKind } from "@/modules/strategies/multiply/utils/loops"
 import {
   getLiquidationDisplay,
@@ -107,23 +108,26 @@ type ModalKind = "deposit" | "withdraw" | "close"
 
 export const MultiplyPositionsCard: React.FC = () => {
   const { t } = useTranslation("strategies")
-  const { data: positions } = useMultiplyPositions()
+  const { data: positions = [] } = useMultiplyPositions()
+  const { positions: rewarded } = useMultiplyRewards()
   // the positions' own pairs, not the list's rows: a group row shows only its best pair
   const pairs = useMultiplyPairsMetrics([
-    ...new Map(positions?.map((p) => [p.pair.slug, p.pair])).values(),
+    ...new Map(positions.map((p) => [p.pair.slug, p.pair])).values(),
   ])
 
-  if (!positions?.length) return null
+  // a closed position leaves the list, but its rewards are still claimed here
+  if (!positions.length && !rewarded.length) return null
 
   return (
     <Paper>
-      <Box p="l">
+      <Flex justify="space-between" align="center" gap="m" p="l" wrap>
         <Text as="h2" font="primary" fs="base" fw={500}>
           {t("multiply.positions.title")}
         </Text>
-      </Box>
-      <Separator />
-      <Flex direction="column" gap="l" p="m">
+        <MultiplyRewardsClaim />
+      </Flex>
+      {positions.length > 0 && <Separator />}
+      <Flex direction="column" gap="l" p={positions.length ? "m" : 0}>
         {LOOP_KINDS.map((kind) => {
           const rows = pairs.flatMap((row) => {
             const { pair, collateralReserve, debtReserve } = row

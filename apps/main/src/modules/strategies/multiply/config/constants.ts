@@ -12,6 +12,10 @@ export const MULTIPLY_APPROVE_GAS = 100_000n
 export const MULTIPLY_GIFT_GAS = 1_000_000n
 // keeps gifts + close, with the permit's 30% surplus, under its 2^24 gas cap
 export const MULTIPLY_MAX_GIFTS = 8
+// a position's claim that pays out
+export const MULTIPLY_CLAIM_GAS = 1_400_000n
+// positions claimed per transaction, under the same permit cap as the gifts
+export const MULTIPLY_MAX_CLAIMS = 8
 
 export const MULTIPLY_QUERY_KEY_PREFIX = "multiply"
 

@@ -30,6 +30,7 @@ import {
 } from "@/modules/strategies/multiply/hooks/useCustomLoops"
 import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
 import { useMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
+import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 import { getLoopsToRestore } from "@/modules/strategies/multiply/utils/loops"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
@@ -39,6 +40,7 @@ const MultiplyPageContent: React.FC = () => {
   const navigate = useNavigate({ from: "/strategies/looper/" })
   const allPairs = useMultiplyPairs()
   const { data: positions } = useMultiplyPositions()
+  const { positions: rewarded } = useMultiplyRewards()
   const [isWizardOpen, setIsWizardOpen] = useState(false)
   const [depositPair, setDepositPair] = useState<MultiplyPair | null>(null)
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null)
@@ -71,7 +73,8 @@ const MultiplyPageContent: React.FC = () => {
   const { gte } = useBreakpoints()
   const stacked = !gte("md")
   const [tab, setTab] = useState<"overview" | "positions">("overview")
-  const hasPositions = !!positions?.length
+  // rewards outlive a close, and are claimed from the positions card
+  const hasPositions = !!positions?.length || !!rewarded.length
   const showOverview = !stacked || !hasPositions || tab === "overview"
   const showPositions = !stacked || (hasPositions && tab === "positions")
 

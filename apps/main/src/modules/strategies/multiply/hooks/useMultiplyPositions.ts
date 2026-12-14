@@ -1,14 +1,12 @@
 import { useMoneyMarket } from "@galacticcouncil/money-market/react"
 import { useEvmAddress } from "@galacticcouncil/web3-connect"
 import { useQuery } from "@tanstack/react-query"
-import { chunk, range } from "remeda"
 import { type ContractFunctionName, type Hex } from "viem"
 
 import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
 import { ERC20_ABI } from "@/modules/strategies/bil/config/abi"
 import {
   type Ladder,
-  LOOPER_FACTORY_ABI,
   LOOPER_POSITION_ABI,
   type Stall,
 } from "@/modules/strategies/multiply/config/abi"
@@ -20,11 +18,10 @@ import {
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
+import { readOwnedPositions } from "@/modules/strategies/multiply/utils/ownedPositions"
 import { getMultiplyPositionStatus } from "@/modules/strategies/multiply/utils/status"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
-// lark3 caps a JSON-RPC batch at 10 and Multicall3 is not deployed.
-const SCAN_CHUNK = 10
 const IDLE_REFETCH_MS = 30_000
 // ponytail: a fixed interval stands in for "every block"; switch to the best-block subscription if 6 s lags
 const RUNNING_REFETCH_MS = 6_000
@@ -53,9 +50,7 @@ export type MultiplyPosition = {
 
 /**
  * The connected account's open positions, on presets and custom loops alike. A
- * position on no preset carries its loop in `params()`. The factory NFT is not
- * enumerable, so this scans `ownerOf` over every id; ownership is read live
- * because the NFT can be transferred.
+ * position on no preset carries its loop in `params()`.
  */
 export const useMultiplyPositions = () => {
   const { evm, isReady } = useRpcProvider()
@@ -74,39 +69,10 @@ export const useMultiplyPositions = () => {
         functionName: F,
       ) => evm.readContract({ address, abi: LOOPER_POSITION_ABI, functionName })
 
-      const nextId = await evm.readContract({
-        address: factory!,
-        abi: LOOPER_FACTORY_ABI,
-        functionName: "nextId",
-      })
-
-      const account = evmAddress?.toLowerCase()
-      const owned: bigint[] = []
-      for (const ids of chunk(range(1, Number(nextId)), SCAN_CHUNK)) {
-        const owners = await Promise.all(
-          ids.map((id) =>
-            evm.readContract({
-              address: factory!,
-              abi: LOOPER_FACTORY_ABI,
-              functionName: "ownerOf",
-              args: [BigInt(id)],
-            }),
-          ),
-        )
-        owners.forEach((owner, i) => {
-          if (owner.toLowerCase() === account) owned.push(BigInt(ids[i]!))
-        })
-      }
+      const owned = await readOwnedPositions(evm, factory!, evmAddress!)
 
       const positions = await Promise.all(
-        owned.map(async (id) => {
-          const address = await evm.readContract({
-            address: factory!,
-            abi: LOOPER_FACTORY_ABI,
-            functionName: "predict",
-            args: [id],
-          })
-
+        owned.map(async ({ id, address }) => {
           const [params, isClosed] = await Promise.all([
             evm.readContract({
               address,
