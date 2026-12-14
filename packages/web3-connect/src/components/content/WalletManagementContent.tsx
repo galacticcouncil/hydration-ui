@@ -86,7 +86,7 @@ import { useWeb3Connect, WalletProviderStatus } from "@/hooks/useWeb3Connect"
 import { useWeb3Enable } from "@/hooks/useWeb3Enable"
 import { Wallet } from "@/types/wallet"
 import { getWalletModeName, isNovaWalletApp, toAccount } from "@/utils"
-import { filterAccounts, getFilteredAccounts } from "@/utils/accountFilter"
+import { getFilteredAccounts, getModeAccounts } from "@/utils/accountFilter"
 import {
   getConnectAllGroups,
   getSelectableWallets,
@@ -232,7 +232,7 @@ export const WalletManagementContent = () => {
     connectedProviderTypes.length > 0 || accounts.length > 0
   const showLogOutAll = !isChainMode && hasConnectedWalletState
   const connectedAccountsCount = useMemo(
-    () => filterAccounts(mode)(accounts.map(toAccount)).length,
+    () => getModeAccounts(accounts.map(toAccount), mode).length,
     [accounts, mode],
   )
 
@@ -403,7 +403,7 @@ export const WalletManagementContent = () => {
           ? accounts.filter((account) => account.provider === selectedProvider)
           : accounts
 
-    return filterAccounts(mode)(sourceAccounts.map(toAccount))
+    return getModeAccounts(sourceAccounts.map(toAccount), mode)
   }, [accounts, connectedProviderTypes, mode, selectedSource])
 
   /**

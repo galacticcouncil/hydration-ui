@@ -6,6 +6,7 @@ import type { Account } from "@/hooks/useWeb3Connect"
 import {
   filterAccounts,
   getFilteredAccounts,
+  getModeAccounts,
   isAccountSelected,
 } from "@/utils/accountFilter"
 
@@ -74,6 +75,16 @@ describe("filterAccounts", () => {
     it("keeps a watched address under a mode with no address test", () => {
       expect(filterAccounts(WalletMode.Solana)(both)).toEqual(both)
     })
+  })
+})
+
+describe("getModeAccounts", () => {
+  const BITCOIN = account(WalletProviderType.OKXWalletBtc, "bc1qexample")
+  const all = [POLKADOT, BITCOIN]
+
+  it("offers Bitcoin accounts in a Bitcoin modal only", () => {
+    expect(getModeAccounts(all, WalletMode.Default)).toEqual([POLKADOT])
+    expect(getModeAccounts(all, WalletMode.Bitcoin)).toEqual([BITCOIN])
   })
 })
 
