@@ -19,6 +19,7 @@ import {
   http,
   parseSignature,
   PublicClient,
+  RpcRequestError,
   TransactionReceipt,
   WalletClient,
 } from "viem"
@@ -279,6 +280,8 @@ export class EthereumSigner {
         }),
       ])
 
+      const gasLimit = call?.gasLimit || gas.gasLimit
+
       const txHash = await this.walletClient.sendTransaction({
         account: this.address as Hex,
         data: call.data as Hex,
@@ -288,7 +291,7 @@ export class EthereumSigner {
         maxFeePerGas: call?.maxFeePerGas || gas.maxFeePerGas,
         maxPriorityFeePerGas:
           call?.maxPriorityFeePerGas || gas.maxPriorityFeePerGas,
-        gas: call?.gasLimit || gas.gasLimit,
+        gas: gasLimit,
         value: call?.value,
       })
 
@@ -297,14 +300,14 @@ export class EthereumSigner {
       const receipt = await this.publicClient.waitForTransactionReceipt({
         hash: txHash,
       })
-      this.reportReceipt(receipt, options)
+      await this.reportReceipt(receipt, { ...call, gasLimit }, options)
 
       // The receipt comes from the best block, which a reorg can replace and
       // re-execute: report again once its block is finalized. Not awaited, so
       // callers still settle on the first receipt.
-      void this.waitForFinalReceipt(txHash).then((final) => {
+      void this.waitForFinalReceipt(txHash).then(async (final) => {
         if (final && final.status !== receipt.status)
-          this.reportReceipt(final, options)
+          await this.reportReceipt(final, { ...call, gasLimit }, options)
         options.onFinalized(final ?? receipt)
       })
 
@@ -314,12 +317,43 @@ export class EthereumSigner {
     }
   }
 
-  private reportReceipt(
+  /**
+   * A receipt carries no revert reason, so replay the call on the state before
+   * its block to learn it, e.g. "out of gas" or the failed dispatch error.
+   */
+  private async getRevertError(
     receipt: TransactionReceipt,
+    call: TransactionCall,
+  ): Promise<unknown> {
+    try {
+      await this.publicClient.call({
+        account: this.address as Address,
+        to: call.to as Address,
+        data: call.data as Hex,
+        value: call.value,
+        gas: call.gasLimit,
+        blockNumber: receipt.blockNumber - 1n,
+      })
+    } catch (err) {
+      // Anything else is the replay failing to reach the node, not the reason.
+      if (
+        err instanceof BaseError &&
+        err.walk((cause) => cause instanceof RpcRequestError)
+      )
+        return err
+    }
+    return new ExecutionRevertedError()
+  }
+
+  private async reportReceipt(
+    receipt: TransactionReceipt,
+    call: TransactionCall,
     options: EthereumSignerOptions,
   ) {
     if (receipt.status === "reverted") {
-      options.onError(this.formatError(new ExecutionRevertedError()))
+      options.onError(
+        this.formatError(await this.getRevertError(receipt, call)),
+      )
     } else {
       options.onSuccess(receipt)
     }

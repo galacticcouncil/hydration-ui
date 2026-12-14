@@ -3,6 +3,7 @@ import {
   useAfterFirstRender,
 } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
+import { getDispatchWeight } from "@galacticcouncil/web3-connect/src/utils/permitGas"
 import { CallType } from "@galacticcouncil/xc-core"
 import { useQueryClient } from "@tanstack/react-query"
 import Big from "big.js"
@@ -204,7 +205,7 @@ export const TransactionProvider: React.FC<TransactionProviderProps> = ({
       signerFeeAsset: transaction.signerFeeAsset,
       feeAssetId,
       tip,
-      weight: paymentInfo?.weight?.ref_time,
+      weight: paymentInfo ? getDispatchWeight(paymentInfo.weight) : undefined,
       mortalityPeriod: state.mortalityPeriod,
       nonce:
         !account?.isMultisig &&
