@@ -6,21 +6,12 @@ import { expectDataRows, PAGE_LOAD_TIMEOUT } from "./app"
 
 const loaded = { timeout: PAGE_LOAD_TIMEOUT }
 
-export const expectCrossChainReady = async (
-  screen: Screen,
-  source: "assethub" | "hydration" = "assethub",
-) => {
+// The buttons name only the asset; expectCrossChainRoute checks the chains.
+export const expectCrossChainReady = async (screen: Screen) => {
   const from = screen.getByTestId("xcm-source")
   const to = screen.getByTestId("xcm-destination")
-  const chain = (key: "assethub" | "hydration") =>
-    `Polkadot ${key === "assethub" ? 1000 : 2034} DOT DOT`
-  await expect(from.getByRole("button", chain(source))).toBeVisible(loaded)
-  await expect(
-    to.getByRole(
-      "button",
-      chain(source === "assethub" ? "hydration" : "assethub"),
-    ),
-  ).toBeVisible(loaded)
+  await expect(from.getByRole("button", "DOT")).toBeVisible(loaded)
+  await expect(to.getByRole("button", "DOT")).toBeVisible(loaded)
   await expect(from).toHaveAttribute("aria-busy", "false", loaded)
   await expect(to).toHaveAttribute("aria-busy", "false", loaded)
   await expect(screen.getByTestId("xcm-form")).toHaveAttribute(

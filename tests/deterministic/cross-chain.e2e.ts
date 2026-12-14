@@ -28,7 +28,7 @@ describe("cross-chain", { tags: ["cross-chain"] }, () => {
       screen,
       "/cross-chain?srcChain=hydration&srcAsset=dot&destChain=assethub&destAsset=dot",
     )
-    await expectCrossChainReady(screen, "hydration")
+    await expectCrossChainReady(screen)
     await expectCrossChainRoute(browser, "hydration")
   })
 

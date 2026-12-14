@@ -6,7 +6,7 @@ import { expectNavigationPageReady } from "../support/readiness"
 
 describe("navigation", { tags: ["navigation"] }, () => {
   for (const [link, path] of [
-    ["Borrow", "/borrow/dashboard"],
+    ["Borrow", "/borrow"],
     ["Strategies", "/strategies"],
     ["Liquidity", "/liquidity"],
     ["Portfolio", "/portfolio"],

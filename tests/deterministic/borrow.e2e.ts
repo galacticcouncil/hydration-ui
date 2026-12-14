@@ -30,7 +30,7 @@ describe("borrow", { tags: ["borrow"] }, () => {
     const dialog = screen.getByRole("dialog", "Supply DOT")
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText("DOT")
-    await expect(dialog.getByRole("button", "Enter an amount")).toBeDisabled()
+    await expect(dialog.getByRole("button", "Supply")).toBeDisabled()
   })
 
   test("markets list assets and open a market", async ({
@@ -39,7 +39,7 @@ describe("borrow", { tags: ["borrow"] }, () => {
     browser,
   }) => {
     await openPage(app, screen, "/borrow/markets")
-    await expect(screen.getByRole("heading", "Available assets")).toBeVisible()
+    await expect(screen.getByRole("heading", "All markets")).toBeVisible()
     const dot = screen.getByRole("row", /^DOT DOT /)
     await expect(dot).toBeVisible({ timeout: 30_000 })
     await dot.tap()

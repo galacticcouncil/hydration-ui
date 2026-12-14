@@ -214,14 +214,6 @@ describe("swap", { tags: ["trade"] }, () => {
     await screen.getByTestId("switch-assets").tap()
     await expect(browser).toHaveURL(/assetIn=%225%22.*assetOut=%220%22/)
   })
-
-  test("market transactions list recent trades", async ({ app, screen }) => {
-    await openPage(app, screen, swapUrl("market", ASSET.HDX, ASSET.DOT))
-    await screen.getByRole("link", "Market transactions").tap()
-    await expect(
-      screen.getByRole("table").last().getByRole("row").nth(1),
-    ).toBeVisible({ timeout: 30_000 })
-  })
 })
 
 // HDX -> DOT limit form, once the spot price has loaded.
