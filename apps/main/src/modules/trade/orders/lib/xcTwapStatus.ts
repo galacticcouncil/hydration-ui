@@ -19,6 +19,8 @@ type Input = {
   readonly scanStatus: XcTwapScanState
   /** The ICE intent is still on chain */
   readonly intentLive: boolean
+  /** Every order filled on Hydration */
+  readonly intentCompleted: boolean
   /** Scan `held`, destination units; null when unreadable (NEAR) */
   readonly held: string | null | undefined
 }
@@ -31,6 +33,7 @@ export const getXcTwapStatus = ({
   kind,
   scanStatus,
   intentLive,
+  intentCompleted,
   held,
 }: Input): XcTwapStatus => {
   switch (scanStatus) {
@@ -39,8 +42,11 @@ export const getXcTwapStatus = ({
       return kind === "swap" ? "waitingFill" : "waitingFirstOrder"
     case "pending":
       if (intentLive) return "active"
-      // Pending with nothing held and no intent is scan lag, so fall back
-      return BigInt(held ?? 0) > 0n ? "payingOut" : "unavailable"
+      // Filled with nothing held yet: the last order is still bridging.
+      // Otherwise (e.g. cancelled) it's scan lag, so fall back
+      return intentCompleted || BigInt(held ?? 0) > 0n
+        ? "payingOut"
+        : "unavailable"
     case "closing":
       return "cancelling"
     case "closed":

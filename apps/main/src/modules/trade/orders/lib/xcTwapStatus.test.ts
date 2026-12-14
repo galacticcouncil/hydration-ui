@@ -26,7 +26,13 @@ describe("getXcTwapStatus", () => {
     "%s, live %s, held %s → %s",
     (scanStatus, intentLive, held, expected) => {
       expect(
-        getXcTwapStatus({ kind: "twap", scanStatus, intentLive, held }),
+        getXcTwapStatus({
+          kind: "twap",
+          scanStatus,
+          intentLive,
+          intentCompleted: false,
+          held,
+        }),
       ).toBe(expected)
     },
   )
@@ -37,9 +43,22 @@ describe("getXcTwapStatus", () => {
         kind: "swap",
         scanStatus: "notIndexed",
         intentLive: true,
+        intentCompleted: false,
         held: null,
       }),
     ).toBe("waitingFill")
+  })
+
+  it("says a filled order is paying out while it bridges", () => {
+    expect(
+      getXcTwapStatus({
+        kind: "swap",
+        scanStatus: "pending",
+        intentLive: false,
+        intentCompleted: true,
+        held: "0",
+      }),
+    ).toBe("payingOut")
   })
 })
 

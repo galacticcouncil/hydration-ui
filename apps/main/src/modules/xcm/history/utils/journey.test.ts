@@ -68,6 +68,14 @@ describe("isXcSwapLegJourney", () => {
     ).toBe(true)
   })
 
+  it("hides a leg to the old xc-swap receiver", () => {
+    expect(
+      isXcSwapLegJourney(
+        journeyTo("0x2173f6ece25768e7efc5199f70f8783d88ba63c8"),
+      ),
+    ).toBe(true)
+  })
+
   it("keeps a transfer to the user", () => {
     expect(
       isXcSwapLegJourney(

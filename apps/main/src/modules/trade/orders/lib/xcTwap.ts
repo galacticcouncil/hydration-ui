@@ -123,11 +123,13 @@ export const getXcTwapReceived = (
 
 /**
  * Sold per destination unit bought, fees included. Only swapped orders count as
- * sold, since the rest have bought nothing yet. Null when the two sides can't be
+ * sold, since the rest have bought nothing yet. Once the trade is completed, a
+ * forwarded order was swapped together with a later one, so it counts too. Null when the two sides can't be
  * matched: an unknown amount, or a refund, which pays back ETH.
  */
 export const getXcTwapAveragePrice = (
   detail: XcTwapAmounts & {
+    readonly trade: Pick<XcScanTrade, "status">
     readonly orders: ReadonlyArray<Pick<XcScanOrder, "state" | "amount_in">>
   },
   fromDecimals: number,
@@ -138,7 +140,11 @@ export const getXcTwapAveragePrice = (
   if (payouts.some(({ state }) => state === "refunded")) return null
 
   const bought = getXcTwapReceived(detail, destinationDecimals)
-  const swapped = orders.filter(({ state }) => state === "swapped")
+  const swapped = orders.filter(
+    ({ state }) =>
+      state === "swapped" ||
+      (state === "forwarded" && trade.status === "completed"),
+  )
   if (!bought || swapped.some(({ amount_in }) => !amount_in)) return null
 
   const sold = swapped.reduce(

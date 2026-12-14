@@ -35,6 +35,7 @@ export const XcTwapStatus: FC<XcTwapStatusProps> = ({
     kind: xc.kind,
     scanStatus: scan.state,
     intentLive: order.status === OrderStatus.Created,
+    intentCompleted: order.status === OrderStatus.Completed,
     held: scan.trade?.held,
   })
 

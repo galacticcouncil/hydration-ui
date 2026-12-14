@@ -302,7 +302,11 @@ describe("getXcTwapReceived", () => {
 
 describe("getXcTwapAveragePrice", () => {
   const swapped = { state: "swapped" as const, amount_in: "900000000000000" }
-  const detail = { ...BTC_IN_TRANSIT, orders: [swapped] }
+  const detail = {
+    ...BTC_IN_TRANSIT,
+    trade: { ...BTC_IN_TRANSIT.trade, status: "pending" as const },
+    orders: [swapped],
+  }
   const price = (input: Parameters<typeof getXcTwapAveragePrice>[0]) =>
     getXcTwapAveragePrice(input, 12, 8)
 
@@ -321,6 +325,18 @@ describe("getXcTwapAveragePrice", () => {
         ],
       }),
     ).toBe(price(detail))
+  })
+
+  it("counts an order swapped together with a later one", () => {
+    expect(
+      Number(
+        price({
+          ...detail,
+          trade: { ...detail.trade, status: "completed" },
+          orders: [{ ...swapped, state: "forwarded" }, swapped],
+        }),
+      ),
+    ).toBeCloseTo(2 * Number(price(detail)), 1)
   })
 
   it("is null when a side is unknown", () => {
