@@ -3,26 +3,21 @@ import { shortenAccountAddress } from "@galacticcouncil/utils"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  IntentDcaOrderData,
-  IntentLimitOrderData,
-  XcTwapOrderInfo,
-} from "@/modules/trade/orders/lib/orderData"
-import { useRemoveIntent } from "@/modules/trade/orders/lib/useRemoveIntent"
+import { XcTwapOrderInfo } from "@/modules/trade/orders/lib/orderData"
 
 type XcTwapCancelModalContentProps = {
-  readonly order: IntentLimitOrderData | IntentDcaOrderData
   readonly xc: XcTwapOrderInfo
+  /** Runs in the parent: this content unmounts on close, which drops `mutate` callbacks */
+  readonly onConfirm: () => void
   readonly onClose: () => void
 }
 
 export const XcTwapCancelModalContent: FC<XcTwapCancelModalContentProps> = ({
-  order,
   xc,
+  onConfirm,
   onClose,
 }) => {
   const { t } = useTranslation("trade")
-  const removeIntent = useRemoveIntent()
 
   return (
     <>
@@ -42,7 +37,7 @@ export const XcTwapCancelModalContent: FC<XcTwapCancelModalContentProps> = ({
         <Button
           variant="primary"
           onClick={() => {
-            removeIntent.mutate(order)
+            onConfirm()
             onClose()
           }}
         >

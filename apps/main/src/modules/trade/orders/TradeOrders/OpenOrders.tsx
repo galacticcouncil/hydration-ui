@@ -79,8 +79,10 @@ export const OpenOrders: FC<Props> = ({
       <Modal open={!!detail || !!cancellingXc} onOpenChange={close}>
         {cancellingXc && cancellingXcInfo ? (
           <XcTwapCancelModalContent
-            order={cancellingXc}
             xc={cancellingXcInfo}
+            onConfirm={() =>
+              removeIntent.mutate(cancellingXc, { onSuccess: close })
+            }
             onClose={() => setCancellingXc(null)}
           />
         ) : (

@@ -1,3 +1,4 @@
+import { withTimeout } from "@galacticcouncil/utils"
 import {
   getPermitGasLimit,
   getPermitGasPrice,
@@ -15,8 +16,11 @@ import {
   IntentLimitOrderData,
 } from "@/modules/trade/orders/lib/orderData"
 import { buildXcTwapCancelTx } from "@/modules/trade/orders/lib/xcTwapCancel"
+import { BUILD_CALL_TIMEOUT_MS } from "@/modules/trade/swap/sections/XcSwap/hooks/useSubmitXcSwap"
+import { AnyTransaction } from "@/modules/transactions/types"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useTransactionsStore } from "@/states/transactions"
+import { getErrorMessage } from "@/utils/errors"
 
 export const useRemoveIntent = () => {
   const { t } = useTranslation("trade")
@@ -43,21 +47,33 @@ export const useRemoveIntent = () => {
         })
       }
 
-      const tx = await buildXcTwapCancelTx(papi, client, {
-        owner: xc.terms.owner,
-        terms: xc.terms,
-        intentId: order.intentId,
-        gas: async ({ from, to, data, value }) => {
-          const [gas, gasPriceBase] = await Promise.all([
-            rpc.evm.estimateGas({ account: from, to, data, value }),
-            rpc.evm.getGasPrice(),
-          ])
-          return {
-            gasLimit: getPermitGasLimit(gas, 0n),
-            gasPrice: getPermitGasPrice(gasPriceBase),
-          }
-        },
-      })
+      let tx: AnyTransaction
+      try {
+        tx = await withTimeout(
+          buildXcTwapCancelTx(papi, client, {
+            owner: xc.terms.owner,
+            terms: xc.terms,
+            intentId: order.intentId,
+            gas: async ({ from, to, data, value }) => {
+              const [gas, gasPriceBase] = await Promise.all([
+                rpc.evm.estimateGas({ account: from, to, data, value }),
+                rpc.evm.getGasPrice(),
+              ])
+              return {
+                gasLimit: getPermitGasLimit(gas, 0n),
+                gasPrice: getPermitGasPrice(gasPriceBase),
+              }
+            },
+          }),
+          BUILD_CALL_TIMEOUT_MS,
+        )
+      } catch (error) {
+        return createTransaction({
+          initialError: getErrorMessage(error),
+          // tx is unused when initialError is set; review modal skips signing.
+          tx: {} as AnyTransaction,
+        })
+      }
 
       return createTransaction({
         tx,

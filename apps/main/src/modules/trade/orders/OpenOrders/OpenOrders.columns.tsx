@@ -248,8 +248,8 @@ export const useOpenOrdersColumns = () => {
             {isIntentOrder(order) && xc && (
               <Modal open={isCancelOpen} onOpenChange={setIsCancelOpen}>
                 <XcTwapCancelModalContent
-                  order={order}
                   xc={xc}
+                  onConfirm={() => removeIntent.mutate(order)}
                   onClose={() => setIsCancelOpen(false)}
                 />
               </Modal>
