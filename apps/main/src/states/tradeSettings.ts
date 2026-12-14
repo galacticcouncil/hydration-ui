@@ -35,6 +35,7 @@ const slippageSchema = validNumber.min(0).max(100)
 const maxRetriesSchema = validNumber.min(0).max(10)
 
 export const MIN_TRADE_SLIPPAGE = 0.5
+export const MAX_DCA_SLIPPAGE = 50
 
 const tradeSlippageSchema = validNumber
   .min(
@@ -64,7 +65,10 @@ export const swapSettingsSchema = z.object({
 export type SwapSettings = z.infer<typeof swapSettingsSchema>
 
 export const dcaOrderSchema = z.object({
-  slippage: tradeSlippageSchema,
+  slippage: tradeSlippageSchema.max(
+    MAX_DCA_SLIPPAGE,
+    i18n.t("error.maxNumber", { value: MAX_DCA_SLIPPAGE }),
+  ),
   maxRetries: maxRetriesSchema,
 })
 
@@ -131,19 +135,20 @@ export const useTradeSettings = create<TradeSettingsStore>()(
     }),
     createZustandStorage({
       name: "trade-settings",
-      version: 3,
+      version: 4,
       schema: tradeSettingsSchema,
       defaultState,
       migrate: (persistedState, storedVersion) => {
         switch (storedVersion) {
           case 0:
-            return migrateMinimumSlippage(migrateLegacySettings())
+            return migrateSlippageLimits(migrateLegacySettings())
           case 1:
-            return migrateMinimumSlippage(
+            return migrateSlippageLimits(
               migrateDcaSettingsToSplit(persistedState as TradeSettings),
             )
           case 2:
-            return migrateMinimumSlippage(persistedState as TradeSettings)
+          case 3:
+            return migrateSlippageLimits(persistedState as TradeSettings)
           default:
             return persistedState as TradeSettings
         }
@@ -227,7 +232,7 @@ function migrateDcaSettingsToSplit(state: TradeSettings): TradeSettings {
   }
 }
 
-function migrateMinimumSlippage(state: TradeSettings): TradeSettings {
+function migrateSlippageLimits(state: TradeSettings): TradeSettings {
   return {
     ...state,
     swap: {
@@ -249,7 +254,10 @@ function migrateMinimumSlippage(state: TradeSettings): TradeSettings {
     },
     dca: {
       ...state.dca,
-      slippage: Math.max(MIN_TRADE_SLIPPAGE, state.dca.slippage),
+      slippage: Math.min(
+        MAX_DCA_SLIPPAGE,
+        Math.max(MIN_TRADE_SLIPPAGE, state.dca.slippage),
+      ),
     },
     liquidity: {
       ...state.liquidity,

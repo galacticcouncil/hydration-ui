@@ -8,7 +8,7 @@ import { useScanJourneys } from "@/modules/xcm/history/useScanJourneys"
 import { getClaimableJourneys } from "@/modules/xcm/history/utils/claim"
 import {
   getVisibleJourneys,
-  isXcSwapReceiverJourney,
+  isXcSwapLegJourney,
   journeyDate,
 } from "@/modules/xcm/history/utils/journey"
 import {
@@ -101,7 +101,7 @@ export const useXcScanSubscription = (address: string) => {
             setIsError(false)
           },
           onNew(journey) {
-            if (isXcSwapReceiverJourney(journey)) return
+            if (isXcSwapLegJourney(journey)) return
 
             queryClient.setQueryData<XcJourney[]>(queryKey, (old) =>
               addJourney(old ?? [], journey, address),

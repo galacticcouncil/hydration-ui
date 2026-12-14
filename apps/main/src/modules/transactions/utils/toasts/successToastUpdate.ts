@@ -1,8 +1,6 @@
-import { intentscan } from "@galacticcouncil/utils"
 import { isObjectType } from "remeda"
 
 import { getExplorerTxLink } from "@/modules/transactions/utils/tx"
-import { getXcSwapSequence } from "@/modules/transactions/utils/xcSwap"
 import {
   isSubstrateTxResult,
   TransactionMeta,
@@ -33,16 +31,10 @@ export const getSuccessToastUpdate = (
     case TransactionType.Xcm:
       return { variant: "submitted", link }
 
-    case TransactionType.XcSwap: {
-      const sequence = getXcSwapSequence(result)
-      return sequence
-        ? {
-            variant: "submitted",
-            link: intentscan.order(sequence),
-            meta: { ...meta, sequence },
-          }
-        : { variant: "submitted", link, meta }
-    }
+    case TransactionType.XcSwap:
+      // Scan has no trade page until the intent is filled; the processor
+      // switches the link to it then
+      return { variant: "submitted", link }
 
     case TransactionType.Onchain: {
       const intentId =
