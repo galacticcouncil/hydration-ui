@@ -47,10 +47,6 @@ type XcTwapContextValue = {
   readonly estimateAlert: XcTwapErrorView["alert"]
   /** Order count the estimate uses; null until it's known */
   readonly tranches: number | null
-  /** 0 where the destination has no payout batching (NEAR) */
-  readonly routeMin: bigint
-  /** Payouts minDelivery leads to; 0 until it's known */
-  readonly payouts: number
 }
 
 const XcTwapContext = createContext<XcTwapContextValue>({
@@ -65,8 +61,6 @@ const XcTwapContext = createContext<XcTwapContextValue>({
   estimateError: null,
   estimateAlert: null,
   tranches: null,
-  routeMin: 0n,
-  payouts: 0,
 })
 
 export const useXcTwap = () => useContext(XcTwapContext)
@@ -119,8 +113,6 @@ export const XcTwapProvider: FC<XcTwapProviderProps> = ({
     isLoading: isEstimateLoading,
     error: estimateError,
     tranches,
-    routeMin,
-    payouts,
   } = useXcTwapEstimate({ form, refundTo, leastIn })
 
   useEffect(() => setLeastIn(estimateLeastIn), [estimateLeastIn])
@@ -179,8 +171,6 @@ export const XcTwapProvider: FC<XcTwapProviderProps> = ({
         estimateError,
         estimateAlert: nextErrorView.alert,
         tranches,
-        routeMin,
-        payouts,
       }}
     >
       <FormProvider {...form}>{children}</FormProvider>

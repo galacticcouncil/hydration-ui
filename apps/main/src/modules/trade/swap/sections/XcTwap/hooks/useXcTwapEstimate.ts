@@ -1,17 +1,12 @@
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
 import { UseFormReturn } from "react-hook-form"
 import { pick } from "remeda"
 import { useShallow } from "zustand/shallow"
 
 import { dcaOrderQuery } from "@/api/trade"
 import { useXcIntentsClient } from "@/api/xcIntents"
-import {
-  xcIntentsDestinationsQuery,
-  xcTwapEstimateQuery,
-} from "@/api/xcIntents"
-import { xcIntentsQueryKeys } from "@/api/xcIntents"
+import { xcTwapEstimateQuery } from "@/api/xcIntents"
 import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { DcaOrdersMode } from "@/modules/trade/swap/sections/DCA/useDcaForm"
@@ -22,11 +17,6 @@ import {
   getXcTranches,
   XC_TWAP_MIN_ORDERS,
 } from "@/modules/trade/swap/sections/XcTwap/utils/orders"
-import {
-  getMinDelivery,
-  getPayoutCount,
-  resolvePayoutEvery,
-} from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -60,7 +50,6 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
       "duration",
     ])
   const orders = form.watch("orders")
-  const payoutEvery = form.watch("payoutEvery")
 
   const [debouncedAmount, isAmountSynced] = useDebouncedValue(sellAmount)
   const amountIn = getXcSwapAmountIn(sellAsset, debouncedAmount) ?? 0n
@@ -101,11 +90,6 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
   const recipient = destAddress.trim()
   const destination = buyAsset?.oneClickId ?? ""
 
-  // 0 for NEAR, which has no payout batching
-  const { data: destinations } = useQuery(xcIntentsDestinationsQuery(client))
-  const routeMin =
-    destinations?.find(({ asset }) => asset === destination)?.routeMin ?? 0n
-
   const isEnabled =
     !!account &&
     !!sellAsset &&
@@ -117,6 +101,9 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
     tranches !== null &&
     tranches >= XC_TWAP_MIN_ORDERS
 
+  // No minDelivery: it defaults to the route minimum, which every order reaches.
+  // The router holds anything below it until the deadline, so a larger one
+  // could delay the last payout by a day.
   const params = {
     account: account?.address ?? "",
     assetIn: Number(sellAsset?.id),
@@ -129,29 +116,8 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
     slippage,
   }
 
-  // minDelivery comes from the previous estimate's amountOut.
-  // The snapshot only moves when another input changes, so a new amountOut
-  // from the minDelivery fetch itself doesn't refetch again.
-  const paramsKey = xcIntentsQueryKeys.twap(params).join()
-  const [previous, setPrevious] = useState<{
-    paramsKey: string
-    amountOut: bigint
-  } | null>(null)
-  const previousAmountOut = previous?.amountOut ?? null
-
-  const minDelivery =
-    routeMin > 0n && previousAmountOut !== null && tranches !== null
-      ? getMinDelivery({
-          payoutEvery: resolvePayoutEvery(payoutEvery, tranches),
-          amountOut: previousAmountOut,
-          tranches,
-          routeMin,
-        })
-      : undefined
-
-  const estimateParams = { ...params, minDelivery }
   const estimateQuery = useQuery({
-    ...xcTwapEstimateQuery(client, estimateParams),
+    ...xcTwapEstimateQuery(client, params),
     enabled: isEnabled,
     // Keep the last estimate (and its leastIn) while the amount or order
     // count moves, but not across a different asset pair
@@ -166,34 +132,10 @@ export const useXcTwapEstimate = ({ form, refundTo, leastIn }: Args) => {
     },
   })
 
-  const settledAmountOut = estimateQuery.isPlaceholderData
-    ? undefined
-    : estimateQuery.data?.amountOut
-
-  useEffect(() => {
-    if (settledAmountOut === undefined) return
-
-    setPrevious((current) =>
-      current?.paramsKey === paramsKey
-        ? current
-        : { paramsKey, amountOut: settledAmountOut },
-    )
-  }, [paramsKey, settledAmountOut])
-
-  // Another asset pair's amountOut is in other units
-  useEffect(() => setPrevious(null), [sellAsset?.id, destination])
-
   return {
     estimate: isEnabled ? estimateQuery.data : undefined,
     /** What the estimate was asked with; the submit re-fetches it */
-    params: isEnabled ? estimateParams : null,
-    routeMin,
-    minDelivery,
-    // Same basis as minDelivery, so "At the end" is 1 payout
-    payouts:
-      minDelivery !== undefined && previousAmountOut !== null
-        ? getPayoutCount(previousAmountOut, minDelivery)
-        : 0,
+    params: isEnabled ? params : null,
     leastIn: estimateQuery.data
       ? getXcLeastInAfterSlippage(estimateQuery.data.leastIn, slippage)
       : null,

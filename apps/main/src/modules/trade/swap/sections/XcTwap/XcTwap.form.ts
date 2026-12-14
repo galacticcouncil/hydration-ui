@@ -64,8 +64,6 @@ const schema = z
     destAddress: z.string(),
     duration: getTimeFrameSchema(dcaTimeFrameTypes),
     orders: ordersSchema,
-    /** "order", a percent of the orders per payout, or "end" (once, after the last order) */
-    payoutEvery: z.union([z.literal("order"), z.number(), z.literal("end")]),
   })
   .superRefine(({ destChain, destAddress }, { addIssue }) => {
     if (!destChain || destChain.platform === HYDRATION_CHAIN_KEY) return
@@ -219,7 +217,6 @@ export const useXcTwapForm = ({
       destAddress: "",
       duration: DEFAULT_DCA_DURATION,
       orders: { type: DcaOrdersMode.Auto },
-      payoutEvery: "order",
     },
     resolver: standardSchemaResolver(useSchema(maxBalance, leastIn, errorView)),
   })

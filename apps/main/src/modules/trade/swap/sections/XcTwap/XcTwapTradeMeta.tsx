@@ -25,9 +25,9 @@ import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import { FeesTooltip } from "@/modules/trade/swap/sections/XcSwap/components/Summary/FeesTooltip"
 import { TradeLimitSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/TradeLimitSummaryRow"
 import { getRelayFee } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapTradeAmounts"
+import { useXcTwapPayoutFee } from "@/modules/trade/swap/sections/XcTwap/hooks/useXcTwapPayoutFee"
 import { getYouReceive } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { XcTwapFormValues } from "@/modules/trade/swap/sections/XcTwap/XcTwap.form"
-import { useXcTwapPayoutFee } from "@/modules/trade/swap/sections/XcTwap/XcTwapPayoutFrequency"
 import { useXcTwap } from "@/modules/trade/swap/sections/XcTwap/XcTwapProvider"
 import { SwapSectionSeparator } from "@/modules/trade/swap/SwapPage.styled"
 import { useAssets } from "@/providers/assetsProvider"
@@ -49,7 +49,7 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
 }) => {
   const { t } = useTranslation(["common", "trade"])
   const { watch } = useFormContext<XcTwapFormValues>()
-  const { estimate, isEstimateLoading, payouts } = useXcTwap()
+  const { estimate, isEstimateLoading } = useXcTwap()
   const {
     dca: { slippage },
   } = useTradeSettings(useShallow(pick(["dca"])))
@@ -89,14 +89,14 @@ export const XcTwapTradeMeta: FC<XcTwapTradeMetaProps> = ({
 
   const youReceive = estimate
     ? toDecimal(
-        getYouReceive(estimate.amountOut, payouts, estimate.fees.payout),
+        getYouReceive(estimate.amountOut, tranches, estimate.fees.payout),
         buyAsset.decimals,
       )
     : "0"
   // The SDK's hard floor, net of the same payout fees as youReceive
   const minReceive = estimate
     ? toDecimal(
-        getYouReceive(estimate.minAmountOut, payouts, estimate.fees.payout),
+        getYouReceive(estimate.minAmountOut, tranches, estimate.fees.payout),
         buyAsset.decimals,
       )
     : "0"
