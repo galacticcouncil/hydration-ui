@@ -28,7 +28,11 @@ export const getXcSwapTradeAmounts = (
   { sellDecimals, destDecimals, wethDecimals }: XcSwapTradeDecimals,
 ) => {
   const amountIn = toDecimal(trade.amountIn, sellDecimals)
-  const amountOut = toDecimal(trade.amountOut, destDecimals)
+  // The SDK's outputs are before the payout fee
+  const amountOut = toDecimal(
+    getYouReceive(trade.amountOut, 1, trade.fees.payout),
+    destDecimals,
+  )
 
   return {
     amountOut,

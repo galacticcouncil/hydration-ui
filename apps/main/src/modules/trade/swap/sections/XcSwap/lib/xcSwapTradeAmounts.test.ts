@@ -20,14 +20,23 @@ const trade = {
 }
 
 describe("getXcSwapTradeAmounts", () => {
-  it("scales the outputs by the destination's decimals", () => {
+  it("scales the output by the destination's decimals, net of the payout fee", () => {
     const amounts = getXcSwapTradeAmounts(trade, {
       sellDecimals: 18,
       destDecimals: 8,
       wethDecimals: 18,
     })
 
-    expect(amounts.amountOut).toBe("2.5")
+    expect(amounts.amountOut).toBe("2.4999")
+  })
+
+  it("receives nothing when the payout fee exceeds the output", () => {
+    expect(
+      getXcSwapTradeAmounts(
+        { ...trade, amountOut: 9999n },
+        { sellDecimals: 18, destDecimals: 8, wethDecimals: 18 },
+      ).amountOut,
+    ).toBe("0")
   })
 
   it("takes the payout fee off the guaranteed minimum", () => {
@@ -69,7 +78,7 @@ describe("getXcSwapTradeAmounts", () => {
         destDecimals: 8,
         wethDecimals: 18,
       }).price,
-    ).toBe("0.025")
+    ).toBe("0.024999")
   })
 
   it("has no price for nothing sold", () => {

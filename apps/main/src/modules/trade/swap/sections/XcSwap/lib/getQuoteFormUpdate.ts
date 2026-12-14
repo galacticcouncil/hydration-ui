@@ -2,6 +2,7 @@ import { TAssetData } from "@/api/assets"
 import { TradeType } from "@/api/trade"
 import type { XcSwapQuote } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapQuote"
 import { XcAsset } from "@/modules/trade/swap/sections/XcSwap/types"
+import { getYouReceive } from "@/modules/trade/swap/sections/XcTwap/utils/payout"
 import { scaleHuman } from "@/utils/formatting"
 
 type QuoteFormUpdate = {
@@ -25,10 +26,13 @@ export const getQuoteFormUpdate = ({
   isSingleTrade,
 }: GetQuoteFormUpdateInput): QuoteFormUpdate => {
   if (quote?.kind === "xc") {
-    const { amountOut, destination } = quote.swap
+    const { amountOut, fees, destination } = quote.swap
     return {
       field: "buyAmount",
-      value: scaleHuman(amountOut, destination.decimals),
+      value: scaleHuman(
+        getYouReceive(amountOut, 1, fees.payout),
+        destination.decimals,
+      ),
     }
   }
 
