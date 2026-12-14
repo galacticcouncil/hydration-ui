@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query"
+import { infiniteQueryOptions } from "@tanstack/react-query"
 
 import {
   NECKWORK_BASE_STALE_TIME,
@@ -8,43 +8,43 @@ import {
   withEpoch,
 } from "."
 
-export type MarketTrade = WithEpoch<
-  NeckworkResponse<"/v1/trades">["items"][number]
->
+type ActivityTradesResponse = NeckworkResponse<"/v1/activity/trades">
 
-type MarketTradesArgs = {
-  assetIds: string[]
-  limit: number
-  offset: number
-}
+export type ActivityTrade = WithEpoch<ActivityTradesResponse["items"][number]>
+
+export type ActivityTradeKind = ActivityTrade["kind"]
 
 /**
- * Global market trades feed. The query omits `swapper` because the API serves
- * the global feed only when no account is named.
+ * Global trade activity feed (swaps, DCA, OTC, intents, cross-chain swaps),
+ * newest first. Cursor-paged with no total and no filters: each page's
+ * `nextCursor` is the next page's `before`.
  */
-export const marketTradesQuery = (
+export const activityTradesInfiniteQuery = (
   client: NeckworkClient,
-  { assetIds, limit, offset }: MarketTradesArgs,
+  { limit }: { limit: number },
 ) =>
-  queryOptions({
-    queryKey: ["neckwork", "marketTrades", assetIds, limit, offset],
+  infiniteQueryOptions({
+    queryKey: ["neckwork", "activityTrades", limit],
     staleTime: NECKWORK_BASE_STALE_TIME,
-    queryFn: async (): Promise<{
-      items: readonly MarketTrade[]
-      totalCount: number
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({
+      pageParam,
+    }): Promise<{
+      items: readonly ActivityTrade[]
+      nextCursor: string | null
     }> => {
-      const { data } = await client.GET("/v1/trades", {
+      const { data } = await client.GET("/v1/activity/trades", {
         params: {
-          query: {
-            limit,
-            offset,
-            ...(assetIds.length ? { assets: assetIds.join(",") } : {}),
-          },
+          query: { limit, ...(pageParam ? { before: pageParam } : {}) },
         },
       })
 
-      if (!data) throw new Error("Neckwork API returned no market trades")
+      if (!data) throw new Error("Neckwork API returned no trade activity")
 
-      return { items: data.items.map(withEpoch), totalCount: data.totalCount }
+      return {
+        items: data.items.map(withEpoch),
+        nextCursor: data.hasMore ? data.nextCursor : null,
+      }
     },
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   })

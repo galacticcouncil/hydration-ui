@@ -1,6 +1,7 @@
 export { AccountIdentity as Web3ConnectAccountIdentity } from "@/components/account/AccountIdentity"
 export { type AccountIdentityProps as Web3ConnectAccountIdentityProps } from "@/components/account/AccountIdentity"
 export { AccountWalletAvatar } from "@/components/account/AccountWalletAvatar"
+export { ShortAddress } from "@/components/account/ShortAddress"
 export * from "@/components/address-book"
 export { Web3ConnectButton } from "@/components/Web3ConnectButton"
 export { Web3ConnectModal } from "@/components/Web3ConnectModal"

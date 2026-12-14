@@ -86,6 +86,8 @@ export type DataTableProps<TData extends RowData> = TableProps &
     onSortingChange?: OnChangeFn<SortingState>
     onPageClick?: (number: number) => void
     getExternalLink?: (item: TData) => string | undefined
+    /** a stable row key, so a row added at the top remounts instead of reusing another row's DOM */
+    getRowId?: (item: TData) => string
     ref?: Ref<DataTableRef>
   }
 
@@ -129,6 +131,7 @@ const DataTable = <TData,>({
   onSortingChange,
   onPageClick,
   getExternalLink,
+  getRowId,
   ref,
 }: DataTableProps<TData>) => {
   const tableProps = {
@@ -151,6 +154,8 @@ const DataTable = <TData,>({
     skeletonRowCount,
     manualSorting,
     enableSortingRemoval,
+    // skeleton rows are empty objects, so they keep index keys
+    getRowId: getRowId && !isLoading ? getRowId : undefined,
     globalFilterFn: globalFilterFn ?? "auto",
     ...(isMultiSort && { isMultiSortEvent: () => true }),
     ...(rowCount !== undefined && {
