@@ -1,6 +1,7 @@
 import { clampBigInt } from "@galacticcouncil/utils"
 
 import {
+  EVM_GAS_PER_PROOF_BYTE,
   EVM_GAS_TO_WEIGHT,
   EVM_MAX_GAS_LIMIT,
   EVM_MIN_GAS_LIMIT,
@@ -8,6 +9,20 @@ import {
 
 const GAS_LIMIT_SURPLUS_PERCENT = 30n
 const GAS_PRICE_SURPLUS_PERCENT = 5n
+
+/**
+ * A dispatch runs out of gas when either weight dimension exceeds the gas limit,
+ * so this returns the ref time that covers the larger of the two.
+ */
+export const getDispatchWeight = (weight: {
+  ref_time: bigint
+  proof_size: bigint
+}): bigint => {
+  const proofWeight =
+    weight.proof_size * EVM_GAS_PER_PROOF_BYTE * EVM_GAS_TO_WEIGHT
+
+  return proofWeight > weight.ref_time ? proofWeight : weight.ref_time
+}
 
 export const getPermitGasFromWeight = (weight: bigint): bigint => {
   return clampBigInt(weight / EVM_GAS_TO_WEIGHT, {

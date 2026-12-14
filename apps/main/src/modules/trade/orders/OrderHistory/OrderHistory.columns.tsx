@@ -123,6 +123,8 @@ export const useOrderHistoryColumns = () => {
             {row.original.timestamp && (
               <DateText
                 date={new Date(row.original.timestamp)}
+                withSeconds
+                fontVariantNumeric="tabular-nums"
                 fw={500}
                 fs="p6"
                 color={getToken("text.medium")}
