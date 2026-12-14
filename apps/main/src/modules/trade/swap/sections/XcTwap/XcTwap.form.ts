@@ -219,7 +219,7 @@ export const useXcTwapForm = ({
       destAddress: "",
       duration: DEFAULT_DCA_DURATION,
       orders: { type: DcaOrdersMode.Auto },
-      payoutEvery: "end",
+      payoutEvery: "order",
     },
     resolver: standardSchemaResolver(useSchema(maxBalance, leastIn, errorView)),
   })
