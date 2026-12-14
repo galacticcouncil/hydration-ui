@@ -2,9 +2,6 @@ import {
   Extrinsic,
   extrinsicByBlockAndIndexQuery,
   extrinsicByHashQuery,
-  intentQuery,
-  IntentStatus,
-  isNeckworkNotFound,
   NeckworkClient,
 } from "@galacticcouncil/indexer/neckwork"
 import { scanTransfersQuery } from "@galacticcouncil/indexer/scan"
@@ -22,6 +19,7 @@ import {
   XcJourneyBuilder,
 } from "@galacticcouncil/xc-scan"
 import { QueryClient } from "@tanstack/react-query"
+import { differenceInMinutes } from "date-fns"
 import { PublicClient } from "viem"
 
 import { transfersScanClient } from "@/api/scan"
@@ -277,30 +275,8 @@ const xcscan =
     return resolveJourneyToToastStatus(journey)
   }
 
-const fetchIntentStatus = async (
-  queryClient: QueryClient,
-  neckworkClient: NeckworkClient,
-  intentId: string,
-): Promise<IntentStatus | null> => {
-  try {
-    const intent = await queryClient.fetchQuery({
-      ...intentQuery(neckworkClient, { intentId }),
-      staleTime: 0,
-    })
-    return intent.status
-  } catch (error) {
-    // Not indexed yet
-    if (isNeckworkNotFound(error)) return null
-    throw error
-  }
-}
-
 const xcSwap =
-  (
-    queryClient: QueryClient,
-    neckworkClient: NeckworkClient,
-    client: XcIntentsClient,
-  ): ToastProcessorFn =>
+  (queryClient: QueryClient, client: XcIntentsClient): ToastProcessorFn =>
   async (toast) => {
     const meta =
       toast.meta.type === TransactionType.XcSwap ? toast.meta : undefined
@@ -314,12 +290,10 @@ const xcSwap =
     const detail = await queryClient.fetchQuery(
       xcTwapTradeQuery(client, authPath),
     )
-    // An intent that expires unfilled never reaches scan
-    const intentStatus =
-      !detail && meta.intentId
-        ? await fetchIntentStatus(queryClient, neckworkClient, meta.intentId)
-        : null
-    const outcome = resolveXcSwap(detail, intentStatus)
+    const outcome = resolveXcSwap(
+      detail,
+      differenceInMinutes(new Date(), new Date(toast.dateCreated)),
+    )
 
     return {
       status: outcome ?? "unknown",

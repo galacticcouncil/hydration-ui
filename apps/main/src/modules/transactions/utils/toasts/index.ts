@@ -92,11 +92,7 @@ export const createToastProcessorFn = (
   const evmProcessor = processors.evm(queryClient, neckworkClient, evm)
   const xcscanProcessor = processors.xcscan(address, xcScanHttpClient)
   const basejumpProcessor = processors.basejump(queryClient)
-  const xcSwapProcessor = processors.xcSwap(
-    queryClient,
-    neckworkClient,
-    xcIntentsClient,
-  )
+  const xcSwapProcessor = processors.xcSwap(queryClient, xcIntentsClient)
   const invalidProcessor = processors.invalid()
 
   return async (toast) => {

@@ -1,4 +1,4 @@
-import type { IntentStatus } from "@galacticcouncil/indexer/neckwork"
+import { DEFAULT_SWAP_DEADLINE_MIN } from "@galacticcouncil/xc-intents"
 
 import { XcScanTradeDetail } from "@/api/xcIntents"
 
@@ -26,17 +26,19 @@ export const resolveXcSwapTrade = (
   }
 }
 
+/** The intent expires after the SDK's deadline; the rest is slack for scan to index a late fill. */
+const NO_TRADE_AFTER_MINUTES = DEFAULT_SWAP_DEADLINE_MIN + 30
+
 /**
- * As `resolveXcSwapTrade`, but also an error when the ICE intent ended
- * unfilled: nothing was forwarded, so scan never gets a trade to settle on.
+ * As `resolveXcSwapTrade`, but also an error once scan should have had a trade
+ * and doesn't: the intent expired unfilled, or its forward to the dispatcher
+ * failed and left the WETH with the user.
  */
 export const resolveXcSwap = (
   detail: XcScanTradeDetail | null,
-  intentStatus: IntentStatus | null,
+  ageMinutes: number,
 ): XcSwapOutcome | null => {
   if (detail) return resolveXcSwapTrade(detail)
 
-  return intentStatus === "expired" || intentStatus === "cancelled"
-    ? "error"
-    : null
+  return ageMinutes >= NO_TRADE_AFTER_MINUTES ? "error" : null
 }

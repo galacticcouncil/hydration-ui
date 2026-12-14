@@ -31,20 +31,10 @@ export const getSuccessToastUpdate = (
     case TransactionType.Xcm:
       return { variant: "submitted", link }
 
-    case TransactionType.XcSwap: {
-      // The processor needs the intent id to settle a swap whose intent expires unfilled
-      const intentId = isSubstrateTxResult(result)
-        ? getIntentIdFromEvents(result.events)
-        : null
-
-      return {
-        variant: "submitted",
-        // Scan has no trade page until the intent is filled; the processor
-        // switches the link to it then
-        link,
-        ...(intentId && { meta: { ...meta, intentId } }),
-      }
-    }
+    case TransactionType.XcSwap:
+      // Scan has no trade page until the intent is filled; the processor
+      // switches the link to it then
+      return { variant: "submitted", link }
 
     case TransactionType.Onchain: {
       const intentId =

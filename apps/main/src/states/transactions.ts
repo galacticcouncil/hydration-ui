@@ -164,8 +164,6 @@ export type TransactionXcSwapMeta = TransactionMetaCommon & {
   dstChainFeeSymbol?: string
   /** xc-intents trade key on scan v2; absent on legacy toasts persisted before it */
   authPath?: string
-  /** ICE intent id, from the submit result; absent until the tx is in a block */
-  intentId?: string
 }
 
 export type TransactionMeta =

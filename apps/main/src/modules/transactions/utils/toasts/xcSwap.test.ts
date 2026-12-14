@@ -74,22 +74,17 @@ describe("resolveXcSwapTrade", () => {
 })
 
 describe("resolveXcSwap", () => {
-  it.each(["expired", "cancelled"] as const)(
-    "is an error when the intent is %s and scan never saw a trade",
-    (intentStatus) => {
-      expect(resolveXcSwap(null, intentStatus)).toBe("error")
-    },
-  )
+  it("keeps polling without a scan trade until the intent must have ended", () => {
+    expect(resolveXcSwap(null, 89)).toBeNull()
+  })
 
-  it.each(["open", "partially_filled", "filled", null] as const)(
-    "keeps polling without a scan trade while the intent is %s",
-    (intentStatus) => {
-      expect(resolveXcSwap(null, intentStatus)).toBeNull()
-    },
-  )
+  it("is an error when scan still has no trade after that", () => {
+    expect(resolveXcSwap(null, 90)).toBe("error")
+  })
 
-  it("follows the scan trade once there is one", () => {
-    expect(resolveXcSwap(detail("pending"), "expired")).toBeNull()
-    expect(resolveXcSwap(detail("completed"), "filled")).toBe("success")
+  it("follows the scan trade once there is one, whatever its age", () => {
+    expect(resolveXcSwap(detail("pending"), 90)).toBeNull()
+    expect(resolveXcSwap(detail("completed"), 0)).toBe("success")
+    expect(resolveXcSwap(detail("completed"), 90)).toBe("success")
   })
 })
