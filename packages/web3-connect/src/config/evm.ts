@@ -1,4 +1,6 @@
 export const EVM_GAS_TO_WEIGHT = 25_000n
+/** The runtime allows one byte of proof per this much gas (GasLimitPovSizeRatio). */
+export const EVM_GAS_PER_PROOF_BYTE = 4n
 export const EVM_MIN_GAS_LIMIT = 100_000n
 export const EVM_MAX_GAS_LIMIT = 15_000_000n
 export const EVM_DECIMALS = 18
