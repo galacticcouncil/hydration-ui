@@ -1,4 +1,3 @@
-import { Box } from "@galacticcouncil/ui/components"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -17,12 +16,10 @@ type Props = {
   collateralPriceUsd: number
   debtPriceUsd: number
   isPending: boolean
-  /** `withdraw`: what of `amount` comes out of the money market first */
   onSubmit: (amount: string, withdraw: string) => void
   onClose: () => void
 }
 
-// Adds to a position from the wallet, then from the money-market supply.
 export const MultiplyPositionDepositModal: React.FC<Props> = ({
   pair,
   position,
@@ -53,12 +50,11 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
             debtPriceUsd={debtPriceUsd}
             fromMoneyMarket={funding.withdraws ? funding.fromMoneyMarket : null}
           />
-          <Box pt="l">
-            <MoneyMarketFundingAlert
-              funding={funding}
-              symbol={collateral.symbol}
-            />
-          </Box>
+          <MoneyMarketFundingAlert
+            pt="l"
+            funding={funding}
+            symbol={collateral.symbol}
+          />
         </>
       )}
       asset={collateral}

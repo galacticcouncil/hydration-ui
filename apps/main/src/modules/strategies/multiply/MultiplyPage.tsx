@@ -11,6 +11,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { TwoColumnGrid } from "@/modules/layout/components/TwoColumnGrid/TwoColumnGrid"
+import { HEADER_HEIGHT } from "@/modules/layout/constants"
 import { ReserveApyProvider } from "@/modules/money-market/apy/ReserveApyProvider"
 import { CustomLoopWizard } from "@/modules/strategies/multiply/components/CustomLoopWizard"
 import { MultiplyAboutCard } from "@/modules/strategies/multiply/components/MultiplyAboutCard"
@@ -20,6 +21,7 @@ import { MultiplyHeader } from "@/modules/strategies/multiply/components/Multipl
 import { MultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm"
 import { MultiplyPairDetailsModal } from "@/modules/strategies/multiply/components/MultiplyPairDetailsModal"
 import { MultiplyPositionsCard } from "@/modules/strategies/multiply/components/MultiplyPositionsCard"
+import { MultiplyRewardsClaim } from "@/modules/strategies/multiply/components/MultiplyRewardsClaim"
 import {
   isCustomLoop,
   type MultiplyPair,
@@ -100,6 +102,9 @@ const MultiplyPageContent: React.FC = () => {
 
       <TwoColumnGrid template="sidebar">
         <Stack gap="xl" minWidth={0} sx={{ order: [1, null, 0] }}>
+          {stacked && !positions?.length && (
+            <MultiplyRewardsClaim variant="section" />
+          )}
           {showPositions && <MultiplyPositionsCard />}
 
           {showOverview && (
@@ -117,8 +122,17 @@ const MultiplyPageContent: React.FC = () => {
         </Stack>
 
         {showOverview && (
-          <Box minWidth={0}>
-            <Paper px="xl">
+          <Box
+            minWidth={0}
+            sx={{
+              // sticky only when the fully expanded form fits the viewport
+              [`@media (min-height: 50rem)`]: {
+                position: [null, null, "sticky"],
+                top: `calc(${HEADER_HEIGHT} + 1rem)`,
+              },
+            }}
+          >
+            <Paper px="primary">
               <MultiplyOpenForm
                 key={pair.collateralAssetId}
                 pair={pair}

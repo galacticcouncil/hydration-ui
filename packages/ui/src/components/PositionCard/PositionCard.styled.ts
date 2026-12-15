@@ -2,26 +2,32 @@ import { containerSize, css, styled } from "@galacticcouncil/ui/utils"
 
 import { Box } from "@/components/Box"
 import { Flex } from "@/components/Flex"
+import { type ScreenBreakpoint } from "@/styles/media"
 
-export const SRowContainer = styled(Flex)(
-  ({ theme }) => css`
+/** where the card goes from stacked to one row */
+export type PositionCardBreakpoint = ScreenBreakpoint | `${number}rem`
+
+const noBreakpoint = (prop: string) =>
+  prop !== "breakpoint" && prop !== "rowColumns"
+
+const DEFAULT_ROW_COLUMNS =
+  "minmax(max-content, 1fr) minmax(0, 2fr) minmax(max-content, 1fr)"
+
+export const SRowContainer = styled(Flex, {
+  shouldForwardProp: noBreakpoint,
+})<{ breakpoint?: PositionCardBreakpoint; rowColumns?: string }>(
+  ({ theme, breakpoint = "md", rowColumns = DEFAULT_ROW_COLUMNS }) => css`
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: ${theme.space.l};
 
-    /* On one row, equal side columns put the stats at the same place on every
-       card, centred between the name and the actions, whatever their widths.
-       A side wider than its share still grows to fit its content. */
     ${containerSize(
-      "md",
+      breakpoint,
       css`
         display: grid;
-        grid-template-columns:
-          minmax(max-content, 1fr)
-          minmax(0, 2fr)
-          minmax(max-content, 1fr);
+        grid-template-columns: ${rowColumns};
         gap: ${theme.space.xxl};
       `,
     )}
@@ -54,8 +60,8 @@ const valuesTemplate = (columns?: number | string) => {
 }
 
 export const SValuesColumn = styled(Box, {
-  shouldForwardProp: (prop) => prop !== "columns",
-})<{ columns?: number | string }>`
+  shouldForwardProp: (prop) => prop !== "columns" && noBreakpoint(prop),
+})<{ columns?: number | string; breakpoint?: PositionCardBreakpoint }>`
   display: grid;
   order: 2;
   flex: 1 1 100%;
@@ -70,26 +76,30 @@ export const SValuesColumn = styled(Box, {
     min-width: 0;
   }
 
-  ${containerSize(
-    "md",
-    css`
-      order: 1;
-      flex: 1 1 auto;
-      flex-basis: auto;
-    `,
-  )}
+  ${({ breakpoint = "md" }) =>
+    containerSize(
+      breakpoint,
+      css`
+        order: 1;
+        flex: 1 1 auto;
+        flex-basis: auto;
+      `,
+    )}
 `
 
-export const SActionColumn = styled(Flex)`
+export const SActionColumn = styled(Flex, {
+  shouldForwardProp: noBreakpoint,
+})<{ breakpoint?: PositionCardBreakpoint; rowColumns?: string }>`
   order: 1;
   flex-shrink: 0;
   min-width: 0;
 
-  ${containerSize(
-    "md",
-    css`
-      order: 2;
-      min-width: 11rem;
-    `,
-  )}
+  ${({ breakpoint = "md", rowColumns }) =>
+    containerSize(
+      breakpoint,
+      css`
+        order: 2;
+        min-width: ${rowColumns ? 0 : "11rem"};
+      `,
+    )}
 `

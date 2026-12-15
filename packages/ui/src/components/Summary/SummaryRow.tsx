@@ -81,7 +81,7 @@ export const SummaryRow = ({
       align={align}
       justify="space-between"
       gap="m"
-      my="base"
+      data-summary-row
       className={className}
       onClick={onClick}
     >
@@ -109,14 +109,14 @@ export const SummaryRow = ({
 }
 
 export const SummaryRowContent = (props: TextProps) => (
-  <Text fs="p5" fw={500} lh={1.2} as="div" {...props} />
+  <Text fs="p5" fw={500} lh={1.5} as="div" {...props} />
 )
 
 export const SummaryRowValue = (props: TextProps) => (
   <Text
     fs="p5"
     fw={500}
-    lh={1.2}
+    lh={1.5}
     as="div"
     color={getToken("text.high")}
     sx={{ flexShrink: 0 }}
@@ -125,9 +125,9 @@ export const SummaryRowValue = (props: TextProps) => (
 )
 
 export const SummaryRowDisplayValue = (props: TextProps) => (
-  <Text fs="p5" fw={500} lh={1.2} color={getToken("text.medium")} {...props} />
+  <Text fs="p5" fw={500} lh={1.5} color={getToken("text.medium")} {...props} />
 )
 
 export const SummaryRowLabel = (props: TextProps) => (
-  <Text fs="p5" lh={1.4} color={getToken("text.medium")} {...props} />
+  <Text fs="p5" lh={1.5} color={getToken("text.medium")} {...props} />
 )

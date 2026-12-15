@@ -304,7 +304,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   return (
     <FormProvider {...form}>
       <form onSubmit={onSubmit}>
-        <Stack gap="l" py="xl">
+        <Box py="primary">
           <Controller
             control={control}
             name="amount"
@@ -343,65 +343,71 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
               />
             )}
           />
+        </Box>
 
-          <Stack gap="s">
-            <FormLabel>{t("multiply.custom.step.borrow")}</FormLabel>
-            <AssetButton
-              asset={{
-                symbol: debt.symbol,
-                icon: <AssetLogo id={debt.logoId} />,
-              }}
-              onClick={() => setPicker("debt")}
-              fullWidth
-            />
-          </Stack>
+        <Separator mx="-primary" />
 
-          <Separator mx="-xl" />
-
-          <Box>
-            <Flex justify="space-between" mb="s">
-              <FormLabel>{t("multiply.open.leverage")}</FormLabel>
-              <Text fs="p5" fw={600} color={getToken("text.high")}>
-                {leverageLabel(leverage)}
-              </Text>
-            </Flex>
-            <Controller
-              control={control}
-              name="leverage"
-              render={({ field }) => (
-                <Slider
-                  min={MULTIPLY_MIN_LEVERAGE}
-                  max={maxLeverage}
-                  step={MULTIPLY_LEVERAGE_STEP}
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={isLoading}
-                  marks={getLeverageMarks(
-                    MULTIPLY_MIN_LEVERAGE,
-                    maxLeverage,
-                    leverageLabel,
-                  )}
-                />
-              )}
-            />
-          </Box>
-
-          <Separator mx="-xl" mb="-base" />
-
-          <MultiplyPositionPreview
-            leverage={leverage}
-            collateral={collateral}
-            debt={debt}
-            supplyApy={metrics?.supplyApy ?? 0}
-            borrowApy={metrics?.borrowApy ?? 0}
-            risk={risk}
-            projection={projection}
-            eModeLabel={
-              pair.eMode ? (collateralReserve?.eModeLabel ?? null) : null
-            }
-            isLoading={isLoading}
+        <Stack gap="m" py="primary">
+          <FormLabel>{t("multiply.custom.step.borrow")}</FormLabel>
+          <AssetButton
+            asset={{
+              symbol: debt.symbol,
+              icon: <AssetLogo id={debt.logoId} />,
+            }}
+            onClick={() => setPicker("debt")}
+            fullWidth
           />
+        </Stack>
 
+        <Separator mx="-primary" />
+
+        <Stack gap="s" py="l">
+          <Flex justify="space-between" align="center">
+            <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
+              {t("multiply.open.leverage")}
+            </Text>
+            <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
+              {leverageLabel(leverage)}
+            </Text>
+          </Flex>
+          <Controller
+            control={control}
+            name="leverage"
+            render={({ field }) => (
+              <Slider
+                min={MULTIPLY_MIN_LEVERAGE}
+                max={maxLeverage}
+                step={MULTIPLY_LEVERAGE_STEP}
+                value={field.value}
+                onChange={field.onChange}
+                disabled={isLoading}
+                marks={getLeverageMarks(
+                  MULTIPLY_MIN_LEVERAGE,
+                  maxLeverage,
+                  leverageLabel,
+                )}
+              />
+            )}
+          />
+        </Stack>
+
+        <Separator mx="-primary" />
+
+        <MultiplyPositionPreview
+          leverage={leverage}
+          collateral={collateral}
+          debt={debt}
+          supplyApy={metrics?.supplyApy ?? 0}
+          borrowApy={metrics?.borrowApy ?? 0}
+          risk={risk}
+          projection={projection}
+          eModeLabel={
+            pair.eMode ? (collateralReserve?.eModeLabel ?? null) : null
+          }
+          isLoading={isLoading}
+        />
+
+        <Stack gap="m" pt="xl" pb="primary">
           {metrics?.unavailableReason && (
             <Alert
               variant="error"
@@ -455,8 +461,13 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
 
         <CollapsibleRoot open={formState.isValid && collateralAmount > 0}>
           <CollapsibleContent>
-            <Separator mx="-xl" />
-            <Summary separator={<Separator mx="-xl" />}>
+            <Separator mx="-primary" />
+            <Summary
+              separator={<Separator mx="-primary" />}
+              withTrailingSeparator={false}
+              pb="l"
+              rowHeight="tight"
+            >
               {funding.withdraws && (
                 <SummaryRow
                   label={t("multiply.open.fromMoneyMarket")}

@@ -6,12 +6,12 @@ import {
   ChipProps,
   CollapsibleContent,
   CollapsibleRoot,
+  CollapsibleTrigger,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   Flex,
-  Grid,
   Icon,
   LoadingButton,
   MenuItemIcon,
@@ -20,18 +20,22 @@ import {
   Paper,
   PositionCard,
   Separator,
+  Skeleton,
   Stack,
   Text,
   Tooltip,
   ValueStats,
+  ValueStatsValue,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
+import { useEvmAddress } from "@galacticcouncil/web3-connect"
 import { ArrowUpFromLine, ChevronDown, X } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
 import { AssetLogo } from "@/components/AssetLogo"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
@@ -40,10 +44,17 @@ import { MultiplyLiquidation } from "@/modules/strategies/multiply/components/Mu
 import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
 import { MultiplyPositionDepositModal } from "@/modules/strategies/multiply/components/MultiplyPositionDepositModal"
 import {
+  POSITION_ROW_BREAKPOINT,
+  POSITION_ROW_COLUMNS,
   SChevron,
+  SCollapseTrigger,
+  SCountBadge,
+  SDetails,
+  SFoldArea,
+  SPnlToggle,
   SPositionHeader,
   SStats,
-  STAT_COLUMN_WIDTH,
+  SSummary,
 } from "@/modules/strategies/multiply/components/MultiplyPositionsCard.styled"
 import { MultiplyProgress } from "@/modules/strategies/multiply/components/MultiplyProgress"
 import { MultiplyRewardsClaim } from "@/modules/strategies/multiply/components/MultiplyRewardsClaim"
@@ -63,7 +74,6 @@ import {
   useMultiplyPositions,
 } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyPositionWrites } from "@/modules/strategies/multiply/hooks/useMultiplyPositionWrites"
-import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 import { getLoopKind } from "@/modules/strategies/multiply/utils/loops"
 import {
   getLiquidationDisplay,
@@ -104,86 +114,285 @@ const stallKey = (stall: Stall) => {
 
 const LOOP_KINDS = ["yield", "directional"] as const
 
+// a click on a button or link inside a clickable area is that control's own
+const isFromControl = (e: React.MouseEvent) =>
+  !!(e.target as HTMLElement).closest("button, a, [role='menuitem']")
+
 type ModalKind = "deposit" | "withdraw" | "close"
 
 export const MultiplyPositionsCard: React.FC = () => {
   const { t } = useTranslation("strategies")
-  const { data: positions = [] } = useMultiplyPositions()
-  const { positions: rewarded } = useMultiplyRewards()
+  const evmAddress = useEvmAddress()
+  const { data: positions = [], isPending } = useMultiplyPositions()
   // the positions' own pairs, not the list's rows: a group row shows only its best pair
   const pairs = useMultiplyPairsMetrics([
     ...new Map(positions.map((p) => [p.pair.slug, p.pair])).values(),
   ])
 
-  // a closed position leaves the list, but its rewards are still claimed here
-  if (!positions.length && !rewarded.length) return null
+  const [isOpen, setIsOpen] = useState(true)
+  // every position's PnL shows in the same unit; clicking one switches all
+  const [pnlUnit, setPnlUnit] = useState<PnlUnit>("usd")
+  const togglePnlUnit = () =>
+    setPnlUnit((unit) => (unit === "usd" ? "percent" : "usd"))
+
+  // without a wallet there is nothing to list; rewards are claimed from the page header
+  if (!evmAddress) return null
+  if (isPending) return <MultiplyPositionsSkeleton />
+  if (!positions.length) return <MultiplyPositionsEmpty />
 
   return (
     <Paper>
-      <Flex justify="space-between" align="center" gap="m" p="l" wrap>
-        <Text as="h2" font="primary" fs="base" fw={500}>
-          {t("multiply.positions.title")}
-        </Text>
-        <MultiplyRewardsClaim />
-      </Flex>
-      {positions.length > 0 && <Separator />}
-      <Flex direction="column" gap="l" p={positions.length ? "m" : 0}>
-        {LOOP_KINDS.map((kind) => {
-          const rows = pairs.flatMap((row) => {
-            const { pair, collateralReserve, debtReserve } = row
-            const pairPositions = positions
-              .filter((p) => p.pair.slug === pair.slug)
-              .reverse()
-            if (!pairPositions.length) return []
-            const rowKind = getLoopKind(
-              {
-                assetId: pair.collateralAssetId,
-                eMode: collateralReserve?.eModeCategoryId ?? 0,
-              },
-              {
-                assetId: pair.debtAssetId,
-                eMode: debtReserve?.eModeCategoryId ?? 0,
-              },
-              USD_PEGGED,
-            )
-            return rowKind === kind ? [{ ...row, pairPositions }] : []
-          })
-          if (!rows.length) return null
-          return (
-            <Flex key={kind} direction="column" gap="m">
-              <Text as="h3" font="primary" fs="p2" fw={500}>
-                {t(`multiply.positions.${kind}`)}
+      <CollapsibleRoot open={isOpen} onOpenChange={setIsOpen}>
+        <SFoldArea
+          isTop
+          onClick={(e) => {
+            if (isFromControl(e)) return
+            setIsOpen(!isOpen)
+          }}
+        >
+          <Flex justify="space-between" align="center" gap="m" p="l" wrap>
+            <Flex align="center" gap="base">
+              <Text as="h2" font="primary" fs="base" fw={500}>
+                {t("multiply.positions.title")}
               </Text>
-              {rows.map(
-                ({
-                  pair,
-                  data,
-                  collateralReserve,
-                  debtReserve,
-                  pairPositions,
-                }) => (
-                  <MultiplyPairPositions
-                    key={pair.slug}
-                    pair={pair}
-                    positions={pairPositions}
-                    collateralPriceUsd={Number(
-                      collateralReserve?.priceInUsd ?? 0,
-                    )}
-                    debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
-                    supplyApy={data?.supplyApy ?? null}
-                    borrowApy={data?.borrowApy ?? null}
-                  />
-                ),
+              {positions.length > 0 && (
+                <SCountBadge>{positions.length}</SCountBadge>
               )}
             </Flex>
-          )
-        })}
-      </Flex>
+            <Flex align="center" gap="l" wrap>
+              {positions.length > 0 && (
+                <CollapsibleTrigger asChild>
+                  <SCollapseTrigger type="button">
+                    {isOpen
+                      ? t("multiply.positions.hide")
+                      : t("multiply.positions.show")}
+                    <SChevron isOpen={isOpen}>
+                      <Icon component={ChevronDown} size="s" />
+                    </SChevron>
+                  </SCollapseTrigger>
+                </CollapsibleTrigger>
+              )}
+            </Flex>
+          </Flex>
+        </SFoldArea>
+        {positions.length > 0 && (
+          <>
+            <Separator />
+            <SFoldArea
+              inactive={isOpen}
+              onClick={(e) => !isOpen && !isFromControl(e) && setIsOpen(true)}
+            >
+              <MultiplyPositionsSummary positions={positions} pairs={pairs} />
+            </SFoldArea>
+          </>
+        )}
+        <CollapsibleContent>
+          {positions.length > 0 && <Separator />}
+          <Flex direction="column" gap="xl" pt="m" px="l" pb="l">
+            {LOOP_KINDS.map((kind) => {
+              const rows = pairs.flatMap((row) => {
+                const { pair, collateralReserve, debtReserve } = row
+                const pairPositions = positions
+                  .filter((p) => p.pair.slug === pair.slug)
+                  .reverse()
+                if (!pairPositions.length) return []
+                const rowKind = getLoopKind(
+                  {
+                    assetId: pair.collateralAssetId,
+                    eMode: collateralReserve?.eModeCategoryId ?? 0,
+                  },
+                  {
+                    assetId: pair.debtAssetId,
+                    eMode: debtReserve?.eModeCategoryId ?? 0,
+                  },
+                  USD_PEGGED,
+                )
+                return rowKind === kind ? [{ ...row, pairPositions }] : []
+              })
+              if (!rows.length) return null
+              return (
+                <Flex key={kind} direction="column" gap="base">
+                  <Text as="h3" font="primary" fs="p2" fw={500}>
+                    {t(`multiply.positions.${kind}`)}
+                  </Text>
+                  {rows.map(
+                    ({
+                      pair,
+                      data,
+                      collateralReserve,
+                      debtReserve,
+                      pairPositions,
+                    }) => (
+                      <MultiplyPairPositions
+                        key={pair.slug}
+                        pair={pair}
+                        positions={pairPositions}
+                        collateralPriceUsd={Number(
+                          collateralReserve?.priceInUsd ?? 0,
+                        )}
+                        debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
+                        supplyApy={data?.supplyApy ?? null}
+                        borrowApy={data?.borrowApy ?? null}
+                        pnlUnit={pnlUnit}
+                        onPnlUnitToggle={togglePnlUnit}
+                      />
+                    ),
+                  )}
+                </Flex>
+              )
+            })}
+          </Flex>
+        </CollapsibleContent>
+      </CollapsibleRoot>
     </Paper>
   )
 }
 
+const MultiplyPositionsTitle: React.FC = () => {
+  const { t } = useTranslation("strategies")
+  return (
+    <Flex p="l">
+      <Text as="h2" font="primary" fs="base" fw={500}>
+        {t("multiply.positions.title")}
+      </Text>
+    </Flex>
+  )
+}
+
+// the card's shape while positions load, so it doesn't pop in
+const MultiplyPositionsSkeleton: React.FC = () => {
+  const { t } = useTranslation("strategies")
+  const labels = [
+    t("multiply.positions.netValue"),
+    t("multiply.positions.loopedValue"),
+    t("multiply.positions.lowestHealthFactor"),
+  ]
+
+  return (
+    <Paper aria-busy>
+      <MultiplyPositionsTitle />
+      <Separator />
+      <SSummary>
+        <div>
+          {labels.map((label) => (
+            <div key={label}>
+              <ValueStats wrap size="small" label={label} isLoading />
+            </div>
+          ))}
+        </div>
+      </SSummary>
+      <Separator />
+      <Stack gap="m" p="m">
+        {[0, 1].map((i) => (
+          <Skeleton key={i} height={84} borderRadius={12} />
+        ))}
+      </Stack>
+    </Paper>
+  )
+}
+
+const MultiplyPositionsEmpty: React.FC = () => {
+  const { t } = useTranslation("strategies")
+  return (
+    <Paper>
+      <MultiplyPositionsTitle />
+      <Separator />
+      <EmptyState
+        header={t("multiply.positions.empty.title")}
+        description={t("multiply.positions.empty.description")}
+      />
+    </Paper>
+  )
+}
+
+type MultiplyPositionsSummaryProps = {
+  positions: MultiplyPosition[]
+  pairs: ReturnType<typeof useMultiplyPairsMetrics>
+}
+
+const MultiplyPositionsSummary: React.FC<MultiplyPositionsSummaryProps> = ({
+  positions,
+  pairs,
+}) => {
+  const { t } = useTranslation(["strategies", "common"])
+  const display = useResolveAssetDisplay()
+
+  const prices = new Map(
+    pairs.map(({ pair, collateralReserve }) => [
+      pair.slug,
+      Number(collateralReserve?.priceInUsd ?? 0),
+    ]),
+  )
+
+  let netValue = 0
+  let loopedValue = 0
+  // the riskiest position: each is liquidated on its own, so an average would
+  // hide one close to liquidation. Positions without debt have no HF.
+  let lowestHf: number | null = null
+
+  for (const position of positions) {
+    const price = prices.get(position.pair.slug) ?? 0
+    const { decimals } = display(position.pair.collateralAssetId)
+    const usd = (value: bigint) => Number(formatUnits(value, decimals)) * price
+    const nav = usd(position.nav)
+    const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
+
+    netValue += nav
+    loopedValue += nav * leverage
+
+    if (position.healthFactor < 2n ** 255n) {
+      const hf = Number(formatUnits(position.healthFactor, WAD_DECIMALS))
+      lowestHf = lowestHf === null ? hf : Math.min(lowestHf, hf)
+    }
+  }
+
+  return (
+    <SSummary>
+      <div>
+        <div>
+          <ValueStats
+            wrap
+            size="small"
+            label={t("multiply.positions.netValue")}
+            value={t("common:currency", { value: netValue })}
+          />
+        </div>
+        <div>
+          <ValueStats
+            wrap
+            size="small"
+            label={t("multiply.positions.loopedValue")}
+            value={t("common:currency", { value: loopedValue })}
+          />
+        </div>
+        <div>
+          <ValueStats
+            wrap
+            size="small"
+            label={t("multiply.positions.lowestHealthFactor")}
+            customValue={
+              <ValueStatsValue size="small">
+                {lowestHf !== null ? (
+                  <HealthFactorNumber value={lowestHf.toString()} />
+                ) : (
+                  "-"
+                )}
+              </ValueStatsValue>
+            }
+          />
+        </div>
+        {/* the rewards of every position, open or closed, claimed here */}
+        <MultiplyRewardsClaim variant="stat" />
+      </div>
+    </SSummary>
+  )
+}
+
+type PnlUnit = "usd" | "percent"
+
 type MultiplyPairPositionsProps = {
+  pnlUnit: PnlUnit
+  onPnlUnitToggle: () => void
   pair: MultiplyPair
   positions: MultiplyPosition[]
   collateralPriceUsd: number
@@ -199,6 +408,8 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   debtPriceUsd,
   supplyApy,
   borrowApy,
+  pnlUnit,
+  onPnlUnitToggle,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const writes = useMultiplyPositionWrites(pair)
@@ -371,6 +582,8 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                   }
                   // one column: the stats spread evenly between the value and the actions
                   columns={1}
+                  breakpoint={POSITION_ROW_BREAKPOINT}
+                  rowColumns={POSITION_ROW_COLUMNS}
                   stats={
                     <SStats>
                       <ValueStats
@@ -379,21 +592,43 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                         font="secondary"
                         label={t("multiply.positions.pnl")}
                         customValue={
-                          <Text fs="p3" fw={500} lh={1}>
-                            {cur(pnl, collateral.symbol, true)}{" "}
-                            <Text
-                              as="span"
-                              color={
-                                pnl > 0
-                                  ? getToken("accents.success.emphasis")
-                                  : pnl < 0
-                                    ? getToken("accents.danger.emphasis")
-                                    : undefined
-                              }
-                            >
-                              ({pnlPercent})
-                            </Text>
-                          </Text>
+                          <SPnlToggle
+                            type="button"
+                            title={
+                              pnlUnit === "usd"
+                                ? t("multiply.positions.pnlShowPercent")
+                                : t("multiply.positions.pnlShowUsd")
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onPnlUnitToggle()
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
+                          >
+                            {pnlUnit === "usd" ? (
+                              <Text fs="p3" fw={500} lh={1}>
+                                {t("common:currency", {
+                                  prefix: pnl > 0 ? "+" : "",
+                                  value: pnl * collateralPriceUsd,
+                                })}
+                              </Text>
+                            ) : (
+                              <Text
+                                fs="p3"
+                                fw={500}
+                                lh={1}
+                                color={
+                                  pnl > 0
+                                    ? getToken("accents.success.emphasis")
+                                    : pnl < 0
+                                      ? getToken("accents.danger.emphasis")
+                                      : undefined
+                                }
+                              >
+                                {pnlPercent}
+                              </Text>
+                            )}
+                          </SPnlToggle>
                         }
                       />
                       {stat(
@@ -500,69 +735,65 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
               </SPositionHeader>
               <CollapsibleContent>
                 <Separator />
-                {/* fit the card, not the viewport: it shares the row with the open form */}
-                <Grid
-                  columnWidth={STAT_COLUMN_WIDTH}
-                  repeat="fill"
-                  gap="l"
-                  p="l"
-                >
-                  {stat(
-                    t("multiply.details.collateral"),
-                    cur(size, collateral.symbol),
-                    t("common:currency", {
-                      value: size * collateralPriceUsd,
-                    }),
-                  )}
-                  {stat(
-                    t("multiply.details.debt"),
-                    cur(debtAmount, debt.symbol),
-                    t("common:currency", {
-                      value: debtAmount * debtPriceUsd,
-                    }),
-                  )}
-                  {stat(
-                    t("common:healthFactor"),
-                    <HealthFactorNumber value={hf} />,
-                  )}
-                  {stat(
-                    t("multiply.open.liquidationPrice"),
-                    liquidation ? (
-                      <MultiplyLiquidation
-                        liquidation={liquidation}
-                        collateral={collateral.symbol}
-                        debt={debt.symbol}
-                      />
-                    ) : (
-                      "-"
-                    ),
-                  )}
-                  {stat(
-                    t("multiply.positions.leverage"),
-                    t("cards.multiply.leverage", { value: current }),
-                    t("multiply.positions.target", {
-                      value: t("cards.multiply.leverage", { value: target }),
-                    }),
-                  )}
-                  {stat(
-                    t("multiply.positions.netValue"),
-                    cur(nav, collateral.symbol),
-                    t("common:currency", { value: nav * collateralPriceUsd }),
-                  )}
-                  {stat(
-                    t("multiply.positions.deposited"),
-                    cur(principal, collateral.symbol),
-                  )}
-                  {stat(
-                    t("multiply.open.feeBudget"),
-                    cur(
-                      Number(
-                        formatUnits(position.feeBudget, feeAsset.decimals),
+                <SDetails>
+                  <div>
+                    {stat(
+                      t("multiply.details.collateral"),
+                      cur(size, collateral.symbol),
+                      t("common:currency", {
+                        value: size * collateralPriceUsd,
+                      }),
+                    )}
+                    {stat(
+                      t("multiply.details.debt"),
+                      cur(debtAmount, debt.symbol),
+                      t("common:currency", {
+                        value: debtAmount * debtPriceUsd,
+                      }),
+                    )}
+                    {stat(
+                      t("common:healthFactor"),
+                      <HealthFactorNumber value={hf} />,
+                    )}
+                    {stat(
+                      t("multiply.open.liquidationPrice"),
+                      liquidation ? (
+                        <MultiplyLiquidation
+                          liquidation={liquidation}
+                          collateral={collateral.symbol}
+                          debt={debt.symbol}
+                        />
+                      ) : (
+                        "-"
                       ),
-                      feeAsset.symbol,
-                    ),
-                  )}
-                </Grid>
+                    )}
+                    {stat(
+                      t("multiply.positions.leverage"),
+                      t("cards.multiply.leverage", { value: current }),
+                      t("multiply.positions.target", {
+                        value: t("cards.multiply.leverage", { value: target }),
+                      }),
+                    )}
+                    {stat(
+                      t("multiply.positions.netValue"),
+                      cur(nav, collateral.symbol),
+                      t("common:currency", { value: nav * collateralPriceUsd }),
+                    )}
+                    {stat(
+                      t("multiply.positions.deposited"),
+                      cur(principal, collateral.symbol),
+                    )}
+                    {stat(
+                      t("multiply.open.feeBudget"),
+                      cur(
+                        Number(
+                          formatUnits(position.feeBudget, feeAsset.decimals),
+                        ),
+                        feeAsset.symbol,
+                      ),
+                    )}
+                  </div>
+                </SDetails>
               </CollapsibleContent>
             </Paper>
           </CollapsibleRoot>

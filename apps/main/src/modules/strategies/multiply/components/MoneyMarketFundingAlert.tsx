@@ -6,6 +6,7 @@ import {
   Alert,
   Flex,
   Stack,
+  type StackProps,
   Text,
   Toggle,
 } from "@galacticcouncil/ui/components"
@@ -20,6 +21,7 @@ const HF_CODES = ["healthFactorBelowOne", "healthFactorRisk"]
 type Props = {
   funding: MoneyMarketFunding
   symbol: string
+  pt?: StackProps["pt"]
 }
 
 /**
@@ -30,6 +32,7 @@ type Props = {
 export const MoneyMarketFundingAlert: React.FC<Props> = ({
   funding,
   symbol,
+  pt,
 }) => {
   const { t } = useTranslation(["strategies", "borrow"])
   const { findings, healthFactor, acknowledged, setAcknowledged } = funding
@@ -54,7 +57,7 @@ export const MoneyMarketFundingAlert: React.FC<Props> = ({
     .join(" ")
 
   return (
-    <Stack gap="base">
+    <Stack gap="base" pt={pt}>
       {description && (
         <Alert
           variant={isBlocked ? "error" : needsAck ? "warning" : "info"}

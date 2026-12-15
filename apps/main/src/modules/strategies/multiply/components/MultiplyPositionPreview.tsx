@@ -1,13 +1,13 @@
 import {
-  Box,
   Flex,
   Grid,
   Separator,
-  Skeleton,
   Stack,
+  Summary,
+  SummaryRow,
+  SummaryRowValue,
   Text,
   Tooltip,
-  TooltipIcon,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { Fragment } from "react"
@@ -48,61 +48,53 @@ export const MultiplyPositionPreview: React.FC<
   isLoading = false,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
+  const netApyBreakdown = (
+    <NetApyBreakdown
+      leverage={leverage}
+      collateral={collateral}
+      debt={debt}
+      supplyApy={supplyApy}
+      borrowApy={borrowApy}
+      netApy={projection.netApy}
+    />
+  )
 
   return (
-    <Stack
-      gap="base"
-      separated
+    <Summary
+      rowHeight="tight"
       withTrailingSeparator
-      separator={<Separator mx="-xl" />}
+      separator={<Separator mx="-primary" />}
     >
-      <PreviewRow
+      <SummaryRow
         label={t("multiply.open.netApy")}
-        value={
-          isLoading ? (
-            <Skeleton width={48} />
-          ) : (
-            <Flex align="center" gap="xs">
-              <Text fs="p5" fw={600} lh={1} color={apyColor(projection.netApy)}>
-                {t("common:percent", { value: projection.netApy * 100 })}
-              </Text>
-              <Tooltip
-                text={
-                  <NetApyBreakdown
-                    leverage={leverage}
-                    collateral={collateral}
-                    debt={debt}
-                    supplyApy={supplyApy}
-                    borrowApy={borrowApy}
-                    netApy={projection.netApy}
-                  />
-                }
-              >
-                <TooltipIcon size="0.75em" color={getToken("text.low")} />
-              </Tooltip>
-            </Flex>
-          )
+        loading={isLoading}
+        content={
+          <Tooltip text={netApyBreakdown} side="left" asChild>
+            <SummaryRowValue
+              color={apyColor(projection.netApy)}
+              sx={{ cursor: "help" }}
+            >
+              {t("common:percent", { value: projection.netApy * 100 })}
+            </SummaryRowValue>
+          </Tooltip>
         }
       />
-      <PreviewRow
+      <SummaryRow
         label={t("common:healthFactor")}
-        value={
-          isLoading ? (
-            <Skeleton width={48} />
-          ) : (
-            <Text fs="p5" fw={600} lh={1}>
-              <HealthFactorNumber value={projection.healthFactor.toString()} />
-            </Text>
-          )
+        loading={isLoading}
+        content={
+          <SummaryRowValue>
+            <HealthFactorNumber value={projection.healthFactor.toString()} />
+          </SummaryRowValue>
         }
       />
       {eModeLabel && (
-        <PreviewRow label={t("multiply.custom.eMode")} value={eModeLabel} />
+        <SummaryRow label={t("multiply.custom.eMode")} content={eModeLabel} />
       )}
       {/* risk is null until its price history loads */}
-      <PreviewRow
+      <SummaryRow
         label={t("multiply.risk.column")}
-        value={
+        content={
           <PairRiskIndicator
             risk={isLoading ? null : risk}
             collateral={collateral.symbol}
@@ -113,50 +105,9 @@ export const MultiplyPositionPreview: React.FC<
           />
         }
       />
-    </Stack>
+    </Summary>
   )
 }
-
-export const PreviewRow = ({
-  label,
-  value,
-  tooltip,
-}: {
-  label: string
-  value: React.ReactNode
-  tooltip?: string
-}) => (
-  // a p5 line (24px), so a row holding a badge matches the rest
-  <Flex justify="space-between" align="center">
-    {tooltip ? (
-      <Tooltip text={tooltip} side="left" asChild>
-        <Box sx={{ width: "fit-content" }}>
-          <Text
-            fs="p6"
-            color={getToken("text.medium")}
-            decoration={(theme) =>
-              `underline dotted color-mix(in srgb, ${getToken("text.low")(theme)} 75%, transparent) 1px`
-            }
-            style={{ textUnderlineOffset: 3, cursor: "help" }}
-          >
-            {label}
-          </Text>
-        </Box>
-      </Tooltip>
-    ) : (
-      <Text fs="p6" color={getToken("text.medium")}>
-        {label}
-      </Text>
-    )}
-    {typeof value === "string" ? (
-      <Text fs="p5" fw={600} lh={1} color={getToken("text.high")}>
-        {value}
-      </Text>
-    ) : (
-      value
-    )}
-  </Flex>
-)
 
 const NetApyBreakdown = ({
   leverage,

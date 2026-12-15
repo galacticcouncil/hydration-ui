@@ -1,4 +1,5 @@
 import { Flex, Text } from "@galacticcouncil/ui/components"
+import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { useTranslation } from "react-i18next"
 
@@ -7,12 +8,17 @@ import {
   StrategyBadgeType,
 } from "@/modules/strategies/components/StrategyBadge"
 import { MultiplyLogo } from "@/modules/strategies/multiply/components/MultiplyLogo"
+import { MultiplyRewardsClaim } from "@/modules/strategies/multiply/components/MultiplyRewardsClaim"
+import { useMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 
 export const MultiplyHeader: React.FC = () => {
   const { t } = useTranslation("strategies")
+  const { gte } = useBreakpoints()
+  const { data: positions } = useMultiplyPositions()
+  const hasOpenPositions = !!positions?.length
 
   return (
-    <Flex justify="space-between" align="center" gap="s">
+    <Flex justify="space-between" align="center" gap="s" wrap>
       <Flex align="center" gap="base">
         <MultiplyLogo size="large" />
         <Flex direction="column" gap="xs">
@@ -30,7 +36,10 @@ export const MultiplyHeader: React.FC = () => {
           </Text>
         </Flex>
       </Flex>
-      <StrategyBadge type={StrategyBadgeType.Leverage} />
+      <Flex align="center" gap="l">
+        {gte("md") && !hasOpenPositions && <MultiplyRewardsClaim />}
+        <StrategyBadge type={StrategyBadgeType.Leverage} />
+      </Flex>
     </Flex>
   )
 }
