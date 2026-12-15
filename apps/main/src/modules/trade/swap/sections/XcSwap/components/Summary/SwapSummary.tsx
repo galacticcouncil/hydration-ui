@@ -1,4 +1,4 @@
-import { Trade } from "@galacticcouncil/sdk-next/sor"
+import { getTradeLimits, Trade } from "@galacticcouncil/sdk-next/sor"
 import {
   Box,
   CollapsibleContent,
@@ -16,7 +16,6 @@ import { useTranslation } from "react-i18next"
 import { HealthFactorResult } from "@/api/aave"
 import { TAssetData } from "@/api/assets"
 import { TradeType } from "@/api/trade"
-import { calculateSlippage } from "@/api/utils/slippage"
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
 import { DynamicFee } from "@/components/DynamicFee"
 import { HealthFactorChange } from "@/modules/money-market/actions/HealthFactorChange"
@@ -25,6 +24,7 @@ import { TradeRoutes } from "@/modules/trade/swap/components/TradeRoutes/TradeRo
 import { CalculatedAmountSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/CalculatedAmountSummaryRow"
 import { PriceImpactSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/PriceImpactSummaryRow"
 import { TradeLimitSummaryRow } from "@/modules/trade/swap/sections/XcSwap/components/Summary/TradeLimitSummaryRow"
+import { useIsIceSwap } from "@/modules/trade/swap/sections/XcSwap/hooks/useIsIceSwap"
 import { useSwapFee } from "@/modules/trade/swap/sections/XcSwap/hooks/useSwapFee"
 import { SwapSectionSeparator } from "@/modules/trade/swap/SwapPage.styled"
 import { useAssets } from "@/providers/assetsProvider"
@@ -70,6 +70,7 @@ export const SwapSummary: FC<Props> = ({
   const transactionCosts = transactionFee?.feeEstimate || "0"
 
   const isBuy = swap.type === TradeType.Buy
+  const { isIceSwap, isLoading: isIceSwapLoading } = useIsIceSwap(swap)
   const tradeFeeAsset = isBuy ? sellAsset : buyAsset
   const tradeFee = tradeFeeAsset
     ? scaleHuman(swap.tradeFee, tradeFeeAsset.decimals)
@@ -92,15 +93,10 @@ export const SwapSummary: FC<Props> = ({
   )
 
   const minSummaryAsset = isBuy ? sellAsset : buyAsset
+  const limits = getTradeLimits(swap, swapSlippage)
   const minSummaryValue = isBuy
-    ? scaleHuman(
-        swap.amountIn + calculateSlippage(swap.amountIn, swapSlippage),
-        sellAsset?.decimals ?? 0,
-      )
-    : scaleHuman(
-        swap.amountOut - calculateSlippage(swap.amountOut, swapSlippage),
-        buyAsset?.decimals ?? 0,
-      )
+    ? scaleHuman(limits.amountIn, sellAsset?.decimals ?? 0)
+    : scaleHuman(limits.amountOut, buyAsset?.decimals ?? 0)
 
   const [minSummaryValueDisplay, { isLoading: minSummaryValueDisplayLoading }] =
     useDisplayAssetPrice(minSummaryAsset?.id ?? "", minSummaryValue)
@@ -153,7 +149,9 @@ export const SwapSummary: FC<Props> = ({
             }
             tooltip={
               isBuy
-                ? t("trade:market.summary.maxSent.intent.tooltip")
+                ? isIceSwap || isIceSwapLoading
+                  ? t("trade:market.summary.maxSent.intent.tooltip")
+                  : t("trade:market.summary.maxSent.tooltip")
                 : t("trade:market.summary.minReceived.tooltip")
             }
             amount={t("currency", {

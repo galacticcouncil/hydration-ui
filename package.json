@@ -23,7 +23,7 @@
   "dependencies": {
     "@galacticcouncil/common": "^1.2.0",
     "@galacticcouncil/descriptors": "^2.12.0",
-    "@galacticcouncil/sdk-next": "^3.0.0",
+    "@galacticcouncil/sdk-next": "3.1.0-pr395-c727adf",
     "@galacticcouncil/xc": "^2.1.0",
     "@galacticcouncil/xc-cfg": "^2.10.0",
     "@galacticcouncil/xc-core": "^2.9.0",

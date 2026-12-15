@@ -8,7 +8,6 @@ import { formatUnits, type Hex, hexToBytes } from "viem"
 import { create } from "zustand"
 
 import { evmAccountBindingQuery } from "@/api/evm"
-import { getIntentDeadline } from "@/api/intents"
 import { ICE_DEPOSIT_ADAPTER } from "@/modules/strategies/juicer/config/constants"
 import { type JuicerVaultConfig } from "@/modules/strategies/juicer/config/vaults"
 import { depositCapacityQuery } from "@/modules/strategies/juicer/hooks/useVaultReads"
@@ -192,7 +191,7 @@ export const useIceDeposit = (vault: JuicerVaultConfig) => {
           ...depositCapacityQuery(rpc, vault),
           staleTime: 0,
         }),
-        getIntentDeadline(rpc, ICE_DEPOSIT_DURATION_MS),
+        rpc.sdk.api.ice.getDeadline(ICE_DEPOSIT_DURATION_MS),
         queryClient.fetchQuery({
           ...evmAccountBindingQuery(rpc, address),
           staleTime: 0,
