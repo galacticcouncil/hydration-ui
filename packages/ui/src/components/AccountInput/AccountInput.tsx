@@ -2,6 +2,9 @@ import { ArrowDownToLine } from "lucide-react"
 
 import { Close } from "@/assets/icons"
 import { AccountAvatar, Button, Flex, Grid, Input, Tooltip } from "@/components"
+import { getToken } from "@/utils"
+
+import { SAccountInput, STruncatedOverlay } from "./AccountInput.styled"
 
 export type AccountInputProps = Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
@@ -18,6 +21,7 @@ export type AccountInputProps = Omit<
   endAdornment?: React.ReactNode
   trailingElement?: React.ReactNode
   variant?: "embedded" | "standalone"
+  truncateOnBlur?: boolean
   ref?: React.Ref<HTMLInputElement>
 }
 
@@ -33,6 +37,7 @@ export const AccountInput: React.FC<AccountInputProps> = ({
   endAdornment,
   trailingElement,
   variant = "embedded",
+  truncateOnBlur = false,
   ...props
 }) => {
   const handlePaste = async () => {
@@ -118,22 +123,40 @@ export const AccountInput: React.FC<AccountInputProps> = ({
     )
   }
 
+  const showTruncated = truncateOnBlur && !!value
+
   return (
     <Grid
-      columnTemplate="1fr auto"
+      columnTemplate="minmax(0, 1fr) auto"
       align="center"
       columnGap={10}
       className={className}
     >
       <Flex align="center" gap="base">
         <AccountAvatar address={value} />
-        <Input
+        <SAccountInput
           ref={ref}
           variant="embedded"
           spellCheck={false}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          sx={{ p: 0, flex: 1 }}
+          showTruncated={showTruncated}
+          trailingElement={
+            showTruncated && (
+              <STruncatedOverlay
+                data-truncated
+                aria-hidden="true"
+                fw={500}
+                color={
+                  props.isError
+                    ? getToken("tags.soft.red.foreground")
+                    : getToken("text.high")
+                }
+              >
+                {value}
+              </STruncatedOverlay>
+            )
+          }
           {...props}
         />
       </Flex>
