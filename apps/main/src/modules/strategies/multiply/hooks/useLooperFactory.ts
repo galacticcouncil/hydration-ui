@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { formatUnits } from "viem"
 
 import { isHydrationFork } from "@/api/chainSpec"
@@ -39,5 +39,6 @@ export const useFactoryMaxLeverage = (pair: MultiplyPair) => {
     },
     enabled: isReady,
     retry: false,
+    placeholderData: keepPreviousData,
   })
 }

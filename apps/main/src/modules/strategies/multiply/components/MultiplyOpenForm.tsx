@@ -125,8 +125,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const { account } = useAccount()
   const { getTransferableBalance, isBalanceLoading } = useAccountBalances()
   const rpc = useRpcProvider()
-  const { data: factoryMaxLeverage, isPending: isFactoryMaxPending } =
-    useFactoryMaxLeverage(pair)
+  const {
+    data: factoryMaxLeverage,
+    isPending: isFactoryMaxPending,
+    isPlaceholderData: isFactoryMaxStale,
+  } = useFactoryMaxLeverage(pair)
   // the slider's range needs both caps; it would jump if drawn on a fallback
   const isSliderLoading = isLoading || isFactoryMaxPending
   const openMutation = useOpenMultiplyPosition(pair)
@@ -182,9 +185,9 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   // the max arrives with the metrics and factory, after the form mounts or
   // the debt changes; the placeholder max while metrics load must not clamp
   useEffect(() => {
-    if (metrics && getValues("leverage") > maxLeverage)
+    if (metrics && !isFactoryMaxStale && getValues("leverage") > maxLeverage)
       setValue("leverage", maxLeverage)
-  }, [metrics, maxLeverage, getValues, setValue])
+  }, [metrics, maxLeverage, isFactoryMaxStale, getValues, setValue])
 
   const collateralAmount = Number(amount || 0)
 
@@ -267,6 +270,9 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
 
   const canSubmit =
     !isLoading &&
+    !isFactoryMaxPending &&
+    !isFactoryMaxStale &&
+    leverage <= maxLeverage &&
     formState.isValid &&
     hasFeeBudget &&
     !metrics?.unavailableReason &&
@@ -293,7 +299,8 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     return t("multiply.open.cta")
   })()
 
-  const onSubmit = handleSubmit(({ amount, leverage }) =>
+  const onSubmit = handleSubmit(({ amount, leverage }) => {
+    if (!canSubmit) return
     openMutation.mutate(
       {
         amount,
@@ -302,8 +309,8 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
         collateralPriceInDebt: collateralPriceUsd / debtPriceUsd,
       },
       { onSuccess },
-    ),
-  )
+    )
+  })
 
   return (
     <FormProvider {...form}>
@@ -370,13 +377,13 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
             <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
               {t("multiply.open.leverage")}
             </Text>
-            {isSliderLoading ? (
-              <Skeleton width={32} />
-            ) : (
-              <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
-                {leverageLabel(leverage)}
-              </Text>
-            )}
+            <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
+              {isSliderLoading ? (
+                <Skeleton width={32} height="1em" />
+              ) : (
+                leverageLabel(leverage)
+              )}
+            </Text>
           </Flex>
           <Box position="relative">
             <Box visibility={isSliderLoading ? "hidden" : undefined}>
