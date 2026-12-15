@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { useCallback } from "react"
 import { type ContractFunctionName, type Hex, type PublicClient } from "viem"
 
 import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
@@ -27,6 +28,11 @@ import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { readOwnedPositionIds } from "@/modules/strategies/multiply/utils/ownedPositions"
 import { getMultiplyPositionStatus } from "@/modules/strategies/multiply/utils/status"
 import { useRpcProvider } from "@/providers/rpcProvider"
+import {
+  EMPTY_SAVED_ACCOUNT,
+  type SavedLooperAccount,
+  useLooperStore,
+} from "@/states/looper"
 
 const OWNED_REFETCH_MS = 60_000
 const IDLE_REFETCH_MS = 30_000
@@ -211,6 +217,8 @@ const combinePositions = (
 ) => ({
   data: results.flatMap(({ data }) => (data ? [data] : [])),
   isPending: results.some((r) => r.isPending),
+  // every position read at least once; a failed read has no data and so never counts
+  isLoaded: results.every((r) => r.data !== undefined),
 })
 
 /**
@@ -247,5 +255,20 @@ export const useMultiplyPositions = () => {
   return {
     data: positions.data,
     isPending: owned.isPending || positions.isPending,
+    isLoaded: !!owned.data && positions.isLoaded,
   }
+}
+
+/** What the last load found for the connected account on this looper. */
+export const useSavedLooperAccount = () => {
+  const evmAddress = useEvmAddress()
+  const { factory } = useLooper()
+  const key = `${factory}:${evmAddress}`
+  const saved = useLooperStore((s) => s.accounts[key]) ?? EMPTY_SAVED_ACCOUNT
+  const saveAccount = useLooperStore((s) => s.saveAccount)
+  const save = useCallback(
+    (next: Partial<SavedLooperAccount>) => saveAccount(key, next),
+    [saveAccount, key],
+  )
+  return { saved, save }
 }

@@ -33,7 +33,7 @@ import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { TradeLimitEditor } from "@/modules/liquidity/components/TradeLimitRow/TradeLimitRow"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
-import { MoneyMarketFundingAlert } from "@/modules/strategies/multiply/components/MoneyMarketFundingAlert"
+import { useMoneyMarketFundingAlerts } from "@/modules/strategies/multiply/components/moneyMarketFundingAlerts"
 import { MultiplyLiquidation } from "@/modules/strategies/multiply/components/MultiplyLiquidation"
 import { useMultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm.form"
 import {
@@ -64,6 +64,7 @@ import { useMoneyMarketFunding } from "@/modules/strategies/multiply/hooks/useMo
 import { type MultiplyPairMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import { useOpenMultiplyPosition } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
+import { pickAlerts } from "@/modules/strategies/multiply/utils/alerts"
 import {
   getDefaultDebt,
   summarizeCollaterals,
@@ -283,6 +284,44 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     Big(amount || "0").lte(funding.max) &&
     !isPending
 
+  const fundingAlerts = useMoneyMarketFundingAlerts(funding, payAsset.symbol)
+  // the most serious first: only the first blocker shows
+  const alerts = pickAlerts([
+    metrics?.unavailableReason && {
+      blocks: true,
+      variant: "error",
+      description: t(`multiply.unavailable.${metrics.unavailableReason}`, {
+        collateral: collateral.symbol,
+        debt: debt.symbol,
+      }),
+    },
+    account &&
+      !isLoading &&
+      !isBalanceLoading &&
+      !hasFeeBudget && {
+        blocks: true,
+        variant: "warning",
+        description: t("multiply.open.feeBudgetLow", {
+          amount: feeBudget,
+          symbol: feeAsset.symbol,
+        }),
+      },
+    overMax && {
+      blocks: true,
+      variant: "error",
+      description: t("multiply.open.maxAmount", {
+        amount: maxDeposit,
+        symbol: collateral.symbol,
+      }),
+    },
+    cantFill && {
+      blocks: true,
+      variant: "error",
+      description: t("multiply.open.cantFill", { slippage }),
+    },
+    ...fundingAlerts,
+  ])
+
   const amountNum = Number(amount || 0)
   const ctaLabel = (() => {
     if (isLoading) return t("multiply.open.cta")
@@ -448,42 +487,9 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
         />
 
         <Stack gap="m" pt="xl" pb="primary">
-          {metrics?.unavailableReason && (
-            <Alert
-              variant="error"
-              description={t(
-                `multiply.unavailable.${metrics.unavailableReason}`,
-                { collateral: collateral.symbol, debt: debt.symbol },
-              )}
-            />
-          )}
-          {overMax && (
-            <Alert
-              variant="error"
-              description={t("multiply.open.maxAmount", {
-                amount: maxDeposit,
-                symbol: collateral.symbol,
-              })}
-            />
-          )}
-          {!overMax && cantFill && (
-            <Alert
-              variant="error"
-              description={t("multiply.open.cantFill", {
-                slippage,
-              })}
-            />
-          )}
-          <MoneyMarketFundingAlert funding={funding} symbol={payAsset.symbol} />
-          {account && !isLoading && !isBalanceLoading && !hasFeeBudget && (
-            <Alert
-              variant="warning"
-              description={t("multiply.open.feeBudgetLow", {
-                amount: feeBudget,
-                symbol: feeAsset.symbol,
-              })}
-            />
-          )}
+          {alerts.map((alert) => (
+            <Alert key={alert.description} {...alert} />
+          ))}
 
           <AuthorizedAction size="large" width="100%">
             <LoadingButton

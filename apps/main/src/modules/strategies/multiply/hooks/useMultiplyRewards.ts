@@ -97,7 +97,7 @@ export const useMultiplyRewards = () => {
     )
   }, [data, dataUpdatedAt, reserves])
 
-  return { positions }
+  return { positions, isLoaded: !!data && !!reserves }
 }
 
 type RewardedPosition = ReturnType<

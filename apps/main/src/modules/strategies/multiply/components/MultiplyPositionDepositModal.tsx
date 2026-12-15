@@ -1,13 +1,15 @@
+import { Alert, Box } from "@galacticcouncil/ui/components"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
-import { MoneyMarketFundingAlert } from "@/modules/strategies/multiply/components/MoneyMarketFundingAlert"
+import { useMoneyMarketFundingAlerts } from "@/modules/strategies/multiply/components/moneyMarketFundingAlerts"
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
 import { MultiplyDepositSummary } from "@/modules/strategies/multiply/components/MultiplyDepositSummary"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { useMoneyMarketFunding } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
+import { pickAlerts } from "@/modules/strategies/multiply/utils/alerts"
 
 type Props = {
   pair: MultiplyPair
@@ -35,6 +37,7 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
   const collateral = display(pair.collateralAssetId)
   const [amount, setAmount] = useState("")
   const funding = useMoneyMarketFunding(pair, amount)
+  const fundingAlerts = useMoneyMarketFundingAlerts(funding, collateral.symbol)
 
   return (
     <MultiplyAmountModal
@@ -50,11 +53,11 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
             debtPriceUsd={debtPriceUsd}
             fromMoneyMarket={funding.withdraws ? funding.fromMoneyMarket : null}
           />
-          <MoneyMarketFundingAlert
-            pt="l"
-            funding={funding}
-            symbol={collateral.symbol}
-          />
+          {pickAlerts(fundingAlerts).map((alert) => (
+            <Box key={alert.description} pt="l">
+              <Alert {...alert} />
+            </Box>
+          ))}
         </>
       )}
       asset={collateral}

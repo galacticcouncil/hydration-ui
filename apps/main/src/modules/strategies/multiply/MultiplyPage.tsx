@@ -31,7 +31,10 @@ import {
   useMultiplyPairs,
 } from "@/modules/strategies/multiply/hooks/useCustomLoops"
 import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
-import { useMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
+import {
+  useMultiplyPositions,
+  useSavedLooperAccount,
+} from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 import { getLoopsToRestore } from "@/modules/strategies/multiply/utils/loops"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -41,8 +44,10 @@ const MultiplyPageContent: React.FC = () => {
   const search = useSearch({ from: "/strategies/looper/" })
   const navigate = useNavigate({ from: "/strategies/looper/" })
   const allPairs = useMultiplyPairs()
-  const { data: positions } = useMultiplyPositions()
-  const { positions: rewarded } = useMultiplyRewards()
+  const { data: positions, isLoaded } = useMultiplyPositions()
+  const { positions: rewarded, isLoaded: isRewardsLoaded } =
+    useMultiplyRewards()
+  const { saved, save } = useSavedLooperAccount()
   const [isWizardOpen, setIsWizardOpen] = useState(false)
   const [depositPair, setDepositPair] = useState<MultiplyPair | null>(null)
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null)
@@ -71,12 +76,25 @@ const MultiplyPageContent: React.FC = () => {
     ).forEach(addLoop)
   }, [positions, allPairs, addLoop])
 
+  // remembered for the next visit, which lays the positions card out from it
+  const count = positions?.length ?? 0
+  const hasRewards = rewarded.length > 0
+  useEffect(() => {
+    if (isLoaded) save({ count })
+  }, [isLoaded, count, save])
+  useEffect(() => {
+    if (isRewardsLoaded) save({ hasRewards })
+  }, [isRewardsLoaded, hasRewards, save])
+
   // below md the grid stacks into one column, so the page splits into tabs
   const { gte } = useBreakpoints()
   const stacked = !gte("md")
   const [tab, setTab] = useState<"overview" | "positions">("overview")
   // rewards outlive a close, and are claimed from the positions card
-  const hasPositions = !!positions?.length || !!rewarded.length
+  // until loaded, the last visit's answer, so the tabs do not pop in late
+  const hasPositions =
+    (isLoaded ? count > 0 : saved.count > 0) ||
+    (isRewardsLoaded ? hasRewards : saved.hasRewards)
   const showOverview = !stacked || !hasPositions || tab === "overview"
   const showPositions = !stacked || (hasPositions && tab === "positions")
 

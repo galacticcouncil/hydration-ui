@@ -199,9 +199,10 @@ export const SDetails = styled.div(
 // a part of the card that folds or unfolds the list: the header, and the
 // summary while folded. Hover marks it and lifts the Hide/Show label.
 export const SFoldArea = styled("div", {
-  shouldForwardProp: (prop) => prop !== "isTop" && prop !== "inactive",
-})<{ isTop?: boolean; inactive?: boolean }>(
-  ({ theme, isTop, inactive }) => css`
+  shouldForwardProp: (prop) =>
+    prop !== "isTop" && prop !== "isBottom" && prop !== "inactive",
+})<{ isTop?: boolean; isBottom?: boolean; inactive?: boolean }>(
+  ({ theme, isTop, isBottom, inactive }) => css`
     cursor: ${inactive ? "auto" : "pointer"};
     transition: ${theme.transitions.colors};
 
@@ -209,6 +210,12 @@ export const SFoldArea = styled("div", {
     css`
       border-top-left-radius: ${theme.radii.xl};
       border-top-right-radius: ${theme.radii.xl};
+    `}
+
+    ${isBottom &&
+    css`
+      border-bottom-left-radius: ${theme.radii.xl};
+      border-bottom-right-radius: ${theme.radii.xl};
     `}
 
     ${!inactive &&
