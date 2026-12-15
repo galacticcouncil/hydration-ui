@@ -1,4 +1,3 @@
-import { subscribeScanEvents } from "@galacticcouncil/indexer/scan"
 import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { chainsMap } from "@galacticcouncil/xc-cfg"
@@ -8,7 +7,6 @@ import { useCallback, useEffect } from "react"
 import { useTranslation } from "react-i18next"
 import { prop } from "remeda"
 
-import { intentsScanClient } from "@/api/scan"
 import { xcDestBalanceQueryKey } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcDestBalance"
 import { useTransactionToastProcessorFn } from "@/modules/transactions/hooks/useTransactionToastProcessorFn"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -39,9 +37,9 @@ const isSubmittedXcmToast = (toast: TransactionToastData) => {
   )
 }
 
-// Deliberately not gated on meta.sequence: a submitted toast is neither
-// stale-swept nor retried, so one that never got a sequence has to enter the
-// processing set for the processor to resolve it.
+// Deliberately not gated on meta.authPath: a submitted toast is neither
+// stale-swept nor retried, so a legacy cross-chain swap one has to enter the
+// processing set to be settled as unknown, keeping its intentscan v1 link.
 const isSubmittedXcSwapToast = (toast: TransactionToastData) => {
   return (
     toast.variant === "submitted" && toast.meta.type === TransactionType.XcSwap
@@ -105,26 +103,6 @@ export const useProcessTransactionToasts = (toasts: TransactionToastData[]) => {
 
   const processToast = useTransactionToastProcessorFn()
 
-  const xcSwapToastIds = toastsToProcess
-    .filter((toast) => toast.meta.type === TransactionType.XcSwap)
-    .map(prop("id"))
-    .join()
-
-  // A swap's order changing re-checks it at once rather than at its next poll,
-  // which stays the fallback for a dropped stream
-  useEffect(() => {
-    if (!xcSwapToastIds) return
-
-    const ids = xcSwapToastIds.split(",")
-    return subscribeScanEvents(intentsScanClient, ["orders"], {
-      onChange: () => {
-        for (const id of ids) {
-          queryClient.invalidateQueries({ queryKey: ["toast", "status", id] })
-        }
-      },
-    })
-  }, [queryClient, xcSwapToastIds])
-
   const getXcSwapCopy = useCallback(
     (
       meta: TransactionXcSwapMeta,
@@ -134,7 +112,10 @@ export const useProcessTransactionToasts = (toasts: TransactionToastData[]) => {
         amount: meta.srcAmount,
         symbol: meta.srcAssetSymbol,
         dstSymbol: meta.dstAssetSymbol,
-        dstChain: chainsMap.get(meta.dstChainKey)?.name ?? meta.dstChainKey,
+        dstChain:
+          meta.dstChainName ??
+          chainsMap.get(meta.dstChainKey)?.name ??
+          meta.dstChainKey,
       }
 
       switch (status) {
@@ -162,7 +143,13 @@ export const useProcessTransactionToasts = (toasts: TransactionToastData[]) => {
         queryFn: async () => {
           const result = await processToast(toast)
 
-          if (!result.processed) return result
+          if (!result.processed) {
+            // e.g. an xc swap toast moves to its scan trade once there is one
+            if (result.link && result.link !== toast.link) {
+              edit(toast.id, { link: result.link })
+            }
+            return result
+          }
 
           const copy =
             toast.meta.type === TransactionType.XcSwap

@@ -1,3 +1,4 @@
+import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 import { useMemo } from "react"
 import { useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -10,6 +11,7 @@ import {
   getXcSwapErrorMessage,
 } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapErrorMessages"
 import { useXcSwap } from "@/modules/trade/swap/sections/XcSwap/XcSwapProvider"
+import { getXcSwapError } from "@/modules/trade/swap/sections/XcTwap/utils/errors"
 
 export type XcSwapAlertSeverity = "error" | "warning" | "info"
 
@@ -32,19 +34,26 @@ export const useXcSwapAlerts = (): XcSwapAlertsState => {
     quoteError,
     requiredWalletMode,
     isWalletCompatible,
+    isCrossChain,
   } = useXcSwap()
   const { watch } = useFormContext<XcSwapFormValues>()
-  const [sellAsset, sellAmount, buyAmount, type, isSingleTrade] = watch([
-    "sellAsset",
-    "sellAmount",
-    "buyAmount",
-    "type",
-    "isSingleTrade",
-  ])
+  const [sellAsset, sellAmount, buyAmount, type, isSingleTrade, destChain] =
+    watch([
+      "sellAsset",
+      "sellAmount",
+      "buyAmount",
+      "type",
+      "isSingleTrade",
+      "destChain",
+    ])
   const hasTradeAmount = type === TradeType.Sell ? !!sellAmount : !!buyAmount
+  const xcDestChain = destChain?.key !== HYDRATION_CHAIN_KEY ? destChain : null
 
   const sellAssetUnsupported =
-    !!sellAsset && originAssetMap.size > 0 && !originAssetMap.has(sellAsset.id)
+    isCrossChain &&
+    !!sellAsset &&
+    originAssetMap.size > 0 &&
+    !originAssetMap.has(sellAsset.id)
 
   return useMemo<XcSwapAlertsState>(() => {
     const blockingAlerts: XcSwapAlert[] = []
@@ -73,7 +82,11 @@ export const useXcSwapAlerts = (): XcSwapAlertsState => {
     if (quoteError && hasTradeAmount) {
       blockingAlerts.push({
         key: "quote-error",
-        message: quoteError.message,
+        message: !isCrossChain
+          ? quoteError.message
+          : quoteError.name === "TimeoutError"
+            ? t("xc.swap.error.routeTimeout")
+            : t("xc.swap.error.estimateFailed"),
         severity: "error",
       })
     }
@@ -90,14 +103,18 @@ export const useXcSwapAlerts = (): XcSwapAlertsState => {
       }
     }
 
-    if (quote?.kind === "xc") {
-      for (const error of quote.swap.errors) {
-        blockingAlerts.push({
-          key: `xc-trade-error-${error}`,
-          message: getXcSwapErrorMessage(error, t),
-          severity: "error",
-        })
-      }
+    const xcError =
+      quote?.kind === "xc" ? getXcSwapError(quote.swap.errors) : null
+
+    if (xcError) {
+      blockingAlerts.push({
+        key: "xc-trade-error",
+        message: getXcSwapErrorMessage(xcError, t, {
+          symbol: quote?.kind === "xc" ? quote.swap.destination.symbol : "",
+          chain: xcDestChain?.name ?? "",
+        }),
+        severity: "error",
+      })
     }
 
     const primaryAlert = pickPrimaryXcSwapAlert(blockingAlerts)
@@ -110,7 +127,9 @@ export const useXcSwapAlerts = (): XcSwapAlertsState => {
       ),
     }
   }, [
+    xcDestChain,
     hasTradeAmount,
+    isCrossChain,
     isSingleTrade,
     isWalletCompatible,
     quote,

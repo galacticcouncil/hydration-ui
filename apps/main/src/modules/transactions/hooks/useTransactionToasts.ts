@@ -1,7 +1,6 @@
 import {
   etherscan,
   HYDRATION_CHAIN_KEY,
-  intentscan,
   nearblocks,
   neckwork,
   zcashexplorer,
@@ -154,10 +153,6 @@ function getTransactionLink(
   meta: TransactionMeta,
   txHash: string,
 ) {
-  if (meta.type === TransactionType.XcSwap && meta.sequence) {
-    return intentscan.order(meta.sequence)
-  }
-
   // Ahead of the approve check, as NEAR prerequisites carry its meta too
   if (ecosystem === CallType.Near) {
     return nearblocks.tx(meta.srcChainKey, txHash)

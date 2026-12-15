@@ -39,6 +39,13 @@ export const JUICER_VAULTS: JuicerVaultConfig[] = [
     payoutAssetIds: [ETH_ASSET_ID, GETH_ERC20_ID, WSTETH_ASSET_ID],
     collateralDisplayId: GETH_ERC20_ID,
   },
+  {
+    assetId: "1000765",
+    vaultAddress: "0x507b64e0f1b2044be9971bb3112349f79e796ee9",
+    shareAssetId: "5552",
+    shareSymbol: "jBTC",
+    shareName: "Juicer BTC",
+  },
 ]
 
 /** Id of a vault's position row in the portfolio. */

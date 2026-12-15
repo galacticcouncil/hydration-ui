@@ -44,7 +44,7 @@ export const readDepositCapacity = async (
   const [
     collateral,
     cap,
-    total,
+    staying,
     supply,
     paused,
     depositsPaused,
@@ -54,7 +54,7 @@ export const readDepositCapacity = async (
   ] = await Promise.all([
     client.readContract({ ...contract, functionName: "asset" }),
     client.readContract({ ...contract, functionName: "tvlCap" }),
-    client.readContract({ ...contract, functionName: "totalAssets" }),
+    client.readContract({ ...contract, functionName: "stayingAssets" }),
     client.readContract({ ...contract, functionName: "totalSupply" }),
     client.readContract({ ...contract, functionName: "paused" }),
     client.readContract({ ...contract, functionName: "depositsPaused" }),
@@ -78,7 +78,7 @@ export const readDepositCapacity = async (
   return {
     blockNumber: at.blockNumber,
     cap,
-    maximum: cap > total ? cap - total : 0n,
+    maximum: cap > staying ? cap - staying : 0n,
     // Governance must bootstrap a fresh vault before opening public deposits.
     ready: supply > 0n && mainDebt !== zeroAddress,
     blocker,

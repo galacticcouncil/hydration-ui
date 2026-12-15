@@ -156,14 +156,14 @@ export type TransactionXcSwapMeta = TransactionMetaCommon & {
   srcChainFee: string
   srcChainFeeSymbol: string
   dstChainKey: string
+  dstChainName?: string
   dstAssetSymbol: string
   dstAmount: string
   dstAddress: string
   dstChainFee?: string
   dstChainFeeSymbol?: string
-  sequence?: string
-  depositAddress?: string
-  correlationId?: string
+  /** xc-intents trade key on scan v2; absent on legacy toasts persisted before it */
+  authPath?: string
 }
 
 export type TransactionMeta =

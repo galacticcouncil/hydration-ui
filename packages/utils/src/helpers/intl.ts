@@ -432,6 +432,8 @@ export const formatRelativeTime = (
     switch (true) {
       case diffInSec < 60:
         return ["seconds"]
+      case options.seconds === true && diffInSec < 5 * 60:
+        return ["minutes", "seconds"]
       case diffInSec < 24 * 60 * 60:
         return ["hours", "minutes"]
       case !!duration.years:

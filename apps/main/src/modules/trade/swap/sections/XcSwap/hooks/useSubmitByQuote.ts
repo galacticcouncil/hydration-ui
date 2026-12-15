@@ -1,4 +1,4 @@
-import { XcSwapClient } from "@galacticcouncil/xc-swap"
+import { SwapParams } from "@galacticcouncil/xc-intents"
 import { useCallback, useEffect, useMemo, useRef } from "react"
 import { UseFormReturn } from "react-hook-form"
 
@@ -11,10 +11,7 @@ import {
   shouldResetXcSwapFormAfterSubmit,
 } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapFormReset"
 import { XcSwapQuote } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapQuote"
-import {
-  SwapSubmitValues,
-  XcAsset,
-} from "@/modules/trade/swap/sections/XcSwap/types"
+import { SwapSubmitValues } from "@/modules/trade/swap/sections/XcSwap/types"
 import { useAssets } from "@/providers/assetsProvider"
 import { TransactionActions } from "@/states/transactions"
 
@@ -28,10 +25,7 @@ type UseSubmitByQuoteParams = {
   quote: XcSwapQuote
   maxSwapSellBalance: string
   maxTwapSellBalance: string
-  xcSwap: XcSwapClient
-  originAssetMap: Map<string, XcAsset>
-  refundTo: string | null
-  swapSlippage: number
+  xcSwapParams: SwapParams | null
 }
 
 export const useSubmitByQuote = ({
@@ -39,10 +33,7 @@ export const useSubmitByQuote = ({
   quote,
   maxSwapSellBalance,
   maxTwapSellBalance,
-  xcSwap,
-  originAssetMap,
-  refundTo,
-  swapSlippage,
+  xcSwapParams,
 }: UseSubmitByQuoteParams) => {
   const { getAsset } = useAssets()
   const onSubmitRef = useRef<(() => void) | undefined>(undefined)
@@ -55,10 +46,7 @@ export const useSubmitByQuote = ({
     [],
   )
 
-  const submit = useSubmitXcSwap(
-    { xcSwap, originAssetMap, refundTo, swapSlippage },
-    transactionActions,
-  )
+  const submit = useSubmitXcSwap(transactionActions)
   const submitOmnipool = useSubmitSwap(transactionActions)
   const submitTwap = useSubmitTwap(transactionActions)
 
@@ -135,10 +123,11 @@ export const useSubmitByQuote = ({
         : maxTwapSellBalance,
     }
 
-    if (quote?.kind === "xc") {
+    if (quote?.kind === "xc" && xcSwapParams) {
       const operation = ++xcOperationRef.current
       submit.mutate({
         values,
+        params: xcSwapParams,
         isCurrent: () => xcOperationRef.current === operation,
         abandon: abandonXcSwap,
       })
