@@ -12,12 +12,13 @@
     "build": "tsc --build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "yarn lint:eslint && yarn lint:ts",
+    "lint": "pnpm lint:eslint && pnpm lint:ts",
     "lint:ts": "tsc --noEmit -p tsconfig.json",
     "lint:eslint": "eslint src",
     "lint:fix": "eslint src --fix"
   },
   "dependencies": {
+    "@galacticcouncil/ui": "workspace:*",
     "@tanstack/react-query": "5.101.4",
     "@wagmi/core": "^2.22.1",
     "big.js": "^6.2.2",
@@ -25,6 +26,8 @@
     "zod": "^4.1.11"
   },
   "devDependencies": {
+    "@galacticcouncil/eslint-config": "workspace:*",
+    "@galacticcouncil/typescript-config": "workspace:*",
     "@types/big.js": "^6.2.2",
     "@types/react": "^19.1.1",
     "react": "^19.1.1",

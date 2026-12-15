@@ -1,6 +1,6 @@
 # Coding standards
 
-How code is written in this repo. Most rules name a file that already follows them; compare the change against that file. `yarn lint` decides formatting and import order.
+How code is written in this repo. Most rules name a file that already follows them; compare the change against that file. `pnpm lint` decides formatting and import order.
 
 These standards describe new and changed code. Where older code differs, follow the standard. In review, fix what the change introduced and list older deviations in the same files separately.
 
@@ -30,7 +30,7 @@ These standards describe new and changed code. Where older code differs, follow 
   - A styled component built on one of them (`styled(Box)`, `styled(Flex)`) keeps what its CSS declares: with `padding: 3px` in the CSS, `<SBox p="l">` still renders 3px. Props apply only to properties the CSS leaves unset.
   - To override a property the styled CSS declares, use `sx` at the call site: `<SBox sx={{ p: "l" }}>`. `sx` also works on `styled.div` and other plain styled elements, and it wins over a prop on the same element, so set each property one way.
 - **Colors are theme tokens.** In props, `getToken("text.medium")` from `@galacticcouncil/ui/utils`, which is typed, so `tsc` checks the path. In a `.styled.ts` file, read the theme directly: `theme.surfaces.containers.high.primary`.
-- **Spacing, radius and font size take scale keys**, the one closest to the design value: `gap="m"`, `p="l"`, `mt="-base"` for a negative margin, `borderRadius="m"`, `fs="p4"`. In a `.styled.ts` file the same scales are `theme.space.m`, `theme.radii.m` and `theme.containers.paddings.primary`. The keys and their values are `scales.paddings`, `scales.cornerRadius`, `containers.paddings`, `paragraphSize` and `headlineSize` in `packages/ui/src/theme/tokens/dark.json`, which `yarn workspace @galacticcouncil/ui theme` generates.
+- **Spacing, radius and font size take scale keys**, the one closest to the design value: `gap="m"`, `p="l"`, `mt="-base"` for a negative margin, `borderRadius="m"`, `fs="p4"`. In a `.styled.ts` file the same scales are `theme.space.m`, `theme.radii.m` and `theme.containers.paddings.primary`. The keys and their values are `scales.paddings`, `scales.cornerRadius`, `containers.paddings`, `paragraphSize` and `headlineSize` in `packages/ui/src/theme/tokens/dark.json`, which `pnpm --filter @galacticcouncil/ui theme` generates.
 - **Font weight and line height are numeric**: `fw={500}`, `lh={1.3}` (a unitless ratio).
 - **Sizes off the scale** (a fixed width, an icon box) go through `pxToRem(320)` from `@galacticcouncil/ui/utils`. Hairline borders stay `1px`.
 - **Breakpoints** go through `mq("md")` from `@galacticcouncil/ui/theme`.

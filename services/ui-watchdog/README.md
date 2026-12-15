@@ -64,7 +64,7 @@ visitor's cache, wallet-only interactions and runtime data are not comprehensive
 covered. In particular, mutable jsDelivr metadata, RPC/indexer responses and Reown
 configuration are outside static build verification.
 
-A malicious dependency already recorded in `yarn.lock` is reproduced by the
+A malicious dependency already recorded in `pnpm-lock.yaml` is reproduced by the
 reference build and can report **verified**. This is not a dependency malware
 scanner. Lockfile review, package release-age policy, pinned runtime metadata,
 registry/registrar protections, CT/DNS monitoring and hosting account/deploy alerts

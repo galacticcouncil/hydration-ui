@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsc --watch",
     "build": "tsc --build",
-    "lint": "yarn lint:eslint && yarn lint:ts",
+    "lint": "pnpm lint:eslint && pnpm lint:ts",
     "lint:ts": "tsc --noEmit -p tsconfig.json",
     "lint:eslint": "eslint src",
     "lint:fix": "eslint src --fix",
@@ -23,11 +23,16 @@
     "./scan": "./src/scan/index.ts"
   },
   "dependencies": {
+    "@galacticcouncil/utils": "workspace:*",
+    "@tanstack/react-query": "5.101.4",
     "graphql": "^16.11.0",
     "graphql-request": "^7.2.0",
+    "graphql-tag": "^2.12.6",
     "openapi-fetch": "^0.17.0"
   },
   "devDependencies": {
+    "@galacticcouncil/eslint-config": "workspace:*",
+    "@galacticcouncil/typescript-config": "workspace:*",
     "@graphql-codegen/cli": "^5.0.7",
     "@graphql-codegen/import-types-preset": "^3.0.1",
     "@graphql-codegen/typescript-graphql-request": "^6.3.0",

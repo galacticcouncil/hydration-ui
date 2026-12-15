@@ -72,6 +72,9 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       tsconfigPaths: true,
+      // pnpm installs one copy of a package per set of peer versions. These
+      // differ only in optional peers (zod, utf-8-validate), so bundle one.
+      dedupe: ["viem", "ox", "abitype", "@reown/appkit-common"],
     },
     build: {
       target: "es2022",

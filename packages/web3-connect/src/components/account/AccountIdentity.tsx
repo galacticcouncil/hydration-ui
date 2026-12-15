@@ -8,10 +8,10 @@ import {
   shortenAccountAddress,
   stringEquals,
 } from "@galacticcouncil/utils"
-import { useAddresses } from "@galacticcouncil/web3-connect/src/components/address-book/AddressBook.store"
 import { useQuery } from "@tanstack/react-query"
 import { TypedApi } from "polkadot-api"
 
+import { useAddresses } from "@/components/address-book/AddressBook.store"
 import { getIdentityQuery } from "@/utils/identity"
 
 const MAX_DISPLAY_NAME_LENGTH = 15

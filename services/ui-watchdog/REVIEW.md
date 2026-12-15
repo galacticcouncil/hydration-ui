@@ -16,7 +16,7 @@ The existing suite passes: `npm test` 29/29 and `npm run test:browser` 2/2.
 - **Every release pages:** 3–5 critical mentions per deploy (§2)
 - **Bypass #2, "showing the real page only to the watchdog", only partly fixed:** headers, TLS, `HeadlessChrome` and the public exit IPs still give the watchdog away; a fake hidden from it shows `verified` (§3)
 - **Noisy, and can go silent:** one transient failure triggers a mention, and nothing watches the watchdog (§4)
-- **Not covered:** a malicious dependency in `yarn.lock` shows as `verified` (§5)
+- **Not covered:** a malicious dependency in `pnpm-lock.yaml` shows as `verified` (§5)
 - **Tests:** this PR adds 19 regression tests; 17 fail today by design (§7)
 
 ## 0. Blocker: the attestation step pins a commit that doesn't exist (Live)
@@ -192,7 +192,7 @@ None of the items below needs a specific IP, and each covers every observer at o
 - Stale or partial deploys.
 
 **Misses:**
-- **Lockfile-borne dependency attacks.** A malicious version in `yarn.lock`, like the Sept 2025 npm compromise, is reproduced by the reference build and reported `verified`. Say this in the PR, since "dependency injection" is part of the pitch.
+- **Lockfile-borne dependency attacks.** A malicious version in `pnpm-lock.yaml`, like the Sept 2025 npm compromise, is reproduced by the reference build and reported `verified`. Say this in the PR, since "dependency injection" is part of the pitch.
 - **Server-side cloaking** (§3).
 - **Runtime data:** `cdn.jsdelivr.net/gh/galacticcouncil/intergalactic-asset-metadata@master`, including the token whitelist (mutable `@master`, [`AssetMetadataFactory.ts:35`](https://github.com/galacticcouncil/hydration-ui/blob/54527f90e48a4ce4346977a00dcc73144805987a/packages/utils/src/lib/AssetMetadataFactory.ts#L35)), plus RPC, indexer and Reown config.
 - **Code loaded only on wallet interaction.**
