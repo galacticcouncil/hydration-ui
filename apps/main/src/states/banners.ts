@@ -34,6 +34,24 @@ export type BannerConfig = Omit<
 
 const bannerEntries: BannerConfig[] = [
   {
+    id: "juicer-tbtc",
+    backgroundImage: "/images/juicerBtc.webp",
+    backgroundImageMobile: "/images/juicerBtcMobile.webp",
+    title: "banners.juicerTbtc.title",
+    description: "banners.juicerTbtc.description",
+    textColor: "#15171E",
+    ctaColor: "#15171E",
+    ctaTextColor: "#FFFFFF",
+    cta: "banners.juicerTbtc.cta",
+    to: LINKS.strategiesJuicer,
+    priority: 0,
+    enabled: true,
+    useCondition: () => {
+      const { featureFlags, isReady } = useRpcProvider()
+      return isReady && featureFlags.juicerEnabled
+    },
+  },
+  {
     id: "juicer",
     backgroundImage: "/images/juicer.webp",
     backgroundImageMobile: "/images/juicerMobile.webp",
@@ -45,7 +63,7 @@ const bannerEntries: BannerConfig[] = [
     cta: "banners.juicer.cta",
     to: LINKS.strategiesJuicer,
     priority: 0,
-    enabled: true,
+    enabled: false,
     useCondition: () => {
       const { featureFlags, isReady } = useRpcProvider()
       return isReady && featureFlags.juicerEnabled
