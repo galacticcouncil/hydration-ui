@@ -44,7 +44,7 @@ export const readDepositCapacity = async (
   const [
     collateral,
     cap,
-    total,
+    staying,
     supply,
     paused,
     depositsPaused,
@@ -54,7 +54,7 @@ export const readDepositCapacity = async (
   ] = await Promise.all([
     client.readContract({ ...contract, functionName: "asset" }),
     client.readContract({ ...contract, functionName: "tvlCap" }),
-    client.readContract({ ...contract, functionName: "totalAssets" }),
+    client.readContract({ ...contract, functionName: "stayingAssets" }),
     client.readContract({ ...contract, functionName: "totalSupply" }),
     client.readContract({ ...contract, functionName: "paused" }),
     client.readContract({ ...contract, functionName: "depositsPaused" }),
@@ -62,11 +62,6 @@ export const readDepositCapacity = async (
     client.readContract({ ...contract, functionName: "deleverTarget" }),
     client.readContract({ ...contract, functionName: "mainDebt" }),
   ])
-  // older implementations (mainnet until upgraded) cap totalAssets
-  // and have no stayingAssets(); drop the fallback once every vault is upgraded
-  const staying = await client
-    .readContract({ ...contract, functionName: "stayingAssets" })
-    .catch(() => total)
   if (collateral.toLowerCase() !== asset.toLowerCase())
     throw new Error("The configured collateral does not match this vault")
   const deploying =

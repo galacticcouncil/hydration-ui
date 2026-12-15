@@ -24,7 +24,7 @@ export const VAULT_ABI = [
     "function totalQueuedCollateral() view returns (uint256)",
     "function totalQueuedDebt() view returns (uint256)",
     "function loopShares() view returns (uint256)",
-    // the cap counts holders who stay: exits free room once requested (absent before 7704ede)
+    // the cap counts holders who stay: exits free room once requested
     "function stayingAssets() view returns (uint256)",
   ]),
   {

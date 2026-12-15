@@ -22,8 +22,10 @@ import {
 } from "@/modules/strategies/juicer/config/constants"
 import { type JuicerVaultConfig } from "@/modules/strategies/juicer/config/vaults"
 import {
+  DEFAULT_BAND,
   type DeploymentState,
   type HeadroomState,
+  relevers,
 } from "@/modules/strategies/juicer/utils/headroomExit"
 import { juicerQueryKeys } from "@/modules/strategies/juicer/utils/queryKeys"
 import { TProviderContext } from "@/providers/rpcProvider"
@@ -91,14 +93,13 @@ const measureDeploySeconds = async (
     : gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length
 }
 
-/** The keeper's deployment of the vault's waiting credit; null when there is none. */
+/** How the keeper deploys into the vault's loop: its slice and pace. */
 const readDeployment = async (
   evm: TProviderContext["evm"],
   vault: JuicerVaultConfig,
   credit: bigint,
   head: bigint,
-): Promise<DeploymentState | null> => {
-  if (credit === 0n) return null
+): Promise<DeploymentState> => {
   const options = { blockNumber: head }
   const subLoop = getContract({
     address: SUBLOOP_ADDRESS,
@@ -124,12 +125,11 @@ const readDeployment = async (
     const [, , sliceHollar] = await execution.read.limits([lane], options)
     return sliceHollar
   }
-  const [[bandGapBps], sliceHollar, sliceSeconds] = await Promise.all([
-    subLoop.read.rebalanceBand([vault.vaultAddress], options),
+  const [sliceHollar, sliceSeconds] = await Promise.all([
     readSliceHollar(),
     measureDeploySeconds(evm, vault.vaultAddress, head),
   ])
-  return { credit, bandGapBps, sliceHollar, sliceSeconds }
+  return { credit, sliceHollar, sliceSeconds }
 }
 
 /** What a waiting exit is judged on as the keeper will start it, at one block. */
@@ -153,20 +153,33 @@ export const exitHeadroomQuery = (
         abi: VAULT_ABI,
         client: evm,
       })
-      const [[enabled, gapBps], [collateral, aToken, mainDebt, accounting]] =
-        await Promise.all([
-          // off, or a loop from before headroom exits: every exit unwinds, and
-          // its claim on the loop is still what the estimate needs
-          subLoop.read
-            .exitHeadroom([vault.vaultAddress], options)
-            .catch(() => [false, 0] as const),
-          Promise.all([
-            contract.read.asset(),
-            contract.read.collateralAToken(),
-            contract.read.mainDebt(),
-            contract.read.yieldAccounting(),
-          ]),
-        ])
+      const [
+        [enabled, gapBps],
+        band,
+        [collateral, aToken, mainDebt, accounting],
+      ] = await Promise.all([
+        // off, or a loop from before headroom exits: every exit unwinds, and
+        // its claim on the loop is still what the estimate needs
+        subLoop.read
+          .exitHeadroom([vault.vaultAddress], options)
+          .catch(() => [false, 0] as const),
+        // the headroom cap sits at its delever point; a loop from before
+        // per-vault bands keeps the original one, as CompoundLogic does
+        subLoop.read.rebalanceBand([vault.vaultAddress], options).then(
+          ([targetGapBps, releverGapBps, deleverGapBps]) => ({
+            targetGapBps,
+            releverGapBps,
+            deleverGapBps,
+          }),
+          () => DEFAULT_BAND,
+        ),
+        Promise.all([
+          contract.read.asset(),
+          contract.read.collateralAToken(),
+          contract.read.mainDebt(),
+          contract.read.yieldAccounting(),
+        ]),
+      ])
       // not launched: no ledger to read, and no exits to judge
       if (mainDebt === zeroAddress) return null
       const balanceOf = (token: Hex) =>
@@ -238,10 +251,11 @@ export const exitHeadroomQuery = (
         ledger.read.protocolReserve(options),
         contract.read.reinvestAssets(options),
       ])
-      return {
+      const state: HeadroomState = {
         headroomOn: enabled,
         gapBps,
         reserveConfig,
+        band,
         supplied,
         idle,
         roundingReserve,
@@ -259,7 +273,14 @@ export const exitHeadroomQuery = (
         activeCash,
         queuedDebt,
         protocolReserve,
-        deployment: await readDeployment(evm, vault, credit, block.number),
+      }
+      return {
+        ...state,
+        // the keeper deploys waiting credit, or relevers to the band target
+        deployment:
+          credit > 0n || relevers(state)
+            ? await readDeployment(evm, vault, credit, block.number)
+            : null,
         observedAt: Number(block.timestamp) * 1000,
       }
     },
