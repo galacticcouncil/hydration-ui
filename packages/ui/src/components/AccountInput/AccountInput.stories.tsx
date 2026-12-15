@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@radix-ui/react-tooltip"
 import { Meta, StoryObj } from "@storybook/react-vite"
 import { ArrowRight } from "lucide-react"
 import { useState } from "react"
@@ -19,9 +20,11 @@ const Template = (
 ) => {
   const [value, setValue] = useState(args.value || "")
   return (
-    <Paper p="xl" maxWidth={500}>
-      <AccountInput {...args} value={value} onChange={setValue} />
-    </Paper>
+    <TooltipProvider>
+      <Paper p="xl" maxWidth={500}>
+        <AccountInput {...args} value={value} onChange={setValue} />
+      </Paper>
+    </TooltipProvider>
   )
 }
 
@@ -37,6 +40,19 @@ export const WithValue: Story = {
   args: {
     value: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
     placeholder: "Paste address here...",
+  },
+}
+
+export const TruncateOnBlur: Story = {
+  render: (args) => (
+    <div style={{ resize: "horizontal", overflow: "auto", inlineSize: 320 }}>
+      <Template {...args} />
+    </div>
+  ),
+  args: {
+    value: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+    placeholder: "Paste address here...",
+    truncateOnBlur: true,
   },
 }
 

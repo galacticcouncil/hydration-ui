@@ -20,10 +20,9 @@ const SCROLL_HEIGHT_PX = 44 + 10 * 60
 
 const FLASH_MS = 1500
 
-// keyframes can't read theme tokens, so the color comes in as --flash-color
 const flash = keyframes({
-  from: { backgroundColor: "var(--flash-color)" },
-  to: { backgroundColor: "transparent" },
+  from: { boxShadow: "inset 0 0 0 100vmax var(--flash-color)" },
+  to: { boxShadow: "inset 0 0 0 100vmax transparent" },
 })
 
 export const TradeActivity: FC = () => {

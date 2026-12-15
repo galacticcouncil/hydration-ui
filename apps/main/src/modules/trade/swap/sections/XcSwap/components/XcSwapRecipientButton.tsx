@@ -134,6 +134,7 @@ export const XcSwapRecipientButton: React.FC<XcSwapRecipientButtonProps> = ({
     connectedAccount?.rawAddress === destAddress ? connectedAccount : null
   const selectAddress = (address: string, account: Account | null = null) => {
     const value = normalizeAddressForPlatform(destChain.platform, address)
+    document.getElementById(id)?.blur()
     setConnectedAccount(account)
     savedCommitRef.current = null
     setCommittedAddress(value.trim())
@@ -172,6 +173,7 @@ export const XcSwapRecipientButton: React.FC<XcSwapRecipientButtonProps> = ({
             <Flex direction="column" gap="m">
               <AccountInput
                 {...inputProps}
+                truncateOnBlur
                 id={id}
                 value={field.value}
                 onChange={(address) => {
