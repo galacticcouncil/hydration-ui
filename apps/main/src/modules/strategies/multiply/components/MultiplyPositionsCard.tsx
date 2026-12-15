@@ -65,6 +65,7 @@ import {
   type MultiplyPair,
   USD_PEGGED,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useMultiplyPairsMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import {
   type MultiplyPosition,
@@ -122,6 +123,7 @@ export const MultiplyPositionsCard: React.FC = () => {
   const { t } = useTranslation("strategies")
   const evmAddress = useEvmAddress()
   const { data: positions = [], isPending } = useMultiplyPositions()
+  const { mode } = useLooper()
   // the positions' own pairs, not the list's rows: a group row shows only its best pair
   const pairs = useMultiplyPairsMetrics([
     ...new Map(positions.map((p) => [p.pair.slug, p.pair])).values(),
@@ -218,9 +220,11 @@ export const MultiplyPositionsCard: React.FC = () => {
                       if (!rows.length) return null
                       return (
                         <Flex key={kind} direction="column" gap="base">
-                          <Text as="h3" font="primary" fs="p2" fw={500}>
-                            {t(`multiply.positions.${kind}`)}
-                          </Text>
+                          {mode === "advanced" && (
+                            <Text as="h3" font="primary" fs="p2" fw={500}>
+                              {t(`multiply.positions.${kind}`)}
+                            </Text>
+                          )}
                           {rows.map(
                             ({
                               pair,

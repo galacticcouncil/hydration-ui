@@ -14,10 +14,20 @@ import {
 } from "@galacticcouncil/utils"
 import { type Hex, parseUnits } from "viem"
 
-import { ENV } from "@/config/env"
 import { HOLLAR_ADDRESS } from "@/modules/strategies/bil/config/constants"
 
-export const LOOPER_FACTORY_ADDRESS = ENV.VITE_LOOPER_FACTORY_ADDRESS
+// ponytail: temporary gate - mainnet gets the simple looper, any fork (Lark 3) the
+// advanced one. Drop the mode once advanced ships to mainnet.
+export type LooperMode = "simple" | "advanced"
+
+export const getLooperMode = (isFork: boolean): LooperMode =>
+  isFork ? "advanced" : "simple"
+
+/** Each mode's factory; the looper is on only where it has code. */
+export const LOOPER_FACTORY: Record<LooperMode, Hex> = {
+  simple: "0xc9Efdc68F8a107A27aB4ac614Eb3c5eD25B95522",
+  advanced: "0xfD5FA4b31258f6cC6Faa00C6d0a3847480435BA5",
+}
 
 export type MultiplyPair = {
   slug: string
@@ -169,6 +179,14 @@ export const isInGroup = (
 
 export const findLoopGroup = (collateralAssetId: string, debtAssetId: string) =>
   LOOP_GROUPS.find((g) => isInGroup(g, collateralAssetId, debtAssetId))
+
+// The only loops simple mode offers.
+const SIMPLE_LOOP_SLUGS = ["prime-hollar", "vdot-dot", "husdt-wh", "husdc-wh"]
+
+export const isSimpleLoop = (collateralAssetId: string, debtAssetId: string) =>
+  SIMPLE_LOOP_SLUGS.includes(
+    findLoopGroup(collateralAssetId, debtAssetId)?.slug ?? "",
+  )
 
 export const isNamedGroup = (group?: LoopGroup): group is Required<LoopGroup> =>
   !!group?.name

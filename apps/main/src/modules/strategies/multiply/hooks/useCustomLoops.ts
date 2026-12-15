@@ -5,9 +5,11 @@ import {
   findLoopGroup,
   findPairByAssets,
   isInGroup,
+  isSimpleLoop,
   LOOP_GROUPS,
   MULTIPLY_PAIRS,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import { useLoopBuilder } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import { sortDebtLoops } from "@/modules/strategies/multiply/utils/loops"
@@ -53,9 +55,12 @@ export const useMultiplyPairs = () => {
   const loops = useCustomLoopsStore((s) => s.loops)
   const { build } = useLoopBuilder()
   const { options } = useLoopOptions()
+  const { mode } = useLooper()
+  const isSimple = mode === "simple"
 
   const groups = LOOP_GROUPS.flatMap((g) => {
     const [c, d] = [g.collaterals[0]!, g.debts[0]!]
+    if (isSimple && !isSimpleLoop(c, d)) return []
     const best = sortDebtLoops(
       options?.filter((o) =>
         isInGroup(g, o.pair.collateralAssetId, o.pair.debtAssetId),
@@ -67,6 +72,7 @@ export const useMultiplyPairs = () => {
   })
 
   const custom = loops.flatMap((l) => {
+    if (isSimple) return []
     if (findLoopGroup(l.collateralAssetId, l.debtAssetId)) return []
     const pair = build(l.collateralAssetId, l.debtAssetId)
     return pair ? [pair] : []

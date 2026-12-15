@@ -37,8 +37,8 @@ import {
   findLoopGroup,
   isInGroup,
   isNamedGroup,
-  LOOPER_FACTORY_ADDRESS,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import {
   type MultiplyPairMetrics,
@@ -188,6 +188,7 @@ const PairDetails: React.FC<{
   const { t } = useTranslation(["strategies", "common"])
   const display = useResolveAssetDisplay()
   const resolveApy = useResolveReserveApy()
+  const { factory } = useLooper()
   const { pair, risk } = row
 
   const collateral = display(pair.collateralAssetId).symbol
@@ -531,14 +532,10 @@ const PairDetails: React.FC<{
               label: t("multiply.pairDetails.debtToken", { debt }),
               content: <Address value={pair.variableDebt} />,
             },
-            ...(LOOPER_FACTORY_ADDRESS
-              ? [
-                  {
-                    label: t("multiply.pairDetails.factory"),
-                    content: <Address value={LOOPER_FACTORY_ADDRESS} />,
-                  },
-                ]
-              : []),
+            {
+              label: t("multiply.pairDetails.factory"),
+              content: <Address value={factory} />,
+            },
           ]}
         />
       </Section>

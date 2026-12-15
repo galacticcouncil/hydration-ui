@@ -29,6 +29,7 @@ import {
   isNamedGroup,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import {
   getGroupBest,
@@ -59,6 +60,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const { gte } = useBreakpoints()
   const columns = useMultiplyPairColumns(onDeposit, onDetails)
   const { options } = useLoopOptions()
+  const { mode } = useLooper()
 
   // a group row shows its best APY and best leverage across all its loops,
   // each on its own (they may come from different loops); Bull and Bear also
@@ -116,10 +118,12 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
         <Text as="h2" font="primary" fs="base" fw={500}>
           {t("multiply.details.title")}
         </Text>
-        <Button size="small" variant="accent" outline onClick={onCustomLoop}>
-          <Icon size="s" component={Plus} />
-          {t("multiply.custom.cta")}
-        </Button>
+        {mode === "advanced" && (
+          <Button size="small" variant="accent" outline onClick={onCustomLoop}>
+            <Icon size="s" component={Plus} />
+            {t("multiply.custom.cta")}
+          </Button>
+        )}
       </Flex>
       <Separator />
       {gte("xl") ? (

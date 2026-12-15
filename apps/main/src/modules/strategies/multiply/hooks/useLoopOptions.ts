@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next"
 
+import { isSimpleLoop } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import {
   type MultiplyPairRow,
   useLoopCandidates,
@@ -61,6 +63,7 @@ export const getDebtOptions = <T extends LoopOption>(
 export const useLoopOptions = () => {
   const { t } = useTranslation("strategies")
   const rows = useLoopCandidates()
+  const { mode } = useLooper()
 
   // hidden reserves never get here; loops blocked for good aren't offered
   const options =
@@ -69,6 +72,11 @@ export const useLoopOptions = () => {
       if (!data || !collateralReserve || !debtReserve) return []
       const reason = data.unavailableReason
       if (reason && isHidden(reason)) return []
+      if (
+        mode === "simple" &&
+        !isSimpleLoop(row.pair.collateralAssetId, row.pair.debtAssetId)
+      )
+        return []
       return [
         {
           ...row,

@@ -17,10 +17,8 @@ import {
   MULTIPLY_OPEN_GAS,
   MULTIPLY_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/multiply/config/constants"
-import {
-  LOOPER_FACTORY_ADDRESS,
-  type MultiplyPair,
-} from "@/modules/strategies/multiply/config/pairs"
+import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { getIntentFloors } from "@/modules/strategies/multiply/utils/projection"
 import { type AnyPapiTx } from "@/modules/transactions/types"
@@ -79,6 +77,7 @@ export const useAssertDryRun = () => {
  */
 export const useOpenCalls = (pair: MultiplyPair) => {
   const { evm } = useRpcProvider()
+  const { factory } = useLooper()
   const { evmAddress } = useVaultEvmCall()
   const slippageBps = useLooperSlippageBps()
   const buildWithdrawCalls = useMoneyMarketWithdrawCall(pair)
@@ -92,11 +91,6 @@ export const useOpenCalls = (pair: MultiplyPair) => {
       minIntentAToken,
       feeBudget,
     }: OpenCallArgs) => {
-      const factory = LOOPER_FACTORY_ADDRESS
-      if (!factory) {
-        throw new Error("VITE_LOOPER_FACTORY_ADDRESS is not configured")
-      }
-
       const calls: BatchEvmCall[] = buildWithdrawCalls(withdraw)
 
       const params = {
@@ -156,7 +150,7 @@ export const useOpenCalls = (pair: MultiplyPair) => {
 
       return calls
     },
-    [pair, evm, evmAddress, slippageBps, buildWithdrawCalls],
+    [pair, evm, factory, evmAddress, slippageBps, buildWithdrawCalls],
   )
 }
 

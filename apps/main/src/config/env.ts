@@ -30,7 +30,6 @@ const schema = z.object({
   // from. Both empty: the feature is off.
   VITE_REWARDS_DISTRIBUTOR_ADDRESS: contractAddress,
   VITE_REWARDS_DISTRIBUTOR_URL: z.url().or(z.literal("")).default(""),
-  VITE_LOOPER_FACTORY_ADDRESS: contractAddress,
 })
 
 export const ENV = schema.parse(import.meta.env)

@@ -22,10 +22,8 @@ import {
   MULTIPLY_MAX_GIFTS,
   MULTIPLY_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/multiply/config/constants"
-import {
-  LOOPER_FACTORY_ADDRESS,
-  type MultiplyPair,
-} from "@/modules/strategies/multiply/config/pairs"
+import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useAssertDryRun } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
@@ -53,6 +51,7 @@ const positionCall = (
 export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
   const { t } = useTranslation("strategies")
   const { evm, papi } = useRpcProvider()
+  const { factory } = useLooper()
   const display = useResolveAssetDisplay()
   const { config, market } = useMoneyMarket()
   const { evmAddress, submitBatch, buildBatchTx } = useVaultEvmCall()
@@ -77,7 +76,6 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
       // what of `amount` comes out of the money market first
       withdraw?: string
     }) => {
-      const factory = LOOPER_FACTORY_ADDRESS!
       const amountBig = parseUnits(amount, collateral.decimals)
       const calls = buildWithdrawCalls(
         parseUnits(withdraw, collateral.decimals),

@@ -10,6 +10,7 @@ import {
   FormLabel,
   LoadingButton,
   Separator,
+  Skeleton,
   Slider,
   Stack,
   Summary,
@@ -124,7 +125,10 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const { account } = useAccount()
   const { getTransferableBalance, isBalanceLoading } = useAccountBalances()
   const rpc = useRpcProvider()
-  const { data: factoryMaxLeverage } = useFactoryMaxLeverage(pair)
+  const { data: factoryMaxLeverage, isPending: isFactoryMaxPending } =
+    useFactoryMaxLeverage(pair)
+  // the slider's range needs both caps; it would jump if drawn on a fallback
+  const isSliderLoading = isLoading || isFactoryMaxPending
   const openMutation = useOpenMultiplyPosition(pair)
   const isPending = openMutation.isPending
   const { slippage, setSlippage } = useLooperSettings()
@@ -366,9 +370,13 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
             <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
               {t("multiply.open.leverage")}
             </Text>
-            <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
-              {leverageLabel(leverage)}
-            </Text>
+            {isSliderLoading ? (
+              <Skeleton width={32} />
+            ) : (
+              <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
+                {leverageLabel(leverage)}
+              </Text>
+            )}
           </Flex>
           <Controller
             control={control}
@@ -378,14 +386,20 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                 min={MULTIPLY_MIN_LEVERAGE}
                 max={maxLeverage}
                 step={MULTIPLY_LEVERAGE_STEP}
-                value={field.value}
+                // while loading: empty (thumb at min) and locked
+                value={isSliderLoading ? MULTIPLY_MIN_LEVERAGE : field.value}
                 onChange={field.onChange}
-                disabled={isLoading}
-                marks={getLeverageMarks(
-                  MULTIPLY_MIN_LEVERAGE,
-                  maxLeverage,
-                  leverageLabel,
-                )}
+                disabled={isSliderLoading}
+                // [] keeps the empty marks row, so nothing shifts on load
+                marks={
+                  isSliderLoading
+                    ? []
+                    : getLeverageMarks(
+                        MULTIPLY_MIN_LEVERAGE,
+                        maxLeverage,
+                        leverageLabel,
+                      )
+                }
               />
             )}
           />

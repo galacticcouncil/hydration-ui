@@ -22,7 +22,7 @@ import {
   MULTIPLY_MAX_CLAIMS,
   MULTIPLY_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/multiply/config/constants"
-import { LOOPER_FACTORY_ADDRESS } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useOwnedMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import {
   buildPositionClaimCalls,
@@ -45,7 +45,7 @@ export const useMultiplyRewards = () => {
   const { config, market } = useMoneyMarket()
   const { data: owned } = useOwnedMultiplyPositions()
   const { data: reserves } = useMarketReserves()
-  const factory = LOOPER_FACTORY_ADDRESS
+  const { factory } = useLooper()
 
   const { data, dataUpdatedAt } = useQuery({
     queryKey: [

@@ -20,10 +20,10 @@ import { MULTIPLY_QUERY_KEY_PREFIX } from "@/modules/strategies/multiply/config/
 import {
   buildLoop,
   findPairByAssets,
-  LOOPER_FACTORY_ADDRESS,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { readOwnedPositionIds } from "@/modules/strategies/multiply/utils/ownedPositions"
 import { getMultiplyPositionStatus } from "@/modules/strategies/multiply/utils/status"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -65,13 +65,13 @@ export const useOwnedMultiplyPositions = () => {
   const { evm, isReady } = useRpcProvider()
   const evmAddress = useEvmAddress()
   const queryClient = useQueryClient()
-  const factory = LOOPER_FACTORY_ADDRESS
+  const { factory } = useLooper()
 
   return useQuery({
     queryKey: [MULTIPLY_QUERY_KEY_PREFIX, "owned", factory, evmAddress],
-    enabled: isReady && !!factory && !!evmAddress,
+    enabled: isReady && !!evmAddress,
     queryFn: async (): Promise<OwnedPosition[]> => {
-      const ids = await readOwnedPositionIds(evm, factory!, evmAddress!)
+      const ids = await readOwnedPositionIds(evm, factory, evmAddress!)
       return Promise.all(
         ids.map(async (id) => ({
           id,
@@ -85,7 +85,7 @@ export const useOwnedMultiplyPositions = () => {
             ],
             queryFn: () =>
               evm.readContract({
-                address: factory!,
+                address: factory,
                 abi: LOOPER_FACTORY_ABI,
                 functionName: "predict",
                 args: [id],
