@@ -378,31 +378,50 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
               </Text>
             )}
           </Flex>
-          <Controller
-            control={control}
-            name="leverage"
-            render={({ field }) => (
-              <Slider
-                min={MULTIPLY_MIN_LEVERAGE}
-                max={maxLeverage}
-                step={MULTIPLY_LEVERAGE_STEP}
-                // while loading: empty (thumb at min) and locked
-                value={isSliderLoading ? MULTIPLY_MIN_LEVERAGE : field.value}
-                onChange={field.onChange}
-                disabled={isSliderLoading}
-                // [] keeps the empty marks row, so nothing shifts on load
-                marks={
-                  isSliderLoading
-                    ? []
-                    : getLeverageMarks(
-                        MULTIPLY_MIN_LEVERAGE,
-                        maxLeverage,
-                        leverageLabel,
-                      )
-                }
+          <Box position="relative">
+            <Box visibility={isSliderLoading ? "hidden" : undefined}>
+              <Controller
+                control={control}
+                name="leverage"
+                render={({ field }) => (
+                  <Slider
+                    min={MULTIPLY_MIN_LEVERAGE}
+                    max={maxLeverage}
+                    step={MULTIPLY_LEVERAGE_STEP}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isSliderLoading}
+                    marks={
+                      isSliderLoading
+                        ? []
+                        : getLeverageMarks(
+                            MULTIPLY_MIN_LEVERAGE,
+                            maxLeverage,
+                            leverageLabel,
+                          )
+                    }
+                  />
+                )}
               />
+            </Box>
+            {isSliderLoading && (
+              <Flex
+                position="absolute"
+                top={0}
+                left={0}
+                right={0}
+                height={24}
+                align="center"
+              >
+                <Box
+                  width="100%"
+                  height={4}
+                  borderRadius="full"
+                  bg={getToken("details.skeleton")}
+                />
+              </Flex>
             )}
-          />
+          </Box>
         </Stack>
 
         <Separator mx="-primary" />
