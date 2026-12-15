@@ -1,11 +1,16 @@
 import { type Hex } from "viem"
 
-// On redeploy, update SUBLOOP_ADDRESS, VAULT_DEPLOY_BLOCK, and vaultAddress in
+// On redeploy, update SUBLOOP_ADDRESS and vaultAddress in
 // vaults.ts. POOL_ADDRESS, HOLLAR_ADDRESS, and PRIME_ADDRESS are mainnet addresses.
 export const SUBLOOP_ADDRESS: Hex = "0x2df1d70f413b5edd16bb794791117948a7436a45"
 
-// The vault proxy's deploy block. Too low wastes time; too high truncates history.
-export const VAULT_DEPLOY_BLOCK = 16_630_310n
+/**
+ * ICE `on_resolved` forward target that deposits an intent's output into the
+ * vault. Set, swap deposits go through an ICE intent instead of Router.buy;
+ * null falls back to Router.buy. Same address on mainnet and Lark 0.
+ */
+export const ICE_DEPOSIT_ADAPTER: Hex | null =
+  "0xe737214226b6e66d638b8dd4f6f6599b223deacc"
 
 export const EVM_CALL_GAS = 2_000_000n
 // a swap deposit buys this far under its sell quote; the rest stays in the wallet
