@@ -19,7 +19,6 @@ import {
   Paper,
   PositionCard,
   Separator,
-  SpinnerIcon,
   Stack,
   Text,
   Tooltip,
@@ -84,6 +83,7 @@ import {
   isRungExpired,
   type MultiplyPositionStatus,
 } from "@/modules/strategies/multiply/utils/status"
+import { useLooperStore } from "@/states/looper"
 
 const WAD_DECIMALS = 18
 // Aave reports uint256.max when there is no debt.
@@ -127,7 +127,11 @@ export const MultiplyPositionsCard: React.FC = () => {
     ...new Map(positions.map((p) => [p.pair.slug, p.pair])).values(),
   ])
 
-  const [isOpen, setIsOpen] = useState(true)
+  const isOpen = useLooperStore((s) => s.positionsExpanded)
+  const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
+  // the first load per account only: a position opened later loads in place
+  const [loadedFor, setLoadedFor] = useState<string>()
+  if (!isPending && loadedFor !== evmAddress) setLoadedFor(evmAddress)
   // every position's PnL shows in the same unit; clicking one switches all
   const [pnlUnit, setPnlUnit] = useState<PnlUnit>("usd")
   const togglePnlUnit = () =>
@@ -136,15 +140,15 @@ export const MultiplyPositionsCard: React.FC = () => {
   // without a wallet there is nothing to list; rewards are claimed from the page header
   if (!evmAddress) return null
 
-  const hasPositions = positions.length > 0
+  const hasPositions = loadedFor === evmAddress && positions.length > 0
 
-  // While loading, only the header shows; once loaded the card expands, or
-  // slides away when there is nothing to list. The negative margin takes back
-  // the parent stack's gap, which the card carries itself, so the gap folds away too.
+  // Nothing shows while loading; once loaded the card expands if there is
+  // anything to list. The negative margin takes back the parent stack's gap,
+  // which the card carries itself, so the gap folds away too.
   return (
-    <CollapsibleRoot open={isPending || hasPositions} sx={{ mb: "-xl" }}>
+    <CollapsibleRoot open={hasPositions} sx={{ mb: "-xl" }}>
       <CollapsibleContent>
-        <Paper mb="xl" aria-busy={isPending}>
+        <Paper mb="xl">
           <SFoldArea
             isTop
             inactive={!hasPositions}
@@ -160,23 +164,19 @@ export const MultiplyPositionsCard: React.FC = () => {
                 </Text>
                 {hasPositions && <SCountBadge>{positions.length}</SCountBadge>}
               </Flex>
-              {isPending ? (
-                <SpinnerIcon size="s" />
-              ) : (
-                hasPositions && (
-                  <SCollapseTrigger
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setIsOpen(!isOpen)}
-                  >
-                    {isOpen
-                      ? t("multiply.positions.hide")
-                      : t("multiply.positions.show")}
-                    <SChevron isOpen={isOpen}>
-                      <Icon component={ChevronDown} size="s" />
-                    </SChevron>
-                  </SCollapseTrigger>
-                )
+              {hasPositions && (
+                <SCollapseTrigger
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setIsOpen(!isOpen)}
+                >
+                  {isOpen
+                    ? t("multiply.positions.hide")
+                    : t("multiply.positions.show")}
+                  <SChevron isOpen={isOpen}>
+                    <Icon component={ChevronDown} size="s" />
+                  </SChevron>
+                </SCollapseTrigger>
               )}
             </Flex>
           </SFoldArea>

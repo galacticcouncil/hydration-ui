@@ -1,48 +1,31 @@
-import { chunk, range } from "remeda"
+import { range } from "remeda"
 import { type Hex, type PublicClient } from "viem"
 
 import { LOOPER_FACTORY_ABI } from "@/modules/strategies/multiply/config/abi"
 
-// lark3 caps a JSON-RPC batch at 10 and Multicall3 is not deployed.
-export const SCAN_CHUNK = 10
-
 /**
- * Every position whose NFT `account` holds, closed ones included. Scans
+ * Ids of every position whose NFT `account` holds, closed ones included. Scans
  * `ownerOf` over every id, live because the NFT can be transferred.
+ *
+ * All reads start in one tick, so a client with `batch.multicall` folds them
+ * into a few `eth_call`s; never await between them.
  */
-export const readOwnedPositions = async (
+// ponytail: O(ids ever minted) reads, one round trip; an indexer of Transfer events replaces it when that hurts
+export const readOwnedPositionIds = async (
   evm: Pick<PublicClient, "readContract">,
   factory: Hex,
   account: string,
-): Promise<{ id: bigint; address: Hex }[]> => {
+): Promise<bigint[]> => {
   const contract = { address: factory, abi: LOOPER_FACTORY_ABI } as const
   const nextId = await evm.readContract({ ...contract, functionName: "nextId" })
+  const ids = range(1, Number(nextId)).map(BigInt)
 
-  const owned: bigint[] = []
-  for (const ids of chunk(range(1, Number(nextId)), SCAN_CHUNK)) {
-    const owners = await Promise.all(
-      ids.map((id) =>
-        evm.readContract({
-          ...contract,
-          functionName: "ownerOf",
-          args: [BigInt(id)],
-        }),
-      ),
-    )
-    owners.forEach((owner, i) => {
-      if (owner.toLowerCase() === account.toLowerCase())
-        owned.push(BigInt(ids[i]!))
-    })
-  }
-
-  return Promise.all(
-    owned.map(async (id) => ({
-      id,
-      address: await evm.readContract({
-        ...contract,
-        functionName: "predict",
-        args: [id],
-      }),
-    })),
+  const owners = await Promise.all(
+    ids.map((id) =>
+      evm.readContract({ ...contract, functionName: "ownerOf", args: [id] }),
+    ),
+  )
+  return ids.filter(
+    (_, i) => owners[i]!.toLowerCase() === account.toLowerCase(),
   )
 }

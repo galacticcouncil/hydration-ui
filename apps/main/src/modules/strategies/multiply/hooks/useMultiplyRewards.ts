@@ -23,10 +23,7 @@ import {
   MULTIPLY_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/multiply/config/constants"
 import { LOOPER_FACTORY_ADDRESS } from "@/modules/strategies/multiply/config/pairs"
-import {
-  readOwnedPositions,
-  SCAN_CHUNK,
-} from "@/modules/strategies/multiply/utils/ownedPositions"
+import { useOwnedMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import {
   buildPositionClaimCalls,
   sumRewardsUsd,
@@ -34,6 +31,8 @@ import {
 import { useRpcProvider } from "@/providers/rpcProvider"
 
 const REFETCH_MS = 60_000
+// positions read at a time, each a handful of money-market reads
+const POSITION_CHUNK = 5
 
 /**
  * What the account's positions have accrued on the money market's incentives
@@ -41,9 +40,10 @@ const REFETCH_MS = 60_000
  * Sorted by value, the highest first.
  */
 export const useMultiplyRewards = () => {
-  const { evm, isReady } = useRpcProvider()
+  const { isReady } = useRpcProvider()
   const evmAddress = useEvmAddress()
   const { config, market } = useMoneyMarket()
+  const { data: owned } = useOwnedMultiplyPositions()
   const { data: reserves } = useMarketReserves()
   const factory = LOOPER_FACTORY_ADDRESS
 
@@ -54,13 +54,12 @@ export const useMultiplyRewards = () => {
       market.market,
       factory,
       evmAddress,
+      owned?.map(({ address }) => address),
     ],
-    enabled: isReady && !!factory && !!evmAddress,
+    enabled: isReady && !!owned,
     queryFn: async () => {
-      const owned = await readOwnedPositions(evm, factory!, evmAddress!)
       const states = []
-      // two reads per position
-      for (const group of chunk(owned, SCAN_CHUNK / 2)) {
+      for (const group of chunk(owned!, POSITION_CHUNK)) {
         states.push(
           ...(await Promise.all(
             group.map(async ({ id, address }) => {
