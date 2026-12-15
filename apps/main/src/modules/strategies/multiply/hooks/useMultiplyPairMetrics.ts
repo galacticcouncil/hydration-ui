@@ -8,6 +8,7 @@ import {
 import { type ReserveSummary } from "@galacticcouncil/money-market/types"
 import { useQuery } from "@tanstack/react-query"
 import Big from "big.js"
+import { useCallback, useMemo } from "react"
 import { type Hex } from "viem"
 
 import { useResolveReserveApy } from "@/modules/money-market/apy/ReserveApyProvider"
@@ -63,63 +64,72 @@ const usePairMetricsResolver = () => {
     reserves?.map((r) => reserveAssetId(r.underlyingAsset, market)) ?? [],
   )
 
-  const findReserve = (address: string) =>
-    reserves?.find(
-      (r) => r.underlyingAsset.toLowerCase() === address.toLowerCase(),
-    )
+  const facilitatorData = facilitator.data
 
-  return (pair: MultiplyPair) => {
-    const collateralReserve = findReserve(pair.collateral)
-    const debtReserve = findReserve(pair.debt)
-    const supplyRate = collateralReserve
-      ? resolveApy(collateralReserve).supply
-      : undefined
-    const borrowRate = debtReserve ? resolveApy(debtReserve).borrow : undefined
+  // stable while the reserves, rates and risk series are, so the loop
+  // candidates below are computed once per change, not once per render
+  return useCallback(
+    (pair: MultiplyPair) => {
+      const findReserve = (address: string) =>
+        reserves?.find(
+          (r) => r.underlyingAsset.toLowerCase() === address.toLowerCase(),
+        )
 
-    const hollarRoom =
-      debtReserve && isHollar(debtReserve.underlyingAsset, market)
-        ? facilitator.data
-          ? Big.max(
-              Big(facilitator.data.maxCapacity).minus(facilitator.data.level),
-              0,
-            ).toString()
-          : null
+      const collateralReserve = findReserve(pair.collateral)
+      const debtReserve = findReserve(pair.debt)
+      const supplyRate = collateralReserve
+        ? resolveApy(collateralReserve).supply
+        : undefined
+      const borrowRate = debtReserve
+        ? resolveApy(debtReserve).borrow
         : undefined
 
-    const data =
-      collateralReserve && debtReserve
-        ? getPairMetrics({
-            pair,
-            collateralReserve,
-            debtReserve,
-            supplyApy: knownRate(supplyRate),
-            borrowApy: knownRate(borrowRate),
-            hollarRoom,
-            // the factory checks the aToken id and that the aToken has supply
-            hasAToken:
-              pair.aCollateralAssetId > 0 &&
-              Number(collateralReserve.totalLiquidity) > 0,
-          })
-        : null
+      const hollarRoom =
+        debtReserve && isHollar(debtReserve.underlyingAsset, market)
+          ? facilitatorData
+            ? Big.max(
+                Big(facilitatorData.maxCapacity).minus(facilitatorData.level),
+                0,
+              ).toString()
+            : null
+          : undefined
 
-    return {
-      pair,
-      data,
-      risk:
-        data && collateralReserve && debtReserve
-          ? riskOf(pair.collateralAssetId, pair.debtAssetId, {
-              correlated: isCorrelated(collateralReserve, debtReserve),
-              hf: data.maxLeverageHf,
+      const data =
+        collateralReserve && debtReserve
+          ? getPairMetrics({
+              pair,
+              collateralReserve,
+              debtReserve,
+              supplyApy: knownRate(supplyRate),
+              borrowApy: knownRate(borrowRate),
+              hollarRoom,
+              // the factory checks the aToken id and that the aToken has supply
+              hasAToken:
+                pair.aCollateralAssetId > 0 &&
+                Number(collateralReserve.totalLiquidity) > 0,
             })
-          : null,
-      collateralReserve,
-      debtReserve,
-      isLoading:
-        isPending ||
-        supplyRate?.status === "loading" ||
-        borrowRate?.status === "loading",
-    }
-  }
+          : null
+
+      return {
+        pair,
+        data,
+        risk:
+          data && collateralReserve && debtReserve
+            ? riskOf(pair.collateralAssetId, pair.debtAssetId, {
+                correlated: isCorrelated(collateralReserve, debtReserve),
+                hf: data.maxLeverageHf,
+              })
+            : null,
+        collateralReserve,
+        debtReserve,
+        isLoading:
+          isPending ||
+          supplyRate?.status === "loading" ||
+          borrowRate?.status === "loading",
+      }
+    },
+    [reserves, isPending, resolveApy, market, facilitatorData, riskOf],
+  )
 }
 
 /** Reserve-derived figures for the given pairs, in order. */
@@ -173,43 +183,46 @@ export const useLoopBuilder = () => {
   const { market } = useMoneyMarket()
   const { getRelatedAToken } = useAssets()
 
-  const byId = new Map(
-    (reserves ?? [])
-      .filter((r) => !isHiddenReserve(r.underlyingAsset))
-      .map((r) => [reserveAssetId(r.underlyingAsset, market), r]),
-  )
-  const rawByAsset = new Map(
-    (raw?.reserves ?? []).map((r) => [r.underlyingAsset.toLowerCase(), r]),
-  )
   const chainATokenIds = useChainATokenIds(
     (raw?.reserves ?? []).map((r) => r.aTokenAddress),
   )
 
-  const build = (collateralAssetId: string, debtAssetId: string) => {
-    const collateral = byId.get(collateralAssetId)
-    const debt = byId.get(debtAssetId)
-    const rawCollateral =
-      collateral && rawByAsset.get(collateral.underlyingAsset.toLowerCase())
-    const rawDebt = debt && rawByAsset.get(debt.underlyingAsset.toLowerCase())
-    if (!collateral || !debt || !rawCollateral || !rawDebt) return null
+  return useMemo(() => {
+    const byId = new Map(
+      (reserves ?? [])
+        .filter((r) => !isHiddenReserve(r.underlyingAsset))
+        .map((r) => [reserveAssetId(r.underlyingAsset, market), r]),
+    )
+    const rawByAsset = new Map(
+      (raw?.reserves ?? []).map((r) => [r.underlyingAsset.toLowerCase(), r]),
+    )
 
-    return buildLoop({
-      collateralAssetId,
-      debtAssetId,
-      collateral: collateral.underlyingAsset as Hex,
-      aCollateral: rawCollateral.aTokenAddress as Hex,
-      debt: debt.underlyingAsset as Hex,
-      variableDebt: rawDebt.variableDebtTokenAddress as Hex,
-      aCollateralAssetId: Number(
-        getRelatedAToken(collateralAssetId)?.id ??
-          chainATokenIds?.get(rawCollateral.aTokenAddress.toLowerCase()) ??
-          0,
-      ),
-      eMode: isCorrelated(collateral, debt) ? collateral.eModeCategoryId : 0,
-    })
-  }
+    const build = (collateralAssetId: string, debtAssetId: string) => {
+      const collateral = byId.get(collateralAssetId)
+      const debt = byId.get(debtAssetId)
+      const rawCollateral =
+        collateral && rawByAsset.get(collateral.underlyingAsset.toLowerCase())
+      const rawDebt = debt && rawByAsset.get(debt.underlyingAsset.toLowerCase())
+      if (!collateral || !debt || !rawCollateral || !rawDebt) return null
 
-  return { build, assetIds: [...byId.keys()], isReady: !!reserves && !!raw }
+      return buildLoop({
+        collateralAssetId,
+        debtAssetId,
+        collateral: collateral.underlyingAsset as Hex,
+        aCollateral: rawCollateral.aTokenAddress as Hex,
+        debt: debt.underlyingAsset as Hex,
+        variableDebt: rawDebt.variableDebtTokenAddress as Hex,
+        aCollateralAssetId: Number(
+          getRelatedAToken(collateralAssetId)?.id ??
+            chainATokenIds?.get(rawCollateral.aTokenAddress.toLowerCase()) ??
+            0,
+        ),
+        eMode: isCorrelated(collateral, debt) ? collateral.eModeCategoryId : 0,
+      })
+    }
+
+    return { build, assetIds: [...byId.keys()], isReady: !!reserves && !!raw }
+  }, [reserves, raw, market, getRelatedAToken, chainATokenIds])
 }
 
 /**
@@ -220,15 +233,18 @@ export const useLoopCandidates = () => {
   const { build, assetIds, isReady } = useLoopBuilder()
   const resolve = usePairMetricsResolver()
 
-  if (!isReady) return null
+  // computed once per reserve, rate or risk change; every consumer reads it
+  return useMemo(() => {
+    if (!isReady) return null
 
-  return assetIds.flatMap((collateralAssetId) =>
-    assetIds.flatMap((debtAssetId) => {
-      if (collateralAssetId === debtAssetId) return []
-      const pair = build(collateralAssetId, debtAssetId)
-      return pair ? [resolve(pair)] : []
-    }),
-  )
+    return assetIds.flatMap((collateralAssetId) =>
+      assetIds.flatMap((debtAssetId) => {
+        if (collateralAssetId === debtAssetId) return []
+        const pair = build(collateralAssetId, debtAssetId)
+        return pair ? [resolve(pair)] : []
+      }),
+    )
+  }, [isReady, assetIds, build, resolve])
 }
 
 const getPairMetrics = ({

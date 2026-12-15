@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { isSimpleLoop } from "@/modules/strategies/multiply/config/pairs"
@@ -66,34 +67,37 @@ export const useLoopOptions = () => {
   const { mode } = useLooper()
 
   // hidden reserves never get here; loops blocked for good aren't offered
-  const options =
-    rows?.flatMap((row): LoopOption[] => {
-      const { data, collateralReserve, debtReserve } = row
-      if (!data || !collateralReserve || !debtReserve) return []
-      const reason = data.unavailableReason
-      if (reason && isHidden(reason)) return []
-      if (
-        mode === "simple" &&
-        !isSimpleLoop(row.pair.collateralAssetId, row.pair.debtAssetId)
-      )
-        return []
-      return [
-        {
-          ...row,
-          data,
-          collateralReserve,
-          debtReserve,
-          collateralAssetId: row.pair.collateralAssetId,
-          maxNetApy: data.maxNetApy,
-          unavailable: !!reason,
-          // a short status for the picker's badge
-          reason: reason && t(`multiply.unavailable.badge.${reason}`),
-        },
-      ]
-    }) ?? null
-
-  return {
-    options,
-    collaterals: options && summarizeCollaterals(options),
-  }
+  const options = useMemo(
+    () =>
+      rows?.flatMap((row): LoopOption[] => {
+        const { data, collateralReserve, debtReserve } = row
+        if (!data || !collateralReserve || !debtReserve) return []
+        const reason = data.unavailableReason
+        if (reason && isHidden(reason)) return []
+        if (
+          mode === "simple" &&
+          !isSimpleLoop(row.pair.collateralAssetId, row.pair.debtAssetId)
+        )
+          return []
+        return [
+          {
+            ...row,
+            data,
+            collateralReserve,
+            debtReserve,
+            collateralAssetId: row.pair.collateralAssetId,
+            maxNetApy: data.maxNetApy,
+            unavailable: !!reason,
+            // a short status for the picker's badge
+            reason: reason && t(`multiply.unavailable.badge.${reason}`),
+          },
+        ]
+      }) ?? null,
+    [rows, mode, t],
+  )
+  const collaterals = useMemo(
+    () => options && summarizeCollaterals(options),
+    [options],
+  )
+  return { options, collaterals }
 }

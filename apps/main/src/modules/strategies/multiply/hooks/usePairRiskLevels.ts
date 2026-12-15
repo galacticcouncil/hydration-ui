@@ -11,6 +11,7 @@ import {
   type QueryClient,
   queryOptions,
   useQueries,
+  type UseQueryResult,
 } from "@tanstack/react-query"
 import { useCallback } from "react"
 
@@ -92,6 +93,13 @@ export type PairRisk = {
   largestFall: number | null
 }
 
+// a pair's largest fall per pair of series (query data, so stable until a refetch)
+const USDT_KEY = {}
+const fallCache = new WeakMap<
+  object,
+  WeakMap<object, ReturnType<typeof getLargestFall>>
+>()
+
 /**
  * Risk levels for any pair of the given reserves. One hourly 30-day series per
  * reserve against USDT, divided client-side, never one request per pair: the
@@ -99,12 +107,20 @@ export type PairRisk = {
  */
 export const usePairRiskLevels = (assetIds: string[]) => {
   const ids = [...new Set(assetIds)].filter((id) => id !== USDT_ASSET_ID)
+  const idsKey = ids.join()
 
   const series = useQueries({
     queries: ids.map(riskSeriesQuery),
-    combine: (results) => ({
-      byId: new Map(ids.map((id, i) => [id, results[i]!])),
-    }),
+    // a stable combine keeps `series`, and so this hook's result, stable
+    // between refetches
+    combine: useCallback(
+      (results: UseQueryResult<{ time: number; close: number }[]>[]) => ({
+        byId: new Map(
+          (idsKey ? idsKey.split(",") : []).map((id, i) => [id, results[i]!]),
+        ),
+      }),
+      [idsKey],
+    ),
   })
 
   return useCallback(
@@ -124,14 +140,27 @@ export const usePairRiskLevels = (assetIds: string[]) => {
       if (c === null || d === null)
         return correlated ? { level: "low", largestFall: null } : null
 
-      // USDT is the quote asset, so its own series is a flat 1 at the other side's times
-      const flat = (other: typeof c) =>
-        other === "usdt" ? [] : other.map(({ time }) => ({ time, close: 1 }))
-      const ratios = toPriceRatios(
-        c === "usdt" ? flat(d) : c,
-        d === "usdt" ? flat(c) : d,
-      )
-      const largestFall = getLargestFall(ratios)
+      // the series are stable query data, so a pair's fall is computed once
+      // per refetch, not once per render (the loop list asks for every pair)
+      const ck = c === "usdt" ? USDT_KEY : c
+      const dk = d === "usdt" ? USDT_KEY : d
+      let byDebt = fallCache.get(ck)
+      if (!byDebt) fallCache.set(ck, (byDebt = new WeakMap()))
+      if (!byDebt.has(dk)) {
+        // USDT is the quote asset, so its own series is a flat 1 at the other side's times
+        const flat = (other: typeof c) =>
+          other === "usdt" ? [] : other.map(({ time }) => ({ time, close: 1 }))
+        byDebt.set(
+          dk,
+          getLargestFall(
+            toPriceRatios(
+              c === "usdt" ? flat(d) : c,
+              d === "usdt" ? flat(c) : d,
+            ),
+          ),
+        )
+      }
+      const largestFall = byDebt.get(dk) ?? null
 
       return {
         level: getRiskLevel({ correlated, largestFall, hf }),
