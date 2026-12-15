@@ -1,7 +1,7 @@
 import { pxToRem } from "@galacticcouncil/ui/utils"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
-import { useRef, useState } from "react"
+import { type ReactNode, useRef, useState } from "react"
 
 import { Flex, Icon, SDefaultButton, Text } from "@/components"
 import { getToken } from "@/utils"
@@ -21,7 +21,7 @@ export type PromoteBannerItem = {
   textColor?: string
   ctaColor?: string
   ctaTextColor?: string
-  description?: string
+  description?: ReactNode
   cta?: string
   onCta?: () => void
   onClose?: () => void
