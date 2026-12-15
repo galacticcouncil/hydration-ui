@@ -6,7 +6,6 @@ import {
   ChipProps,
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -20,7 +19,7 @@ import {
   Paper,
   PositionCard,
   Separator,
-  Skeleton,
+  SpinnerIcon,
   Stack,
   Text,
   Tooltip,
@@ -35,7 +34,6 @@ import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
 import { AssetLogo } from "@/components/AssetLogo"
-import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
@@ -137,32 +135,40 @@ export const MultiplyPositionsCard: React.FC = () => {
 
   // without a wallet there is nothing to list; rewards are claimed from the page header
   if (!evmAddress) return null
-  if (isPending) return <MultiplyPositionsSkeleton />
-  if (!positions.length) return <MultiplyPositionsEmpty />
 
+  const hasPositions = positions.length > 0
+
+  // While loading, only the header shows; once loaded the card expands, or
+  // slides away when there is nothing to list. The negative margin takes back
+  // the parent stack's gap, which the card carries itself, so the gap folds away too.
   return (
-    <Paper>
-      <CollapsibleRoot open={isOpen} onOpenChange={setIsOpen}>
-        <SFoldArea
-          isTop
-          onClick={(e) => {
-            if (isFromControl(e)) return
-            setIsOpen(!isOpen)
-          }}
-        >
-          <Flex justify="space-between" align="center" gap="m" p="l" wrap>
-            <Flex align="center" gap="base">
-              <Text as="h2" font="primary" fs="base" fw={500}>
-                {t("multiply.positions.title")}
-              </Text>
-              {positions.length > 0 && (
-                <SCountBadge>{positions.length}</SCountBadge>
-              )}
-            </Flex>
-            <Flex align="center" gap="l" wrap>
-              {positions.length > 0 && (
-                <CollapsibleTrigger asChild>
-                  <SCollapseTrigger type="button">
+    <CollapsibleRoot open={isPending || hasPositions} sx={{ mb: "-xl" }}>
+      <CollapsibleContent>
+        <Paper mb="xl" aria-busy={isPending}>
+          <SFoldArea
+            isTop
+            inactive={!hasPositions}
+            onClick={(e) => {
+              if (!hasPositions || isFromControl(e)) return
+              setIsOpen(!isOpen)
+            }}
+          >
+            <Flex justify="space-between" align="center" gap="m" p="l" wrap>
+              <Flex align="center" gap="base">
+                <Text as="h2" font="primary" fs="base" fw={500}>
+                  {t("multiply.positions.title")}
+                </Text>
+                {hasPositions && <SCountBadge>{positions.length}</SCountBadge>}
+              </Flex>
+              {isPending ? (
+                <SpinnerIcon size="s" />
+              ) : (
+                hasPositions && (
+                  <SCollapseTrigger
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setIsOpen(!isOpen)}
+                  >
                     {isOpen
                       ? t("multiply.positions.hide")
                       : t("multiply.positions.show")}
@@ -170,138 +176,87 @@ export const MultiplyPositionsCard: React.FC = () => {
                       <Icon component={ChevronDown} size="s" />
                     </SChevron>
                   </SCollapseTrigger>
-                </CollapsibleTrigger>
+                )
               )}
             </Flex>
-          </Flex>
-        </SFoldArea>
-        {positions.length > 0 && (
-          <>
-            <Separator />
-            <SFoldArea
-              inactive={isOpen}
-              onClick={(e) => !isOpen && !isFromControl(e) && setIsOpen(true)}
-            >
-              <MultiplyPositionsSummary positions={positions} pairs={pairs} />
-            </SFoldArea>
-          </>
-        )}
-        <CollapsibleContent>
-          {positions.length > 0 && <Separator />}
-          <Flex direction="column" gap="xl" pt="m" px="l" pb="l">
-            {LOOP_KINDS.map((kind) => {
-              const rows = pairs.flatMap((row) => {
-                const { pair, collateralReserve, debtReserve } = row
-                const pairPositions = positions
-                  .filter((p) => p.pair.slug === pair.slug)
-                  .reverse()
-                if (!pairPositions.length) return []
-                const rowKind = getLoopKind(
-                  {
-                    assetId: pair.collateralAssetId,
-                    eMode: collateralReserve?.eModeCategoryId ?? 0,
-                  },
-                  {
-                    assetId: pair.debtAssetId,
-                    eMode: debtReserve?.eModeCategoryId ?? 0,
-                  },
-                  USD_PEGGED,
-                )
-                return rowKind === kind ? [{ ...row, pairPositions }] : []
-              })
-              if (!rows.length) return null
-              return (
-                <Flex key={kind} direction="column" gap="base">
-                  <Text as="h3" font="primary" fs="p2" fw={500}>
-                    {t(`multiply.positions.${kind}`)}
-                  </Text>
-                  {rows.map(
-                    ({
-                      pair,
-                      data,
-                      collateralReserve,
-                      debtReserve,
-                      pairPositions,
-                    }) => (
-                      <MultiplyPairPositions
-                        key={pair.slug}
-                        pair={pair}
-                        positions={pairPositions}
-                        collateralPriceUsd={Number(
-                          collateralReserve?.priceInUsd ?? 0,
-                        )}
-                        debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
-                        supplyApy={data?.supplyApy ?? null}
-                        borrowApy={data?.borrowApy ?? null}
-                        pnlUnit={pnlUnit}
-                        onPnlUnitToggle={togglePnlUnit}
-                      />
-                    ),
-                  )}
-                </Flex>
-              )
-            })}
-          </Flex>
-        </CollapsibleContent>
-      </CollapsibleRoot>
-    </Paper>
-  )
-}
-
-const MultiplyPositionsTitle: React.FC = () => {
-  const { t } = useTranslation("strategies")
-  return (
-    <Flex p="l">
-      <Text as="h2" font="primary" fs="base" fw={500}>
-        {t("multiply.positions.title")}
-      </Text>
-    </Flex>
-  )
-}
-
-// the card's shape while positions load, so it doesn't pop in
-const MultiplyPositionsSkeleton: React.FC = () => {
-  const { t } = useTranslation("strategies")
-  const labels = [
-    t("multiply.positions.netValue"),
-    t("multiply.positions.loopedValue"),
-    t("multiply.positions.lowestHealthFactor"),
-  ]
-
-  return (
-    <Paper aria-busy>
-      <MultiplyPositionsTitle />
-      <Separator />
-      <SSummary>
-        <div>
-          {labels.map((label) => (
-            <div key={label}>
-              <ValueStats wrap size="small" label={label} isLoading />
-            </div>
-          ))}
-        </div>
-      </SSummary>
-      <Separator />
-      <Stack gap="m" p="m">
-        {[0, 1].map((i) => (
-          <Skeleton key={i} height={84} borderRadius={12} />
-        ))}
-      </Stack>
-    </Paper>
-  )
-}
-
-const MultiplyPositionsEmpty: React.FC = () => {
-  const { t } = useTranslation("strategies")
-  return (
-    <Paper>
-      <MultiplyPositionsTitle />
-      <Separator />
-      <EmptyState
-        header={t("multiply.positions.empty.title")}
-        description={t("multiply.positions.empty.description")}
-      />
-    </Paper>
+          </SFoldArea>
+          <CollapsibleRoot open={hasPositions}>
+            <CollapsibleContent>
+              <Separator />
+              <SFoldArea
+                inactive={isOpen}
+                onClick={(e) => !isOpen && !isFromControl(e) && setIsOpen(true)}
+              >
+                <MultiplyPositionsSummary positions={positions} pairs={pairs} />
+              </SFoldArea>
+              <CollapsibleRoot open={isOpen}>
+                <CollapsibleContent>
+                  <Separator />
+                  <Flex direction="column" gap="xl" pt="m" px="l" pb="l">
+                    {LOOP_KINDS.map((kind) => {
+                      const rows = pairs.flatMap((row) => {
+                        const { pair, collateralReserve, debtReserve } = row
+                        const pairPositions = positions
+                          .filter((p) => p.pair.slug === pair.slug)
+                          .reverse()
+                        if (!pairPositions.length) return []
+                        const rowKind = getLoopKind(
+                          {
+                            assetId: pair.collateralAssetId,
+                            eMode: collateralReserve?.eModeCategoryId ?? 0,
+                          },
+                          {
+                            assetId: pair.debtAssetId,
+                            eMode: debtReserve?.eModeCategoryId ?? 0,
+                          },
+                          USD_PEGGED,
+                        )
+                        return rowKind === kind
+                          ? [{ ...row, pairPositions }]
+                          : []
+                      })
+                      if (!rows.length) return null
+                      return (
+                        <Flex key={kind} direction="column" gap="base">
+                          <Text as="h3" font="primary" fs="p2" fw={500}>
+                            {t(`multiply.positions.${kind}`)}
+                          </Text>
+                          {rows.map(
+                            ({
+                              pair,
+                              data,
+                              collateralReserve,
+                              debtReserve,
+                              pairPositions,
+                            }) => (
+                              <MultiplyPairPositions
+                                key={pair.slug}
+                                pair={pair}
+                                positions={pairPositions}
+                                collateralPriceUsd={Number(
+                                  collateralReserve?.priceInUsd ?? 0,
+                                )}
+                                debtPriceUsd={Number(
+                                  debtReserve?.priceInUsd ?? 0,
+                                )}
+                                supplyApy={data?.supplyApy ?? null}
+                                borrowApy={data?.borrowApy ?? null}
+                                pnlUnit={pnlUnit}
+                                onPnlUnitToggle={togglePnlUnit}
+                              />
+                            ),
+                          )}
+                        </Flex>
+                      )
+                    })}
+                  </Flex>
+                </CollapsibleContent>
+              </CollapsibleRoot>
+            </CollapsibleContent>
+          </CollapsibleRoot>
+        </Paper>
+      </CollapsibleContent>
+    </CollapsibleRoot>
   )
 }
 

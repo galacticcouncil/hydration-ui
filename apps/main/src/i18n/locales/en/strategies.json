@@ -81,8 +81,6 @@
   "multiply.open.toast.submitted": "Opening a {{ leverage, number(minimumFractionDigits: 1; maximumFractionDigits: 1) }}× position with {{ amount, number }} {{ symbol }}...",
   "multiply.open.toast.success": "Opened a {{ leverage, number(minimumFractionDigits: 1; maximumFractionDigits: 1) }}× position with {{ amount, number }} {{ symbol }}",
   "multiply.positions.title": "My positions",
-  "multiply.positions.empty.title": "No positions yet",
-  "multiply.positions.empty.description": "Pick a loop and open a position. It will show up here",
   "multiply.positions.yield": "Yield",
   "multiply.positions.directional": "Directional trades",
   "multiply.positions.netValue": "Net value",
