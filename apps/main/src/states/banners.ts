@@ -1,8 +1,8 @@
 import { type PromoteBannerItem } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { type ParseKeys } from "i18next"
-import { useEffect, useState } from "react"
-import { useTranslation } from "react-i18next"
+import { createElement, useEffect, useState } from "react"
+import { Trans, useTranslation } from "react-i18next"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
@@ -165,7 +165,11 @@ export const useEnabledBanners = (): EnabledBanner[] => {
     .map(({ banner, values }) => ({
       ...banner,
       title: t(banner.title, values),
-      description: banner.description && t(banner.description, values),
+      description:
+        banner.description &&
+        (isDesktop
+          ? createElement(Trans, { t, i18nKey: banner.description, values })
+          : t(banner.description, values).replace(/<br\s*\/?>/g, "")),
       cta: banner.cta && t(banner.cta, values),
     }))
 }
