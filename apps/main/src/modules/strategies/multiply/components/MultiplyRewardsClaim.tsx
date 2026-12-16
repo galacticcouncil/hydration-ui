@@ -44,18 +44,6 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
   // listed with PRIME on its way only, such a position has nothing to claim yet
   const claimable = positions.filter(({ isClaimable }) => isClaimable)
 
-  if (!claimable.length && prime && earning.length) {
-    return (
-      <MultiplyRewardsEarning
-        variant={variant}
-        positions={earning}
-        prime={prime}
-        priceUsd={primePriceUsd}
-      />
-    )
-  }
-  if (!positions.length) return null
-
   const rewards = mergeRewards(claimable.flatMap((p) => p.rewards))
   const isSection = variant === "section"
   const isStat = variant === "stat"
@@ -110,6 +98,97 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
     ? positions.filter(({ prime }) => prime?.forward || prime?.pending)
     : []
 
+  const claimButton = (
+    <AuthorizedAction size="small">
+      {/* small: the other sizes open a drawer on a mobile tap */}
+      <Tooltip
+        asChild
+        size="small"
+        delayDuration={0}
+        side="bottom"
+        text={
+          <Stack gap="s">
+            {tokenRows.map(({ key, amount, usd }) => (
+              <Flex key={key} justify="space-between" gap="l">
+                <Text fs="p6" fw={500}>
+                  {amount}
+                </Text>
+                <Text fs="p6" color={getToken("text.medium")}>
+                  {t("common:currency", { value: usd })}
+                </Text>
+              </Flex>
+            ))}
+            {prime &&
+              primePositions.map(({ address, prime: positionPrime }) => (
+                <Stack key={address} gap="xs">
+                  <Text fs="p6" color={getToken("text.medium")}>
+                    {t("multiply.rewards.position", {
+                      address: shortenAccountAddress(address),
+                    })}
+                  </Text>
+                  {!!positionPrime?.forward && (
+                    <Text fs="p6" fw={500}>
+                      {t("common:currency", {
+                        value: primeHuman(positionPrime.forward),
+                        symbol: prime.symbol,
+                      })}
+                    </Text>
+                  )}
+                  <DistributorAccruedRewards
+                    symbol={prime.symbol}
+                    stages={(positionPrime?.pendingAfterEpoch ?? []).map(
+                      ({ stage, amount, claimableAt }) => ({
+                        stage,
+                        amount: primeHuman(amount),
+                        claimableAt:
+                          claimableAt === undefined
+                            ? undefined
+                            : new Date(claimableAt),
+                      }),
+                    )}
+                  />
+                </Stack>
+              ))}
+          </Stack>
+        }
+      >
+        <LoadingButton
+          size="small"
+          isLoading={claim.isPending}
+          disabled={claim.isPending || !claimable.length}
+          onClick={() => claim.mutate({ positions: claimable, primeClaim })}
+        >
+          {t("common:claim")}
+        </LoadingButton>
+      </Tooltip>
+    </AuthorizedAction>
+  )
+  const claimError = claim.error instanceof NothingClaimableError && (
+    <Text
+      role="alert"
+      fs="p6"
+      align={isSection || isStat ? "left" : "right"}
+      color={getToken("accents.alertAlt.primary")}
+    >
+      {t("multiply.rewards.notClaimable")}
+    </Text>
+  )
+
+  if (prime && earning.length) {
+    return (
+      <MultiplyRewardsEarning
+        variant={variant}
+        positions={earning}
+        prime={prime}
+        priceUsd={primePriceUsd}
+        action={claimable.length ? claimButton : undefined}
+      >
+        {claimError}
+      </MultiplyRewardsEarning>
+    )
+  }
+  if (!positions.length) return null
+
   const content = (
     <Stack gap="s">
       <Flex
@@ -140,69 +219,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
             )}
           </Stack>
         )}
-        <AuthorizedAction size="small">
-          {/* small: the other sizes open a drawer on a mobile tap */}
-          <Tooltip
-            asChild
-            size="small"
-            delayDuration={0}
-            side="bottom"
-            text={
-              <Stack gap="s">
-                {tokenRows.map(({ key, amount, usd }) => (
-                  <Flex key={key} justify="space-between" gap="l">
-                    <Text fs="p6" fw={500}>
-                      {amount}
-                    </Text>
-                    <Text fs="p6" color={getToken("text.medium")}>
-                      {t("common:currency", { value: usd })}
-                    </Text>
-                  </Flex>
-                ))}
-                {prime &&
-                  primePositions.map(({ address, prime: positionPrime }) => (
-                    <Stack key={address} gap="xs">
-                      <Text fs="p6" color={getToken("text.medium")}>
-                        {t("multiply.rewards.position", {
-                          address: shortenAccountAddress(address),
-                        })}
-                      </Text>
-                      {!!positionPrime?.forward && (
-                        <Text fs="p6" fw={500}>
-                          {t("common:currency", {
-                            value: primeHuman(positionPrime.forward),
-                            symbol: prime.symbol,
-                          })}
-                        </Text>
-                      )}
-                      <DistributorAccruedRewards
-                        symbol={prime.symbol}
-                        stages={(positionPrime?.pendingAfterEpoch ?? []).map(
-                          ({ stage, amount, claimableAt }) => ({
-                            stage,
-                            amount: primeHuman(amount),
-                            claimableAt:
-                              claimableAt === undefined
-                                ? undefined
-                                : new Date(claimableAt),
-                          }),
-                        )}
-                      />
-                    </Stack>
-                  ))}
-              </Stack>
-            }
-          >
-            <LoadingButton
-              size="small"
-              isLoading={claim.isPending}
-              disabled={claim.isPending || !claimable.length}
-              onClick={() => claim.mutate({ positions: claimable, primeClaim })}
-            >
-              {t("common:claim")}
-            </LoadingButton>
-          </Tooltip>
-        </AuthorizedAction>
+        {claimButton}
       </Flex>
       {!claimable.length && (
         <Text
@@ -213,16 +230,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
           {t("multiply.rewards.nothingClaimable")}
         </Text>
       )}
-      {claim.error instanceof NothingClaimableError && (
-        <Text
-          role="alert"
-          fs="p6"
-          align={isSection || isStat ? "left" : "right"}
-          color={getToken("accents.alertAlt.primary")}
-        >
-          {t("multiply.rewards.notClaimable")}
-        </Text>
-      )}
+      {claimError}
     </Stack>
   )
 
@@ -237,14 +245,19 @@ const wrap = (variant: Props["variant"], content: React.ReactElement) => {
 }
 
 type EarningProps = Props & {
+  // shown in place of the details, the claim once there is something to claim
+  action?: React.ReactNode
+  children?: React.ReactNode
   positions: EarningPosition[]
   prime: { symbol: string; decimals: number }
   priceUsd: string | undefined
 }
 
-// Nothing to claim yet: what the positions earn a day, each one in the details.
+// What the positions earn a day, each one in the details.
 const MultiplyRewardsEarning: React.FC<EarningProps> = ({
   variant = "inline",
+  action,
+  children,
   positions,
   prime,
   priceUsd,
@@ -272,7 +285,7 @@ const MultiplyRewardsEarning: React.FC<EarningProps> = ({
 
   return wrap(
     variant,
-    <>
+    <Stack gap="s">
       <Flex
         align="center"
         justify={isLeft ? "space-between" : "flex-end"}
@@ -295,14 +308,17 @@ const MultiplyRewardsEarning: React.FC<EarningProps> = ({
             </Text>
           </Stack>
         )}
-        <Button
-          size="small"
-          variant="secondary"
-          onClick={() => setIsOpen(true)}
-        >
-          {t("multiply.rewards.earning.details")}
-        </Button>
+        {action ?? (
+          <Button
+            size="small"
+            variant="secondary"
+            onClick={() => setIsOpen(true)}
+          >
+            {t("multiply.rewards.earning.details")}
+          </Button>
+        )}
       </Flex>
+      {children}
       <MultiplyRewardsEarningModal
         open={isOpen}
         onOpenChange={setIsOpen}
@@ -310,6 +326,6 @@ const MultiplyRewardsEarning: React.FC<EarningProps> = ({
         prime={prime}
         priceUsd={priceUsd}
       />
-    </>,
+    </Stack>,
   )
 }
