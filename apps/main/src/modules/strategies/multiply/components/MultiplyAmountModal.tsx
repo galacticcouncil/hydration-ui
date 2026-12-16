@@ -32,7 +32,15 @@ type MultiplyAmountModalProps = {
   maxNote?: string
   // rendered below the input, from the amount being entered
   summary?: (amount: string, isMax: boolean) => React.ReactNode
+  // rendered above the input
+  intro?: React.ReactNode
   asset: AssetDisplay
+  // the input's label; defaults to `cta`
+  label?: React.ReactNode
+  // sets the amount from outside (what a swap bought) each time it changes
+  presetAmount?: string
+  // replaces the header and form while given, keeping the form's state
+  step?: React.ReactNode
   // human units: what MAX takes and the amount may reach; the balance shown (defaults to max)
   max: string
   balance?: string
@@ -54,7 +62,11 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   note,
   maxNote,
   summary,
+  intro,
   asset,
+  label = cta,
+  presetAmount,
+  step,
   max,
   balance = max,
   maxLabel,
@@ -66,7 +78,7 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation("common")
-  const { control, handleSubmit, formState, watch } = useForm<{
+  const { control, handleSubmit, formState, watch, setValue } = useForm<{
     amount: string
   }>({
     defaultValues: { amount: "" },
@@ -79,75 +91,83 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   })
 
   const amount = watch("amount")
+  useEffect(() => {
+    if (presetAmount) setValue("amount", presetAmount, { shouldValidate: true })
+  }, [presetAmount, setValue])
   useEffect(() => onAmountChange?.(amount), [amount, onAmountChange])
   const isMax = amount === max
   const showMaxNote = isMax && !!maxNote
 
   return (
     <Modal variant="popup" open onOpenChange={onClose} disableInteractOutside>
-      <ModalHeader title={title} />
-      <form
-        onSubmit={handleSubmit(({ amount }) =>
-          onSubmit(amount, amount === max),
-        )}
-      >
-        <ModalBody>
-          <Box pb="l">
-            <Controller
-              control={control}
-              name="amount"
-              render={({ field, fieldState }) => (
-                <AssetInput
-                  label={cta}
-                  asset={{
-                    symbol: asset.symbol,
-                    icon: <AssetLogo id={asset.logoId} />,
-                  }}
-                  value={field.value}
-                  onChange={field.onChange}
-                  displayValue={t("currency", {
-                    value: Number(field.value || 0) * priceUsd,
-                  })}
-                  balance={{
-                    label: maxLabel,
-                    value: t("number", { value: balance }),
-                    onMax: () => field.onChange(max),
-                    isMaxDisabled: !(Number(max) > 0),
-                  }}
-                  amountError={fieldState.error?.message}
-                />
-              )}
-            />
-          </Box>
-          {summary?.(amount, isMax)}
-          {showMaxNote ? (
-            <Box pt="l">
-              <Alert variant="info" description={maxNote} />
-            </Box>
-          ) : (
-            note && (
-              <>
-                <ModalContentDivider />
-                <Text fs="p5" color={getToken("text.medium")} pt="l">
-                  {note}
-                </Text>
-              </>
-            )
-          )}
-        </ModalBody>
-        <Separator />
-        <ModalFooter>
-          <LoadingButton
-            type="submit"
-            size="large"
-            width="100%"
-            isLoading={isPending}
-            disabled={!formState.isValid || isBlocked || isPending}
+      {step ?? (
+        <>
+          <ModalHeader title={title} />
+          <form
+            onSubmit={handleSubmit(({ amount }) =>
+              onSubmit(amount, amount === max),
+            )}
           >
-            {isMax && maxCta ? maxCta : cta}
-          </LoadingButton>
-        </ModalFooter>
-      </form>
+            <ModalBody>
+              {intro && <Box pb="m">{intro}</Box>}
+              <Box pb="l">
+                <Controller
+                  control={control}
+                  name="amount"
+                  render={({ field, fieldState }) => (
+                    <AssetInput
+                      label={label}
+                      asset={{
+                        symbol: asset.symbol,
+                        icon: <AssetLogo id={asset.logoId} />,
+                      }}
+                      value={field.value}
+                      onChange={field.onChange}
+                      displayValue={t("currency", {
+                        value: Number(field.value || 0) * priceUsd,
+                      })}
+                      balance={{
+                        label: maxLabel,
+                        value: t("number", { value: balance }),
+                        onMax: () => field.onChange(max),
+                        isMaxDisabled: !(Number(max) > 0),
+                      }}
+                      amountError={fieldState.error?.message}
+                    />
+                  )}
+                />
+              </Box>
+              {summary?.(amount, isMax)}
+              {showMaxNote ? (
+                <Box pt="l">
+                  <Alert variant="info" description={maxNote} />
+                </Box>
+              ) : (
+                note && (
+                  <>
+                    <ModalContentDivider />
+                    <Text fs="p5" color={getToken("text.medium")} pt="l">
+                      {note}
+                    </Text>
+                  </>
+                )
+              )}
+            </ModalBody>
+            <Separator />
+            <ModalFooter>
+              <LoadingButton
+                type="submit"
+                size="large"
+                width="100%"
+                isLoading={isPending}
+                disabled={!formState.isValid || isBlocked || isPending}
+              >
+                {isMax && maxCta ? maxCta : cta}
+              </LoadingButton>
+            </ModalFooter>
+          </form>
+        </>
+      )}
     </Modal>
   )
 }

@@ -837,12 +837,8 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
           isPending={writes.deposit.isPending}
-          onSubmit={(value, withdraw) => {
-            writes.deposit.mutate({
-              position: modal.position,
-              amount: value,
-              withdraw,
-            })
+          onSubmit={(input) => {
+            writes.deposit.mutate({ position: modal.position, ...input })
             setModal(null)
           }}
           onClose={() => setModal(null)}

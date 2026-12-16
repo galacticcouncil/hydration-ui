@@ -213,6 +213,7 @@ export const SwapSummary: FC<Props> = ({
                   swapType={swap.type}
                   totalFeesDisplay={tradeFeeDisplay}
                   routes={swap.swaps}
+                  assets={[sellAsset, buyAsset]}
                 />
               }
             />

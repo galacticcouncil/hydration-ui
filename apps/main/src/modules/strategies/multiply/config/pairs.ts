@@ -95,8 +95,8 @@ const ZEC = "1001357"
 const SOL = "1000752"
 const NEAR = "1001358"
 const PAXG = "39"
-const USDT_WH = "23"
-const USDC_WH = "21"
+export const USDT_WH = "23"
+export const USDC_WH = "21"
 const EURC = "44"
 
 // USD assets outside eMode, counted as the Stablecoins category when sorting

@@ -48,6 +48,8 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
     debt: initial.debtAssetId,
   })
   const { pair, selected } = useLoopSelection(requested, [])
+  const [isSwapStep, setIsSwapStep] = useState(false)
+  const [isSwapPending, setIsSwapPending] = useState(false)
   const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
   const named = isNamedGroup(group) ? group : null
 
@@ -61,12 +63,21 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
 
   return (
     <>
-      <ModalHeader
-        title={title}
-        customTitle={
-          named && <LoopGroupTitle name={named.name} title={title} />
-        }
-      />
+      {isSwapStep ? (
+        <ModalHeader
+          title={t("multiply.swap.title", {
+            symbol: display(pair.collateralAssetId).symbol,
+          })}
+          onBack={isSwapPending ? undefined : () => setIsSwapStep(false)}
+        />
+      ) : (
+        <ModalHeader
+          title={title}
+          customTitle={
+            named && <LoopGroupTitle name={named.name} title={title} />
+          }
+        />
+      )}
       <ModalBody scrollable={false} noPadding>
         <Box px="xl" position="relative">
           <MultiplyOpenForm
@@ -81,6 +92,9 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
             }
             onSuccess={onClose}
             restrictToGroup
+            swapStep={isSwapStep}
+            onSwapStepChange={setIsSwapStep}
+            onSwapPendingChange={setIsSwapPending}
           />
         </Box>
       </ModalBody>
