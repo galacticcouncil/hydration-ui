@@ -30,6 +30,7 @@ import {
   useCustomLoopsStore,
   useMultiplyPairs,
 } from "@/modules/strategies/multiply/hooks/useCustomLoops"
+import { LoopOptionsProvider } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
 import {
   useMultiplyPositions,
@@ -196,7 +197,9 @@ export const MultiplyPage: React.FC = () => {
 
   return (
     <ReserveApyProvider>
-      <MultiplyPageContent />
+      <LoopOptionsProvider>
+        <MultiplyPageContent />
+      </LoopOptionsProvider>
     </ReserveApyProvider>
   )
 }

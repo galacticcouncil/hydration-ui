@@ -77,15 +77,18 @@ const usePairMetricsResolver = () => {
   )
 
   const facilitatorData = facilitator.data
+  // the loop candidates look up two reserves for each of N² pairs
+  const reserveByAddress = useMemo(
+    () => new Map(reserves?.map((r) => [r.underlyingAsset.toLowerCase(), r])),
+    [reserves],
+  )
 
   // stable while the reserves, rates and risk series are, so the loop
   // candidates below are computed once per change, not once per render
   return useCallback(
     (pair: MultiplyPair) => {
       const findReserve = (address: string) =>
-        reserves?.find(
-          (r) => r.underlyingAsset.toLowerCase() === address.toLowerCase(),
-        )
+        reserveByAddress.get(address.toLowerCase())
 
       const collateralReserve = findReserve(pair.collateral)
       const debtReserve = findReserve(pair.debt)
@@ -161,7 +164,7 @@ const usePairMetricsResolver = () => {
       }
     },
     [
-      reserves,
+      reserveByAddress,
       isPending,
       resolveApy,
       market,

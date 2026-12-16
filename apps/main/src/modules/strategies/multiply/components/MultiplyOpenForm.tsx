@@ -21,7 +21,7 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useQuery } from "@tanstack/react-query"
 import Big from "big.js"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Controller, FormProvider } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
@@ -151,15 +151,26 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     ? findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
     : undefined
   const { options: marketOptions } = useLoopOptions()
-  const options = group
-    ? marketOptions?.filter((o) =>
-        isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
-      )
-    : marketOptions
-  const collaterals = options && summarizeCollaterals(options)
+  // the form re-renders on every keystroke and slider tick; these read only the market
+  const options = useMemo(
+    () =>
+      group
+        ? marketOptions?.filter((o) =>
+            isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
+          )
+        : marketOptions,
+    [group, marketOptions],
+  )
+  const collaterals = useMemo(
+    () => options && summarizeCollaterals(options),
+    [options],
+  )
   const canPickCollateral = !!collaterals && collaterals.length > 1
   const pickCollateral = () => setPicker("collateral")
-  const debtOptions = getDebtOptions(options ?? [], pair.collateralAssetId)
+  const debtOptions = useMemo(
+    () => getDebtOptions(options ?? [], pair.collateralAssetId),
+    [options, pair.collateralAssetId],
+  )
   const [picker, setPicker] = useState<"collateral" | "debt" | null>(null)
 
   const collateral = display(pair.collateralAssetId)

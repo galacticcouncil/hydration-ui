@@ -1,4 +1,9 @@
-import { useMemo } from "react"
+import {
+  createContext,
+  type PropsWithChildren,
+  useContext,
+  useMemo,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import { isSimpleLoop } from "@/modules/strategies/multiply/config/pairs"
@@ -56,12 +61,7 @@ export const getDebtOptions = <T extends LoopOption>(
     ),
   )
 
-/**
- * Every loop of the market, one row per collateral and its debts; loops that
- * can't open are `unavailable` with a short status in `reason`. `options` and `collaterals`
- * are null while the reserves load.
- */
-export const useLoopOptions = () => {
+const useLoopOptionsValue = () => {
   const { t } = useTranslation("strategies")
   const rows = useLoopCandidates()
   const { mode } = useLooper()
@@ -99,5 +99,29 @@ export const useLoopOptions = () => {
     () => options && summarizeCollaterals(options),
     [options],
   )
-  return { options, collaterals }
+  return useMemo(() => ({ options, collaterals }), [options, collaterals])
+}
+
+const LoopOptionsContext = createContext<ReturnType<
+  typeof useLoopOptionsValue
+> | null>(null)
+
+/** Builds the market's loops once for the page; every consumer reads them here. */
+export const LoopOptionsProvider: React.FC<PropsWithChildren> = ({
+  children,
+}) => (
+  <LoopOptionsContext.Provider value={useLoopOptionsValue()}>
+    {children}
+  </LoopOptionsContext.Provider>
+)
+
+/**
+ * Every loop of the market, one row per collateral and its debts; loops that
+ * can't open are `unavailable` with a short status in `reason`. `options` and `collaterals`
+ * are null while the reserves load. Needs a LoopOptionsProvider above it.
+ */
+export const useLoopOptions = () => {
+  const value = useContext(LoopOptionsContext)
+  if (!value) throw new Error("useLoopOptions needs a LoopOptionsProvider")
+  return value
 }
