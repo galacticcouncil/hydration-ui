@@ -82,7 +82,7 @@ export const SSheetTitleContainer = styled(Box)`
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  min-height: var(--modal-header-button-size);
+  min-height: var(--modal-header-min-height);
 `
 
 export const SSheetBody = SModalBody

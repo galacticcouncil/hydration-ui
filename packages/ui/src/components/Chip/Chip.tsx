@@ -1,6 +1,6 @@
 import { FC } from "react"
 
-import { BoxProps } from "@/components"
+import { BoxProps } from "@/components/Box"
 import { SChip, SChipProps } from "@/components/Chip/Chip.styled"
 
 export { type ChipVariant } from "@/components/Chip/Chip.styled"

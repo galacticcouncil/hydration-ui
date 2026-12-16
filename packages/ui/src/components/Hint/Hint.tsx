@@ -7,7 +7,10 @@ import {
 import { X } from "lucide-react"
 import { ReactNode } from "react"
 
-import { Chip, ChipVariant, Flex, Icon, Text } from "@/components"
+import { Chip, ChipVariant } from "@/components/Chip"
+import { Flex } from "@/components/Flex"
+import { Icon } from "@/components/Icon"
+import { Text } from "@/components/Text"
 
 import {
   SAdvanceButton,

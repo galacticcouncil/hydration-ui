@@ -1,7 +1,7 @@
 import { css } from "@emotion/react"
 import styled from "@emotion/styled"
 
-import { Box } from "@/components"
+import { Box } from "@/components/Box"
 import { createVariants } from "@/utils"
 
 export type ChipVariant =
