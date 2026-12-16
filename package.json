@@ -26,7 +26,7 @@
     "@galacticcouncil/sdk-next": "^3.0.0",
     "@galacticcouncil/xc": "^2.1.0",
     "@galacticcouncil/xc-cfg": "^2.10.0",
-    "@galacticcouncil/xc-core": "^2.9.0",
+    "@galacticcouncil/xc-core": "2.9.1-pr396-b5b446f",
     "@galacticcouncil/xc-intents": "^0.4.1",
     "@galacticcouncil/xc-scan": "^0.5.0",
     "@galacticcouncil/xc-sdk": "^2.7.1",
