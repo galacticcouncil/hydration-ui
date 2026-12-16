@@ -289,7 +289,7 @@ const PairDetails: React.FC<{
         <Grid columnTemplate={["1fr", "1fr auto 1fr"]}>
           <RateCard
             assetId={pair.collateralAssetId}
-            rate={resolveApy(collateralReserve).supply}
+            rate={row.supplyRate ?? resolveApy(collateralReserve).supply}
             side="supply"
             fallback={supplyApy}
           />

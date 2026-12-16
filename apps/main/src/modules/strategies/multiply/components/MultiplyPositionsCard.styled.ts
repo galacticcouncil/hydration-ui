@@ -91,6 +91,11 @@ export const SSummary = styled.div(
             grid-template-columns: none;
             grid-auto-flow: column;
             grid-auto-columns: minmax(0, 1fr);
+
+            /* one row: a pinned last cell would jump to the first column */
+            & > div:last-child:nth-child(odd) {
+              grid-column: auto;
+            }
           }
         `,
       )}
@@ -101,6 +106,10 @@ export const SSummary = styled.div(
           grid-template-columns: none;
           grid-auto-flow: column;
           grid-auto-columns: minmax(0, 1fr);
+
+          & > div:last-child:nth-child(odd) {
+            grid-column: auto;
+          }
         `,
       )}
     }

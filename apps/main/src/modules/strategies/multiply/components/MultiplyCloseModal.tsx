@@ -41,8 +41,12 @@ export const MultiplyCloseModal: React.FC<Props> = ({
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
   const debt = display(pair.debtAssetId)
-  const { positions: rewarded } = useMultiplyRewards()
+  const { positions: rewarded, byAddress, prime } = useMultiplyRewards()
   const hasRewards = rewarded.some((r) => r.address === position.address)
+  // a close sweeps no PRIME, and today's share is paid only after the epoch
+  const primeStatus = byAddress.get(position.address)?.prime?.status?.kind
+  const earnsPrime =
+    !!prime && (primeStatus === "earning" || primeStatus === "pendingSnapshot")
 
   return (
     <Modal variant="popup" open onOpenChange={onClose} disableInteractOutside>
@@ -71,6 +75,16 @@ export const MultiplyCloseModal: React.FC<Props> = ({
             <Alert
               variant="info"
               description={t("multiply.rewards.closeNote")}
+            />
+          </Box>
+        )}
+        {earnsPrime && prime && (
+          <Box pt="m">
+            <Alert
+              variant="info"
+              description={t("multiply.rewards.closePrimeNote", {
+                symbol: prime.symbol,
+              })}
             />
           </Box>
         )}

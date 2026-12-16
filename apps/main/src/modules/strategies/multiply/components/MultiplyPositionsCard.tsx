@@ -23,7 +23,6 @@ import {
   Text,
   Tooltip,
   ValueStats,
-  ValueStatsValue,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { useEvmAddress } from "@galacticcouncil/web3-connect"
@@ -73,7 +72,11 @@ import {
   useSavedLooperAccount,
 } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyPositionWrites } from "@/modules/strategies/multiply/hooks/useMultiplyPositionWrites"
-import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
+import {
+  type PositionPrime,
+  useMultiplyRewards,
+} from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
+import { getPositionSupplyApy } from "@/modules/strategies/multiply/utils/apy"
 import { getLoopKind } from "@/modules/strategies/multiply/utils/loops"
 import {
   getLiquidationDisplay,
@@ -87,6 +90,7 @@ import {
   type MultiplyPositionStatus,
 } from "@/modules/strategies/multiply/utils/status"
 import { useLooperStore } from "@/states/looper"
+import { scaleHuman } from "@/utils/formatting"
 
 const WAD_DECIMALS = 18
 // Aave reports uint256.max when there is no debt.
@@ -252,6 +256,9 @@ export const MultiplyPositionsCard: React.FC = () => {
                         )}
                         debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
                         supplyApy={data?.supplyApy ?? null}
+                        supplyApyWithoutProgram={
+                          data?.supplyApyWithoutProgram ?? null
+                        }
                         borrowApy={data?.borrowApy ?? null}
                         pnlUnit={pnlUnit}
                         onPnlUnitToggle={togglePnlUnit}
@@ -289,9 +296,6 @@ const MultiplyPositionsSummary: React.FC<MultiplyPositionsSummaryProps> = ({
 
   let netValue = 0
   let loopedValue = 0
-  // the riskiest position: each is liquidated on its own, so an average would
-  // hide one close to liquidation. Positions without debt have no HF.
-  let lowestHf: number | null = null
 
   for (const position of positions) {
     const price = prices.get(position.pair.slug) ?? 0
@@ -302,11 +306,6 @@ const MultiplyPositionsSummary: React.FC<MultiplyPositionsSummaryProps> = ({
 
     netValue += nav
     loopedValue += nav * leverage
-
-    if (position.healthFactor < 2n ** 255n) {
-      const hf = Number(formatUnits(position.healthFactor, WAD_DECIMALS))
-      lowestHf = lowestHf === null ? hf : Math.min(lowestHf, hf)
-    }
   }
 
   return (
@@ -328,22 +327,6 @@ const MultiplyPositionsSummary: React.FC<MultiplyPositionsSummaryProps> = ({
             value={t("common:currency", { value: loopedValue })}
           />
         </div>
-        <div>
-          <ValueStats
-            wrap
-            size="small"
-            label={t("multiply.positions.lowestHealthFactor")}
-            customValue={
-              <ValueStatsValue size="small">
-                {lowestHf !== null ? (
-                  <HealthFactorNumber value={lowestHf.toString()} />
-                ) : (
-                  "-"
-                )}
-              </ValueStatsValue>
-            }
-          />
-        </div>
         {/* the rewards of every position, open or closed, claimed here */}
         <MultiplyRewardsClaim variant="stat" />
       </div>
@@ -358,7 +341,6 @@ const MultiplyPositionsSummaryLoading: React.FC<{ hasRewards: boolean }> = ({
   const labels = [
     t("multiply.positions.netValue"),
     t("multiply.positions.loopedValue"),
-    t("multiply.positions.lowestHealthFactor"),
     ...(hasRewards ? [t("multiply.rewards.title")] : []),
   ]
 
@@ -385,6 +367,7 @@ type MultiplyPairPositionsProps = {
   collateralPriceUsd: number
   debtPriceUsd: number
   supplyApy: number | null
+  supplyApyWithoutProgram: number | null
   borrowApy: number | null
 }
 
@@ -394,6 +377,7 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   collateralPriceUsd,
   debtPriceUsd,
   supplyApy,
+  supplyApyWithoutProgram,
   borrowApy,
   pnlUnit,
   onPnlUnitToggle,
@@ -401,6 +385,7 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   const { t } = useTranslation(["strategies", "common"])
   const writes = useMultiplyPositionWrites(pair)
   const display = useResolveAssetDisplay()
+  const { byAddress, prime } = useMultiplyRewards()
   const [openIds, setOpenIds] = useState<Set<bigint>>(new Set())
   const [modal, setModal] = useState<{
     kind: ModalKind
@@ -434,6 +419,44 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
     />
   )
 
+  // what the programme pays this position: its daily share, or why not
+  const getPrimeStat = (
+    { status, accruingToday, forward }: PositionPrime,
+    { symbol, decimals }: { symbol: string; decimals: number },
+  ) => {
+    const amount = (raw: bigint) => ({
+      value: scaleHuman(raw, decimals),
+      symbol,
+    })
+    const claimable =
+      forward > 0n
+        ? t("multiply.rewards.prime.claimable", amount(forward))
+        : undefined
+
+    switch (status?.kind) {
+      case "earning":
+      case "pendingSnapshot":
+        return {
+          value: t("multiply.rewards.prime.perDay", amount(accruingToday)),
+          bottom:
+            status.kind === "pendingSnapshot"
+              ? t("multiply.rewards.prime.pendingSnapshot")
+              : claimable,
+        }
+      case "notEarning":
+        return {
+          value: t("multiply.rewards.prime.notEarning"),
+          bottom:
+            status.reason === "hollar_debt"
+              ? t("multiply.rewards.prime.reason.hollarDebt")
+              : t("multiply.rewards.prime.reason.excluded"),
+        }
+      // a collateral the programme doesn't pay on, or no fresh snapshot
+      default:
+        return claimable ? { value: claimable, bottom: undefined } : undefined
+    }
+  }
+
   return (
     <>
       {positions.map((position) => {
@@ -457,9 +480,15 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
             : 0
         const pnl = Number(amount(position.pnl))
         const principal = Number(amount(position.principal))
+        const positionPrime = byAddress.get(position.address)?.prime
+        // without the programme's rate where it excludes this position
+        const positionSupplyApy = getPositionSupplyApy(
+          { supplyApy, supplyApyWithoutProgram },
+          positionPrime?.status,
+        )
         const netApy =
-          supplyApy !== null && borrowApy !== null
-            ? getNetApy(current, supplyApy, borrowApy)
+          positionSupplyApy !== null && borrowApy !== null
+            ? getNetApy(current, positionSupplyApy, borrowApy)
             : null
         const reason =
           status !== "paused"
@@ -517,6 +546,10 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
             value,
             symbol,
           })
+        const primeStat =
+          prime && positionPrime
+            ? getPrimeStat(positionPrime, prime)
+            : undefined
         const isOpen = openIds.has(position.id)
         const toggle = () =>
           setOpenIds((ids) => {
@@ -779,6 +812,15 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                         feeAsset.symbol,
                       ),
                     )}
+                    {prime &&
+                      primeStat &&
+                      stat(
+                        t("multiply.rewards.prime.title", {
+                          symbol: prime.symbol,
+                        }),
+                        primeStat.value,
+                        primeStat.bottom,
+                      )}
                   </div>
                 </SDetails>
               </CollapsibleContent>

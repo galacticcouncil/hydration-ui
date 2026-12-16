@@ -14,8 +14,15 @@ export const MULTIPLY_GIFT_GAS = 1_000_000n
 export const MULTIPLY_MAX_GIFTS = 8
 // a position's claim that pays out
 export const MULTIPLY_CLAIM_GAS = 1_400_000n
-// positions claimed per transaction, under the same permit cap as the gifts
+// a position's PRIME claim on the rewards distributor, as the money market
+// gives its own (AAVE_GAS_LIMIT)
+export const MULTIPLY_PRIME_CLAIM_GAS = 1_000_000n
+// the position's execute that forwards PRIME to its owner, a transfer like a gift
+export const MULTIPLY_PRIME_FORWARD_GAS = MULTIPLY_GIFT_GAS
+// claim calls per transaction, under the same permit cap as the gifts
 export const MULTIPLY_MAX_CLAIMS = 8
+// the claims' summed gas: with the permit's 30% surplus, under its 2^24 gas cap
+export const MULTIPLY_MAX_CLAIMS_GAS = 12_000_000n
 
 export const MULTIPLY_QUERY_KEY_PREFIX = "multiply"
 

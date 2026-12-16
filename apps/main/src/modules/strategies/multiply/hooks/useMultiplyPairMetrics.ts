@@ -11,7 +11,9 @@ import Big from "big.js"
 import { useCallback, useMemo } from "react"
 import { type Hex } from "viem"
 
+import { findRewardPriceUsd, useRewardsProgram } from "@/api/rewardsDistributor"
 import { useResolveReserveApy } from "@/modules/money-market/apy/ReserveApyProvider"
+import { DEFAULT_MARKET } from "@/modules/money-market/hooks"
 import {
   isHollar,
   reserveAssetId,
@@ -23,6 +25,7 @@ import {
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
 import { usePairRiskLevels } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
+import { withLoopProgramIncentive } from "@/modules/strategies/multiply/utils/apy"
 import { getMultiplyUnavailableReason } from "@/modules/strategies/multiply/utils/availability"
 import {
   getDeployHealthFactor,
@@ -57,8 +60,16 @@ export const isCorrelated = (
 // Needs a ReserveApyProvider above it.
 const usePairMetricsResolver = () => {
   const { data: reserves, isPending } = useReserveSummaries()
-  const resolveApy = useResolveReserveApy()
+  // the program's rate is added per loop below, not per wallet
+  const resolveApy = useResolveReserveApy({ withoutProgram: true })
   const { market } = useMoneyMarket()
+  // the program runs on the main market's reserves only
+  const { latest } = useRewardsProgram()
+  const programLatest = market.market === DEFAULT_MARKET ? latest : null
+  const rewardPriceUsd =
+    programLatest && reserves
+      ? findRewardPriceUsd(reserves, programLatest.reward.address)
+      : undefined
   const facilitator = useHollarFacilitator()
   const riskOf = usePairRiskLevels(
     reserves?.map((r) => reserveAssetId(r.underlyingAsset, market)) ?? [],
@@ -77,9 +88,19 @@ const usePairMetricsResolver = () => {
 
       const collateralReserve = findReserve(pair.collateral)
       const debtReserve = findReserve(pair.debt)
-      const supplyRate = collateralReserve
-        ? resolveApy(collateralReserve).supply
+      const baseApy = collateralReserve
+        ? resolveApy(collateralReserve)
         : undefined
+      const supplyRate =
+        baseApy && collateralReserve && debtReserve
+          ? withLoopProgramIncentive(baseApy, {
+              collateral: collateralReserve.underlyingAsset,
+              debt: debtReserve.underlyingAsset,
+              hollar: market.addresses.HOLLAR_TOKEN,
+              latest: programLatest,
+              rewardPriceUsd,
+            }).supply
+          : undefined
       const borrowRate = debtReserve
         ? resolveApy(debtReserve).borrow
         : undefined
@@ -101,6 +122,7 @@ const usePairMetricsResolver = () => {
               collateralReserve,
               debtReserve,
               supplyApy: knownRate(supplyRate),
+              supplyApyWithoutProgram: knownRate(baseApy?.supply),
               borrowApy: knownRate(borrowRate),
               hollarRoom,
               // the factory checks the aToken id and that the aToken has supply
@@ -122,13 +144,24 @@ const usePairMetricsResolver = () => {
             : null,
         collateralReserve,
         debtReserve,
+        /** The collateral's supply rate, with the program's rate if the loop earns it. */
+        supplyRate,
         isLoading:
           isPending ||
           supplyRate?.status === "loading" ||
           borrowRate?.status === "loading",
       }
     },
-    [reserves, isPending, resolveApy, market, facilitatorData, riskOf],
+    [
+      reserves,
+      isPending,
+      resolveApy,
+      market,
+      facilitatorData,
+      riskOf,
+      programLatest,
+      rewardPriceUsd,
+    ],
   )
 }
 
@@ -252,6 +285,7 @@ const getPairMetrics = ({
   collateralReserve,
   debtReserve,
   supplyApy,
+  supplyApyWithoutProgram,
   borrowApy,
   hollarRoom,
   hasAToken,
@@ -260,6 +294,8 @@ const getPairMetrics = ({
   collateralReserve: ReserveSummary
   debtReserve: ReserveSummary
   supplyApy: number | null
+  /** For a position the program excludes, though the loop qualifies. */
+  supplyApyWithoutProgram: number | null
   borrowApy: number | null
   // Hollar is minted, so its room is the facilitator bucket, not the
   // reserve's liquidity (same rule as the borrow dashboard); undefined when
@@ -314,6 +350,7 @@ const getPairMetrics = ({
     // above minHf when LTV, not minHf, caps the leverage
     maxLeverageHf: getDeployHealthFactor(lt, minHf, maxLeverage),
     supplyApy,
+    supplyApyWithoutProgram,
     borrowApy,
     maxNetApy,
     availableLiquidity:

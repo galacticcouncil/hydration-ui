@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next"
 import { AssetLogo } from "@/components/AssetLogo"
 
 type RewardsModalRowProps = {
-  assetId: string
+  /** Several for a pair, drawn as one split circle. */
+  assetId: string | string[]
   label: string
   symbol: string
   amount: string
@@ -27,7 +28,7 @@ export const RewardsModalRow: FC<RewardsModalRowProps> = ({
   return (
     <Flex justify="space-between" align="center" gap="m">
       <Flex align="center" gap="s">
-        <AssetLogo id={assetId} />
+        <AssetLogo id={assetId} collapsed={Array.isArray(assetId)} />
         <Text fs="p3" fw={600}>
           {label}
         </Text>
