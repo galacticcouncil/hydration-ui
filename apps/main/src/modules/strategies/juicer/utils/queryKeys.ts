@@ -8,6 +8,8 @@ const vault = (vaultAddress: string) => [
 
 export const juicerQueryKeys = {
   subLoop: () => [JUICER_QUERY_KEY_PREFIX, "subloop"],
+  yieldPositions: () => [JUICER_QUERY_KEY_PREFIX, "yield-positions"],
+  primeWeek: () => [JUICER_QUERY_KEY_PREFIX, "prime-week"],
   exitBacklog: () => [JUICER_QUERY_KEY_PREFIX, "exit-backlog"],
   claim: () => [JUICER_QUERY_KEY_PREFIX, "claim"],
   vault,

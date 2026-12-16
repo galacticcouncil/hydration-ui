@@ -11,19 +11,23 @@ import {
   ValueStats,
   ValueStatsGroup,
 } from "@galacticcouncil/ui/components"
-import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { FC, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useMeasure } from "react-use"
 
 import { DepositModal } from "@/modules/strategies/juicer/components/DepositModal"
 import { useStrategyVaultColumns } from "@/modules/strategies/juicer/components/StrategyVaults.columns"
 import { type JuicerVaultConfig } from "@/modules/strategies/juicer/config/vaults"
 import { useJuicerVaults } from "@/modules/strategies/juicer/hooks/useJuicerVaults"
 
+const MIN_TABLE_WIDTH = 840
+
 export const StrategyDetailsCard: FC = () => {
   const { t } = useTranslation(["juicer", "common"])
-  const { gte } = useBreakpoints()
-  const { vaults, totalTvlUsd, isLoading } = useJuicerVaults()
+  const [measure, { width }] = useMeasure<HTMLElement>()
+  const { vaults, totalTvlUsd, isLoading } = useJuicerVaults({
+    withHistory: true,
+  })
   const [depositVault, setDepositVault] = useState<JuicerVaultConfig | null>(
     null,
   )
@@ -31,7 +35,11 @@ export const StrategyDetailsCard: FC = () => {
   const columns = useStrategyVaultColumns(setDepositVault)
 
   return (
-    <Card>
+    <Card
+      ref={(element: HTMLElement | null) => {
+        if (element) measure(element)
+      }}
+    >
       <CardHeader>
         <CardTitle>{t("strategy.title")}</CardTitle>
       </CardHeader>
@@ -53,7 +61,7 @@ export const StrategyDetailsCard: FC = () => {
         </ValueStatsGroup>
       </CardBody>
       <Separator />
-      {!gte("xl") ? (
+      {width < MIN_TABLE_WIDTH ? (
         <Box p="m" asChild>
           <CardTable
             data={vaults}

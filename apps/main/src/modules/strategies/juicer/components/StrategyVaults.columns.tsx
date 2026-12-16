@@ -70,40 +70,58 @@ export const useStrategyVaultColumns = (
 
     const apyColumn = columnHelper.display({
       id: "netApy",
-      header: () => (
-        <Flex gap="xs" align="center">
-          {t("strategy.col.netApy")}
-          <Tooltip
-            text={
-              <Stack gap="base">
-                {(
-                  t("strategy.apyEstimate", { returnObjects: true }) as string[]
-                ).map((line) => (
-                  <Text key={line} fw={500} fs="p5">
-                    {line}
-                  </Text>
-                ))}
-              </Stack>
-            }
-          />
-        </Flex>
-      ),
+      header: t("strategy.col.netApy"),
       cell: ({ row }) => {
-        const { apy, accrualPaused } = row.original
+        const { runRateApy, targetApy, aprWithWeeklyPrime, accrualPaused } =
+          row.original
+        if (accrualPaused)
+          return <Text fs="p5">{t("positions.accrualPaused")}</Text>
+
         return (
-          <Text
-            fs="p4"
-            fw={600}
-            color={getToken(
-              apy === null || apy <= 0
-                ? "text.high"
-                : "accents.success.emphasis",
+          <Stack gap="xs">
+            <Flex gap="xs" align="center">
+              <Text
+                fs="p4"
+                fw={600}
+                color={getToken(
+                  runRateApy === null || runRateApy <= 0
+                    ? "text.high"
+                    : "accents.success.emphasis",
+                )}
+              >
+                {runRateApy === null
+                  ? "—"
+                  : t("common:percent", { value: runRateApy })}
+              </Text>
+              <Tooltip
+                text={
+                  <Stack gap="base">
+                    {(
+                      t("strategy.apyEstimate", {
+                        returnObjects: true,
+                      }) as string[]
+                    ).map((line) => (
+                      <Text key={line} fw={500} fs="p5">
+                        {line}
+                      </Text>
+                    ))}
+                    {aprWithWeeklyPrime !== null && (
+                      <Text fs="p5" fw={600}>
+                        {t("strategy.aprWithWeeklyPrime", {
+                          value: aprWithWeeklyPrime,
+                        })}
+                      </Text>
+                    )}
+                  </Stack>
+                }
+              />
+            </Flex>
+            {targetApy !== null && (
+              <Text fs="p6" color={getToken("text.medium")}>
+                {t("strategy.targetApy", { value: targetApy })}
+              </Text>
             )}
-          >
-            {accrualPaused || apy === null
-              ? "—"
-              : t("common:percent", { value: apy })}
-          </Text>
+          </Stack>
         )
       },
     })

@@ -250,6 +250,7 @@ export const subLoopQuery = ({ isReady, evm }: TProviderContext) =>
     queryKey: juicerQueryKeys.subLoop(),
     enabled: isReady,
     queryFn: async () => {
+      const at = { blockNumber: await evm.getBlockNumber() }
       const subLoop = getContract({
         address: SUBLOOP_ADDRESS,
         abi: SUBLOOP_ABI,
@@ -264,43 +265,29 @@ export const subLoopQuery = ({ isReady, evm }: TProviderContext) =>
         healthFactor,
         negativeCarryBps,
         targetHf,
-        account,
         hollarRes,
         primeConfig,
         emergencyPaused,
       ] = await Promise.all([
-        safeRead("SubLoop.healthFactor", () => subLoop.read.healthFactor()),
+        safeRead("SubLoop.healthFactor", () => subLoop.read.healthFactor(at)),
         safeRead("SubLoop.negativeCarryBps", () =>
-          subLoop.read.negativeCarryBps(),
+          subLoop.read.negativeCarryBps(at),
         ),
-        safeRead("SubLoop.targetHf", () => subLoop.read.targetHf()),
-        safeRead("Pool.getUserAccountData(SubLoop)", () =>
-          pool.read.getUserAccountData([SUBLOOP_ADDRESS]),
-        ),
+        safeRead("SubLoop.targetHf", () => subLoop.read.targetHf(at)),
         safeRead("Pool.getReserveData(HOLLAR)", () =>
-          pool.read.getReserveData([HOLLAR_ADDRESS]),
+          pool.read.getReserveData([HOLLAR_ADDRESS], at),
         ),
         safeRead("Pool.getConfiguration(PRIME)", () =>
-          pool.read.getConfiguration([PRIME_ADDRESS]),
+          pool.read.getConfiguration([PRIME_ADDRESS], at),
         ),
         safeRead("SubLoop.emergencyPaused", () =>
-          subLoop.read.emergencyPaused(),
+          subLoop.read.emergencyPaused(at),
         ),
       ])
 
-      // loopLeverage is SubLoop-wide.
-      let loopLeverage: number | null = null
-      let borrowRate: number | null = null
-      if (account) {
-        const loopColl = account[0]
-        const loopDebt = account[1]
-        const loopEquity = loopColl - loopDebt // totalCollateralBase − totalDebtBase
-        if (loopEquity > 0n)
-          loopLeverage = Number(loopColl) / Number(loopEquity)
-      }
-      if (hollarRes) {
-        borrowRate = Number(hollarRes.currentVariableBorrowRate) / 1e27
-      }
+      const borrowRate = hollarRes
+        ? Number(hollarRes.currentVariableBorrowRate) / 1e27
+        : null
       const loopDiscountBps = hollarRes
         ? await safeRead("DebtToken.getDiscountPercent(SubLoop)", () =>
             evm.readContract({
@@ -308,12 +295,12 @@ export const subLoopQuery = ({ isReady, evm }: TProviderContext) =>
               abi: DEBT_TOKEN_ABI,
               functionName: "getDiscountPercent",
               args: [SUBLOOP_ADDRESS],
+              ...at,
             }),
           )
         : null
 
       return {
-        leverage: loopLeverage,
         // freezes deposits, withdrawals and claims on every attached vault,
         // but not share transfers (those check only the vault's own pause)
         emergencyPaused,
