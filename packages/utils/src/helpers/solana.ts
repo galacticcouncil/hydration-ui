@@ -1,6 +1,7 @@
-import { SolanaAddr } from "@galacticcouncil/utils"
 import { toHex } from "@polkadot-api/utils"
 import { AccountId } from "polkadot-api"
+
+import { SolanaAddr } from "./address"
 
 const SOLANA_EXPLORER_URL = "https://explorer.solana.com"
 type SolanaExplorerLinkPath = "tx" | "address"

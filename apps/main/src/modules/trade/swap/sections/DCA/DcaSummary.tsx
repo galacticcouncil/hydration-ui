@@ -1,4 +1,3 @@
-import { getTimeFrameMillis } from "@galacticcouncil/main/src/components/TimeFrame/TimeFrame.utils"
 import { TradeDcaOrder } from "@galacticcouncil/sdk-next/sor"
 import {
   Flex,
@@ -13,6 +12,7 @@ import { useFormContext } from "react-hook-form"
 import { Trans, useTranslation } from "react-i18next"
 
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
+import { getTimeFrameMillis } from "@/components/TimeFrame/TimeFrame.utils"
 import { SwapSummaryRow } from "@/modules/trade/swap/components/SwapSummaryRow"
 import { QuotedPriceBinding } from "@/modules/trade/swap/lib/quotedPrice.hook"
 import {

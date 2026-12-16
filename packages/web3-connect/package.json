@@ -6,28 +6,42 @@
   "scripts": {
     "dev": "tsc --watch",
     "build": "tsc --build",
-    "lint": "yarn lint:eslint && yarn lint:ts",
+    "lint": "pnpm lint:eslint && pnpm lint:ts",
     "lint:ts": "tsc --noEmit -p tsconfig.json",
     "lint:eslint": "eslint src",
     "lint:fix": "eslint src --fix",
     "test": "vitest run"
   },
   "dependencies": {
-    "@galacticcouncil/indexer": "*",
-    "@galacticcouncil/ui": "*",
-    "@galacticcouncil/utils": "*",
+    "@emotion/react": "^11.13.3",
+    "@emotion/styled": "^11.13.0",
+    "@galacticcouncil/indexer": "workspace:*",
+    "@galacticcouncil/ui": "workspace:*",
+    "@galacticcouncil/utils": "workspace:*",
+    "@hookform/resolvers": "^5.0.1",
     "@hot-labs/near-connect": "^0.11.4",
+    "@mysten/sui": "^1.45.2",
     "@mysten/wallet-standard": "^0.19.9",
     "@noir-wallet/sdk": "^0.1.9",
+    "@polkadot-api/substrate-bindings": "^0.20.3",
+    "@polkadot-api/utils": "^0.4.0",
     "@reown/appkit": "^1.8.19",
     "@solana/web3.js": "^1.98.0",
     "@tanstack/react-query": "5.101.4",
+    "@walletconnect/universal-provider": "2.23.7",
     "bs58": "^6.0.0",
     "i18next": "^23.16.4",
+    "lucide-react": "1.54.0",
     "react-i18next": "^15.7.3",
     "viem": "^2.55.4"
   },
   "devDependencies": {
+    "@galacticcouncil/eslint-config": "workspace:*",
+    "@galacticcouncil/typescript-config": "workspace:*",
+    "@types/react": "^19.1.12",
     "vitest": "^3.2.7"
+  },
+  "peerDependencies": {
+    "react": "^19.1.1"
   }
 }

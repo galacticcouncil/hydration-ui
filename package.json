@@ -1,10 +1,6 @@
 {
   "name": "hydration-ui",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
@@ -14,11 +10,6 @@
     "lint:fix": "turbo lint:fix",
     "i18n": "turbo i18n",
     "test": "turbo test"
-  },
-  "resolutions": {
-    "polkadot-api": "^2.1.7",
-    "typescript": "5.7.3",
-    "strip-ansi": "6.0.1"
   },
   "dependencies": {
     "@galacticcouncil/common": "^1.2.0",
@@ -50,5 +41,5 @@
     "typescript": "5.7.3",
     "vite-plugin-svgr": "^5.2.0"
   },
-  "packageManager": "yarn@1.22.22"
+  "packageManager": "pnpm@12.25.1"
 }

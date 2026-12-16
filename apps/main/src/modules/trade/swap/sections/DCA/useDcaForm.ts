@@ -1,11 +1,3 @@
-import {
-  getTimeFrameMillis,
-  getTimeFrameSchema,
-  TIME_FRAME_MS,
-  TimeFrame,
-  TimeFrameType,
-  timeFrameTypes,
-} from "@galacticcouncil/main/src/components/TimeFrame/TimeFrame.utils"
 import { Account, useAccount } from "@galacticcouncil/web3-connect"
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema"
 import Big from "big.js"
@@ -16,6 +8,14 @@ import { useTranslation } from "react-i18next"
 import { z } from "zod/v4"
 
 import { useAccountBalances } from "@/api/balances"
+import {
+  getTimeFrameMillis,
+  getTimeFrameSchema,
+  TIME_FRAME_MS,
+  TimeFrame,
+  TimeFrameType,
+  timeFrameTypes,
+} from "@/components/TimeFrame/TimeFrame.utils"
 import i18n from "@/i18n"
 import { useTradeForm } from "@/modules/trade/swap/lib/useTradeForm"
 import { TAsset, useAssets } from "@/providers/assetsProvider"

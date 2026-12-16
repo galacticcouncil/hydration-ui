@@ -18,7 +18,8 @@ for (const p of ["/_redirects", "/_headers"]) {
 }
 const inputs = {}
 for (const file of [
-  "yarn.lock",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
   ".nvmrc",
   "apps/main/.env.production",
   "packages/ui/style-dictionary/source.json",
@@ -53,10 +54,10 @@ const manifest = validateManifest({
     image:
       "node:25.9.0-bookworm@sha256:78839ac448c23517f8eab2e8f7943d9b4f73979eb7f8bed2c73dbf72ff869e7b",
     node: "25.9.0",
-    yarn: "1.22.22",
+    pnpm: "12.25.1",
     command: "services/ui-watchdog/scripts/build-reference.sh",
   },
-  recipe: "ui-reference-v1",
+  recipe: "ui-reference-v2",
   inputs,
   deploymentFiles,
   routes,

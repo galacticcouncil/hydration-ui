@@ -21,10 +21,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          cache: yarn
           node-version-file: '.nvmrc'
-      - run: yarn install --frozen-lockfile
-      - run: yarn run build
+      - run: npm install -g pnpm@12.25.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
       - name: Pack
         id: pack
         run: |
@@ -79,7 +79,7 @@ jobs:
             echo "- https://$CID.ipfs.inbrowser.link/"
             echo "- ipfs://$CID/"
             echo
-            echo "rebuild \`$GITHUB_SHA\` with node $(node --version) (\`yarn install --frozen-lockfile && yarn run build\`), then:"
+            echo "rebuild \`$GITHUB_SHA\` with node $(node --version) (\`pnpm install --frozen-lockfile && pnpm run build\`), then:"
             echo
             echo '```sh'
             echo "docker run --rm -v \"\$PWD/apps/main/build:/build:ro\" --entrypoint sh $KUBO_IMAGE -c 'ipfs init -e -p test >/dev/null && ipfs add -r -Q --cid-version=1 /build'"

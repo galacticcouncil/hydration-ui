@@ -1,0 +1,75 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain settings.
+# Refuse versions published less than 7 days ago (minutes). Most malicious
+# releases are pulled within hours.
+minimumReleaseAge: 10080
+# Our own SDK ships together with the UI, so it is exempt. This also means a
+# release made with a stolen npm token is not held back.
+minimumReleaseAgeExclude:
+  - "@galacticcouncil/*"
+# Fail when a version was published with weaker trust evidence (e.g. lost
+# provenance) than earlier versions of the same package.
+trustPolicy: no-downgrade
+
+# Dependency install scripts. pnpm fails the install (strictDepBuilds) when a
+# package with a script is not listed here, so a new script needs review.
+# All denied; the build needs none of them:
+allowBuilds:
+  # Only checks its binary; the platform package @esbuild/* is used directly.
+  esbuild: false
+  # Run patch-package, but the packages ship no patches.
+  "@bundled-es-modules/glob": false
+  style-dictionary: false
+  # Prints a version notice.
+  "@reown/appkit": false
+  # Node-only native add-ons with a JavaScript fallback; not in the browser.
+  bigint-buffer: false
+  bufferutil: false
+  utf-8-validate: false
+
+# Former yarn "resolutions".
+overrides:
+  polkadot-api: ^2.1.7
+  typescript: 5.7.3
+  strip-ansi: 6.0.1
+
+# Reviewed trust downgrades, by exact version, so later versions are still
+# checked. Each was published more than 400 days before this list was made
+# (Dec 2026) by the package's usual maintainer, from their own machine instead
+# of CI, after earlier versions had provenance or trusted publishing. None is
+# in the OSSF malicious-packages database. Add to this list only after the
+# same check.
+trustPolicyExclude:
+  - "@graphql-tools/batch-execute@9.0.19"
+  - "@graphql-tools/delegate@10.2.23"
+  - "@graphql-tools/executor-graphql-ws@2.0.7"
+  - "@graphql-tools/executor-http@1.3.3"
+  - "@graphql-tools/wrap@10.1.4"
+  - "@noble/curves@1.8.0"
+  - "@noble/hashes@1.7.0"
+  - "@typescript-eslint/eslint-plugin@7.18.0"
+  - "@typescript-eslint/parser@7.18.0"
+  - "@typescript-eslint/scope-manager@7.18.0"
+  - "@typescript-eslint/type-utils@7.18.0"
+  - "@typescript-eslint/types@7.18.0"
+  - "@typescript-eslint/typescript-estree@7.18.0"
+  - "@typescript-eslint/utils@7.18.0"
+  - "@typescript-eslint/visitor-keys@7.18.0"
+  - rxjs@7.8.2
+  - semver@6.3.1
+  - slow-redact@0.3.2
+  - ua-parser-js@1.0.41
+
+# Packages that ship AI-agent skill files for pnpm to install. Denied.
+permissions:
+  "@hot-labs/near-connect":
+    skills: false
+  "@tanstack/charts":
+    skills: false
+  "@tanstack/devtools-vite":
+    skills: false
+  "@tanstack/router-plugin":
+    skills: false

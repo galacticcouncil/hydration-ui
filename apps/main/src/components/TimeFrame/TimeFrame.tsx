@@ -1,12 +1,13 @@
-import {
-  TimeFrame as TimeFrameModel,
-  TimeFrameType,
-  timeFrameTypes,
-} from "@galacticcouncil/main/src/components/TimeFrame/TimeFrame.utils"
 import { NumberInput, Select, SelectItem } from "@galacticcouncil/ui/components"
 import { produce } from "immer"
 import { FC, useRef } from "react"
 import { useTranslation } from "react-i18next"
+
+import {
+  TimeFrame as TimeFrameModel,
+  TimeFrameType,
+  timeFrameTypes,
+} from "@/components/TimeFrame/TimeFrame.utils"
 
 export type TimeFrameProps = {
   readonly timeFrame: TimeFrameModel
