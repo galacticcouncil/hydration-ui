@@ -71,8 +71,9 @@ export const LoopSwapStep: React.FC<Props> = ({
   const { payOptions, isLoading: isOptionsLoading } = useLoopPayOptions(pair)
   const [picked, setPicked] = useState<string>()
   const [isPicking, setIsPicking] = useState(false)
-  // defaults to the option worth most
-  const payAssetId = picked ?? payOptions[0]?.id
+  // defaults to the option worth most, once balances have sorted them
+  const payAssetId =
+    picked ?? (isOptionsLoading ? undefined : payOptions[0]?.id)
 
   // the swap needs the amount before the form (whose schema needs the max)
   // exists, so the field's value is mirrored here

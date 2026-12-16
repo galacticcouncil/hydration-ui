@@ -16,7 +16,6 @@ import { useMoneyMarketFundingAlerts } from "@/modules/strategies/multiply/compo
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
 import { MultiplyDepositSummary } from "@/modules/strategies/multiply/components/MultiplyDepositSummary"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
-import { useIsLoopSwapCapable } from "@/modules/strategies/multiply/hooks/useLoopEntry"
 import { useMoneyMarketFunding } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { pickAlerts } from "@/modules/strategies/multiply/utils/alerts"
@@ -54,7 +53,6 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
   const [isSwapPending, setIsSwapPending] = useState(false)
   // what a swap bought
   const [swapped, setSwapped] = useState<string>()
-  const isSwapCapable = useIsLoopSwapCapable(pair)
   const funding = useMoneyMarketFunding(pair, amount)
   const { isBalanceLoading } = useAccountBalances()
   const fundingAlerts = useMoneyMarketFundingAlerts(funding, collateral.symbol)
@@ -86,7 +84,6 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
       presetAmount={swapped}
       intro={
         // only to someone holding none of the collateral
-        isSwapCapable &&
         !isBalanceLoading &&
         Big(funding.balance).eq(0) && (
           <LoopSwapStrip

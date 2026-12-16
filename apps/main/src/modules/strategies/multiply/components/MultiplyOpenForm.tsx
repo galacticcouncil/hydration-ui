@@ -54,7 +54,6 @@ import {
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
-import { useIsLoopSwapCapable } from "@/modules/strategies/multiply/hooks/useLoopEntry"
 import { useFactoryMaxLeverage } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useLoopFillCheck } from "@/modules/strategies/multiply/hooks/useLoopFills"
 import {
@@ -184,12 +183,8 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const funding = useMoneyMarketFunding(pair, fundedAmount)
   // a swap runs in a modal's second step, so only a modal offers one, and
   // only to someone holding none of the collateral
-  const isSwapCapable = useIsLoopSwapCapable(pair)
   const canSwap =
-    !!onSwapStepChange &&
-    isSwapCapable &&
-    !isBalanceLoading &&
-    Big(funding.balance).eq(0)
+    !!onSwapStepChange && !isBalanceLoading && Big(funding.balance).eq(0)
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
 
   const metricsMaxLeverage = metrics?.maxLeverage ?? MULTIPLY_DEFAULT_LEVERAGE

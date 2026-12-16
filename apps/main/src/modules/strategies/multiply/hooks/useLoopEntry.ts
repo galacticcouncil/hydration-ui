@@ -1,12 +1,3 @@
-import {
-  useMoneyMarket,
-  useReserveSummaries,
-} from "@galacticcouncil/money-market/react"
-import {
-  HOLLAR_ASSET_ID,
-  USDC_ASSET_ID,
-  USDT_ASSET_ID,
-} from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import Big from "big.js"
@@ -19,12 +10,7 @@ import { useAccountBalances } from "@/api/balances"
 import { bestSellWithTxQuery } from "@/api/trade"
 import { useAssetSelectModalAssets } from "@/components/AssetSelectModal/AssetSelectModal.utils"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
-import { isSwapInReserve } from "@/modules/money-market/reserves/reserves"
-import {
-  type MultiplyPair,
-  USDC_WH,
-  USDT_WH,
-} from "@/modules/strategies/multiply/config/pairs"
+import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { getPayMaxBalance } from "@/modules/strategies/multiply/utils/pay"
 import { readAmountOut } from "@/modules/strategies/multiply/utils/swap"
 import { type AnyTransaction } from "@/modules/transactions/types"
@@ -34,14 +20,6 @@ import { useAssetsPrice } from "@/states/displayAsset"
 import { useTradeSettings } from "@/states/tradeSettings"
 import { useTransactionsStore } from "@/states/transactions"
 import { scaleHuman } from "@/utils/formatting"
-
-const STABLE_PAY_ASSET_IDS = [
-  USDT_ASSET_ID,
-  USDT_WH,
-  USDC_ASSET_ID,
-  USDC_WH,
-  HOLLAR_ASSET_ID,
-]
 
 /** A swap into the collateral: `amount` of the pay asset. */
 export type LoopSwapSetup = { payAssetId: string; amount: string }
@@ -122,18 +100,14 @@ export const useLoopSwap = (
   }
 }
 
-/** What a swap into the collateral may pay with, worth most in USD first. */
+/** What a swap into the collateral may pay with: any tradable asset, worth most in USD first. */
 export const useLoopPayOptions = (pair: MultiplyPair) => {
-  const { getAsset } = useAssets()
+  const { tradable } = useAssets()
   const { collateralAssetId } = pair
 
-  // every loop offers the same stables
   const options = useMemo(
-    () =>
-      STABLE_PAY_ASSET_IDS.filter((id) => id !== collateralAssetId)
-        .map((id) => getAsset(id))
-        .filter((a) => !!a),
-    [collateralAssetId, getAsset],
+    () => tradable.filter((a) => a.id !== collateralAssetId),
+    [collateralAssetId, tradable],
   )
 
   const { sortedAssets, isLoading } = useAssetSelectModalAssets({
@@ -141,16 +115,6 @@ export const useLoopPayOptions = (pair: MultiplyPair) => {
     search: "",
   })
   return { payOptions: sortedAssets, isLoading }
-}
-
-/** Whether the pair's collateral can be bought with a swap. */
-export const useIsLoopSwapCapable = (pair: MultiplyPair) => {
-  const { market } = useMoneyMarket()
-  const { data: summaries } = useReserveSummaries()
-  const reserve = summaries?.find(
-    (s) => s.underlyingAsset.toLowerCase() === pair.collateral.toLowerCase(),
-  )
-  return !!reserve && isSwapInReserve(reserve, market)
 }
 
 /**
