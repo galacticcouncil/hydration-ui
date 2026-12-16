@@ -79,7 +79,7 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
               : risk.largestFall * 100,
           buffer: group === "cryptoBear" ? asRise(buffer) : buffer * 100,
         })
-    : risk.level === "low"
+    : risk.correlated
       ? t("multiply.risk.correlated")
       : risk.largestFall === null
         ? t("multiply.risk.noHistory")

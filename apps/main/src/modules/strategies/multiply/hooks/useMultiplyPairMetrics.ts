@@ -21,6 +21,7 @@ import {
 import { MULTIPLY_QUERY_KEY_PREFIX } from "@/modules/strategies/multiply/config/constants"
 import {
   buildLoop,
+  findLoopGroup,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -132,16 +133,23 @@ const usePairMetricsResolver = () => {
             })
           : null
 
+      const risk =
+        data && collateralReserve && debtReserve
+          ? riskOf(pair.collateralAssetId, pair.debtAssetId, {
+              correlated: isCorrelated(collateralReserve, debtReserve),
+              hf: data.maxLeverageHf,
+            })
+          : null
+      // the level is overridden; the tooltip still reads the price history
+      const isLowRisk = !!findLoopGroup(
+        pair.collateralAssetId,
+        pair.debtAssetId,
+      )?.lowRisk
+
       return {
         pair,
         data,
-        risk:
-          data && collateralReserve && debtReserve
-            ? riskOf(pair.collateralAssetId, pair.debtAssetId, {
-                correlated: isCorrelated(collateralReserve, debtReserve),
-                hf: data.maxLeverageHf,
-              })
-            : null,
+        risk: risk && isLowRisk ? { ...risk, level: "low" as const } : risk,
         collateralReserve,
         debtReserve,
         /** The collateral's supply rate, with the program's rate if the loop earns it. */

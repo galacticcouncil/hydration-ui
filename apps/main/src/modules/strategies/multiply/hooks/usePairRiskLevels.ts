@@ -89,6 +89,8 @@ export const setupRiskSeriesPersistence = (queryClient: QueryClient) => {
 
 export type PairRisk = {
   level: RiskLevel
+  // same eMode category: the tooltip explains Low by that, not by history
+  correlated?: boolean
   // largest 30-day collateral/debt fall, null without history
   largestFall: number | null
 }
@@ -138,7 +140,9 @@ export const usePairRiskLevels = (assetIds: string[]) => {
       const c = closes(collateralAssetId)
       const d = closes(debtAssetId)
       if (c === null || d === null)
-        return correlated ? { level: "low", largestFall: null } : null
+        return correlated
+          ? { level: "low", largestFall: null, correlated }
+          : null
 
       // the series are stable query data, so a pair's fall is computed once
       // per refetch, not once per render (the loop list asks for every pair)
@@ -165,6 +169,7 @@ export const usePairRiskLevels = (assetIds: string[]) => {
       return {
         level: getRiskLevel({ correlated, largestFall, hf }),
         largestFall: largestFall?.fall ?? null,
+        correlated,
       }
     },
     [series],

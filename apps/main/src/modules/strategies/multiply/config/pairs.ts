@@ -126,6 +126,8 @@ export type LoopGroup = {
   name?: "cryptoBull" | "cryptoBear"
   collaterals: string[]
   debts: string[]
+  /** rated Low whatever the price history says */
+  lowRisk?: true
 }
 
 // The list's rows, in order. A pair belongs to at most one group.
@@ -156,6 +158,7 @@ export const LOOP_GROUPS: LoopGroup[] = [
     slug: "prime-hollar",
     collaterals: [PRIME_ASSET_ID],
     debts: [HOLLAR_ASSET_ID],
+    lowRisk: true,
   },
   {
     slug: "husdt-wh",

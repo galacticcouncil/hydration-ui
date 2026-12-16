@@ -4,7 +4,6 @@ import {
 } from "@galacticcouncil/money-market/react"
 import {
   HOLLAR_ASSET_ID,
-  HOLLAR_ASSETS,
   USDC_ASSET_ID,
   USDT_ASSET_ID,
 } from "@galacticcouncil/utils"
@@ -125,19 +124,17 @@ export const useLoopSwap = (
 
 /** What a swap into the collateral may pay with, worth most in USD first. */
 export const useLoopPayOptions = (pair: MultiplyPair) => {
-  const { tradable, getAsset, getRelatedAToken } = useAssets()
+  const { getAsset } = useAssets()
   const { collateralAssetId } = pair
 
-  const options = useMemo(() => {
-    if (HOLLAR_ASSETS.includes(collateralAssetId))
-      return STABLE_PAY_ASSET_IDS.filter((id) => id !== collateralAssetId)
+  // every loop offers the same stables
+  const options = useMemo(
+    () =>
+      STABLE_PAY_ASSET_IDS.filter((id) => id !== collateralAssetId)
         .map((id) => getAsset(id))
-        .filter((a) => !!a)
-    const aTokenId = getRelatedAToken(collateralAssetId)?.id
-    return tradable.filter(
-      (a) => a.id !== collateralAssetId && a.id !== aTokenId,
-    )
-  }, [collateralAssetId, getAsset, getRelatedAToken, tradable])
+        .filter((a) => !!a),
+    [collateralAssetId, getAsset],
+  )
 
   const { sortedAssets, isLoading } = useAssetSelectModalAssets({
     assets: options,
