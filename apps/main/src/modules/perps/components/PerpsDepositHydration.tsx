@@ -35,7 +35,8 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
 }) => {
   const { t } = useTranslation(["trade", "common", "perps"])
   const { t: tPerps } = useTranslation("perps")
-  const route = usePerpsDepositRoute()
+  const [usdcId, setUsdcId] = useState<string>()
+  const route = usePerpsDepositRoute(usdcId)
   const form = usePerpsDepositHydrationForm(route.balance)
   const { deposit, isPending } = usePerpsDepositSubmit(route, {
     onSubmitted: () => {
@@ -82,8 +83,9 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
             render={({ field, fieldState }) => (
               <AssetSelect
                 label={t("perps:deposit.amount")}
-                assets={[]}
+                assets={route.usdcs}
                 selectedAsset={route.usdc}
+                setSelectedAsset={(asset) => setUsdcId(asset.id)}
                 value={field.value}
                 onChange={field.onChange}
                 amountError={fieldState.error?.message}
@@ -119,16 +121,13 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
                   value: t("common:percent", { value: trade.feePct }),
                 })}`}
               />
-              {bridged && trade.refund > 0n && (
+              {bridged && trade.wethLeftover > 0n && (
                 <SummaryRow
-                  label={t("perps:deposit.refund")}
-                  tooltip={t("perps:deposit.refund.tooltip", {
-                    address: route.refundTo,
-                  })}
-                  // Native ETH on Ethereum, though the leg is valued in WETH.
+                  label={t("perps:deposit.leftover")}
+                  tooltip={t("perps:deposit.leftover.tooltip")}
                   content={t("common:currency", {
-                    value: scaleHuman(trade.refund, bridged.decimals),
-                    symbol: "ETH",
+                    value: scaleHuman(trade.wethLeftover, bridged.decimals),
+                    symbol: bridged.symbol,
                   })}
                 />
               )}

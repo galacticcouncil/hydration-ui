@@ -1,5 +1,4 @@
 import {
-  getAddressFromAssetId,
   HYDRATION_CHAIN_KEY,
   isH160Address,
   USDC_ASSET_ID,
@@ -44,11 +43,27 @@ const BUILD_CALL_TIMEOUT_MS = 30_000
 const HYPERCORE_CHAIN_KEY = "hypercore"
 const DESTINATION_NAME = "Hyperliquid"
 
+/**
+ * Hydration's USDCs, any of which the deposit sells for WETH: Asset Hub (22),
+ * Wormhole (21: what Basejump, and so a withdrawal, brings back) and
+ * Snowbridge (1000766).
+ */
+const DEPOSIT_USDC_IDS = [USDC_ASSET_ID, "21", "1000766"]
+
+/**
+ * WETH is deposited as it is. It lets a deposit stopped after its swap be
+ * finished: by then the USDC is WETH on Hydration.
+ */
+const DEPOSIT_ASSET_IDS = [...DEPOSIT_USDC_IDS, String(WETH_ID)]
+
 export type PerpsDepositRoute = {
+  /** The asset sold: a USDC, or WETH as it is. */
   readonly usdc: TAssetData | null
+  /** Every asset the deposit can take. */
+  readonly usdcs: TAssetData[]
   /** HyperCore USDC as 1Click lists it. */
   readonly output: { readonly symbol: string; readonly decimals: number } | null
-  /** WETH, the bridged asset the fee and refund are valued in. */
+  /** WETH: what is approved and bridged, and what any leftover stays as. */
   readonly bridged: {
     readonly symbol: string
     readonly decimals: number
@@ -66,7 +81,10 @@ export type PerpsDepositRoute = {
  * Hydration USDC → HyperCore USDC: sold for WETH on Hydration, bridged to
  * Ethereum, then swapped by 1Click into the Hyperliquid account.
  */
-export const usePerpsDepositRoute = (): PerpsDepositRoute => {
+export const usePerpsDepositRoute = (
+  /** The USDC picked; the one the account holds most of until then. */
+  selectedId?: string,
+): PerpsDepositRoute => {
   const rpc = useRpcProvider()
   const { account } = useAccount()
   const { getAsset } = useAssets()
@@ -79,11 +97,25 @@ export const usePerpsDepositRoute = (): PerpsDepositRoute => {
   } = useTradeSettings()
   const { data: token } = useQuery(hypercoreUsdcTokenQuery(rpc))
 
-  const usdc = getAsset(USDC_ASSET_ID) ?? null
+  const usdcs = DEPOSIT_ASSET_IDS.flatMap((id) => getAsset(id) ?? [])
+  // Only the USDCs compete for the default: WETH has other decimals, and is
+  // there to finish a stopped deposit.
+  const largest = usdcs
+    .filter((asset) => DEPOSIT_USDC_IDS.includes(asset.id))
+    .reduce<TAssetData | null>(
+      (best, asset) =>
+        !best ||
+        getTransferableBalance(asset.id) > getTransferableBalance(best.id)
+          ? asset
+          : best,
+      null,
+    )
+  const usdc = usdcs.find((asset) => asset.id === selectedId) ?? largest
   const weth = getAsset(WETH_ID)
 
   return {
     usdc,
+    usdcs,
     output: token ? { symbol: token.symbol, decimals: token.decimals } : null,
     bridged: weth ? { symbol: weth.symbol, decimals: weth.decimals } : null,
     balance: usdc
@@ -109,7 +141,6 @@ const getDepositParams = (
   return {
     emitter: HYPERCORE_DEPOSIT_EMITTER,
     assetIn: Number(usdc.id),
-    assetInAddress: getAddressFromAssetId(usdc.id) as `0x${string}`,
     amountIn,
     recipient,
     refundTo,
@@ -179,7 +210,8 @@ export const getDepositErrorMessage = (
 
 /**
  * The swap page's former `useSubmitXcSwap`, pointed at `api/hypercoreDeposit`:
- * approve, then `placeOrder` on the v1 emitter.
+ * a swap to WETH (none when depositing WETH), a WETH approve when needed,
+ * then `placeOrder` on the v1 emitter.
  */
 export const usePerpsDepositSubmit = (
   route: PerpsDepositRoute,
@@ -187,6 +219,7 @@ export const usePerpsDepositSubmit = (
 ) => {
   const { t } = useTranslation(["common", "trade", "perps"])
   const rpc = useRpcProvider()
+  const { account } = useAccount()
   const { createTransaction } = useTransactionsStore()
   const getErc20Allowance = useErc20Allowance()
 
@@ -194,7 +227,8 @@ export const usePerpsDepositSubmit = (
     mutationFn: async (amount: string) => {
       const { usdc, output, bridged } = route
       const params = getDepositParams(route, amount)
-      if (!usdc || !output || !bridged || !params) {
+      const owner = account?.address
+      if (!usdc || !output || !bridged || !params || !owner) {
         throw new Error("Deposit is not ready")
       }
 
@@ -217,12 +251,28 @@ export const usePerpsDepositSubmit = (
         dstAddress: params.recipient,
       }
 
+      // The swap to WETH runs as its own trade on the SDK's route, at the
+      // slippage the quote's `wethIn` was sized for.
+      const buildSwap = async () =>
+        quote.sell
+          ? (
+              await rpc.sdk.tx
+                .trade(quote.sell)
+                .withSlippage(route.slippage)
+                .withBeneficiary(owner)
+                .build()
+            ).get()
+          : undefined
+
       let built: Awaited<ReturnType<typeof buildHypercoreDeposit>>
+      let swapTx: Awaited<ReturnType<typeof buildSwap>>
       try {
-        built = await withTimeout(
-          buildHypercoreDeposit(rpc.sdk, quote),
+        const results = await withTimeout(
+          Promise.all([buildHypercoreDeposit(rpc.sdk, quote), buildSwap()]),
           BUILD_CALL_TIMEOUT_MS,
         )
+        built = results[0]
+        swapTx = results[1]
       } catch (buildError) {
         const isTimeout =
           buildError instanceof Error && buildError.name === "TimeoutError"
@@ -258,7 +308,38 @@ export const usePerpsDepositSubmit = (
       // scan v2 trade.
       const txMeta: TransactionXcSwapMeta = { ...meta, depositAddress }
 
-      if (!approve) {
+      const pollOptions = (message: string) => ({
+        interval: 1000,
+        timeout: { milliseconds: minutesToMilliseconds(3), message },
+      })
+
+      const waitForWeth = async () => {
+        await waitFor(
+          async () => {
+            // A failed read is not a verdict: the swap already went through.
+            const balance = await rpc.sdk.client.balance
+              .getBalance(owner, WETH_ID)
+              .catch(() => null)
+            return !!balance && balance.transferable >= quote.wethIn
+          },
+          pollOptions(t("perps:deposit.swap.timeout")),
+        )
+      }
+      const waitForAllowance = async (to: string, from: string) => {
+        await waitFor(
+          async () => {
+            const allowance = await getErc20Allowance(
+              to,
+              from,
+              HYPERCORE_DEPOSIT_EMITTER,
+            )
+            return allowance >= quote.wethIn
+          },
+          pollOptions(t("perps:deposit.approve.timeout")),
+        )
+      }
+
+      if (!swapTx && !approve) {
         return createTransaction(
           { tx: placeOrder, toasts, meta: txMeta },
           actions,
@@ -268,42 +349,49 @@ export const usePerpsDepositSubmit = (
       return createTransaction(
         {
           tx: [
-            {
-              tx: approve,
-              stepTitle: t("perps:deposit.approve.step"),
-              toasts: {
-                submitted: t("perps:deposit.approve.toast.submitted", {
-                  symbol: usdc.symbol,
-                }),
-                success: t("perps:deposit.approve.toast.success", {
-                  symbol: usdc.symbol,
-                }),
-              },
-              meta: {
-                type: TransactionType.EvmApprove,
-                srcChainKey: HYDRATION_CHAIN_KEY,
-              },
-              pendingComponent: PendingApproval,
-              beforeNext: async () => {
-                await waitFor(
-                  async () => {
-                    const allowance = await getErc20Allowance(
-                      approve.to,
-                      approve.from,
-                      HYPERCORE_DEPOSIT_EMITTER,
-                    )
-                    return allowance >= params.amountIn
-                  },
+            ...(swapTx
+              ? [
                   {
-                    interval: 1000,
-                    timeout: {
-                      milliseconds: minutesToMilliseconds(3),
-                      message: t("perps:deposit.approve.timeout"),
+                    tx: swapTx,
+                    stepTitle: t("perps:deposit.swap.step"),
+                    toasts: {
+                      submitted: t("perps:deposit.swap.toast.submitted", {
+                        amount,
+                        symbol: usdc.symbol,
+                      }),
+                      success: t("perps:deposit.swap.toast.success", {
+                        amount,
+                        symbol: usdc.symbol,
+                      }),
                     },
+                    // The order spends the swap's minimum next.
+                    beforeNext: waitForWeth,
                   },
-                )
-              },
-            },
+                ]
+              : []),
+            ...(approve
+              ? [
+                  {
+                    tx: approve,
+                    stepTitle: t("perps:deposit.approve.step"),
+                    toasts: {
+                      submitted: t("perps:deposit.approve.toast.submitted", {
+                        symbol: bridged.symbol,
+                      }),
+                      success: t("perps:deposit.approve.toast.success", {
+                        symbol: bridged.symbol,
+                      }),
+                    },
+                    meta: {
+                      type: TransactionType.EvmApprove,
+                      srcChainKey: HYDRATION_CHAIN_KEY,
+                    },
+                    pendingComponent: PendingApproval,
+                    beforeNext: () =>
+                      waitForAllowance(approve.to, approve.from),
+                  } as const,
+                ]
+              : []),
             {
               tx: placeOrder,
               stepTitle: t("perps:deposit.title"),
