@@ -84,3 +84,38 @@ export const useUsdClassTransfer = ({ isTestnet }: { isTestnet: boolean }) => {
       queryClient.invalidateQueries({ queryKey: hyperliquidQueryKeys.all }),
   })
 }
+
+type SpotSendArgs = ApproveBuilderFeeArgs & {
+  destination: string
+  /** `name:tokenId`, e.g. `USDC_SPOT_TOKEN`. */
+  token: string
+  amount: string
+}
+
+/**
+ * Sends a spot token from the spot balance to another HyperCore address. A
+ * user-signed action, so the main wallet signs it; an agent key cannot.
+ */
+export const useSpotSend = ({ isTestnet }: { isTestnet: boolean }) => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      address,
+      provider,
+      destination,
+      token,
+      amount,
+    }: SpotSendArgs) => {
+      const wallet = createHyperliquidWallet(address, provider)
+
+      return getExchangeClient(isTestnet, wallet).spotSend({
+        destination: destination as `0x${string}`,
+        token,
+        amount,
+      })
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: hyperliquidQueryKeys.all }),
+  })
+}

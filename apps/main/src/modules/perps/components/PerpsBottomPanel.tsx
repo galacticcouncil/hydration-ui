@@ -12,7 +12,10 @@ import { TabMenuBadge } from "@/components/TabMenu/TabMenuBadge"
 import { PerpsAdjustMargin } from "@/modules/perps/components/PerpsAdjustMargin"
 import { PerpsBalances } from "@/modules/perps/components/PerpsBalances"
 import { PerpsClosePosition } from "@/modules/perps/components/PerpsClosePosition"
-import { PerpsDeposit } from "@/modules/perps/components/PerpsDeposit"
+import {
+  DepositTab,
+  PerpsDeposit,
+} from "@/modules/perps/components/PerpsDeposit"
 import { PerpsOpenOrders } from "@/modules/perps/components/PerpsOpenOrders"
 import { PerpsOrderHistory } from "@/modules/perps/components/PerpsOrderHistory"
 import { PerpsPanelEmptyState } from "@/modules/perps/components/PerpsPanelEmptyState"
@@ -46,7 +49,7 @@ export const PerpsBottomPanel: FC<PerpsBottomPanelProps> = ({
 }) => {
   const { t } = useTranslation(["perps", "common"])
   const [tab, setTab] = useState<PerpsPanelTab>("positions")
-  const [isDepositOpen, setIsDepositOpen] = useState(false)
+  const [fundsTab, setFundsTab] = useState<DepositTab | null>(null)
   const [closing, setClosing] = useState<PerpsPosition | null>(null)
   const [adjusting, setAdjusting] = useState<PerpsPosition | null>(null)
   const [protecting, setProtecting] = useState<PerpsPosition | null>(null)
@@ -130,19 +133,31 @@ export const PerpsBottomPanel: FC<PerpsBottomPanelProps> = ({
           </Flex>
         </ScrollArea>
 
-        <Button
-          size="small"
-          variant="tertiary"
-          sx={{ flexShrink: 0 }}
-          onClick={() => setIsDepositOpen(true)}
-        >
-          {t("deposit.title")}
-        </Button>
+        <Flex gap="xs" sx={{ flexShrink: 0 }}>
+          <Button
+            size="small"
+            variant="tertiary"
+            onClick={() => setFundsTab("withdraw")}
+          >
+            {t("withdraw.title")}
+          </Button>
+          <Button
+            size="small"
+            variant="tertiary"
+            onClick={() => setFundsTab("hydration")}
+          >
+            {t("deposit.title")}
+          </Button>
+        </Flex>
       </Flex>
       <Separator />
       <div sx={{ overflowX: "auto" }}>{renderTab()}</div>
 
-      <PerpsDeposit open={isDepositOpen} onOpenChange={setIsDepositOpen} />
+      <PerpsDeposit
+        open={fundsTab !== null}
+        onOpenChange={(open) => !open && setFundsTab(null)}
+        initialTab={fundsTab ?? undefined}
+      />
       <PerpsClosePosition
         position={livePosition(closing)}
         onClose={() => setClosing(null)}

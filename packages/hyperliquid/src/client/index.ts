@@ -1,4 +1,5 @@
 import { ExchangeClient, HttpTransport, InfoClient } from "@nktkas/hyperliquid"
+import { ApiRequestError } from "@nktkas/hyperliquid/api/exchange"
 import { AbstractWallet } from "@nktkas/hyperliquid/signing"
 import {
   Address,
@@ -57,3 +58,10 @@ export const createHyperliquidWallet = (
 /** Accepts the browser wallet client or a local agent (session) account. */
 export const getExchangeClient = (isTestnet: boolean, wallet: AbstractWallet) =>
   new ExchangeClient({ transport: getTransport(isTestnet), wallet })
+
+/**
+ * Hyperliquid answered and refused the action. Any other failure, a lost
+ * response or a timeout, may have landed and has to be treated as sent.
+ */
+export const isHyperliquidRejection = (error: unknown) =>
+  error instanceof ApiRequestError

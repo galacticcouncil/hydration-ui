@@ -41,3 +41,14 @@ export const tenthsBpsToPercent = (tenthsBps: number): `${string}%` => {
 
   return `${percent}%`
 }
+
+/** HyperCore's spot USDC as spot transfers name it: `name:tokenId`. */
+export const USDC_SPOT_TOKEN = "USDC:0x6d1e7cde53ba9467b783cb7c530ce054"
+
+/**
+ * HyperCore charges the sender this much USDC, on top of the amount, on the
+ * first transfer to an address that has no account yet.
+ *
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/activation-gas-fee
+ */
+export const ACTIVATION_FEE_USDC = 1

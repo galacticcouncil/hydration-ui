@@ -7,34 +7,47 @@ import {
   Stack,
   Text,
 } from "@galacticcouncil/ui/components"
-import { FC, useState } from "react"
+import { FC, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { PerpsDepositHydration } from "@/modules/perps/components/PerpsDepositHydration"
 import { PerpsTransfer } from "@/modules/perps/components/PerpsTransfer"
+import { PerpsWithdraw } from "@/modules/perps/components/PerpsWithdraw"
 
-type DepositTab = "hydration" | "transfer"
+export type DepositTab = "hydration" | "withdraw" | "transfer"
 
-const TABS: readonly DepositTab[] = ["hydration", "transfer"]
+const TABS: readonly DepositTab[] = ["hydration", "withdraw", "transfer"]
 
 type PerpsDepositProps = {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
+  /** The tab shown each time the modal opens. */
+  readonly initialTab?: DepositTab
 }
 
 /**
- * Funds the Hyperliquid account from Hydration. Hyperliquid keeps spot and
- * perps balances apart, so the spot ↔ perps transfer sits beside it.
+ * Moves funds between Hydration and the Hyperliquid account. Hyperliquid keeps
+ * spot and perps balances apart, so the spot ↔ perps transfer sits beside it.
  */
-export const PerpsDeposit: FC<PerpsDepositProps> = ({ open, onOpenChange }) => {
+export const PerpsDeposit: FC<PerpsDepositProps> = ({
+  open,
+  onOpenChange,
+  initialTab = "hydration",
+}) => {
   const { t } = useTranslation("perps")
-  const [tab, setTab] = useState<DepositTab>("hydration")
+  const [tab, setTab] = useState<DepositTab>(initialTab)
+
+  useEffect(() => {
+    if (open) setTab(initialTab)
+  }, [open, initialTab])
 
   const close = () => onOpenChange(false)
 
   return (
     <Modal variant="popup" open={open} onOpenChange={onOpenChange}>
-      <ModalHeader title={t("deposit.title")} />
+      <ModalHeader
+        title={t(tab === "withdraw" ? "withdraw.title" : "deposit.title")}
+      />
       <ModalBody>
         <Stack gap="m">
           <Flex gap="xs">
@@ -53,11 +66,9 @@ export const PerpsDeposit: FC<PerpsDepositProps> = ({ open, onOpenChange }) => {
             ))}
           </Flex>
 
-          {tab === "hydration" ? (
-            <PerpsDepositHydration onSubmitted={close} />
-          ) : (
-            <PerpsTransfer onDone={close} />
-          )}
+          {tab === "hydration" && <PerpsDepositHydration onSubmitted={close} />}
+          {tab === "withdraw" && <PerpsWithdraw />}
+          {tab === "transfer" && <PerpsTransfer onDone={close} />}
         </Stack>
       </ModalBody>
     </Modal>
