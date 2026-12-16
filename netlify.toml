@@ -1,0 +1,2 @@
+[build]
+  command = "cp apps/main/.env.production .env.production.local && pnpm build"
