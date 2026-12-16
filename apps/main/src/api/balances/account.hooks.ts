@@ -7,13 +7,13 @@ import { unique } from "remeda"
 import { AssetType, TBond, TErc20, TStableswap, TToken } from "@/api/assets"
 import {
   accountBalancesQuery,
-  maxWithdrawAllQuery,
+  maxTransferAllQuery,
   useAccountBalanceFilter,
 } from "@/api/balances/account.queries"
 import {
   createErc20BalanceSnapshot,
   syncErc20BalanceSnapshot,
-  withMaxWithdraw,
+  withMaxTransfer,
 } from "@/api/balances/account.utils"
 import { Balance, BalanceRecord, EMPTY_BALANCES } from "@/api/balances/types"
 import { AssetId, useAssets } from "@/providers/assetsProvider"
@@ -31,34 +31,34 @@ export const useAccountBalances = () => {
     accountBalancesQuery(rpc, address, balanceFilter),
   )
   const {
-    data: maxWithdrawAll,
-    isPending: isMaxWithdrawAllPending,
-    isFetching: isMaxWithdrawAllFetching,
-  } = useQuery(maxWithdrawAllQuery(rpc, address))
+    data: maxTransferAll,
+    isPending: isMaxTransferAllPending,
+    isFetching: isMaxTransferAllFetching,
+  } = useQuery(maxTransferAllQuery(rpc, address))
 
-  useErc20MaxWithdrawSync(address, data)
+  useErc20MaxTransferSync(address, data)
 
   const balances = useMemo(() => {
-    if (!data || (!maxWithdrawAll && isMaxWithdrawAllPending)) {
+    if (!data || (!maxTransferAll && isMaxTransferAllPending)) {
       return EMPTY_BALANCES
     }
 
     return Object.fromEntries(
       Object.entries(data).map(([assetId, balance]) => [
         assetId,
-        withMaxWithdraw(
+        withMaxTransfer(
           balance,
           getErc20AToken(assetId)?.underlyingAssetId,
-          maxWithdrawAll ?? {},
-          isMaxWithdrawAllFetching,
+          maxTransferAll ?? {},
+          isMaxTransferAllFetching,
         ),
       ]),
     )
   }, [
     data,
-    maxWithdrawAll,
-    isMaxWithdrawAllPending,
-    isMaxWithdrawAllFetching,
+    maxTransferAll,
+    isMaxTransferAllPending,
+    isMaxTransferAllFetching,
     getErc20AToken,
   ])
 
@@ -78,7 +78,7 @@ export const useAccountBalances = () => {
   )
 
   const isBalanceLoading = account
-    ? isBalancesPending || isMaxWithdrawAllPending || !balanceFilter
+    ? isBalancesPending || isMaxTransferAllPending || !balanceFilter
     : false
 
   return {
@@ -103,18 +103,18 @@ export const useAccountBalance = (assetId: AssetId): Balance | undefined => {
     select: (balances) => balances[id],
   })
   const {
-    data: maxWithdrawAll,
-    isPending: isMaxWithdrawAllPending,
-    isFetching: isMaxWithdrawAllFetching,
-  } = useQuery(maxWithdrawAllQuery(rpc, address))
+    data: maxTransferAll,
+    isPending: isMaxTransferAllPending,
+    isFetching: isMaxTransferAllFetching,
+  } = useQuery(maxTransferAllQuery(rpc, address))
 
-  if (!data || (!maxWithdrawAll && isMaxWithdrawAllPending)) return undefined
+  if (!data || (!maxTransferAll && isMaxTransferAllPending)) return undefined
 
-  return withMaxWithdraw(
+  return withMaxTransfer(
     data,
     getErc20AToken(id)?.underlyingAssetId,
-    maxWithdrawAll ?? {},
-    isMaxWithdrawAllFetching,
+    maxTransferAll ?? {},
+    isMaxTransferAllFetching,
   )
 }
 
@@ -252,9 +252,9 @@ export const useAccountBalancesWithPriceByAssetType = (
 }
 
 /**
- * Invalidates the max withdraw query whenever an erc20 aToken balance changes significantly
+ * Invalidates the max transfer query whenever an erc20 aToken balance changes significantly
  */
-const useErc20MaxWithdrawSync = (
+const useErc20MaxTransferSync = (
   address: string,
   balances: BalanceRecord | undefined,
 ) => {
@@ -278,7 +278,7 @@ const useErc20MaxWithdrawSync = (
 
     if (shouldSync) {
       void queryClient.invalidateQueries(
-        { queryKey: maxWithdrawAllQuery(rpc, address).queryKey },
+        { queryKey: maxTransferAllQuery(rpc, address).queryKey },
         { cancelRefetch: false },
       )
     }

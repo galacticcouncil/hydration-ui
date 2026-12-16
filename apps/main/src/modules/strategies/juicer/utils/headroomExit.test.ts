@@ -4,6 +4,7 @@ import {
   type HeadroomState,
   type PendingExit,
   projectHeadroomExits,
+  relevers,
 } from "./headroomExit"
 
 const settles = (s: HeadroomState, exits: PendingExit[]) =>
@@ -16,11 +17,13 @@ const headroomExitFits = (s: HeadroomState, collateral: bigint) =>
 const unit = 10n ** 18n
 const base = 10n ** 8n
 
-// 10 collateral at $1,000 supplied, $5,000 of Main debt (LTV 50%) under a
-// 73% cap less a 5% gap; the loop holds $6,000 of equity for that debt
+// 10 collateral at $1,000 supplied, $5,000 of Main debt (LTV 50%) in a band
+// that targets 68% under a 73% max LTV and delevers at 73%: exits cap at 73%
+// less a 5% gap; the loop holds $6,000 of equity for that debt
 const STATE: HeadroomState = {
   gapBps: 500,
   reserveConfig: 7300n,
+  band: { targetGapBps: 500, releverGapBps: 500, deleverGapBps: 500 },
   supplied: 10n * unit,
   idle: 0n,
   roundingReserve: 0n,
@@ -112,7 +115,6 @@ describe("projectHeadroomExits", () => {
       ...STATE,
       deployment: {
         credit: 10n * unit,
-        bandGapBps: 500,
         sliceHollar: 500n * unit,
         sliceSeconds: 60,
       },
@@ -128,17 +130,86 @@ describe("projectHeadroomExits", () => {
   it("stops deploying at the band target", () => {
     const deploying: HeadroomState = {
       ...STATE,
+      band: { targetGapBps: 3300, releverGapBps: 500, deleverGapBps: 500 },
       deployment: {
         credit: 10n * unit,
-        bandGapBps: 3300,
         sliceHollar: 500n * unit,
         sliceSeconds: 60,
       },
     }
-    // a 40% target sits under today's 50%: nothing deploys, 2 still fit
+    // a 40% target sits under today's 50%: nothing deploys
     expect(
-      settles(deploying, [{ collateral: 2n * unit, startsIn: 600 }]),
-    ).toEqual([true])
+      projectHeadroomExits(deploying, [
+        { collateral: 2n * unit, startsIn: 600 },
+      ])[0],
+    ).toMatchObject({ deployed: 0n, deployLater: 0n })
+  })
+})
+
+describe("the band's delever point", () => {
+  // max LTV 80%, target 78%, relever under 75%, delever at 90%, exits 2% under
+  // it: an 88% cap. 10 collateral at $1,000 with $7,600 of debt (76%, in band)
+  // and $8,000 of loop equity
+  const BANDED: HeadroomState = {
+    ...STATE,
+    gapBps: 200,
+    reserveConfig: 8000n,
+    band: { targetGapBps: 200, releverGapBps: 300, deleverGapBps: 1200 },
+    debtBase: 7_600n * base,
+    activeDebt: 7_600n * unit,
+    sourceEquity: 8_000n * base,
+  }
+  const keeper = (credit: bigint) => ({
+    credit,
+    sliceHollar: 0n,
+    sliceSeconds: 0,
+  })
+  const startingNow = (s: HeadroomState, collateral: bigint) =>
+    projectHeadroomExits(s, [{ collateral, startsIn: 0 }])[0]
+
+  it("caps a headroom exit, not max LTV", () => {
+    // 1.3 leave: 76 / 87 = 87.4%, over max LTV less the gap (78%) but under 88%
+    expect(headroomExitFits(BANDED, (13n * unit) / 10n)).toBe(true)
+    // 1.4 leave: 76 / 86 = 88.4%
+    expect(headroomExitFits(BANDED, (14n * unit) / 10n)).toBe(false)
+  })
+
+  it("deploys only the credit's own room inside the band, up to the target", () => {
+    // an unmeasured keeper deploys at once; 0.1 of credit borrows 78% of $100
+    expect(
+      startingNow({ ...BANDED, deployment: keeper(unit / 10n) }, unit)
+        ?.deployed,
+    ).toBe(78n * unit)
+    // ample credit stops at 78%: $200 more debt; 1 leaving then sits at
+    // 78 / 90 = 86.7%
+    expect(
+      startingNow({ ...BANDED, deployment: keeper(10n * unit) }, unit),
+    ).toEqual({
+      viaHeadroom: true,
+      unwind: 0n,
+      deployed: 200n * unit,
+      deployLater: 0n,
+    })
+    // and without credit an in-band vault stays as it is
+    expect(
+      startingNow({ ...BANDED, deployment: keeper(0n) }, unit),
+    ).toMatchObject({ deployed: 0n, deployLater: 0n })
+  })
+
+  it("relevers to the target from under the relever line, credit or not", () => {
+    const at = (debt: bigint) => ({
+      ...BANDED,
+      debtBase: debt * base,
+      activeDebt: debt * unit,
+    })
+    expect(relevers(at(7_500n))).toBe(false)
+    expect(relevers({ ...at(7_500n), debtBase: 7_500n * base - 1n })).toBe(true)
+    // at 70% 2 leaving would sit at 70 / 80 = 87.5%, but the keeper first
+    // borrows $800 back to 78%: 78 / 80 = 97.5%
+    expect(headroomExitFits(at(7_000n), 2n * unit)).toBe(true)
+    expect(
+      startingNow({ ...at(7_000n), deployment: keeper(0n) }, 2n * unit),
+    ).toMatchObject({ viaHeadroom: false, deployed: 800n * unit })
   })
 })
 
@@ -172,7 +243,6 @@ describe("projected unwind", () => {
       ...STATE,
       deployment: {
         credit: 10n * unit,
-        bandGapBps: 500,
         sliceHollar: 500n * unit,
         sliceSeconds: 60,
       },

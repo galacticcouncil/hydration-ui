@@ -12,8 +12,6 @@ import {
   DcaOrdersMode,
 } from "@/modules/trade/swap/sections/DCA/useDcaForm"
 import { TProviderContext } from "@/providers/rpcProvider"
-import { GC_TIME, STALE_TIME } from "@/utils/consts"
-import { toBigInt } from "@/utils/formatting"
 
 export const TradeType = sor.TradeType
 
@@ -287,7 +285,7 @@ export const bestBuyWithTxQuery = (
 }
 
 export const dcaOrderQuery = (rpc: TProviderContext, form: DcaFormValues) => {
-  const { sdk, isReady, queryClient } = rpc
+  const { sdk, isReady } = rpc
   const duration = getTimeFrameMillis(form.duration)
 
   const orders =
@@ -320,22 +318,6 @@ export const dcaOrderQuery = (rpc: TProviderContext, form: DcaFormValues) => {
         )
       }
 
-      const minBudget = await queryClient.ensureQueryData(
-        minimumOrderBudgetQuery(
-          rpc,
-          form.sellAsset.id,
-          form.sellAsset.decimals,
-        ),
-      )
-
-      // getDcaOrder divides by tradeCount, which is 0 below 20% of min budget.
-      const minTradeAmount = (minBudget * 2n) / 10n
-      const amountIn = toBigInt(form.sellAmount, form.sellAsset.decimals)
-
-      if (minTradeAmount === 0n || amountIn < minTradeAmount) {
-        return null
-      }
-
       return sdk.api.scheduler.getDcaOrder(
         Number(form.sellAsset.id),
         Number(form.buyAsset.id),
@@ -351,27 +333,6 @@ export const dcaOrderQuery = (rpc: TProviderContext, form: DcaFormValues) => {
       Big(form.sellAmount || "0").gt(0) &&
       duration > 0 &&
       (orders === undefined || orders > 0),
-  })
-}
-
-export const minimumOrderBudgetQuery = (
-  { isReady, sdk }: TProviderContext,
-  assetId: string,
-  assetDecimals: number,
-) => {
-  return queryOptions({
-    queryKey: [
-      QUERY_KEY_BLOCK_PREFIX,
-      "trade",
-      "minOrderBudget",
-      assetId,
-      assetDecimals,
-    ],
-    queryFn: async () =>
-      sdk.api.scheduler.getMinimumOrderBudget(Number(assetId), assetDecimals),
-    enabled: isReady,
-    gcTime: GC_TIME,
-    staleTime: STALE_TIME,
   })
 }
 

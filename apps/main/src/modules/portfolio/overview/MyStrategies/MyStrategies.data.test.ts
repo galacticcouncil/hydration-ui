@@ -303,6 +303,7 @@ describe("Portfolio strategy position projection", () => {
 
   it("keeps deposit navigation for an open active position with no idle balance, and prioritizes claims", () => {
     const openStats = {
+      launched: true,
       paused: false,
       depositsPaused: false,
       deficitStop: false,

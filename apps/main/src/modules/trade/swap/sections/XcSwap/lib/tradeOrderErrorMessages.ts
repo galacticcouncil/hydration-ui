@@ -13,6 +13,8 @@ export const getTradeOrderErrorMessage = (
       return t("market.form.type.split.error.orderTooBig")
     case TradeOrderError.OrderImpactTooBig:
       return t("market.form.type.split.error.orderImpactTooBig")
+    case TradeOrderError.OrderNotExecutable:
+      return t("market.form.type.split.error.orderNotExecutable")
     default:
       return error
   }

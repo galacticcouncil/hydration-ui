@@ -188,7 +188,7 @@ export const AssetInput = ({
         </SAmount>
       )}
 
-      <SSubline isError={!!error}>
+      <SSubline isError={!!error} isOverlay={isAmountHidden}>
         {error ??
           (!isAmountHidden &&
             (isLoading || isDisplayValueLoading ? (

@@ -3,13 +3,14 @@ import {
   useAfterFirstRender,
 } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
+import { getDispatchWeight } from "@galacticcouncil/web3-connect/src/utils/permitGas"
 import { CallType } from "@galacticcouncil/xc-core"
 import { useQueryClient } from "@tanstack/react-query"
 import Big from "big.js"
 import { createContext, useCallback, useContext, useReducer } from "react"
 import { useLatest } from "react-use"
 
-import { MAX_WITHDRAW_ALL_QUERY_KEY } from "@/api/balances"
+import { MAX_TRANSFER_ALL_QUERY_KEY } from "@/api/balances"
 import { useEstimateFee } from "@/modules/transactions/hooks/useEstimateFee"
 import { useNonce } from "@/modules/transactions/hooks/useNonce"
 import { useSignAndSubmit } from "@/modules/transactions/hooks/useSignAndSubmit"
@@ -204,7 +205,7 @@ export const TransactionProvider: React.FC<TransactionProviderProps> = ({
       signerFeeAsset: transaction.signerFeeAsset,
       feeAssetId,
       tip,
-      weight: paymentInfo?.weight?.ref_time,
+      weight: paymentInfo ? getDispatchWeight(paymentInfo.weight) : undefined,
       mortalityPeriod: state.mortalityPeriod,
       nonce:
         !account?.isMultisig &&
@@ -245,7 +246,7 @@ export const TransactionProvider: React.FC<TransactionProviderProps> = ({
         const blockHeight = getTxResultBlockHeight(event)
         if (blockHeight !== null && !isFork) armNeckworkSync(blockHeight)
         queryClient.invalidateQueries({
-          queryKey: MAX_WITHDRAW_ALL_QUERY_KEY,
+          queryKey: MAX_TRANSFER_ALL_QUERY_KEY,
         })
         toasts.onSuccess?.(event)
         removePendingTransaction(transaction.id)

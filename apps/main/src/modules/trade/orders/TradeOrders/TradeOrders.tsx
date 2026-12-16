@@ -7,17 +7,20 @@ import { useIntentOrdersData } from "@/modules/trade/orders/lib/useIntentOrdersD
 import { useInvalidateOrdersOnExecution } from "@/modules/trade/orders/lib/useInvalidateOrdersOnExecution"
 import { OpenOrders } from "@/modules/trade/orders/TradeOrders/OpenOrders"
 import { OrderHistory } from "@/modules/trade/orders/TradeOrders/OrderHistory"
+import { TradeActivity } from "@/modules/trade/orders/TradeOrders/TradeActivity"
 import {
   OrderHistoryKind,
   TradeOrdersHeader,
+  useTradeOrdersTab,
 } from "@/modules/trade/orders/TradeOrders/TradeOrdersHeader"
 
 type Props = PaperProps
 
 export const TradeOrders: FC<Props> = (props) => {
-  const { tab, allPairs, assetIn, assetOut } = useSearch({
+  const { allPairs, assetIn, assetOut } = useSearch({
     from: "/trade/_history",
   })
+  const tab = useTradeOrdersTab()
   const paginationProps = useDataTableUrlPagination(
     "/trade/_history",
     "page",
@@ -79,6 +82,8 @@ export const TradeOrders: FC<Props> = (props) => {
                   kind={kind}
                 />
               )
+            case "tradeActivity":
+              return <TradeActivity />
           }
         })()}
       </div>

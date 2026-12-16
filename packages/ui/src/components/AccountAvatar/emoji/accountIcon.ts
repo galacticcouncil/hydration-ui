@@ -1,4 +1,9 @@
-import { accountPublicKey, NearAddr, ZecAddr } from "@galacticcouncil/utils"
+import {
+  accountPublicKey,
+  BtcAddr,
+  NearAddr,
+  ZecAddr,
+} from "@galacticcouncil/utils"
 
 import { DEGENS, EMOJIS } from "./snakewatch"
 
@@ -18,10 +23,15 @@ export const accountIcon = (address: string): AccountIcon | null => {
   )
 }
 
-// NEAR ids and Zcash t-addresses have no 32-byte public key, so the glyph is
+// NEAR ids, Zcash t-addresses and Bitcoin addresses have no 32-byte public key, so the glyph is
 // picked by a string hash of the address instead.
 const keylessIcon = (address: string): AccountIcon | null => {
-  if (!NearAddr.isValid(address) && !ZecAddr.isValid(address)) return null
+  if (
+    !NearAddr.isValid(address) &&
+    !ZecAddr.isValid(address) &&
+    !BtcAddr.isValid(address)
+  )
+    return null
 
   let hash = 0
   for (const char of address) hash = (hash * 31 + char.charCodeAt(0)) >>> 0

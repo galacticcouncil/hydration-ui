@@ -1,5 +1,6 @@
 import { WalletProviderType } from "@/config/providers"
 import { isPhantom } from "@/utils/solana"
+import { BaseBitcoinStandardWallet } from "@/wallets/BaseBitcoinWallet"
 import { BaseSolanaWallet } from "@/wallets/BaseSolanaWallet"
 import { BaseSuiWallet } from "@/wallets/BaseSuiWallet"
 
@@ -34,4 +35,12 @@ export class PhantomSui extends BaseSuiWallet {
   transformError = () => {
     return new Error("Could not connect to Sui with current account.")
   }
+}
+
+export class PhantomBtc extends BaseBitcoinStandardWallet {
+  provider = WalletProviderType.PhantomBtc
+  accessor = "Phantom"
+  title = "Phantom"
+  installUrl = "https://phantom.com/download"
+  logo = logo
 }

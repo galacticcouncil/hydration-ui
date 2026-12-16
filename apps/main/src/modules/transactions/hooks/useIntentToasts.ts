@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
-import { MAX_WITHDRAW_ALL_QUERY_KEY } from "@/api/balances"
+import { MAX_TRANSFER_ALL_QUERY_KEY } from "@/api/balances"
 import { useObservable } from "@/hooks/useObservable"
 import {
   IntentOutcome,
@@ -123,7 +123,7 @@ export const useIntentToasts = (
       edit(match.toastId, getToastUpdate(match.intent, outcome))
       if (outcome.kind === "resolved") {
         void queryClient.invalidateQueries({
-          queryKey: MAX_WITHDRAW_ALL_QUERY_KEY,
+          queryKey: MAX_TRANSFER_ALL_QUERY_KEY,
         })
       }
     },

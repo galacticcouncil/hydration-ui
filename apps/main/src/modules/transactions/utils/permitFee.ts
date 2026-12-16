@@ -1,6 +1,7 @@
 import { safeConvertSS58toH160 } from "@galacticcouncil/utils"
 import { EVM_DISPATCH_ADDRESS } from "@galacticcouncil/web3-connect/src/config/evm"
 import {
+  getDispatchWeight,
   getPermitGasFromWeight,
   getPermitGasLimit,
   getPermitGasPrice,
@@ -67,7 +68,7 @@ const getPermitWeight = async (
     throw new Error("EVM permit fee estimation failed")
   }
 
-  return info.weight.ref_time
+  return getDispatchWeight(info.weight)
 }
 
 const getPermitGas = async (
