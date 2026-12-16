@@ -64,6 +64,7 @@
   "multiply.open.netApy": "Net funding APY",
   "multiply.open.netApyTooltip.supply": "Supply APY",
   "multiply.open.netApyTooltip.borrow": "Borrow APY",
+  "multiply.open.netApyTooltip.atLeverage": "At {{ value, number(minimumFractionDigits: 1; maximumFractionDigits: 1) }}× leverage",
   "multiply.open.netApyTooltip.description": "Leverage multiplies both the yield you earn and the interest you pay.",
   "multiply.open.feeBudget": "Fee budget",
   "multiply.open.tradeLimit.description": "Maximum deviation from the oracle price accepted on each loop step.",

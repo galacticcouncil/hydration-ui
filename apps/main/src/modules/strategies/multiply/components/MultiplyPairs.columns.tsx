@@ -11,9 +11,11 @@ import {
   MenuItemLabel,
   MenuSelectionItem,
   Skeleton,
+  Stack,
   Text,
   Tooltip,
 } from "@galacticcouncil/ui/components"
+import { getToken } from "@galacticcouncil/ui/utils"
 import { type ColumnDef, createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -25,6 +27,7 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { LoopGroupIcon } from "@/modules/strategies/multiply/components/LoopGroupIcon"
 import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
+import { NetApyBreakdown } from "@/modules/strategies/multiply/components/NetApyBreakdown"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import {
   findLoopGroup,
@@ -176,13 +179,55 @@ export const useMultiplyPairColumns = (
           meta: { sx: { textAlign: "right" } },
           header: t("cards.multiply.maxApy"),
           cell: ({ row }) => {
-            const apy = row.original.data?.maxNetApy ?? null
+            const { pair, data } = row.original
+            const apy = data?.maxNetApy ?? null
             if (apy === null && row.original.isLoading)
               return <Skeleton width={48} />
+            if (
+              apy === null ||
+              !data ||
+              data.supplyApy === null ||
+              data.borrowApy === null
+            )
+              return (
+                <Text fs="p4" fw={600}>
+                  —
+                </Text>
+              )
             return (
-              <Text fs="p4" fw={600} color={apyColor(apy)}>
-                {apy === null ? "—" : t("common:percent", { value: apy * 100 })}
-              </Text>
+              <Tooltip
+                side="left"
+                text={
+                  <Stack gap="s">
+                    <Text fs="p6" fw={600}>
+                      {t("multiply.open.netApyTooltip.atLeverage", {
+                        value: data.maxLeverage,
+                      })}
+                    </Text>
+                    <NetApyBreakdown
+                      leverage={data.maxLeverage}
+                      collateral={display(pair.collateralAssetId)}
+                      debt={display(pair.debtAssetId)}
+                      supplyApy={data.supplyApy}
+                      borrowApy={data.borrowApy}
+                      netApy={apy}
+                    />
+                  </Stack>
+                }
+                asChild
+              >
+                <Text
+                  fs="p4"
+                  fw={600}
+                  color={apyColor(apy)}
+                  decoration={(theme) =>
+                    `underline dotted color-mix(in srgb, ${getToken("text.low")(theme)} 75%, transparent) 1px`
+                  }
+                  style={{ textUnderlineOffset: 3, cursor: "help" }}
+                >
+                  {t("common:percent", { value: apy * 100 })}
+                </Text>
+              </Tooltip>
             )
           },
         }),
