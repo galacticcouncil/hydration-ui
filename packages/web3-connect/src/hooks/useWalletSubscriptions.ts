@@ -4,7 +4,7 @@ import { difference } from "remeda"
 import { WalletProviderType } from "@/config/providers"
 import {
   useWeb3Connect,
-  WalletProviderEntry,
+  WalletProviderState,
   WalletProviderStatus,
 } from "@/hooks/useWeb3Connect"
 import { subscribeWalletAccounts, toStoredAccount } from "@/utils/wallet"
@@ -20,9 +20,15 @@ const unsubscribeProvider = (type: WalletProviderType) => {
   subscriptions.delete(type)
 }
 
-const getConnectedTypes = (providers: WalletProviderEntry[]) =>
+const getConnectedTypes = ({
+  providers,
+  restoreStates,
+}: Pick<WalletProviderState, "providers" | "restoreStates">) =>
   providers
-    .filter((p) => p.status === WalletProviderStatus.Connected)
+    .filter(
+      (p) =>
+        p.status === WalletProviderStatus.Connected && !restoreStates[p.type],
+    )
     .map((p) => p.type)
 
 // The subscriptions are shared, and unmounting tears all of them down, so
@@ -32,11 +38,10 @@ export const useWalletSubscriptions = (enabled = true) => {
     if (!enabled) return
 
     const unsub = useWeb3Connect.subscribe((state, prevState) => {
-      const { providers, setAccounts, setAccount, disconnect } = state
-      const { providers: prevProviders } = prevState
+      const { setAccounts, setAccount, disconnect } = state
 
-      const currentProviderTypes = getConnectedTypes(providers)
-      const previousProviderTypes = getConnectedTypes(prevProviders)
+      const currentProviderTypes = getConnectedTypes(state)
+      const previousProviderTypes = getConnectedTypes(prevState)
 
       const addedProviders = difference(
         currentProviderTypes,
@@ -50,7 +55,8 @@ export const useWalletSubscriptions = (enabled = true) => {
 
       for (const type of addedProviders) {
         const wallet = getWallet(type)
-        if (!wallet || subscriptions.has(type)) continue
+        // Retrying a failed restore clears its state before the wallet is enabled
+        if (!wallet?.enabled || subscriptions.has(type)) continue
 
         const unsub = subscribeWalletAccounts(wallet, {
           onDisconnect: () => {
