@@ -6,9 +6,10 @@ import {
   withTimeout,
 } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
-import { WETH_ID } from "@galacticcouncil/xc-swap"
+import { WETH_ID, XcSwapError } from "@galacticcouncil/xc-swap"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { minutesToMilliseconds } from "date-fns"
+import { TFunction } from "i18next"
 import waitFor from "p-wait-for"
 import { useTranslation } from "react-i18next"
 
@@ -17,12 +18,12 @@ import { useAccountBalances } from "@/api/balances"
 import { useErc20Allowance } from "@/api/evm"
 import {
   buildHypercoreDeposit,
+  HYPERCORE_DEPOSIT_EMITTER,
   HypercoreDepositParams,
   hypercoreDepositQuoteQuery,
   hypercoreUsdcTokenQuery,
 } from "@/api/hypercoreDeposit"
 import { PendingApproval } from "@/components/PendingApproval"
-import { XC_SWAP_CONFIG } from "@/config/xcSwap"
 import { usePerpsAddress } from "@/modules/perps/PerpsPage.data"
 import { AnyTransaction } from "@/modules/transactions/types"
 import { useAssets } from "@/providers/assetsProvider"
@@ -106,7 +107,7 @@ const getDepositParams = (
   if (amountIn <= 0n) return null
 
   return {
-    emitter: XC_SWAP_CONFIG.emitter,
+    emitter: HYPERCORE_DEPOSIT_EMITTER,
     assetIn: Number(usdc.id),
     assetInAddress: getAddressFromAssetId(usdc.id) as `0x${string}`,
     amountIn,
@@ -127,10 +128,58 @@ export const usePerpsDepositQuote = (
   )
 }
 
+/** The most actionable of a quote's errors comes first. */
+const DEPOSIT_ERROR_PRIORITY: readonly XcSwapError[] = [
+  XcSwapError.RailPaused,
+  XcSwapError.RailRateLimited,
+  XcSwapError.RecipientInvalid,
+  XcSwapError.AmountTooLow,
+  XcSwapError.RelayFeeExceedsAmount,
+  XcSwapError.RelayFeeTooHigh,
+  XcSwapError.MinWethNotMet,
+  XcSwapError.BelowDeliveryPrice,
+  XcSwapError.BelowTrimUnit,
+  XcSwapError.QuoteFailed,
+]
+
+export const pickPrimaryDepositError = (
+  errors: readonly XcSwapError[],
+): XcSwapError | null =>
+  DEPOSIT_ERROR_PRIORITY.find((error) => errors.includes(error)) ??
+  errors[0] ??
+  null
+
+export const getDepositErrorMessage = (
+  error: XcSwapError,
+  t: TFunction<"perps">,
+): string => {
+  switch (error) {
+    case XcSwapError.MinWethNotMet:
+      return t("deposit.error.minWethNotMet")
+    case XcSwapError.RelayFeeTooHigh:
+      return t("deposit.error.relayFeeTooHigh")
+    case XcSwapError.RelayFeeExceedsAmount:
+      return t("deposit.error.relayFeeExceedsAmount")
+    case XcSwapError.BelowDeliveryPrice:
+      return t("deposit.error.belowDeliveryPrice")
+    case XcSwapError.BelowTrimUnit:
+      return t("deposit.error.belowTrimUnit")
+    case XcSwapError.RailPaused:
+      return t("deposit.error.railPaused")
+    case XcSwapError.RailRateLimited:
+      return t("deposit.error.railRateLimited")
+    case XcSwapError.AmountTooLow:
+      return t("deposit.error.amountTooLow")
+    case XcSwapError.RecipientInvalid:
+      return t("deposit.error.recipientInvalid")
+    case XcSwapError.QuoteFailed:
+      return t("deposit.error.quoteFailed")
+  }
+}
+
 /**
- * The swap page's `useSubmitXcSwap`, pointed at `api/hypercoreDeposit`:
- * approve, then `placeOrder`, under the same xc-swap toasts and history.
- * Delete with that module once xc-swap can quote HyperCore itself.
+ * The swap page's former `useSubmitXcSwap`, pointed at `api/hypercoreDeposit`:
+ * approve, then `placeOrder` on the v1 emitter.
  */
 export const usePerpsDepositSubmit = (
   route: PerpsDepositRoute,
@@ -162,6 +211,7 @@ export const usePerpsDepositSubmit = (
         srcChainFee: scaleHuman(quote.fee, bridged.decimals),
         srcChainFeeSymbol: bridged.symbol,
         dstChainKey: HYPERCORE_CHAIN_KEY,
+        dstChainName: DESTINATION_NAME,
         dstAssetSymbol: output.symbol,
         dstAmount: scaleHuman(quote.amountOut, output.decimals),
         dstAddress: params.recipient,
@@ -189,7 +239,7 @@ export const usePerpsDepositSubmit = (
         )
       }
 
-      const { calls, depositAddress, correlationId } = built
+      const { calls, depositAddress } = built
       const placeOrder = calls[calls.length - 1]
       if (!placeOrder) throw new Error("Failed to build the deposit call")
       const approve = calls.length > 1 ? calls[0] : undefined
@@ -204,11 +254,9 @@ export const usePerpsDepositSubmit = (
         submitted: t("trade:xc.swap.toast.submitted", i18nVars),
         success: t("trade:xc.swap.toast.success", i18nVars),
       }
-      const txMeta: TransactionXcSwapMeta = {
-        ...meta,
-        depositAddress,
-        correlationId,
-      }
+      // Tracked through 1Click's status of this address: the deposit has no
+      // scan v2 trade.
+      const txMeta: TransactionXcSwapMeta = { ...meta, depositAddress }
 
       if (!approve) {
         return createTransaction(
@@ -222,12 +270,12 @@ export const usePerpsDepositSubmit = (
           tx: [
             {
               tx: approve,
-              stepTitle: t("trade:xc.swap.step.approve"),
+              stepTitle: t("perps:deposit.approve.step"),
               toasts: {
-                submitted: t("trade:xc.swap.approve.toast.submitted", {
+                submitted: t("perps:deposit.approve.toast.submitted", {
                   symbol: usdc.symbol,
                 }),
-                success: t("trade:xc.swap.approve.toast.success", {
+                success: t("perps:deposit.approve.toast.success", {
                   symbol: usdc.symbol,
                 }),
               },
@@ -242,7 +290,7 @@ export const usePerpsDepositSubmit = (
                     const allowance = await getErc20Allowance(
                       approve.to,
                       approve.from,
-                      XC_SWAP_CONFIG.emitter,
+                      HYPERCORE_DEPOSIT_EMITTER,
                     )
                     return allowance >= params.amountIn
                   },
@@ -250,7 +298,7 @@ export const usePerpsDepositSubmit = (
                     interval: 1000,
                     timeout: {
                       milliseconds: minutesToMilliseconds(3),
-                      message: t("trade:xc.swap.approve.timeout"),
+                      message: t("perps:deposit.approve.timeout"),
                     },
                   },
                 )

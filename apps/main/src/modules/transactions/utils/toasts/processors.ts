@@ -22,6 +22,11 @@ import { QueryClient } from "@tanstack/react-query"
 import { differenceInMinutes } from "date-fns"
 import { PublicClient } from "viem"
 
+import {
+  getHypercoreDepositLink,
+  hypercoreDepositStatusQuery,
+  resolveHypercoreDeposit,
+} from "@/api/hypercoreDeposit"
 import { transfersScanClient } from "@/api/scan"
 import { xcTwapTradeQuery } from "@/api/xcIntents"
 import { getXcScanTradeLink } from "@/modules/trade/orders/lib/xcTwap"
@@ -282,6 +287,25 @@ const xcSwap =
       toast.meta.type === TransactionType.XcSwap ? toast.meta : undefined
     const authPath = meta?.authPath
     const dateUpdated = new Date().toISOString()
+
+    // A swap that pays a 1Click deposit address directly (the Hyperliquid
+    // deposit, or a pre-v2 swap) has no scan v2 trade: 1Click tracks it.
+    if (!authPath && meta?.depositAddress) {
+      const status = await queryClient.fetchQuery(
+        hypercoreDepositStatusQuery(meta.depositAddress),
+      )
+      const outcome = resolveHypercoreDeposit(
+        status,
+        differenceInMinutes(new Date(), new Date(toast.dateCreated)),
+      )
+
+      return {
+        status: outcome ?? "unknown",
+        processed: !!outcome,
+        dateUpdated,
+        link: getHypercoreDepositLink(meta.depositAddress),
+      }
+    }
 
     if (!authPath) {
       return { status: "unknown", processed: true, dateUpdated }

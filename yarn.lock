@@ -1204,6 +1204,13 @@
   dependencies:
     "@galacticcouncil/xc-core" "^2.9.0"
 
+"@galacticcouncil/xc-swap@^0.10.0":
+  version "0.10.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/xc-swap/-/xc-swap-0.10.0.tgz#60017c7be20f37a46832207a1b78be8896410f05"
+  integrity sha512-J3TDhp21fj7JjW7lD6FYhX7DbJaGYm7QdXch2CeNKqLD+9tLc08nxxZ6mKCZtoHDytiJ7uJ37trNQtSbfn8I/w==
+  dependencies:
+    "@defuse-protocol/one-click-sdk-typescript" "^0.1.26"
+
 "@galacticcouncil/xc@^2.1.0":
   version "2.1.0"
   resolved "https://registry.yarnpkg.com/@galacticcouncil/xc/-/xc-2.1.0.tgz#cdaccdad05846daaec6a455fcb6398fc05622ae7"

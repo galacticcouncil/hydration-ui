@@ -1,10 +1,13 @@
 /**
  * Hydration → Hyperliquid (HyperCore) USDC deposits over the xc-swap rail.
  *
- * A copy of xc-swap 0.9.0's `swap()` and `buildCall()` (trade/swap.ts), which
+ * A copy of xc-swap 0.10's `swap()` and `buildCall()` (trade/swap.ts), which
  * always ask 1Click for FLEX_INPUT. HyperCore only accepts EXACT_INPUT or
- * EXACT_OUTPUT, so this quotes EXACT_INPUT instead. Delete it once xc-swap
- * picks the swap type per destination.
+ * EXACT_OUTPUT, so this quotes EXACT_INPUT instead.
+ *
+ * It stays on the v1 rail (IntentEmitter → IntentReceiver → a 1Click deposit
+ * address) because intents v2 pays out through the NEAR router, which cannot
+ * deliver to HyperCore, and its dispatcher prices no USDC destination.
  */
 import type { SdkCtx } from "@galacticcouncil/sdk-next"
 import {
@@ -31,6 +34,13 @@ import { erc20Abi } from "viem"
 
 import type { TProviderContext } from "@/providers/rpcProvider"
 
+/**
+ * The v1 IntentEmitter proxy on Hydration EVM. The app's cross-chain swaps
+ * moved to intents v2, so `XC_SWAP_CONFIG` no longer carries it.
+ */
+export const HYPERCORE_DEPOSIT_EMITTER =
+  "0x98f1ebc9dcc8ab7ba54d83c98500e9e313f793f2"
+
 /** USDC on Hyperliquid's HyperCore, as 1Click lists it. */
 export const HYPERCORE_USDC_ASSET =
   "1cs_v1:hypercore:hip1:0x6d1e7cde53ba9467b783cb7c530ce054"
@@ -38,6 +48,7 @@ export const HYPERCORE_USDC_ASSET =
 /**
  * xc-swap's `DEFAULT_DISTRIBUTION_CHANNEL`, which it does not export. It
  * identifies Hydration to 1Click; quotes without it fall outside that channel.
+ * The token expires on 2027-06-19.
  */
 const ONE_CLICK_DISTRIBUTION_TOKEN =
   "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjIwMjUtMDEtMTItdjEifQ.eyJ2IjoxLCJrZXlfdHlwZSI6ImRpc3RyaWJ1dGlvbl9jaGFubmVsIiwicGFydG5lcl9pZCI6Imh5ZHJhdGlvbiIsImlhdCI6MTc4MTg3MjQzNywiZXhwIjoxODEzNDA4NDM3fQ.JOLeSM9F4PiyCCpT2xsoLm3hsS77hT4JjyNVxw_8PpENkIKsLFtSpTPUH6eN2cmSXtuAGiJ9UV44anBHL76j19uYvTqZaJNTDoRMB0oUd6WNKiaQJQXs2UmjYOOKNNvBlQU-i8H7bw5tN_yf-rzKuuj-VRNU6TcAhNDkhnWnFChFG4UTd-9V4Ktd5stAFX1VdaWDW9ueBQDkF-dcmrjXBlM44G2UTy3HP65XvzIhYpIRv_CusUkBTipk8nHnkdjXtFBuds2okzI875LLRzf8ANx3HBzdjZsuHbHeBLIPwZcueV2KkkfeEoa2bLRnaXS3IfIhY13N666wyeea0HvUvA"
@@ -76,7 +87,7 @@ export type HypercoreDepositQuote = {
   readonly maxRelayFee: bigint
   /** What 1Click converts: the least that can land. */
   readonly quotedAmount: bigint
-  /** ETH that comes back to `refundTo` on Ethereum, at least. */
+  /** ETH that comes back to `refundTo` on Ethereum, at the quoted price. */
   readonly refund: bigint
   /** Rail cost, quantization dust and the relay fee ceiling. */
   readonly fee: bigint
@@ -362,3 +373,59 @@ export const hypercoreUsdcTokenQuery = ({ isReady }: TProviderContext) =>
     staleTime: Infinity,
     retry: false,
   })
+
+/**
+ * 1Click's execution status for a deposit address: `PENDING_DEPOSIT` until the
+ * relayed ETH lands, then `PROCESSING` and a final `SUCCESS`, `REFUNDED` or
+ * `FAILED`. Null while 1Click does not know the address yet.
+ */
+export const hypercoreDepositStatusQuery = (depositAddress: string) =>
+  queryOptions({
+    queryKey: ["hypercoreDeposit", "status", depositAddress],
+    queryFn: async (): Promise<string | null> => {
+      const url = new URL(`${DEFAULT_ONE_CLICK_BASE_URL}/v0/status`)
+      url.searchParams.set("depositAddress", depositAddress)
+
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${ONE_CLICK_DISTRIBUTION_TOKEN}` },
+      })
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`1Click status failed (${res.status})`)
+
+      const body: unknown = await res.json()
+      return isPlainObject(body) && isString(body.status) ? body.status : null
+    },
+    retry: false,
+  })
+
+/** 1Click quotes past their deadline; the rest is slack for a late refund to show. */
+const NO_DEPOSIT_AFTER_MINUTES = QUOTE_DEADLINE_MS / 60_000 + 30
+
+/**
+ * The deposit toast's outcome; null while the deposit is in flight. A refund
+ * returns the ETH to `refundTo` on Ethereum, so nothing reached Hyperliquid.
+ * A deposit 1Click still hasn't seen after the quote's deadline never relayed.
+ */
+export const resolveHypercoreDeposit = (
+  status: string | null,
+  ageMinutes: number,
+): "success" | "warning" | "error" | null => {
+  switch (status) {
+    case "SUCCESS":
+      return "success"
+    case "REFUNDED":
+      return "warning"
+    case "FAILED":
+      return "error"
+    case "KNOWN_DEPOSIT_TX":
+    case "INCOMPLETE_DEPOSIT":
+    case "PROCESSING":
+      return null
+    default:
+      return ageMinutes >= NO_DEPOSIT_AFTER_MINUTES ? "error" : null
+  }
+}
+
+/** The NEAR Intents explorer's page for a 1Click deposit address. */
+export const getHypercoreDepositLink = (depositAddress: string) =>
+  `https://explorer.near-intents.org/transactions/${depositAddress}`

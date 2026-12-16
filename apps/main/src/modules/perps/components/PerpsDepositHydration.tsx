@@ -15,12 +15,12 @@ import { useDebounce } from "react-use"
 import { AssetSelect } from "@/components/AssetSelect/AssetSelect"
 import { usePerpsDepositHydrationForm } from "@/modules/perps/components/PerpsDepositHydration.form"
 import {
+  getDepositErrorMessage,
+  pickPrimaryDepositError,
   usePerpsDepositQuote,
   usePerpsDepositRoute,
   usePerpsDepositSubmit,
 } from "@/modules/perps/components/PerpsDepositHydration.utils"
-import { pickPrimaryXcSwapError } from "@/modules/trade/swap/sections/XcSwap/lib/pickPrimaryXcSwapAlert"
-import { getXcSwapErrorMessage } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapErrorMessages"
 import { scaleHuman } from "@/utils/formatting"
 
 const QUOTE_DEBOUNCE_MS = 400
@@ -34,6 +34,7 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
   onSubmitted,
 }) => {
   const { t } = useTranslation(["trade", "common", "perps"])
+  const { t: tPerps } = useTranslation("perps")
   const route = usePerpsDepositRoute()
   const form = usePerpsDepositHydrationForm(route.balance)
   const { deposit, isPending } = usePerpsDepositSubmit(route, {
@@ -60,7 +61,7 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
 
   const quote = usePerpsDepositQuote(route, quotedAmount)
   const trade = quotedAmount ? quote.data : undefined
-  const tradeError = trade ? pickPrimaryXcSwapError(trade.errors) : null
+  const tradeError = trade ? pickPrimaryDepositError(trade.errors) : null
   const { output, bridged } = route
 
   const canSubmit =
@@ -132,7 +133,7 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
                 />
               )}
               <SummaryRow
-                label={t("xc.swap.summary.estimatedTime")}
+                label={t("perps:deposit.estimatedTime")}
                 content={t("common:interval.short", {
                   value: trade.timeEstimate * 1000,
                 })}
@@ -145,8 +146,8 @@ export const PerpsDepositHydration: FC<PerpsDepositHydrationProps> = ({
               variant="error"
               title={
                 tradeError
-                  ? getXcSwapErrorMessage(tradeError, t)
-                  : t("xc.swap.error.quoteFailed")
+                  ? getDepositErrorMessage(tradeError, tPerps)
+                  : t("perps:deposit.error.quoteFailed")
               }
             />
           )}
