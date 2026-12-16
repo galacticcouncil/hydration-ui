@@ -114,11 +114,6 @@ export const USD_PEGGED = [
 const CRYPTO = [TBTC, ETH_ASSET_ID, HYPE, ZEC, SOL, NEAR, PAXG]
 const STABLES = [USDT_WH, USDC_WH, EURC]
 
-// ponytail: EURC counts as stable; its moves against USD are small next to a crypto leg
-/** Its price is taken as fixed when the liquidation point is shown. */
-export const isStableAsset = (assetId: string) =>
-  STABLES.includes(assetId) || USD_PEGGED.includes(assetId)
-
 /** A listed loop: any of its collaterals against any of its debts. */
 export type LoopGroup = {
   slug: string

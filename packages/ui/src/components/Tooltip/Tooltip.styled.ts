@@ -3,9 +3,14 @@ import styled from "@emotion/styled"
 import { Content, Trigger } from "@radix-ui/react-tooltip"
 
 import { floatingScaleAnimation } from "@/styles/animations"
+import { ThemeBaseProps } from "@/theme"
 import { createVariants } from "@/utils"
 
 export type TooltipSize = "small" | "medium" | "large"
+/** A theme size key, or any CSS length such as `24rem` or `min(90vw, 400px)`. */
+export type TooltipMaxWidth =
+  | keyof ThemeBaseProps["sizes"]
+  | (string & NonNullable<unknown>)
 
 export const STrigger = styled(Trigger)`
   all: unset;
@@ -38,13 +43,15 @@ const sizeVariants = createVariants<TooltipSize>((theme) => ({
 }))
 
 export const SContent = styled(Content, {
-  shouldForwardProp: (prop) => prop !== "size" && prop !== "paper",
-})<{ size?: TooltipSize; paper?: boolean }>(
-  ({ theme, size = "medium", paper }) => [
+  shouldForwardProp: (prop) =>
+    prop !== "size" && prop !== "paper" && prop !== "maxWidth",
+})<{ size?: TooltipSize; paper?: boolean; maxWidth?: TooltipMaxWidth }>(
+  ({ theme, size = "medium", paper, maxWidth = "4xl" }) => [
     css`
       z-index: ${theme.zIndices.tooltip};
 
-      max-width: ${theme.sizes["4xl"]};
+      max-width: ${theme.sizes[maxWidth as keyof typeof theme.sizes] ??
+      maxWidth};
 
       background: ${theme.details.tooltips};
 

@@ -63,7 +63,7 @@ export const MultiplyPositionPreview: React.FC<
         label={t("multiply.open.netApy")}
         loading={isLoading}
         content={
-          <Tooltip text={netApyBreakdown} side="left" asChild>
+          <Tooltip text={netApyBreakdown} side="left" maxWidth="18rem" asChild>
             <SummaryRowValue
               color={apyColor(projection.netApy)}
               sx={{ cursor: "help" }}

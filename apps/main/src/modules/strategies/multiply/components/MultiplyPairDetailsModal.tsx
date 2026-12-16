@@ -200,7 +200,6 @@ const PairDetails: React.FC<{
   const { lt, minHf, maxLeverage, supplyApy, borrowApy } = data
   const collateralPriceUsd = Number(collateralReserve.priceInUsd)
   const debtPriceUsd = Number(debtReserve.priceInUsd)
-  const priceRatio = debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
   const inEMode =
     pair.eMode !== 0 && collateralReserve.eModeCategoryId === pair.eMode
 
@@ -215,11 +214,9 @@ const PairDetails: React.FC<{
           supplyApy !== null && borrowApy !== null
             ? getNetApy(leverage, supplyApy, borrowApy)
             : null,
-        liquidationRatio: priceRatio / hf,
         buffer: getLiquidationBuffer(hf),
       }
     })
-  const atMax = levels.at(-1)
 
   const debtRooms = [
     getCapRoom(debtReserve.borrowCap, debtReserve.totalDebt),
@@ -377,24 +374,6 @@ const PairDetails: React.FC<{
                 />
               ),
             },
-            ...(atMax
-              ? [
-                  {
-                    label: t("multiply.pairDetails.liquidatesBelow"),
-                    tooltip: t("multiply.pairDetails.liquidatesBelowTooltip", {
-                      collateral,
-                      debt,
-                      leverage: leverageLabel(atMax.leverage),
-                    }),
-                    content: t("multiply.pairDetails.ratio", {
-                      collateral,
-                      debt,
-                      value: atMax.liquidationRatio,
-                      drop: atMax.buffer * 100,
-                    }),
-                  },
-                ]
-              : []),
             {
               label: t("multiply.pairDetails.largestFall"),
               tooltip: t("multiply.pairDetails.largestFallTooltip", {

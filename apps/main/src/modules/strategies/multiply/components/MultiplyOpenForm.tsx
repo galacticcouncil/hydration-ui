@@ -36,7 +36,6 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { LoopSwapStep } from "@/modules/strategies/multiply/components/LoopSwapStep"
 import { LoopSwapStrip } from "@/modules/strategies/multiply/components/LoopSwapStrip"
 import { useMoneyMarketFundingAlerts } from "@/modules/strategies/multiply/components/moneyMarketFundingAlerts"
-import { MultiplyLiquidation } from "@/modules/strategies/multiply/components/MultiplyLiquidation"
 import { useMultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm.form"
 import {
   CollateralPickerModal,
@@ -52,7 +51,6 @@ import {
 import {
   findLoopGroup,
   isInGroup,
-  isStableAsset,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -76,7 +74,6 @@ import { getLeverageMarks } from "@/modules/strategies/multiply/utils/marks"
 import {
   getCapRoom,
   getEntryCost,
-  getLiquidationDisplay,
   getMaxDeposit,
   projectMultiplyPosition,
 } from "@/modules/strategies/multiply/utils/projection"
@@ -221,14 +218,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     minHf: metrics?.minHf ?? 0,
     supplyApy: metrics?.supplyApy ?? 0,
     borrowApy: metrics?.borrowApy ?? 0,
-  })
-
-  const liquidation = getLiquidationDisplay({
-    healthFactor: projection.healthFactor,
-    collateralPriceUsd,
-    debtPriceUsd,
-    collateralStable: isStableAsset(pair.collateralAssetId),
-    debtStable: isStableAsset(pair.debtAssetId),
   })
 
   // The ramp swaps the whole debt into collateral; quote it to price the entry.
@@ -594,21 +583,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                     description={t("multiply.open.tradeLimit.description")}
                     disabled={isPending}
                   />
-                }
-              />
-              <SummaryRow
-                label={t("multiply.open.liquidationPrice")}
-                loading={isLoading}
-                content={
-                  liquidation && (
-                    <Text fs="p5" fw={500}>
-                      <MultiplyLiquidation
-                        liquidation={liquidation}
-                        collateral={collateral.symbol}
-                        debt={debt.symbol}
-                      />
-                    </Text>
-                  )
                 }
               />
               <SummaryRow

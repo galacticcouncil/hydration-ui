@@ -100,11 +100,12 @@ export const stablePoolsQuery = (sdk: SdkCtx, queryClient: QueryClient) =>
   queryOptions<StableSwapBase[]>({
     queryKey: ["pools", "stable"],
     queryFn: async () => {
-      const { stablePools } = await queryClient.ensureQueryData(allPools(sdk))
+      const { stablePools } = await queryClient.fetchQuery(allPools(sdk))
 
       return stablePools
     },
-    staleTime: Infinity,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
   })
 
 export const hubTokenQuery = (sdk: SdkCtx, queryClient: QueryClient) =>

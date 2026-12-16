@@ -4,6 +4,8 @@ import {
   Separator,
   Stack,
   Text,
+  type TextProps,
+  Tooltip,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { Fragment } from "react"
@@ -51,6 +53,9 @@ export const NetApyBreakdown = ({
 
   return (
     <Stack gap="s">
+      <Text fs="p6" fw={600}>
+        {t("multiply.open.netApyTooltip.atLeverage", { value: leverage })}
+      </Text>
       <Grid
         columnTemplate="auto 1fr auto auto auto auto auto"
         gap="s"
@@ -91,5 +96,47 @@ export const NetApyBreakdown = ({
         {t("multiply.open.netApyTooltip.description")}
       </Text>
     </Stack>
+  )
+}
+
+/** The net APY, underlined, with its breakdown at `leverage` on hover. */
+export const NetApyValue = ({
+  leverage,
+  collateral,
+  debt,
+  supplyApy,
+  borrowApy,
+  netApy,
+  ...props
+}: React.ComponentProps<typeof NetApyBreakdown> & TextProps) => {
+  const { t } = useTranslation(["strategies", "common"])
+  return (
+    <Tooltip
+      side="left"
+      maxWidth="18rem"
+      text={
+        <NetApyBreakdown
+          leverage={leverage}
+          collateral={collateral}
+          debt={debt}
+          supplyApy={supplyApy}
+          borrowApy={borrowApy}
+          netApy={netApy}
+        />
+      }
+      asChild
+    >
+      <Text
+        as="span"
+        color={apyColor(netApy)}
+        decoration={(theme) =>
+          `underline dotted color-mix(in srgb, ${getToken("text.low")(theme)} 75%, transparent) 1px`
+        }
+        style={{ textUnderlineOffset: 3, cursor: "help" }}
+        {...props}
+      >
+        {t("common:percent", { value: netApy * 100 })}
+      </Text>
+    </Tooltip>
   )
 }

@@ -36,7 +36,6 @@ import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthF
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
 import { MultiplyCloseModal } from "@/modules/strategies/multiply/components/MultiplyCloseModal"
-import { MultiplyLiquidation } from "@/modules/strategies/multiply/components/MultiplyLiquidation"
 import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
 import { MultiplyPositionDepositModal } from "@/modules/strategies/multiply/components/MultiplyPositionDepositModal"
 import {
@@ -54,13 +53,12 @@ import {
 } from "@/modules/strategies/multiply/components/MultiplyPositionsCard.styled"
 import { MultiplyProgress } from "@/modules/strategies/multiply/components/MultiplyProgress"
 import { MultiplyRewardsClaim } from "@/modules/strategies/multiply/components/MultiplyRewardsClaim"
-import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { MultiplyWithdrawSummary } from "@/modules/strategies/multiply/components/MultiplyWithdrawSummary"
+import { NetApyValue } from "@/modules/strategies/multiply/components/NetApyBreakdown"
 import { Ladder, Stall } from "@/modules/strategies/multiply/config/abi"
 import {
   findLoopGroup,
   isNamedGroup,
-  isStableAsset,
   type MultiplyPair,
   USD_PEGGED,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -78,10 +76,7 @@ import {
 } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 import { getPositionSupplyApy } from "@/modules/strategies/multiply/utils/apy"
 import { getLoopKind } from "@/modules/strategies/multiply/utils/loops"
-import {
-  getLiquidationDisplay,
-  getNetApy,
-} from "@/modules/strategies/multiply/utils/projection"
+import { getNetApy } from "@/modules/strategies/multiply/utils/projection"
 import {
   getMultiplyPositionStatus,
   getMultiplyProgress,
@@ -503,14 +498,6 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           position.healthFactor >= 2n ** 255n
             ? NO_DEBT_HF
             : formatUnits(position.healthFactor, WAD_DECIMALS)
-        // from the live HF; null with no debt, so the stat shows "-"
-        const liquidation = getLiquidationDisplay({
-          healthFactor: hf === NO_DEBT_HF ? 0 : Number(hf),
-          collateralPriceUsd,
-          debtPriceUsd,
-          collateralStable: isStableAsset(pair.collateralAssetId),
-          debtStable: isStableAsset(pair.debtAssetId),
-        })
 
         const statusChip =
           progress !== null ? (
@@ -653,10 +640,17 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                       />
                       {stat(
                         t("multiply.open.netApy"),
-                        netApy !== null ? (
-                          <Text as="span" color={apyColor(netApy)}>
-                            {t("common:percent", { value: netApy * 100 })}
-                          </Text>
+                        netApy !== null &&
+                          positionSupplyApy !== null &&
+                          borrowApy !== null ? (
+                          <NetApyValue
+                            leverage={current}
+                            collateral={collateral}
+                            debt={debt}
+                            supplyApy={positionSupplyApy}
+                            borrowApy={borrowApy}
+                            netApy={netApy}
+                          />
                         ) : (
                           "-"
                         ),
@@ -774,18 +768,6 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                     {stat(
                       t("common:healthFactor"),
                       <HealthFactorNumber value={hf} />,
-                    )}
-                    {stat(
-                      t("multiply.open.liquidationPrice"),
-                      liquidation ? (
-                        <MultiplyLiquidation
-                          liquidation={liquidation}
-                          collateral={collateral.symbol}
-                          debt={debt.symbol}
-                        />
-                      ) : (
-                        "-"
-                      ),
                     )}
                     {stat(
                       t("multiply.positions.leverage"),

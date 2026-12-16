@@ -68,54 +68,6 @@ export const projectMultiplyPosition = ({
   }
 }
 
-export type LiquidationDisplay =
-  | { kind: "depeg"; percent: number }
-  | {
-      kind: "collateralBelow" | "debtAbove" | "ratioBelow"
-      price: number
-      percent: number
-    }
-
-/**
- * Where HF reaches 1, on the leg that moves: a stable leg's price is held at
- * its peg. `percent` is the move from today; null when nothing can liquidate.
- */
-export const getLiquidationDisplay = ({
-  healthFactor,
-  collateralPriceUsd,
-  debtPriceUsd,
-  collateralStable,
-  debtStable,
-}: {
-  healthFactor: number
-  collateralPriceUsd: number
-  debtPriceUsd: number
-  collateralStable: boolean
-  debtStable: boolean
-}): LiquidationDisplay | null => {
-  if (!(healthFactor > 0) || !Number.isFinite(healthFactor)) return null
-  const drop = (1 - 1 / healthFactor) * 100
-  if (collateralStable && debtStable) return { kind: "depeg", percent: drop }
-  if (collateralStable)
-    return {
-      kind: "debtAbove",
-      price: debtPriceUsd * healthFactor,
-      percent: (healthFactor - 1) * 100,
-    }
-  if (debtStable)
-    return {
-      kind: "collateralBelow",
-      price: collateralPriceUsd / healthFactor,
-      percent: -drop,
-    }
-  if (!(debtPriceUsd > 0)) return null
-  return {
-    kind: "ratioBelow",
-    price: collateralPriceUsd / debtPriceUsd / healthFactor,
-    percent: -drop,
-  }
-}
-
 const ONE_PERCENT = 0.01
 
 // minIntentDebt / minIntentAToken for `open`: max(2 × ED, 1% of the deposit),
