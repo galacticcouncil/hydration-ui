@@ -129,7 +129,7 @@ export const HodlarDetails: FC<HodlarDetailsProps> = ({ vault }) => {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t("about.title", { suffix: "HODLAR Direct" })}</CardTitle>
+          <CardTitle>{t("about.title", { suffix: "HODLAR" })}</CardTitle>
         </CardHeader>
         <CardBody>
           <Stack gap="l">

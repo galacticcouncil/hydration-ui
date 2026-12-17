@@ -39,6 +39,13 @@ import { scaleHuman } from "@/utils/formatting"
 import { parseAmount, useHodlarActionForm } from "./HodlarAction.form"
 import { HodlarLogo } from "./HodlarLogo"
 
+// AssetInput applies a negative margin to direct SVG children for its dropdown arrow.
+const hodlarIcon = (
+  <Box as="span" sx={{ display: "inline-flex" }}>
+    <HodlarLogo />
+  </Box>
+)
+
 type HodlarActionProps = { vault: HodlarState }
 
 export const HodlarAction: FC<HodlarActionProps> = ({ vault }) => {
@@ -174,11 +181,7 @@ export const HodlarAction: FC<HodlarActionProps> = ({ vault }) => {
                   }
                   asset={{
                     symbol: asset.symbol,
-                    icon: withdraw ? (
-                      <HodlarLogo size={32} />
-                    ) : (
-                      <AssetLogo id={asset.id} />
-                    ),
+                    icon: withdraw ? hodlarIcon : <AssetLogo id={asset.id} />,
                   }}
                   value={field.value}
                   onChange={(v) => {
@@ -213,11 +216,7 @@ export const HodlarAction: FC<HodlarActionProps> = ({ vault }) => {
               }
               asset={{
                 symbol: output.symbol,
-                icon: withdraw ? (
-                  <AssetLogo id={output.id} />
-                ) : (
-                  <HodlarLogo size={32} />
-                ),
+                icon: withdraw ? <AssetLogo id={output.id} /> : hodlarIcon,
               }}
               value={Big(scaleHuman(quote, 18))
                 .round(6, Big.roundDown)
