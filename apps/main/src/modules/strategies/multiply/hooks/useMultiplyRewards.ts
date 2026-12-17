@@ -40,7 +40,7 @@ import {
 } from "@/modules/strategies/bil/hooks/useVaultWrites"
 import { LOOPER_POSITION_ABI } from "@/modules/strategies/multiply/config/abi"
 import { MULTIPLY_QUERY_KEY_PREFIX } from "@/modules/strategies/multiply/config/constants"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
+import { LOOPER_FACTORY } from "@/modules/strategies/multiply/config/pairs"
 import { useOwnedMultiplyPositions } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import {
   buildPositionClaimCalls,
@@ -87,14 +87,13 @@ export const useMultiplyRewards = () => {
   const { config, market } = useMoneyMarket()
   const { data: owned } = useOwnedMultiplyPositions()
   const { data: reserves } = useMarketReserves()
-  const { factory } = useLooper()
 
   const { data, dataUpdatedAt } = useQuery({
     queryKey: [
       MULTIPLY_QUERY_KEY_PREFIX,
       "rewards",
       market.market,
-      factory,
+      LOOPER_FACTORY,
       evmAddress,
       owned?.map(({ address }) => address),
     ],

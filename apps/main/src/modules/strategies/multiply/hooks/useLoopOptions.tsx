@@ -6,8 +6,10 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
-import { isSimpleLoop } from "@/modules/strategies/multiply/config/pairs"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
+import {
+  isLoopEnabled,
+  isYieldLoopEnabled,
+} from "@/modules/strategies/multiply/config/pairs"
 import {
   type MultiplyPairRow,
   useLoopCandidates,
@@ -64,7 +66,6 @@ export const getDebtOptions = <T extends LoopOption>(
 const useLoopOptionsValue = () => {
   const { t } = useTranslation("strategies")
   const rows = useLoopCandidates()
-  const { mode } = useLooper()
 
   // hidden reserves never get here; loops blocked for good aren't offered
   const options = useMemo(
@@ -74,10 +75,7 @@ const useLoopOptionsValue = () => {
         if (!data || !collateralReserve || !debtReserve) return []
         const reason = data.unavailableReason
         if (reason && isHidden(reason)) return []
-        if (
-          mode === "simple" &&
-          !isSimpleLoop(row.pair.collateralAssetId, row.pair.debtAssetId)
-        )
+        if (!isLoopEnabled(row.pair.collateralAssetId, row.pair.debtAssetId))
           return []
         return [
           {
@@ -93,10 +91,16 @@ const useLoopOptionsValue = () => {
           },
         ]
       }) ?? null,
-    [rows, mode, t],
+    [rows, t],
   )
   const collaterals = useMemo(
-    () => options && summarizeCollaterals(options),
+    () =>
+      options &&
+      summarizeCollaterals(
+        options.filter((o) =>
+          isYieldLoopEnabled(o.pair.collateralAssetId, o.pair.debtAssetId),
+        ),
+      ),
     [options],
   )
   return useMemo(() => ({ options, collaterals }), [options, collaterals])
@@ -116,9 +120,10 @@ export const LoopOptionsProvider: React.FC<PropsWithChildren> = ({
 )
 
 /**
- * Every loop of the market, one row per collateral and its debts; loops that
- * can't open are `unavailable` with a short status in `reason`. `options` and `collaterals`
- * are null while the reserves load. Needs a LoopOptionsProvider above it.
+ * `options` is every enabled loop of the market, `collaterals` one row per
+ * collateral of the yield form's; loops that can't open are `unavailable` with
+ * a short status in `reason`. Both are null while the reserves load. Needs a
+ * LoopOptionsProvider above it.
  */
 export const useLoopOptions = () => {
   const value = useContext(LoopOptionsContext)

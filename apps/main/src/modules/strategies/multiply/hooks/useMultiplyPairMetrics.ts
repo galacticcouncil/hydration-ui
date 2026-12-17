@@ -22,6 +22,7 @@ import { MULTIPLY_QUERY_KEY_PREFIX } from "@/modules/strategies/multiply/config/
 import {
   buildLoop,
   findLoopGroup,
+  isLoopEnabled,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -176,9 +177,11 @@ const usePairMetricsResolver = () => {
   )
 }
 
-/** Reserve-derived figures for the given pairs, in order. */
+/** Reserve-derived figures for the given pairs (the enabled presets), in order. */
 export const useMultiplyPairsMetrics = (
-  pairs: MultiplyPair[] = MULTIPLY_PAIRS,
+  pairs: MultiplyPair[] = MULTIPLY_PAIRS.filter((p) =>
+    isLoopEnabled(p.collateralAssetId, p.debtAssetId),
+  ),
 ) => {
   const resolve = usePairMetricsResolver()
   return pairs.map(resolve)

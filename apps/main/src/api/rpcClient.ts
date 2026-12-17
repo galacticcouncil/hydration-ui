@@ -12,15 +12,11 @@ import { createWsClient } from "polkadot-api/ws"
 import { doNothing } from "remeda"
 import { PublicClient } from "viem"
 
-import { isHydrationFork } from "@/api/chainSpec"
 import { rpcStatusQueryOptions } from "@/api/rpc"
 import { getSortedRpcUrlList } from "@/api/rpcConfig"
 import { ENV } from "@/config/env"
 import { SUBLOOP_ADDRESS } from "@/modules/strategies/juicer/config/constants"
-import {
-  getLooperMode,
-  LOOPER_FACTORY,
-} from "@/modules/strategies/multiply/config/pairs"
+import { LOOPER_FACTORY } from "@/modules/strategies/multiply/config/pairs"
 import { useProviderRpcUrlStore } from "@/states/provider"
 import { clearIndexedDBStore, IndexedDBStores } from "@/utils/indexedDB"
 
@@ -105,7 +101,7 @@ const getProviderData = async (
 
   const [juicerEnabled, looperEnabled] = await Promise.all([
     hasCode(SUBLOOP_ADDRESS),
-    hasCode(LOOPER_FACTORY[getLooperMode(isHydrationFork(genesisHash))]),
+    hasCode(LOOPER_FACTORY),
   ])
 
   if (ENV.VITE_HSM_ENABLED) {

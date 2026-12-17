@@ -1,5 +1,6 @@
 import {
   findPairByAssets,
+  isYieldLoopEnabled,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
@@ -28,7 +29,9 @@ export const useLoopSelection = (
     presets: MULTIPLY_PAIRS,
     summaries: collaterals,
     canBuild: (collateral, debt) =>
-      collateral !== debt && !!build(collateral, debt),
+      collateral !== debt &&
+      isYieldLoopEnabled(collateral, debt) &&
+      !!build(collateral, debt),
   })
   const pair =
     findPairByAssets(

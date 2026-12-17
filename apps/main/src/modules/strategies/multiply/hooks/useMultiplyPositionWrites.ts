@@ -22,8 +22,10 @@ import {
   MULTIPLY_MAX_GIFTS,
   MULTIPLY_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/multiply/config/constants"
-import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
+import {
+  LOOPER_FACTORY,
+  type MultiplyPair,
+} from "@/modules/strategies/multiply/config/pairs"
 import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useAssertDryRun } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
@@ -51,7 +53,6 @@ const positionCall = (
 export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
   const { t } = useTranslation("strategies")
   const { evm, papi } = useRpcProvider()
-  const { factory } = useLooper()
   const display = useResolveAssetDisplay()
   const { config, market } = useMoneyMarket()
   const { evmAddress, submitBatch, buildBatchTx } = useVaultEvmCall()
@@ -85,7 +86,7 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
         address: pair.collateral,
         abi: ERC20_ABI,
         functionName: "allowance",
-        args: [evmAddress, factory],
+        args: [evmAddress, LOOPER_FACTORY],
       })
       if (allowance < amountBig) {
         calls.push({
@@ -93,7 +94,7 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
           data: encodeFunctionData({
             abi: ERC20_ABI,
             functionName: "approve",
-            args: [factory, amountBig],
+            args: [LOOPER_FACTORY, amountBig],
           }),
           abi: [...ERC20_ABI],
           gas: MULTIPLY_APPROVE_GAS,
@@ -101,7 +102,7 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
       }
 
       calls.push({
-        to: factory,
+        to: LOOPER_FACTORY,
         data: encodeFunctionData({
           abi: LOOPER_FACTORY_ABI,
           functionName: "deposit",

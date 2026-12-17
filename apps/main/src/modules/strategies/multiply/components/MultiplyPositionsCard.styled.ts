@@ -38,6 +38,40 @@ export const POSITION_ROW_BREAKPOINT = "36rem"
 export const POSITION_ROW_COLUMNS =
   "minmax(max-content, 1fr) minmax(0, 2fr) max-content"
 
+// a position's value, its Long or Short badge and its USD value. The badge sits
+// beside the value on one row; on a narrow card beside the shorter USD value,
+// where it doesn't push the actions onto a line of their own.
+export const SPositionValue = styled.div(
+  ({ theme }) => css`
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: center;
+    justify-items: start;
+    gap: ${theme.space.xs} ${theme.space.s};
+
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    & > :last-child {
+      grid-area: 2 / 1;
+    }
+
+    ${containerSize(
+      POSITION_ROW_BREAKPOINT,
+      css`
+        & > :first-child {
+          grid-column: 1;
+        }
+
+        & > :last-child {
+          grid-area: 2 / 1 / auto / -1;
+        }
+      `,
+    )}
+  `,
+)
+
 // the width of one stat on a row, so every card's PnL and APY line up
 const STAT_ROW_WIDTH = "6rem"
 

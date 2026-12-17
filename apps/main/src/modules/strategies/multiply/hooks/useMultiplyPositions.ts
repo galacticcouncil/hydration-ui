@@ -21,10 +21,10 @@ import { MULTIPLY_QUERY_KEY_PREFIX } from "@/modules/strategies/multiply/config/
 import {
   buildLoop,
   findPairByAssets,
+  LOOPER_FACTORY,
   MULTIPLY_PAIRS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { readOwnedPositionIds } from "@/modules/strategies/multiply/utils/ownedPositions"
 import { getMultiplyPositionStatus } from "@/modules/strategies/multiply/utils/status"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -71,13 +71,12 @@ export const useOwnedMultiplyPositions = () => {
   const { evm, isReady } = useRpcProvider()
   const evmAddress = useEvmAddress()
   const queryClient = useQueryClient()
-  const { factory } = useLooper()
 
   return useQuery({
-    queryKey: [MULTIPLY_QUERY_KEY_PREFIX, "owned", factory, evmAddress],
+    queryKey: [MULTIPLY_QUERY_KEY_PREFIX, "owned", LOOPER_FACTORY, evmAddress],
     enabled: isReady && !!evmAddress,
     queryFn: async (): Promise<OwnedPosition[]> => {
-      const ids = await readOwnedPositionIds(evm, factory, evmAddress!)
+      const ids = await readOwnedPositionIds(evm, LOOPER_FACTORY, evmAddress!)
       return Promise.all(
         ids.map(async (id) => ({
           id,
@@ -86,12 +85,12 @@ export const useOwnedMultiplyPositions = () => {
             queryKey: [
               MULTIPLY_QUERY_KEY_PREFIX,
               "predict",
-              factory,
+              LOOPER_FACTORY,
               id.toString(),
             ],
             queryFn: () =>
               evm.readContract({
-                address: factory,
+                address: LOOPER_FACTORY,
                 abi: LOOPER_FACTORY_ABI,
                 functionName: "predict",
                 args: [id],
@@ -262,8 +261,7 @@ export const useMultiplyPositions = () => {
 /** What the last load found for the connected account on this looper. */
 export const useSavedLooperAccount = () => {
   const evmAddress = useEvmAddress()
-  const { factory } = useLooper()
-  const key = `${factory}:${evmAddress}`
+  const key = `${LOOPER_FACTORY}:${evmAddress}`
   const saved = useLooperStore((s) => s.accounts[key]) ?? EMPTY_SAVED_ACCOUNT
   const saveAccount = useLooperStore((s) => s.saveAccount)
   const save = useCallback(

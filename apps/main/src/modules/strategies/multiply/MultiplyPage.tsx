@@ -32,7 +32,6 @@ import {
   useCustomLoopsStore,
   useMultiplyPairs,
 } from "@/modules/strategies/multiply/hooks/useCustomLoops"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { LoopOptionsProvider } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
 import {
@@ -61,9 +60,7 @@ const MultiplyPageContent: React.FC = () => {
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null)
   const addLoop = useCustomLoopsStore((s) => s.add)
 
-  const { mode } = useLooper()
-  const isAdvanced = mode === "advanced"
-  const side = isAdvanced ? search.side : undefined
+  const { side } = search
 
   // the URL pair, or a fallback derived from it (the URL is not rewritten);
   // a long or short resolves its own
@@ -167,11 +164,9 @@ const MultiplyPageContent: React.FC = () => {
         {showOverview && (
           <Box minWidth={0}>
             <Paper px="primary">
-              {isAdvanced && (
-                <Box pt="primary">
-                  <LoopTradeTabs side={side} onChange={selectSide} />
-                </Box>
-              )}
+              <Box pt="primary">
+                <LoopTradeTabs side={side} onChange={selectSide} />
+              </Box>
               {side ? (
                 <TradeOpenForm
                   side={side}

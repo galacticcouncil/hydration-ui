@@ -1,6 +1,5 @@
 import { Ellipsis } from "@galacticcouncil/ui/assets/icons"
 import {
-  Amount,
   Button,
   Chip,
   ChipProps,
@@ -48,6 +47,7 @@ import {
   SFoldArea,
   SPnlToggle,
   SPositionHeader,
+  SPositionValue,
   SStats,
   SSummary,
 } from "@/modules/strategies/multiply/components/MultiplyPositionsCard.styled"
@@ -62,7 +62,6 @@ import {
   type MultiplyPair,
   USD_PEGGED,
 } from "@/modules/strategies/multiply/config/pairs"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useMultiplyPairsMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import {
   type MultiplyPosition,
@@ -127,7 +126,6 @@ export const MultiplyPositionsCard: React.FC = () => {
   const { data: positions = [], isLoaded } = useMultiplyPositions()
   const { isLoaded: isRewardsLoaded } = useMultiplyRewards()
   const { saved } = useSavedLooperAccount()
-  const { mode } = useLooper()
   // the positions' own pairs, not the list's rows: a group row shows only its best pair
   const pairs = useMultiplyPairsMetrics([
     ...new Map(positions.map((p) => [p.pair.slug, p.pair])).values(),
@@ -230,11 +228,9 @@ export const MultiplyPositionsCard: React.FC = () => {
               if (!rows.length) return null
               return (
                 <Flex key={kind} direction="column" gap="base">
-                  {mode === "advanced" && (
-                    <Text as="h3" font="primary" fs="p2" fw={500}>
-                      {t(`multiply.positions.${kind}`)}
-                    </Text>
-                  )}
+                  <Text as="h3" font="primary" fs="p2" fw={500}>
+                    {t(`multiply.positions.${kind}`)}
+                  </Text>
                   {rows.map(
                     ({
                       pair,
@@ -575,15 +571,30 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                   symbol={
                     <Stack gap="xs">
                       <Flex align="center" gap="xl">
-                        <Amount
-                          value={t("common:currency", {
-                            value: size,
-                            symbol: collateral.symbol,
-                          })}
-                          displayValue={t("common:currency", {
-                            value: size * collateralPriceUsd,
-                          })}
-                        />
+                        <SPositionValue>
+                          <Text
+                            fs="p4"
+                            fw={500}
+                            lh={1}
+                            color={getToken("text.high")}
+                          >
+                            {cur(size, collateral.symbol)}
+                          </Text>
+                          {isNamedGroup(group) && (
+                            <Chip
+                              variant={group.name === "long" ? "green" : "red"}
+                              rounded
+                              size="extra-small"
+                            >
+                              {t(`multiply.group.${group.name}`)}
+                            </Chip>
+                          )}
+                          <Text fs="p6" lh={1} color={getToken("text.low")}>
+                            {t("common:currency", {
+                              value: size * collateralPriceUsd,
+                            })}
+                          </Text>
+                        </SPositionValue>
                         {status === "paused" && statusChip}
                       </Flex>
                     </Stack>

@@ -45,7 +45,6 @@ import { MultiplyPositionPreview } from "@/modules/strategies/multiply/component
 import { MultiplySwapResult } from "@/modules/strategies/multiply/components/MultiplySwapResult"
 import { TradePositionPreview } from "@/modules/strategies/multiply/components/TradePositionPreview"
 import {
-  MULTIPLY_DEFAULT_LEVERAGE,
   MULTIPLY_LEVERAGE_STEP,
   MULTIPLY_MIN_LEVERAGE,
   MULTIPLY_MIN_SHORT_LEVERAGE,
@@ -53,6 +52,7 @@ import {
 import {
   findLoopGroup,
   isOfferedInGroup,
+  isYieldLoopEnabled,
   MULTIPLY_PAIRS,
   type MultiplyPair,
   type TradeSide,
@@ -171,15 +171,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   // the form re-renders on every keystroke and slider tick; these read only the market
   const options = useMemo(
     () =>
-      group
-        ? marketOptions?.filter((o) =>
-            isOfferedInGroup(
-              group,
-              o.pair.collateralAssetId,
-              o.pair.debtAssetId,
-            ),
-          )
-        : marketOptions,
+      marketOptions?.filter(({ pair: { collateralAssetId, debtAssetId } }) =>
+        group
+          ? isOfferedInGroup(group, collateralAssetId, debtAssetId)
+          : isYieldLoopEnabled(collateralAssetId, debtAssetId),
+      ),
     [group, marketOptions],
   )
   const collaterals = useMemo(
@@ -216,11 +212,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     !!onSwapStepChange && !isBalanceLoading && Big(funding.balance).eq(0)
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
 
-  const metricsMaxLeverage = metrics?.maxLeverage ?? MULTIPLY_DEFAULT_LEVERAGE
   const minLeverage =
     getTradeSide(pair) === "short"
       ? MULTIPLY_MIN_SHORT_LEVERAGE
       : MULTIPLY_MIN_LEVERAGE
+  const metricsMaxLeverage = metrics?.maxLeverage ?? minLeverage
   const maxLeverage = factoryMaxLeverage
     ? Math.min(metricsMaxLeverage, factoryMaxLeverage)
     : metricsMaxLeverage
@@ -228,7 +224,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const form = useMultiplyOpenForm({
     // the balance shows the whole supply; an amount goes only up to MAX
     maxBalance: funding.max,
-    defaultLeverage: Math.min(MULTIPLY_DEFAULT_LEVERAGE, maxLeverage),
+    defaultLeverage: minLeverage,
   })
   const { control, handleSubmit, watch, formState, getValues, setValue } = form
   const [amount, leverage] = watch(["amount", "leverage"])
@@ -574,10 +570,12 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                 ? t("multiply.trade.against")
                 : t("multiply.custom.step.borrow")}
             </FormLabel>
-            {/* a long is against HOLLAR only: nothing to pick */}
+            {/* a long (HOLLAR only) and vDOT/DOT have nothing to pick */}
             <AssetButton
               asset={debtAsset}
-              onClick={side ? undefined : () => setPicker("debt")}
+              onClick={
+                debtOptions.length > 1 ? () => setPicker("debt") : undefined
+              }
               fullWidth
             />
           </Stack>

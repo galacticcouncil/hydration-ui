@@ -10,24 +10,13 @@ import {
   PRIME_ASSET_ID,
   PRIME_STABLESWAP_ASSET_ID,
   VDOT_ASSET_ID,
-  WSTETH_ASSET_ID,
 } from "@galacticcouncil/utils"
 import { type Hex, parseUnits } from "viem"
 
 import { HOLLAR_ADDRESS } from "@/modules/strategies/bil/config/constants"
+import { CUSTOM_LOOPS_ENABLED } from "@/modules/strategies/multiply/config/constants"
 
-// ponytail: temporary gate - mainnet gets the simple looper, any fork (Lark 3) the
-// advanced one. Drop the mode once advanced ships to mainnet.
-export type LooperMode = "simple" | "advanced"
-
-export const getLooperMode = (isFork: boolean): LooperMode =>
-  isFork ? "advanced" : "simple"
-
-/** Each mode's factory; the looper is on only where it has code. */
-export const LOOPER_FACTORY: Record<LooperMode, Hex> = {
-  simple: "0xc9Efdc68F8a107A27aB4ac614Eb3c5eD25B95522",
-  advanced: "0xfD5FA4b31258f6cC6Faa00C6d0a3847480435BA5",
-}
+export const LOOPER_FACTORY: Hex = "0xc9Efdc68F8a107A27aB4ac614Eb3c5eD25B95522"
 
 export type MultiplyPair = {
   slug: string
@@ -60,19 +49,8 @@ const MULTIPLY_DEFAULTS = {
   feeBudget: parseUnits("100", 12),
 } satisfies Partial<MultiplyPair>
 
+// The first is the one the open form falls back to, so it has to be enabled.
 export const MULTIPLY_PAIRS: [MultiplyPair, ...MultiplyPair[]] = [
-  {
-    ...MULTIPLY_DEFAULTS,
-    slug: "prime-hollar",
-    collateralAssetId: PRIME_ASSET_ID,
-    debtAssetId: HOLLAR_ASSET_ID,
-    collateral: getAddressFromAssetId(PRIME_ASSET_ID) as Hex,
-    aCollateral: "0x4C892a298A9C6b4cEd988b3D6E9CF93333aADcF7",
-    debt: HOLLAR_ADDRESS,
-    variableDebt: "0x342923782cCaEBf9c38DD9cb40436e82C42c73B5",
-    aCollateralAssetId: 1043,
-    eMode: 0,
-  },
   {
     ...MULTIPLY_DEFAULTS,
     slug: "vdot-dot",
@@ -86,14 +64,23 @@ export const MULTIPLY_PAIRS: [MultiplyPair, ...MultiplyPair[]] = [
     // DOT-correlated category, entered by the position contract on open
     eMode: 2,
   },
+  {
+    ...MULTIPLY_DEFAULTS,
+    slug: "prime-hollar",
+    collateralAssetId: PRIME_ASSET_ID,
+    debtAssetId: HOLLAR_ASSET_ID,
+    collateral: getAddressFromAssetId(PRIME_ASSET_ID) as Hex,
+    aCollateral: "0x4C892a298A9C6b4cEd988b3D6E9CF93333aADcF7",
+    debt: HOLLAR_ADDRESS,
+    variableDebt: "0x342923782cCaEBf9c38DD9cb40436e82C42c73B5",
+    aCollateralAssetId: 1043,
+    eMode: 0,
+  },
 ]
 
 // Registry ids; the Wormhole stables, not the Asset Hub ones sharing their tickers.
 const TBTC = "1000765"
-const HYPE = "1001355"
-const ZEC = "1001357"
 const SOL = "1000752"
-const NEAR = "1001358"
 const PAXG = "39"
 export const USDT_WH = "23"
 export const USDC_WH = "21"
@@ -111,7 +98,8 @@ export const USD_PEGGED = [
   "146",
 ]
 
-const CRYPTO = [TBTC, ETH_ASSET_ID, HYPE, ZEC, SOL, NEAR, PAXG]
+// what Long and Short trade
+const CRYPTO = [TBTC, ETH_ASSET_ID, SOL, PAXG]
 const STABLES = [USDT_WH, USDC_WH, EURC]
 
 /** A directional trade of a crypto asset against a stablecoin. */
@@ -120,6 +108,8 @@ export type TradeSide = "long" | "short"
 /** A listed loop: any of its collaterals against any of its debts. */
 export type LoopGroup = {
   slug: string
+  /** whether it is listed and takes new positions; open ones stay manageable */
+  enabled: boolean
   /** Long and Short are shown by name; the others read as their pair */
   name?: TradeSide
   collaterals: string[]
@@ -134,40 +124,41 @@ export type LoopGroup = {
 export const LOOP_GROUPS: LoopGroup[] = [
   {
     slug: "crypto-bull",
+    enabled: true,
     name: "long",
-    collaterals: [
-      TBTC,
-      ETH_ASSET_ID,
-      HYPE,
-      ZEC,
-      SOL,
-      NEAR,
-      WSTETH_ASSET_ID,
-      PAXG,
-    ],
+    collaterals: CRYPTO,
     debts: [...STABLES, HOLLAR_ASSET_ID],
     openDebts: [HOLLAR_ASSET_ID],
   },
   {
     slug: "crypto-bear",
+    enabled: true,
     name: "short",
     collaterals: STABLES,
     debts: CRYPTO,
   },
-  { slug: "vdot-dot", collaterals: [VDOT_ASSET_ID], debts: [DOT_ASSET_ID] },
+  {
+    slug: "vdot-dot",
+    enabled: true,
+    collaterals: [VDOT_ASSET_ID],
+    debts: [DOT_ASSET_ID],
+  },
   {
     slug: "prime-hollar",
+    enabled: false,
     collaterals: [PRIME_ASSET_ID],
     debts: [HOLLAR_ASSET_ID],
     lowRisk: true,
   },
   {
     slug: "husdt-wh",
+    enabled: false,
     collaterals: [HUSDT_WH_ASSET_ID],
     debts: [USDT_WH, USDC_WH],
   },
   {
     slug: "husdc-wh",
+    enabled: false,
     collaterals: [HUSDC_WH_ASSET_ID],
     debts: [USDT_WH, USDC_WH],
   },
@@ -196,17 +187,25 @@ export const isOfferedInGroup = (
 export const findLoopGroup = (collateralAssetId: string, debtAssetId: string) =>
   LOOP_GROUPS.find((g) => isInGroup(g, collateralAssetId, debtAssetId))
 
-// The only loops simple mode offers.
-const SIMPLE_LOOP_SLUGS = ["prime-hollar", "vdot-dot", "husdt-wh", "husdc-wh"]
-
-export const isSimpleLoop = (collateralAssetId: string, debtAssetId: string) =>
-  SIMPLE_LOOP_SLUGS.includes(
-    findLoopGroup(collateralAssetId, debtAssetId)?.slug ?? "",
-  )
-
 export const isNamedGroup = (
   group?: LoopGroup,
 ): group is LoopGroup & { name: TradeSide } => !!group?.name
+
+/** Whether a pair takes new positions. */
+export const isLoopEnabled = (collateralAssetId: string, debtAssetId: string) =>
+  findLoopGroup(collateralAssetId, debtAssetId)?.enabled ?? CUSTOM_LOOPS_ENABLED
+
+/**
+ * Whether the yield form offers a pair. Longs and shorts have forms of their
+ * own; it takes them too only when it picks from the whole market.
+ */
+export const isYieldLoopEnabled = (
+  collateralAssetId: string,
+  debtAssetId: string,
+) =>
+  isLoopEnabled(collateralAssetId, debtAssetId) &&
+  (CUSTOM_LOOPS_ENABLED ||
+    !isNamedGroup(findLoopGroup(collateralAssetId, debtAssetId)))
 
 const CUSTOM_LOOP_PREFIX = "custom-"
 

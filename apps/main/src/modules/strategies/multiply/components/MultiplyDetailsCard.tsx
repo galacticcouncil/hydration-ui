@@ -22,6 +22,7 @@ import {
   type MultiplyPairRow,
   useMultiplyPairColumns,
 } from "@/modules/strategies/multiply/components/MultiplyPairs.columns"
+import { CUSTOM_LOOPS_ENABLED } from "@/modules/strategies/multiply/config/constants"
 import {
   findLoopGroup,
   isCustomLoop,
@@ -29,7 +30,6 @@ import {
   isOfferedInGroup,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import {
   getGroupBest,
@@ -60,7 +60,6 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const { gte } = useBreakpoints()
   const columns = useMultiplyPairColumns(onDeposit, onDetails)
   const { options } = useLoopOptions()
-  const { mode } = useLooper()
 
   // a group row shows its best APY and best leverage across all its loops,
   // each on its own (they may come from different loops); Long and Short also
@@ -118,7 +117,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
         <Text as="h2" font="primary" fs="base" fw={500}>
           {t("multiply.details.title")}
         </Text>
-        {mode === "advanced" && (
+        {CUSTOM_LOOPS_ENABLED && (
           <Button size="small" variant="accent" outline onClick={onCustomLoop}>
             <Icon size="s" component={Plus} />
             {t("multiply.custom.cta")}

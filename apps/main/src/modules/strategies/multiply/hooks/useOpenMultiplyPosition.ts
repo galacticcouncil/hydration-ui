@@ -17,8 +17,10 @@ import {
   MULTIPLY_OPEN_GAS,
   MULTIPLY_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/multiply/config/constants"
-import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
-import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
+import {
+  LOOPER_FACTORY,
+  type MultiplyPair,
+} from "@/modules/strategies/multiply/config/pairs"
 import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { getIntentFloors } from "@/modules/strategies/multiply/utils/projection"
 import {
@@ -82,7 +84,6 @@ export const useAssertDryRun = () => {
  */
 export const useOpenCalls = (pair: MultiplyPair) => {
   const { evm } = useRpcProvider()
-  const { factory } = useLooper()
   const { evmAddress } = useVaultEvmCall()
   const slippageBps = useLooperSlippageBps()
   const buildWithdrawCalls = useMoneyMarketWithdrawCall(pair)
@@ -126,7 +127,7 @@ export const useOpenCalls = (pair: MultiplyPair) => {
           address: token,
           abi: ERC20_ABI,
           functionName: "allowance",
-          args: [evmAddress, factory],
+          args: [evmAddress, LOOPER_FACTORY],
         })
 
         if (allowance < value) {
@@ -135,7 +136,7 @@ export const useOpenCalls = (pair: MultiplyPair) => {
             data: encodeFunctionData({
               abi: ERC20_ABI,
               functionName: "approve",
-              args: [factory, value],
+              args: [LOOPER_FACTORY, value],
             }),
             abi: [...ERC20_ABI],
             gas: MULTIPLY_APPROVE_GAS,
@@ -144,7 +145,7 @@ export const useOpenCalls = (pair: MultiplyPair) => {
       }
 
       calls.push({
-        to: factory,
+        to: LOOPER_FACTORY,
         data: encodeFunctionData({
           abi: LOOPER_FACTORY_ABI,
           functionName: "open",
@@ -155,7 +156,7 @@ export const useOpenCalls = (pair: MultiplyPair) => {
 
       return calls
     },
-    [pair, evm, factory, evmAddress, slippageBps, buildWithdrawCalls],
+    [pair, evm, evmAddress, slippageBps, buildWithdrawCalls],
   )
 }
 
