@@ -1,3 +1,6 @@
+import type { Terms } from "@galacticcouncil/xc-intents"
+import type { Hex } from "viem"
+
 import { DcaScheduleStatus, OrderKind } from "@/modules/trade/orders/lib/types"
 import type { TAsset } from "@/providers/assetsProvider"
 
@@ -11,8 +14,6 @@ export enum OrderStatus {
   Expired = "Expired",
   MigrationCancelled = "MigrationCancelled",
 }
-
-export const DCA_OPEN_ORDER_STATUSES = [OrderStatus.Created] as const
 
 export const DCA_HISTORY_ORDER_STATUSES = [
   OrderStatus.Completed,
@@ -79,24 +80,36 @@ export type DcaOrderData = DcaOrderDataBase & {
   readonly scheduleId: number
 }
 
+/** Display data for an xc TWAP's destination, which is not a Hydration asset. */
+export type XcDestinationDisplay = {
+  readonly symbol: string
+  readonly decimals: number
+  readonly logo: string
+  readonly chainLogo: string
+}
+
+/** Enough to label a destination, even one this build doesn't know. */
+export type XcDestinationLabel = Omit<XcDestinationDisplay, "decimals">
+
+export type XcTradeKind = "swap" | "twap"
+
+export type XcTwapOrderInfo = {
+  /** A swap is a single scan order: no period, no cancel */
+  readonly kind: XcTradeKind
+  readonly authPath: Hex
+  readonly terms: Terms
+  /** Null when this build doesn't know the destination */
+  readonly destination: XcDestinationDisplay | null
+}
+
 export type IntentDcaOrderData = DcaOrderDataBase &
   IntentOrderDataBase & {
     readonly intentId: bigint
+    /** Set when the intent is an xc TWAP or xc swap */
+    readonly xc?: XcTwapOrderInfo
   }
 
-export type MergedOrderData = DcaOrderDataBase & {
-  readonly scheduleId: number
-  readonly intentId: bigint
-}
-
-export type OrderData =
-  | IntentLimitOrderData
-  | DcaOrderData
-  | IntentDcaOrderData
-  | MergedOrderData
-
-export const isMergedOrder = (order: OrderData): order is MergedOrderData =>
-  "scheduleId" in order && "intentId" in order
+export type OrderData = IntentLimitOrderData | DcaOrderData | IntentDcaOrderData
 
 export const isIntentOrder = (
   order: OrderData,
@@ -106,8 +119,32 @@ export const isDcaScheduleOrder = (order: OrderData): order is DcaOrderData =>
   "scheduleId" in order
 
 export const orderKey = (order: OrderData): string =>
-  isMergedOrder(order)
-    ? `migrated:${order.scheduleId}`
-    : isDcaScheduleOrder(order)
-      ? `schedule:${order.scheduleId}`
-      : `intent:${order.intentId}`
+  isDcaScheduleOrder(order)
+    ? `schedule:${order.scheduleId}`
+    : `intent:${order.intentId}`
+
+export const getXcTwapInfo = (order: OrderData): XcTwapOrderInfo | null =>
+  "xc" in order && order.xc ? order.xc : null
+
+/**
+ * What the order buys: the xc TWAP's destination asset, else its Hydration
+ * asset. Never an xc TWAP's `to`, which is only the WETH it bridges through.
+ */
+export const getOrderDestination = (
+  order: OrderData,
+): TAsset | XcDestinationLabel => {
+  const xc = getXcTwapInfo(order)
+  if (!xc) return order.to
+
+  return (
+    xc.destination ?? {
+      symbol: xc.terms.destinationAsset,
+      logo: "",
+      chainLogo: "",
+    }
+  )
+}
+
+export const isXcDestination = (
+  asset: TAsset | XcDestinationLabel,
+): asset is XcDestinationLabel => "chainLogo" in asset

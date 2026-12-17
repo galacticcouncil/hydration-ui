@@ -34,6 +34,9 @@ describe("accountIcon", () => {
   it.each([
     ["near", "alice.near"],
     ["zcash", "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs"],
+    ["bitcoin P2PKH", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"],
+    ["bitcoin P2SH", "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy"],
+    ["bitcoin uppercase segwit", "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4"],
   ])("derives a stable glyph for a keyless %s address", (_, address) => {
     const icon = accountIcon(address)
     expect(icon).toHaveProperty("emoji")

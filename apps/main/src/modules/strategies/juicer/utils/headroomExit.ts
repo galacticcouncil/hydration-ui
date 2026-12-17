@@ -2,16 +2,32 @@ const BPS = 10_000n
 const LTV_MASK = 0xffffn
 const BASE_TO_WAD = 10n ** 10n
 
+/** The vault's rebalance band, as gaps around the collateral's max LTV, bps. */
+export type RebalanceBand = {
+  /** the keeper borrows to this far under max LTV */
+  targetGapBps: number
+  /** relevers to the target from this far under it */
+  releverGapBps: number
+  /** and delevers this far over that target */
+  deleverGapBps: number
+}
+
+/** what CompoundLogic._band uses when the loop has no band to read */
+export const DEFAULT_BAND: RebalanceBand = {
+  targetGapBps: 0,
+  releverGapBps: 500,
+  deleverGapBps: 300,
+}
+
 /**
- * How the keeper deploys the vault's waiting borrowing credit: one entry-lane
- * slice per rebalance, up to the band's target LTV (CompoundLogic.rebalance).
+ * How the keeper deploys into the loop, one entry-lane slice per rebalance up
+ * to the band's target LTV (CompoundLogic.rebalance): the vault's waiting
+ * borrowing credit, or all the way to the target from under the relever line.
  * Deploying borrows Main debt, which closes headroom before a waiting exit starts.
  */
 export type DeploymentState = {
   /** collateral the vault has borrowing credit for and has not deployed */
   credit: bigint
-  /** the band's target gap under the collateral's max LTV, bps */
-  bandGapBps: number
   /** HOLLAR one rebalance borrows at most: the entry lane's maximum */
   sliceHollar: bigint
   /** seconds between the keeper's deploying rebalances, as measured */
@@ -22,9 +38,11 @@ export type DeploymentState = {
 export type HeadroomState = {
   /** false while the vault has headroom exits off: every exit unwinds */
   headroomOn?: boolean
+  /** a headroom exit keeps the LTV at or under the band's delever point less this, bps */
   gapBps: number
   /** the collateral reserve's configuration bitmap; bits 0-15 are max LTV */
   reserveConfig: bigint
+  band: RebalanceBand
   /** collateral the vault supplies, as aTokens */
   supplied: bigint
   /** collateral the vault holds outright */
@@ -49,6 +67,32 @@ export type HeadroomState = {
   protocolReserve: bigint
   /** null when the keeper has nothing to deploy or its pace is unknown */
   deployment?: DeploymentState | null
+}
+
+/** the band's target LTV under the collateral's live max LTV, bps (CompoundLogic._band) */
+const bandTarget = (s: HeadroomState) => {
+  const max = s.reserveConfig & LTV_MASK
+  const gap = BigInt(s.band.targetGapBps)
+  return max > gap ? max - gap : 0n
+}
+
+/** the vault's own collateral in its Aave account, 8 decimals: the synthetic floor left out */
+const collateralValue = (s: HeadroomState) => {
+  const synth = s.syntheticSupplied / BASE_TO_WAD
+  return s.collateralBase > synth ? s.collateralBase - synth : 0n
+}
+
+/**
+ * Whether the keeper's next rebalance borrows back to the band target: the LTV
+ * sits a relever gap under it. Waiting requests no longer hold that back
+ * (money-market #108); a started exit still does until it settles, which only
+ * delays it.
+ */
+export const relevers = (s: HeadroomState) => {
+  const value = collateralValue(s)
+  if (value === 0n) return false
+  const ltv = (s.debtBase * BPS) / value
+  return ltv + BigInt(s.band.releverGapBps) < bandTarget(s)
 }
 
 /** What an exit's start takes from the vault, as CompoundLogic.startExit computes it. */
@@ -98,7 +142,8 @@ const headroomOpen = (
   cash: bigint,
 ) => {
   if (s.headroomOn === false) return false
-  const cap = s.reserveConfig & LTV_MASK
+  // the band's delever point: past it a delever would sell what the exit saved
+  const cap = bandTarget(s) + BigInt(s.band.deleverGapBps)
   const gap = BigInt(s.gapBps)
   if (cap <= gap || slice === 0n) return false
   const idle = s.idle > s.roundingReserve ? s.idle - s.roundingReserve : 0n
@@ -168,22 +213,20 @@ const startExit = (
 }
 
 /**
- * HOLLAR the keeper borrows deploying the vault's credit, in all: up to the
- * band's target LTV and the credit's own borrowing room. The shared admission
- * budget refills, so it paces the slices rather than capping the total.
+ * HOLLAR the keeper borrows into the loop, in all: up to the band's target
+ * LTV, and, unless it relevers, the credit's own borrowing room. The shared
+ * admission budget refills, so it paces the slices rather than capping the total.
  */
 const deployableHollar = (s: HeadroomState, d: DeploymentState) => {
-  const synth = s.syntheticSupplied / BASE_TO_WAD
-  const value = s.collateralBase > synth ? s.collateralBase - synth : 0n
-  const cap = s.reserveConfig & LTV_MASK
-  const gap = BigInt(d.bandGapBps)
-  const target = cap > gap ? cap - gap : 0n
+  const value = collateralValue(s)
+  const target = bandTarget(s)
   const targetDebt = (value * target) / BPS
-  if (d.credit === 0n || s.supplied === 0n || s.debtBase >= targetDebt)
-    return 0n
+  if (s.debtBase >= targetDebt) return 0n
+  const add8 = targetDebt - s.debtBase
+  if (relevers(s)) return add8 * BASE_TO_WAD
+  if (d.credit === 0n || s.supplied === 0n) return 0n
   const credited =
     (value * (d.credit < s.supplied ? d.credit : s.supplied)) / s.supplied
-  const add8 = targetDebt - s.debtBase
   const room8 = (credited * target) / BPS
   return (add8 < room8 ? add8 : room8) * BASE_TO_WAD
 }

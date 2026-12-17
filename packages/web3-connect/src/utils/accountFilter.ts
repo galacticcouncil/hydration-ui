@@ -5,7 +5,7 @@ import {
 } from "@galacticcouncil/utils"
 import { pipe, sortBy } from "remeda"
 
-import { WalletProviderType } from "@/config/providers"
+import { BITCOIN_PROVIDERS, WalletProviderType } from "@/config/providers"
 import { PROVIDERS_BY_WALLET_MODE, WalletMode } from "@/config/wallet"
 import type { Account } from "@/hooks/useWeb3Connect"
 
@@ -64,6 +64,18 @@ export const filterAccounts = (mode: WalletMode) => (accounts: Account[]) => {
     return PROVIDERS_BY_WALLET_MODE[mode].includes(account.provider)
   })
 }
+
+/**
+ * The accounts a modal opened in `mode` offers. Bitcoin accounts only supply a
+ * payout address, so just a Bitcoin modal offers them: their address has no
+ * SS58 form, which breaks every Hydration query once one is the main account.
+ */
+export const getModeAccounts = (accounts: Account[], mode: WalletMode) =>
+  filterAccounts(mode)(
+    mode === WalletMode.Default
+      ? accounts.filter(({ provider }) => !BITCOIN_PROVIDERS.includes(provider))
+      : accounts,
+  )
 
 export const getFilteredAccounts = (
   accounts: Account[],

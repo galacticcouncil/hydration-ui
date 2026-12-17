@@ -5,7 +5,9 @@ import { clamp } from "remeda"
 import { bestNumberQuery } from "@/api/chain"
 import { usePapiEntries } from "@/hooks/usePapiEntries"
 import { Papi, TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
-import { useHasIntentPallet } from "@/states/intents"
+
+/** Prefix of every intent query; invalidating it refreshes them all */
+export const INTENTS_QUERY_KEY = ["intents"]
 
 type IntentValue = NonNullable<
   Awaited<ReturnType<Papi["query"]["Intent"]["Intents"]["getValue"]>>
@@ -18,9 +20,8 @@ export type AccountIntentEntry = {
 
 const useAccountIntentIds = (address: string) => {
   const { isReady } = useRpcProvider()
-  const hasIntentPallet = useHasIntentPallet()
 
-  const queryEnabled = hasIntentPallet && isReady && !!address
+  const queryEnabled = isReady && !!address
   const { data, isLoading, isError } = usePapiEntries(
     "Intent.AccountIntents",
     [address],
@@ -37,7 +38,6 @@ const useAccountIntentIds = (address: string) => {
 
 export const useAccountIntents = (address: string) => {
   const { papi } = useRpcProvider()
-  const hasIntentPallet = useHasIntentPallet()
   const {
     ids,
     isLoading: isIdsLoading,
@@ -49,8 +49,8 @@ export const useAccountIntents = (address: string) => {
     isLoading: isValuesLoading,
     isError: isValuesError,
   } = useQuery({
-    queryKey: ["intents", "values", ids.map(String)],
-    enabled: hasIntentPallet && ids.length > 0,
+    queryKey: [...INTENTS_QUERY_KEY, "values", ids.map(String)],
+    enabled: ids.length > 0,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
     queryFn: async () => {
@@ -67,15 +67,13 @@ export const useAccountIntents = (address: string) => {
   })
 
   const data = useMemo<Array<AccountIntentEntry>>(() => {
-    if (!hasIntentPallet) return []
-
     const byId = new Map(pairs ?? [])
 
     return ids.flatMap((id) => {
       const intent = byId.get(id)
       return intent ? [{ id, intent }] : []
     })
-  }, [ids, pairs, hasIntentPallet])
+  }, [ids, pairs])
 
   return {
     data,
@@ -84,16 +82,13 @@ export const useAccountIntents = (address: string) => {
   }
 }
 
-export const maxIntentDurationQuery = (
-  context: TProviderContext,
-  isIceEnabled: boolean,
-) => {
+export const maxIntentDurationQuery = (context: TProviderContext) => {
   const { papi, isReady } = context
 
   return queryOptions({
-    enabled: isIceEnabled && isReady,
+    enabled: isReady,
     staleTime: Infinity,
-    queryKey: ["intents", "maxAllowedIntentDuration"],
+    queryKey: [...INTENTS_QUERY_KEY, "maxAllowedIntentDuration"],
     queryFn: async () => {
       const maxIntentDuration =
         await papi.constants.Intent.MaxAllowedIntentDuration()
@@ -111,9 +106,36 @@ export const getIntentDeadline = async (
   durationMs: number,
 ): Promise<bigint> => {
   const [maxDurationMs, { timestamp }] = await Promise.all([
-    rpc.queryClient.ensureQueryData(maxIntentDurationQuery(rpc, true)),
+    rpc.queryClient.ensureQueryData(maxIntentDurationQuery(rpc)),
     rpc.queryClient.ensureQueryData(bestNumberQuery(rpc)),
   ])
 
   return BigInt(timestamp + clamp(durationMs, { min: 1, max: maxDurationMs }))
 }
+
+/**
+ * An intent as submitted, read from storage at the block that added it, since
+ * a finished intent is gone from current storage. Null when that block's state
+ * doesn't hold it.
+ */
+export const submittedIntentQuery = (
+  { papi, papiClient, isReady }: TProviderContext,
+  intentId: string,
+  block: number,
+) =>
+  queryOptions({
+    queryKey: ["submittedIntent", intentId],
+    enabled: isReady,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const at = await papiClient._request<string>("chain_getBlockHash", [
+        block,
+      ])
+      const intent = await papi.query.Intent.Intents.getValue(
+        BigInt(intentId),
+        { at },
+      )
+      return intent ?? null
+    },
+  })

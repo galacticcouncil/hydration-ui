@@ -34,7 +34,7 @@ const mockClient = (overrides: Record<string, unknown> = {}) => {
     deferredDeployment: true,
     asset,
     tvlCap: 10n * unit,
-    totalAssets: 3n * unit,
+    stayingAssets: 3n * unit,
     totalSupply: 3n * unit,
     paused: false,
     depositsPaused: false,
@@ -138,7 +138,7 @@ describe("Collateral-only deposit capacity", () => {
   })
 
   it("keeps zero-cap and overfilled vaults closed without imposing a swap minimum", async () => {
-    for (const overrides of [{ tvlCap: 0n }, { totalAssets: 11n * unit }]) {
+    for (const overrides of [{ tvlCap: 0n }, { stayingAssets: 11n * unit }]) {
       const capacity = await readDepositCapacity(
         mockClient(overrides).client,
         vault,
@@ -156,7 +156,7 @@ describe("Collateral-only deposit capacity", () => {
   it("preserves single-unit headroom beyond Number precision", async () => {
     const cap = 123456789123456789123456789n
     const capacity = await readDepositCapacity(
-      mockClient({ tvlCap: cap, totalAssets: cap - 1n }).client,
+      mockClient({ tvlCap: cap, stayingAssets: cap - 1n }).client,
       vault,
       asset,
     )
@@ -198,7 +198,7 @@ describe("Deposit approval", () => {
   })
 
   it("never asks the asset precompile for an allowance above u128", async () => {
-    const mock = mockClient({ tvlCap: maxUint128 * 2n, totalAssets: 0n })
+    const mock = mockClient({ tvlCap: maxUint128 * 2n, stayingAssets: 0n })
     const call = await prepareApproval(mock.client, {
       ...args,
       amount: maxUint128,
@@ -413,7 +413,7 @@ describe("Swap deposit sizing", () => {
 
   it("rejects at submit when the room shrank below the quoted deposit", async () => {
     await expect(
-      prepareApproval(mockClient({ totalAssets: 10n * unit - 1n }).client, {
+      prepareApproval(mockClient({ stayingAssets: 10n * unit - 1n }).client, {
         ...args,
         amount: 2n,
       }),

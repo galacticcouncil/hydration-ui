@@ -208,21 +208,34 @@ export const useStrategyVaultColumns = (
       cell: ({ row }) => {
         const { vault, stats } = row.original
         const state = vaultDepositState(stats)
-        return (
-          <Flex justify="flex-end">
-            <Button
-              size="small"
-              disabled={state !== "open"}
-              onClick={() => onDeposit(vault)}
-              variant="secondary"
+        // a closed vault says why in the warning colour instead of a dead button
+        if (state !== "open")
+          return (
+            <Text
+              fs={["p5", null, "p6"]}
+              fw={500}
+              align="right"
+              color={getToken(
+                state === "unavailable"
+                  ? "text.low"
+                  : "accents.alertAlt.primary",
+              )}
             >
               {state === "unavailable"
                 ? t("deposit.cta.unavailable")
                 : state === "paused"
-                  ? t("strategy.action.paused")
-                  : state === "full"
-                    ? t("strategy.action.full")
-                    : t("strategy.action.deposit")}
+                  ? t("deposit.cta.paused")
+                  : t("deposit.cta.full")}
+            </Text>
+          )
+        return (
+          <Flex justify="flex-end">
+            <Button
+              size="small"
+              onClick={() => onDeposit(vault)}
+              variant="secondary"
+            >
+              {t("strategy.action.deposit")}
             </Button>
           </Flex>
         )

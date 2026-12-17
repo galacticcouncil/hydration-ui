@@ -24,12 +24,8 @@ export const GigaNews = ({ isHidden }: { isHidden: boolean }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const isOverlayOpen = useIsOverlayOpen({ ignoreRef: containerRef })
 
-  const {
-    openAllGigaNews,
-    closeAllGigaNews,
-    closedGigaNewsIds,
-    gigaNewsDeferred,
-  } = useBannersStore()
+  const { openAllGigaNews, closeAllGigaNews, closedGigaNewsIds } =
+    useBannersStore()
   const enabledBanners = useEnabledBanners()
 
   const close = useBannersStore((state) => state.closeGigaNews)
@@ -50,7 +46,7 @@ export const GigaNews = ({ isHidden }: { isHidden: boolean }) => {
   const allClosed =
     enabledBanners.length > 0 &&
     enabledBanners.every((b) => closedGigaNewsIds.includes(b.id))
-  const [expanded, setExpanded] = useState(!allClosed && !gigaNewsDeferred)
+  const [expanded, setExpanded] = useState(!allClosed)
 
   const toggleLabel = expanded
     ? enabledBanners.length > 1
@@ -93,10 +89,6 @@ export const GigaNews = ({ isHidden }: { isHidden: boolean }) => {
       setExpanded(false)
     }
   }, [allClosed, expanded, setExpanded])
-
-  useEffect(() => {
-    if (gigaNewsDeferred) setExpanded(false)
-  }, [gigaNewsDeferred])
 
   if (!enabledBanners.length || isOverlayOpen) return null
 

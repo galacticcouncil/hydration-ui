@@ -1,3 +1,8 @@
+// Destination platforms across the trade tabs
+export const XC_PLATFORMS = ["hydration", "near", "zec", "btc"] as const
+
+export type XcPlatform = (typeof XC_PLATFORMS)[number]
+
 export const isHydrationAssetId = (id: string): boolean => {
   if (!/^\d+$/.test(id)) return false
 

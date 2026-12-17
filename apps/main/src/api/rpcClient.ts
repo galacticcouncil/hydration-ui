@@ -25,7 +25,6 @@ export type PapiNext = TypedApi<typeof hydrationNext>
 export type TFeatureFlags = {
   hollarBondsEnabled: boolean
   bilEnabled: boolean
-  isIceEnabled: boolean
   juicerEnabled: boolean
 }
 
@@ -113,7 +112,6 @@ const getProviderData = async (
     featureFlags: {
       hollarBondsEnabled: true,
       bilEnabled: true,
-      isIceEnabled: true,
       juicerEnabled,
     },
     dryRunErrorDecoder: new DryRunErrorDecoder(papiClient),

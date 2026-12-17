@@ -274,7 +274,7 @@ vi.mock("@/modules/transactions/hooks/useProcessTransactionToasts", () => ({
   useProcessTransactionToasts: () => {},
 }))
 vi.mock("@/hooks/useRouteBlock", () => ({ useRouteBlock: () => {} }))
-vi.mock("@/api/balances", () => ({ MAX_WITHDRAW_ALL_QUERY_KEY: ["maxAll"] }))
+vi.mock("@/api/balances", () => ({ MAX_TRANSFER_ALL_QUERY_KEY: ["maxAll"] }))
 vi.mock("@/api/aave", () => ({ AAVE_GAS_LIMIT: 0n }))
 vi.mock("@/api/payments", () => ({
   useAccountFeePaymentAssetId: () => ({ data: undefined }),

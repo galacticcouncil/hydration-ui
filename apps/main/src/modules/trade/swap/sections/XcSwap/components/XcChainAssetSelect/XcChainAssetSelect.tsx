@@ -1,4 +1,5 @@
 import { AssetInput, AssetInputProps } from "@galacticcouncil/ui/components"
+import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { useState } from "react"
 
 import { ChainAssetSelectDialog } from "@/modules/trade/swap/sections/XcSwap/components/ChainAssetSelect"
@@ -31,6 +32,7 @@ export const XcChainAssetSelect = ({
   ...assetInputProps
 }: XcChainAssetSelectProps) => {
   const [open, setOpen] = useState(false)
+  const { isMobile } = useBreakpoints()
 
   const currentSelection =
     selectedChain && selectedAsset
@@ -45,7 +47,12 @@ export const XcChainAssetSelect = ({
           currentSelection
             ? {
                 symbol: currentSelection.asset.symbol,
-                icon: <XcAssetLogo asset={currentSelection.asset} />,
+                icon: (
+                  <XcAssetLogo
+                    asset={currentSelection.asset}
+                    collapsed={isMobile}
+                  />
+                ),
               }
             : null
         }

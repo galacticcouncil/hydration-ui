@@ -1,4 +1,4 @@
-import { type EIP1193Provider, hexToString } from "viem"
+import { type EIP1193Provider, hexToString, RpcRequestError } from "viem"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EIP1193_USER_REJECTED, getEip1193ErrorCode } from "@/utils/ethereum"
@@ -337,6 +337,42 @@ describe("Ethereum signer prepared transaction (strict send)", () => {
       "receipt:reverted",
     ])
     expect(options.onSuccess).not.toHaveBeenCalled()
+  })
+
+  it("a reverted receipt is not replayed: fixed error text, no eth_call", async () => {
+    const replay = vi.fn(() => {
+      throw { code: 3, message: `reverted ${prepared.data}` }
+    })
+    const { signer, options, order, calls } = setupPrepared({
+      eth_getTransactionReceipt: () => receiptJson("0x0"),
+      eth_call: replay,
+    })
+    await signer.sendPreparedTransaction(prepared, options)
+    // reported before the send settles, so before the mined hash goes out
+    expect(order[3]).toMatch(/^error:/)
+    expect(order[4]).toBe(`mined:${HASH}:reverted`)
+    expect(order[3]).not.toContain(prepared.data)
+    expect(calls.map((c) => c.method)).not.toContain("eth_call")
+  })
+
+  it("the plain route replays a reverted call for its reason", async () => {
+    const { signer, options } = setupPrepared({
+      eth_getTransactionReceipt: () => receiptJson("0x0"),
+    })
+    const call = vi.fn(async () => {
+      throw new RpcRequestError({
+        body: {},
+        error: { code: -32000, message: "out of gas" },
+        url: "https://mainnet.invalid",
+      })
+    })
+    Object.assign(signer.publicClient, { chain: fixtures.chain, call })
+    await signer.signAndSubmitHydration(
+      { to: prepared.to, data: prepared.data } as never,
+      options,
+    )
+    expect(options.onError).toHaveBeenCalledTimes(1)
+    expect(options.onError.mock.calls[0]![0]).toContain("out of gas")
   })
 
   it("a receipt wait that throws is unknown", async () => {

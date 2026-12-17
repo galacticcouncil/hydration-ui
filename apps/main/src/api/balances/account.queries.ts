@@ -76,15 +76,17 @@ export const accountBalancesQuery = (
     refetchOnReconnect: false,
   })
 
-export const MAX_WITHDRAW_ALL_QUERY_KEY = ["aave", "maxWithdrawAll"]
+export const MAX_TRANSFER_ALL_QUERY_KEY = ["aave", "maxTransferAll"]
 
-export const maxWithdrawAllQuery = (
+// What can leave the account still wrapped (transfer, swap, pool deposit):
+// capped by health factor, not by the reserve's liquidity as a withdraw is.
+export const maxTransferAllQuery = (
   { isReady, sdk }: TProviderContext,
   address: string,
 ) =>
   queryOptions({
-    queryKey: [...MAX_WITHDRAW_ALL_QUERY_KEY, address],
-    queryFn: () => sdk.api.aave.getMaxWithdrawAll(address),
+    queryKey: [...MAX_TRANSFER_ALL_QUERY_KEY, address],
+    queryFn: () => sdk.api.aave.getMaxTransferAll(address),
     enabled: isReady && isSS58Address(address),
     staleTime: Infinity,
     refetchOnWindowFocus: true,

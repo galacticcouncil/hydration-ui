@@ -50,6 +50,7 @@ export const vaultDepositState = (
   stats:
     | Pick<
         JuicerVaultStats,
+        | "launched"
         | "paused"
         | "depositsPaused"
         | "deficitStop"
@@ -60,7 +61,7 @@ export const vaultDepositState = (
       >
     | undefined,
 ): VaultDepositState => {
-  if (!stats) return "unavailable"
+  if (!stats?.launched) return "unavailable"
   if (depositBlocker(stats) !== null) return "paused"
   // an unreadable stop fails closed like the deposit form
   if (stats.deficitStop === null) return "unavailable"
@@ -74,6 +75,8 @@ export type JuicerVaultStats = {
   cap: number
   remaining: number
   remainingPct: number
+  /** ledger wired and supply bootstrapped; deposit() reverts before */
+  launched: boolean
   paused: boolean
   depositsPaused: boolean
   deficitStop: boolean | null
@@ -155,6 +158,7 @@ export const useJuicerVaults = () => {
               ),
         data.tvlCap,
       ),
+      launched: data.launched,
       paused: data.paused,
       depositsPaused: data.depositsPaused,
       deficitStop: data.deficitStop,

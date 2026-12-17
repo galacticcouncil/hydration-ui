@@ -42,6 +42,8 @@ export type AssetSelectProps = Omit<
   setSelectedAsset?: (asset: TAssetData) => void
   balance?: AssetSelectBalance | false
   onLockToggle?: () => void
+  /** merge a multi-icon logo into one circle */
+  collapseLogo?: boolean
 }
 
 export const AssetSelect = ({
@@ -51,6 +53,7 @@ export const AssetSelect = ({
   setSelectedAsset,
   balance: balanceOverride,
   onLockToggle,
+  collapseLogo,
   ...props
 }: AssetSelectProps) => {
   const { t } = useTranslation()
@@ -119,7 +122,10 @@ export const AssetSelect = ({
             ? {
                 symbol: selectedAsset.symbol,
                 icon: (
-                  <AssetLogo id={selectedAsset.iconId ?? selectedAsset.id} />
+                  <AssetLogo
+                    id={selectedAsset.iconId ?? selectedAsset.id}
+                    collapsed={collapseLogo}
+                  />
                 ),
               }
             : null

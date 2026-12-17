@@ -11,11 +11,12 @@ export const XcLogo: React.FC<LogoProps> = ({ size = "medium", ...props }) => (
 export const XcAssetLogo: React.FC<{
   asset: XcAsset
   size?: LogoProps["size"]
-}> = ({ asset, size = "medium" }) => {
+  collapsed?: boolean
+}> = ({ asset, size = "medium", collapsed }) => {
   const logoId = asset.id !== undefined ? String(asset.id) : undefined
 
   if (logoId) {
-    return <AssetLogo id={logoId} size={size} />
+    return <AssetLogo id={logoId} size={size} collapsed={collapsed} />
   }
 
   const logo = getXcSwapAssetLogoUrl(asset.chain, asset.symbol) || asset.logo

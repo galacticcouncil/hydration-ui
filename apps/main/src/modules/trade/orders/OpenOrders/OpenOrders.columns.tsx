@@ -14,7 +14,6 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { neckwork } from "@galacticcouncil/utils"
 import { createColumnHelper } from "@tanstack/react-table"
 import Big from "big.js"
 import { useMemo, useState } from "react"
@@ -27,15 +26,19 @@ import { SwapAmount } from "@/modules/trade/orders/columns/SwapAmount"
 import { SwapMobile } from "@/modules/trade/orders/columns/SwapMobile"
 import { SwapPrice } from "@/modules/trade/orders/columns/SwapPrice"
 import { SwapType } from "@/modules/trade/orders/columns/SwapType"
+import { XcTwapPrice } from "@/modules/trade/orders/columns/XcTwapPrice"
+import { XcTwapStatus } from "@/modules/trade/orders/columns/XcTwapStatus"
 import {
-  isDcaScheduleOrder,
+  getOrderDestination,
+  getXcTwapInfo,
   isIntentOrder,
   OrderData,
   OrderKind,
   OrderStatus,
 } from "@/modules/trade/orders/lib/orderData"
 import { useRemoveIntent } from "@/modules/trade/orders/lib/useRemoveIntent"
-import { TerminateDcaScheduleModalContent } from "@/modules/trade/orders/TerminateDcaScheduleModalContent"
+import { getOrderExplorerLink } from "@/modules/trade/orders/lib/xcTwap"
+import { XcTwapCancelModalContent } from "@/modules/trade/orders/XcTwapCancelModalContent"
 
 const columnHelper = createColumnHelper<OrderData>()
 
@@ -68,7 +71,7 @@ export const useOpenOrdersColumns = () => {
             fromAmount={fromAmount}
             toAmount={toAmount}
             from={order.from}
-            to={order.to}
+            to={getOrderDestination(order)}
             showLogo
           />
         )
@@ -90,6 +93,10 @@ export const useOpenOrdersColumns = () => {
       ),
       cell: ({ row }) => {
         const order = row.original
+        const xc = getXcTwapInfo(order)
+
+        if (xc) return <XcTwapPrice order={order} xc={xc} />
+
         const { from, to, fromAmountExecuted, toAmountExecuted } = order
 
         const averagePrice =
@@ -136,7 +143,7 @@ export const useOpenOrdersColumns = () => {
               isLimit={
                 "limitPrice" in row.original && !!row.original.limitPrice
               }
-              isLegacyDca={isDcaScheduleOrder(row.original)}
+              crossChain={getXcTwapInfo(row.original)?.kind}
             />
           </Flex>
         )
@@ -157,7 +164,7 @@ export const useOpenOrdersColumns = () => {
           return <LimitOrderStatus order={order} />
         }
 
-        return (
+        const dcaStatus = (
           <DcaOrderStatus
             status={order.status}
             sold={order.fromAmountExecuted}
@@ -166,84 +173,84 @@ export const useOpenOrdersColumns = () => {
             from={order.from}
           />
         )
+        const xc = getXcTwapInfo(order)
+
+        return xc ? (
+          <XcTwapStatus order={order} xc={xc} fallback={dcaStatus} />
+        ) : (
+          dcaStatus
+        )
       },
     })
 
     const actionColumn = columnHelper.display({
       id: "actions",
       cell: function Cell({ row }) {
-        const [modal, setModal] = useState<"confirmation" | "none">("none")
         const removeIntent = useRemoveIntent()
         const order = row.original
 
-        const isIntent = isIntentOrder(order)
-        const isDcaSchedule = isDcaScheduleOrder(order)
-
-        const explorerHref = isDcaSchedule
-          ? neckwork.activityDca(order.scheduleId)
-          : isIntent
-            ? neckwork.intent(order.intentId)
-            : null
+        const [isCancelOpen, setIsCancelOpen] = useState(false)
+        const xc = getXcTwapInfo(order)
+        const explorerHref = getOrderExplorerLink(order)
 
         return (
           <Flex align="center" gap="base" justify="flex-end">
-            {explorerHref && (
-              <Tooltip
-                text={t("openInExplorer")}
-                size="small"
-                asChild
-                side="top"
-              >
-                <Button
-                  sx={{ p: "base" }}
-                  variant="muted"
-                  outline
-                  onClick={(e) => {
-                    e.stopPropagation()
-                  }}
+            {isIntentOrder(order) && (
+              <>
+                <Tooltip
+                  text={t("openInExplorer")}
+                  size="small"
                   asChild
+                  side="top"
                 >
-                  <ExternalLink href={explorerHref}>
-                    <Icon component={SquareArrowOutUpRight} size="s" />
-                  </ExternalLink>
-                </Button>
-              </Tooltip>
+                  <Button
+                    p="base"
+                    variant="muted"
+                    outline
+                    onClick={(e) => {
+                      e.stopPropagation()
+                    }}
+                    asChild
+                  >
+                    <ExternalLink href={explorerHref ?? undefined}>
+                      <Icon component={SquareArrowOutUpRight} size="s" />
+                    </ExternalLink>
+                  </Button>
+                </Tooltip>
+                {/* A pending xc swap can't be cancelled; its intent expires */}
+                {xc?.kind !== "swap" && (
+                  <Tooltip
+                    text={t("trade:trade.cancelOrder.cta")}
+                    size="small"
+                    asChild
+                    side="top"
+                  >
+                    <Button
+                      variant="danger"
+                      outline
+                      p="base"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (xc) {
+                          setIsCancelOpen(true)
+                        } else {
+                          removeIntent.mutate(order)
+                        }
+                      }}
+                    >
+                      <Icon component={Trash} size="s" />
+                    </Button>
+                  </Tooltip>
+                )}
+              </>
             )}
-            <Tooltip
-              text={t("trade:trade.cancelOrder.cta")}
-              size="small"
-              asChild
-              side="top"
-            >
-              <Button
-                variant="danger"
-                outline
-                sx={{ p: "base" }}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (isIntent) {
-                    removeIntent.mutate(order.intentId)
-                  } else {
-                    setModal("confirmation")
-                  }
-                }}
-              >
-                <Icon component={Trash} size="s" />
-              </Button>
-            </Tooltip>
             <TableRowDetailsExpand />
-            {isDcaSchedule && (
-              <Modal
-                open={modal === "confirmation"}
-                onOpenChange={() => setModal("none")}
-              >
-                <TerminateDcaScheduleModalContent
-                  scheduleId={order.scheduleId}
-                  sold={order.fromAmountExecuted}
-                  total={order.fromAmountBudget}
-                  symbol={order.from.symbol}
-                  openBudget={order.isOpenBudget}
-                  onClose={() => setModal("none")}
+            {isIntentOrder(order) && xc && (
+              <Modal open={isCancelOpen} onOpenChange={setIsCancelOpen}>
+                <XcTwapCancelModalContent
+                  xc={xc}
+                  onConfirm={() => removeIntent.mutate(order)}
+                  onClose={() => setIsCancelOpen(false)}
                 />
               </Modal>
             )}
@@ -255,7 +262,9 @@ export const useOpenOrdersColumns = () => {
     const fromToColumnMobile = columnHelper.display({
       header: t("trade:trade.orders.fromTo.mobile"),
       cell: ({ row }) => {
-        return <SwapMobile from={row.original.from} to={row.original.to} />
+        const order = row.original
+
+        return <SwapMobile from={order.from} to={getOrderDestination(order)} />
       },
     })
 

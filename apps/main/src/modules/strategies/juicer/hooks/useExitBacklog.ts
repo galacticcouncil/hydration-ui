@@ -37,15 +37,11 @@ const IDLE_GAP_SECONDS = 300
 const blockTimes = new Map<bigint, number>()
 
 /**
- * Seconds per exit slice as the keeper has really run them: the pacing
- * interval is only a floor, missed keeper turns stretch it (60 s paced, 66
- * and 85 s measured on 0.lark).
+ * Gaps between recent exit slices as the keeper has really run them: the
+ * pacing interval is only a floor, missed keeper turns stretch it (60 s paced,
+ * 66 and 85 s measured on 0.lark).
  */
-const measureSliceSeconds = async (
-  evm: TProviderContext["evm"],
-  head: bigint,
-  interval: number,
-) => {
+const readSliceGaps = async (evm: TProviderContext["evm"], head: bigint) => {
   const logs = await evm.getLogs({
     address: SUBLOOP_ADDRESS,
     event: INTENT_SUBMITTED,
@@ -66,11 +62,10 @@ const measureSliceSeconds = async (
         ),
       ),
   )
-  const gaps = blocks
+  return blocks
     .slice(1)
     .map((b, i) => blockTimes.get(b)! - blockTimes.get(blocks[i]!)!)
     .filter((gap) => gap > 0 && gap <= IDLE_GAP_SECONDS)
-  return typicalSliceSeconds(gaps, interval)
 }
 
 /**
@@ -96,34 +91,54 @@ export const exitBacklogQuery = ({ isReady, evm }: TProviderContext) =>
       })
       const head = await evm.getBlockNumber()
       const options = { blockNumber: head }
+      const readOracle = async () => {
+        const provider = await evm.readContract({
+          address: POOL_ADDRESS,
+          abi: PRICE_ORACLE_ABI,
+          functionName: "ADDRESSES_PROVIDER",
+        })
+        return evm.readContract({
+          address: provider,
+          abi: PRICE_ORACLE_ABI,
+          functionName: "getPriceOracle",
+        })
+      }
       const [
-        unwindTargetEquity,
-        tranche,
-        reservedFreed,
-        deleverTarget,
-        paused,
-        controller,
-        primeAToken,
-        pendingIntent,
-        account,
-        idleHollar,
+        [
+          unwindTargetEquity,
+          tranche,
+          reservedFreed,
+          deleverTarget,
+          paused,
+          controller,
+          primeAToken,
+          pendingIntent,
+          account,
+          idleHollar,
+        ],
+        oracle,
+        sliceGaps,
       ] = await Promise.all([
-        subLoop.read.unwindTargetEquity(options),
-        subLoop.read.unwindTranche(options),
-        subLoop.read.reservedFreed(options),
-        subLoop.read.deleverDebtTarget(options),
-        subLoop.read.emergencyPaused(options),
-        subLoop.read.executionController(options),
-        subLoop.read.primeAToken(options),
-        subLoop.read.pendingIntent(options),
-        pool.read.getUserAccountData([SUBLOOP_ADDRESS], options),
-        evm.readContract({
-          address: HOLLAR_ADDRESS,
-          abi: erc20Abi,
-          functionName: "balanceOf",
-          args: [SUBLOOP_ADDRESS],
-          ...options,
-        }),
+        Promise.all([
+          subLoop.read.unwindTargetEquity(options),
+          subLoop.read.unwindTranche(options),
+          subLoop.read.reservedFreed(options),
+          subLoop.read.deleverDebtTarget(options),
+          subLoop.read.emergencyPaused(options),
+          subLoop.read.executionController(options),
+          subLoop.read.primeAToken(options),
+          subLoop.read.pendingIntent(options),
+          pool.read.getUserAccountData([SUBLOOP_ADDRESS], options),
+          evm.readContract({
+            address: HOLLAR_ADDRESS,
+            abi: erc20Abi,
+            functionName: "balanceOf",
+            args: [SUBLOOP_ADDRESS],
+            ...options,
+          }),
+        ]),
+        readOracle(),
+        readSliceGaps(evm, head),
       ])
       const execution = getContract({
         address: controller,
@@ -136,16 +151,6 @@ export const exitBacklogQuery = ({ isReady, evm }: TProviderContext) =>
         HOLLAR_ADDRESS,
       ])
       const [group, , laneMax] = await execution.read.limits([lane], options)
-      const provider = await evm.readContract({
-        address: POOL_ADDRESS,
-        abi: PRICE_ORACLE_ABI,
-        functionName: "ADDRESSES_PROVIDER",
-      })
-      const oracle = await evm.readContract({
-        address: provider,
-        abi: PRICE_ORACLE_ABI,
-        functionName: "getPriceOracle",
-      })
       const price = (asset: `0x${string}`) =>
         evm.readContract({
           address: oracle,
@@ -186,7 +191,7 @@ export const exitBacklogQuery = ({ isReady, evm }: TProviderContext) =>
       const freedPerSlice = sliceHollar * equityShare
 
       return {
-        sliceSeconds: await measureSliceSeconds(evm, head, Number(interval)),
+        sliceSeconds: typicalSliceSeconds(sliceGaps, Number(interval)),
         backlogHollar: Number(formatUnits(unwindTargetEquity, 18)),
         comingSoonHollar:
           idle * equityShare +

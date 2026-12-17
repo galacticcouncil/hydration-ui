@@ -1,5 +1,5 @@
 import { IndexerSdk, newFarmsQuery } from "@galacticcouncil/indexer/indexer"
-import { farm, SdkCtx } from "@galacticcouncil/sdk-next"
+import { const as sdkConst, farm, SdkCtx } from "@galacticcouncil/sdk-next"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import Big from "big.js"
 import { millisecondsInDay, millisecondsInHour } from "date-fns/constants"
@@ -10,7 +10,7 @@ import { TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { isXykDepositPosition } from "@/states/account"
 
 import { OmnipoolDepositFull, XykDeposit } from "./account"
-import { bestNumberQuery, blockTimeQuery } from "./chain"
+import { bestNumberQuery } from "./chain"
 
 export type Farm = farm.Farm
 export type FarmDepositReward = farm.FarmDepositReward
@@ -26,8 +26,11 @@ export type FarmRewards = {
 
 export const NEW_YIELD_FARMS_DAYS = 4
 const NEW_YIELD_FARMS_TIME = millisecondsInDay * NEW_YIELD_FARMS_DAYS
-const getNewYieldFarmsBlocks = (blockTimeMs: number) =>
-  Math.round(NEW_YIELD_FARMS_TIME / blockTimeMs)
+// target block time, not the measured one. Measuring it cold costs
+// three chain reads in a row; slower blocks only shorten the window slightly.
+const NEW_YIELD_FARMS_BLOCKS = Math.round(
+  NEW_YIELD_FARMS_TIME / sdkConst.BLOCK_TIME_TARGET,
+)
 
 const newFarmsDataSchema = z.object({
   events: z.array(
@@ -181,16 +184,13 @@ const newCreatedFarmsQuery = (
     enabled: rpcProvider.isReady,
     queryKey: ["newCreatedFarms"],
     queryFn: async () => {
-      const blockTimeMs = await rpcProvider.queryClient.ensureQueryData(
-        blockTimeQuery(rpcProvider.sdk),
-      )
       const { parachainBlockNumber } =
         await rpcProvider.queryClient.ensureQueryData(
           bestNumberQuery(rpcProvider),
         )
 
       const latestBlockNumber = Big(parachainBlockNumber)
-        .minus(getNewYieldFarmsBlocks(blockTimeMs))
+        .minus(NEW_YIELD_FARMS_BLOCKS)
         .toNumber()
 
       const data = await rpcProvider.queryClient.fetchQuery(

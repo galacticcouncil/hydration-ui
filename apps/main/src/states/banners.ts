@@ -1,8 +1,8 @@
 import { type PromoteBannerItem } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { type ParseKeys } from "i18next"
-import { useEffect, useState } from "react"
-import { useTranslation } from "react-i18next"
+import { createElement, useEffect, useState } from "react"
+import { Trans, useTranslation } from "react-i18next"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
@@ -34,6 +34,24 @@ export type BannerConfig = Omit<
 
 const bannerEntries: BannerConfig[] = [
   {
+    id: "juicer-tbtc",
+    backgroundImage: "/images/juicerBtc.webp",
+    backgroundImageMobile: "/images/juicerBtcMobile.webp",
+    title: "banners.juicerTbtc.title",
+    description: "banners.juicerTbtc.description",
+    textColor: "#15171E",
+    ctaColor: "#15171E",
+    ctaTextColor: "#FFFFFF",
+    cta: "banners.juicerTbtc.cta",
+    to: LINKS.strategiesJuicer,
+    priority: 0,
+    enabled: true,
+    useCondition: () => {
+      const { featureFlags, isReady } = useRpcProvider()
+      return isReady && featureFlags.juicerEnabled
+    },
+  },
+  {
     id: "juicer",
     backgroundImage: "/images/juicer.webp",
     backgroundImageMobile: "/images/juicerMobile.webp",
@@ -45,7 +63,7 @@ const bannerEntries: BannerConfig[] = [
     cta: "banners.juicer.cta",
     to: LINKS.strategiesJuicer,
     priority: 0,
-    enabled: true,
+    enabled: false,
     useCondition: () => {
       const { featureFlags, isReady } = useRpcProvider()
       return isReady && featureFlags.juicerEnabled
@@ -147,7 +165,11 @@ export const useEnabledBanners = (): EnabledBanner[] => {
     .map(({ banner, values }) => ({
       ...banner,
       title: t(banner.title, values),
-      description: banner.description && t(banner.description, values),
+      description:
+        banner.description &&
+        (isDesktop
+          ? createElement(Trans, { t, i18nKey: banner.description, values })
+          : t(banner.description, values).replace(/<br\s*\/?>/g, "")),
       cta: banner.cta && t(banner.cta, values),
     }))
 }
@@ -170,7 +192,6 @@ type BannersState = {
     }
   }
   closedGigaNewsIds: string[]
-  gigaNewsDeferred: boolean
 }
 
 type BannersActions = {
@@ -182,7 +203,6 @@ type BannersActions = {
   closeGigaNews: (id: string) => void
   openAllGigaNews: () => void
   closeAllGigaNews: () => void
-  deferGigaNews: () => void
 }
 
 type BannersStore = BannersState & BannersActions
@@ -195,7 +215,6 @@ const defaultState: BannersState = {
     ["giga-migration"]: { visible: undefined, type: "flow" },
   },
   closedGigaNewsIds: [],
-  gigaNewsDeferred: false,
 }
 
 const bannerIds = Object.keys(
@@ -265,7 +284,6 @@ export const useBannersStore = create<BannersStore>()(
             closedGigaNewsIds: bannerConfig.map((banner) => banner.id),
           }
         }),
-      deferGigaNews: () => set({ gigaNewsDeferred: true }),
     }),
     {
       name: "banners",
