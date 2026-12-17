@@ -9,6 +9,9 @@ import {
   Flex,
   FormLabel,
   LoadingButton,
+  Modal,
+  ModalBody,
+  ModalHeader,
   Separator,
   Skeleton,
   Slider,
@@ -116,7 +119,7 @@ type MultiplyOpenFormProps = {
   /**
    * Whether the swap step shows, in place of the form; the host modal draws
    * its header, without a way back while the swap is pending. Without these
-   * the form offers no swap.
+   * the form opens the swap in a modal of its own.
    */
   swapStep?: boolean
   onSwapStepChange?: (open: boolean) => void
@@ -206,10 +209,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   // balance) exists, so the field's value is mirrored here
   const [fundedAmount, setFundedAmount] = useState("")
   const funding = useMoneyMarketFunding(pair, fundedAmount)
-  // a swap runs in a modal's second step, so only a modal offers one, and
   // only to someone holding none of the collateral
-  const canSwap =
-    !!onSwapStepChange && !isBalanceLoading && Big(funding.balance).eq(0)
+  const canSwap = !isBalanceLoading && Big(funding.balance).eq(0)
+  // without a host modal, the swap opens in one over the form
+  const [isSwapModalOpen, setIsSwapModalOpen] = useState(false)
+  const setSwapOpen = onSwapStepChange ?? setIsSwapModalOpen
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
 
   const minLeverage =
@@ -438,7 +442,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const onSwapped = (received: string) => {
     setTypedSize(null)
     setValue("amount", received, { shouldValidate: true })
-    onSwapStepChange?.(false)
+    setSwapOpen(false)
   }
 
   const onSubmit = handleSubmit(({ amount, leverage }) => {
@@ -484,64 +488,67 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
         ? t("multiply.trade.against")
         : t("multiply.open.collateral")
   const depositInput = (
-    <Controller
-      control={control}
-      name="amount"
-      render={({ field, fieldState }) => {
-        const onAmount = (value: string) => {
-          setTypedSize(null)
-          field.onChange(value)
-        }
-        return (
-          <AssetInput
-            label={depositLabel}
-            asset={{
-              symbol: collateral.symbol,
-              icon: <AssetLogo id={collateral.logoId} />,
-            }}
-            onAssetClick={canPickCollateral ? pickCollateral : undefined}
-            value={field.value}
-            onChange={onAmount}
-            isDisplayValueLoading={isLoading}
-            displayValue={t("common:currency", {
-              value: Number(field.value || 0) * collateralPriceUsd,
-            })}
-            balance={{
-              label: t("common:balance"),
-              value: t("common:number", { value: funding.balance }),
-              // MAX stops where the money market's health factor allows
-              onMax: () => onAmount(funding.max),
-              onPercentage: (percent) =>
-                onAmount(
-                  percentageOf(funding.max, percent, collateral.decimals),
-                ),
-              isMaxDisabled: !funding.isResolved || !(Number(funding.max) > 0),
-              isLoading: isBalanceLoading,
-            }}
-            amountError={
-              // a cleared size empties the deposit, which is no error of its own
-              typedSize !== null && !field.value
-                ? undefined
-                : fieldState.error?.message
-            }
+    <>
+      {canSwap && (
+        <Box pb="m">
+          <LoopSwapStrip
+            collateral={collateral}
+            onSwap={() => setSwapOpen(true)}
           />
-        )
-      }}
-    />
+        </Box>
+      )}
+      <Controller
+        control={control}
+        name="amount"
+        render={({ field, fieldState }) => {
+          const onAmount = (value: string) => {
+            setTypedSize(null)
+            field.onChange(value)
+          }
+          return (
+            <AssetInput
+              label={depositLabel}
+              asset={{
+                symbol: collateral.symbol,
+                icon: <AssetLogo id={collateral.logoId} />,
+              }}
+              onAssetClick={canPickCollateral ? pickCollateral : undefined}
+              value={field.value}
+              onChange={onAmount}
+              isDisplayValueLoading={isLoading}
+              displayValue={t("common:currency", {
+                value: Number(field.value || 0) * collateralPriceUsd,
+              })}
+              balance={{
+                label: t("common:balance"),
+                value: t("common:number", { value: funding.balance }),
+                // MAX stops where the money market's health factor allows
+                onMax: () => onAmount(funding.max),
+                onPercentage: (percent) =>
+                  onAmount(
+                    percentageOf(funding.max, percent, collateral.decimals),
+                  ),
+                isMaxDisabled:
+                  !funding.isResolved || !(Number(funding.max) > 0),
+                isLoading: isBalanceLoading,
+              }}
+              amountError={
+                // a cleared size empties the deposit, which is no error of its own
+                typedSize !== null && !field.value
+                  ? undefined
+                  : fieldState.error?.message
+              }
+            />
+          )
+        }}
+      />
+    </>
   )
 
   return (
     <FormProvider {...form}>
       <form onSubmit={onSubmit}>
         <Box py="primary">
-          {canSwap && (
-            <Box pb="m">
-              <LoopSwapStrip
-                collateral={collateral}
-                onSwap={() => onSwapStepChange?.(true)}
-              />
-            </Box>
-          )}
           {side === "short" ? (
             <AssetInput
               label={t("multiply.group.short")}
@@ -772,6 +779,16 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
         </CollapsibleRoot>
       </form>
 
+      {isSwapModalOpen && (
+        <Modal variant="popup" open onOpenChange={setIsSwapModalOpen}>
+          <ModalHeader
+            title={t("multiply.swap.title", { symbol: collateral.symbol })}
+          />
+          <ModalBody>
+            <LoopSwapStep pair={pair} onSwapped={onSwapped} />
+          </ModalBody>
+        </Modal>
+      )}
       {picker === "collateral" && collaterals && (
         <CollateralPickerModal
           title={side && t("common:selectAsset")}
