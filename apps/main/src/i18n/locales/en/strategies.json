@@ -23,7 +23,6 @@
   "hodlar.priceValue": "{{ value, number(minimumFractionDigits: 6; maximumFractionDigits: 8) }} HOLLAR",
   "hodlar.hollar": "{{ value, number(maximumFractionDigits: 2) }} HOLLAR",
   "hodlar.shares": "{{ value, number(maximumFractionDigits: 6; roundingMode: 'trunc') }} HODLAR",
-  "hodlar.delay": "{{ hours, number }} hours",
   "hodlar.wait": "Withdrawal delay",
   "hodlar.cap": "Deposit cap",
   "hodlar.capUsage": "{{ used, number(maximumFractionDigits: 2) }} of {{ cap, number }} HOLLAR",

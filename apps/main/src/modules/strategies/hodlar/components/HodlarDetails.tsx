@@ -25,6 +25,7 @@ import {
   type HodlarState,
   useHodlarWallet,
 } from "@/modules/strategies/hodlar/hooks/useHodlar"
+import { useWithdrawalDelay } from "@/modules/strategies/hodlar/hooks/useWithdrawalDelay"
 import { valueOf } from "@/modules/strategies/hodlar/utils/quote"
 import { scaleHuman } from "@/utils/formatting"
 
@@ -35,7 +36,7 @@ export const HodlarDetails: FC<HodlarDetailsProps> = ({ vault }) => {
   const { data: wallet } = useHodlarWallet(HODLAR)
   const units = (amount: bigint) =>
     t("hodlar.hollar", { value: scaleHuman(amount, 18) })
-  const delay = t("hodlar.delay", { hours: Number(vault.delay) / 3600 })
+  const delay = useWithdrawalDelay(vault.delay)
   const used = vault.active + vault.queued
   const progress = vault.cap ? Number((used * 10000n) / vault.cap) / 100 : 0
   return (

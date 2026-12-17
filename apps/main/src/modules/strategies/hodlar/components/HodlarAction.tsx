@@ -27,6 +27,7 @@ import {
   useHodlarWallet,
 } from "@/modules/strategies/hodlar/hooks/useHodlar"
 import { useHodlarWrite } from "@/modules/strategies/hodlar/hooks/useHodlarWrite"
+import { useWithdrawalDelay } from "@/modules/strategies/hodlar/hooks/useWithdrawalDelay"
 import {
   depositLimit,
   minimumShares,
@@ -58,6 +59,7 @@ export const HodlarAction: FC<HodlarActionProps> = ({ vault }) => {
   const output = withdraw ? STABLES[2] : HODLAR
   const wallet = useHodlarWallet(asset)
   const write = useHodlarWrite()
+  const delay = useWithdrawalDelay(vault.delay)
   const form = useHodlarActionForm(asset.decimals)
   const { control, handleSubmit, watch, reset, formState } = form
   const amount = watch("amount")
@@ -226,12 +228,7 @@ export const HodlarAction: FC<HodlarActionProps> = ({ vault }) => {
             <Box>
               <Summary>
                 {withdraw ? (
-                  <SummaryRow
-                    label={t("hodlar.wait")}
-                    content={t("hodlar.delay", {
-                      hours: Number(vault.delay) / 3600,
-                    })}
-                  />
+                  <SummaryRow label={t("hodlar.wait")} content={delay} />
                 ) : (
                   <>
                     <SummaryRow

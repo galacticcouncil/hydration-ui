@@ -5,6 +5,8 @@
   "hour_other": "{{ count }} hours",
   "minute_one": "{{ count }} minute",
   "minute_other": "{{ count }} minutes",
+  "second_one": "{{ count }} second",
+  "second_other": "{{ count }} seconds",
   "day_one": "{{ count }} day",
   "day_other": "{{ count }} days",
   "week_one": "{{ count }} week",
