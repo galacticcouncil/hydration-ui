@@ -57,6 +57,7 @@ const defaultData: TProviderContext = {
   genesisHash: "",
   evm: {} as TProviderData["evm"],
   featureFlags: {
+    hodlarEnabled: false,
     hollarBondsEnabled: true,
     bilEnabled: false,
     juicerEnabled: true,

@@ -111,6 +111,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
         </Stack>
       </Stack>
       <Link
+        aria-label={title}
         to={link}
         sx={{ "&::before": { content: "''", position: "absolute", inset: 0 } }}
       />

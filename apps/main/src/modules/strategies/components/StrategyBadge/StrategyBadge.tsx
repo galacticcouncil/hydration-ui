@@ -2,6 +2,7 @@ import { Chip, ChipProps } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
 export enum StrategyBadgeType {
+  Lark = "lark",
   FixedYield = "fixedYield",
   Partnership = "partnership",
   RWA = "rwa",
@@ -10,6 +11,7 @@ export enum StrategyBadgeType {
 }
 
 const variantConfig: Record<StrategyBadgeType, ChipProps["variant"]> = {
+  [StrategyBadgeType.Lark]: "purple",
   [StrategyBadgeType.FixedYield]: "blue",
   [StrategyBadgeType.Partnership]: "green",
   [StrategyBadgeType.RWA]: "purple",

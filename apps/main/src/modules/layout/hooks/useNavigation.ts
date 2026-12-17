@@ -13,6 +13,9 @@ export const useNavigation = (): NavigationItem[] => {
           return {
             ...item,
             children: item.children?.filter((child) => {
+              if (child.key === "strategiesHodlar") {
+                return featureFlags.hodlarEnabled
+              }
               if (child.key === "strategiesBil") {
                 return featureFlags.bilEnabled
               }
@@ -31,6 +34,7 @@ export const useNavigation = (): NavigationItem[] => {
       }),
     [
       featureFlags.bilEnabled,
+      featureFlags.hodlarEnabled,
       featureFlags.hollarBondsEnabled,
       featureFlags.juicerEnabled,
     ],
