@@ -59,6 +59,16 @@ export const useSignAndSubmit = (
     mutationFn: async (txOptions: TxOptions) => {
       const { tx, isUnsigned } = transaction
 
+      if (transaction.beforeSign) {
+        try {
+          await transaction.beforeSign(tx)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          txOptions.onError(message)
+          throw error
+        }
+      }
+
       const signer = wallet?.signer
 
       if (isUnsigned && isPapiTransaction(tx)) {

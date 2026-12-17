@@ -5,6 +5,10 @@ export const LARK_GENESIS =
 export const HODLAR_VAULT = "0x40cca3da6cead6dada9e9ffc4c06e9039791876a"
 export const HODLAR_IMPLEMENTATION =
   "0x71ef432a9bdb258732972e86427b42853e238f6a"
+export const HODLAR_MANAGER_ABI = parseAbi([
+  "function setMandate(bytes32 hash)",
+  "function executePlan(uint256 id, (uint8 action, address asset, address other, uint256 amount, uint256 leverage, uint256 feeBudget)[] ops, uint256 expected, uint256 deadline, bytes32 policy)",
+])
 export const HODLAR = {
   id: "2222",
   symbol: "HODLAR",
