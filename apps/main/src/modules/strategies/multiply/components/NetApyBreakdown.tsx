@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next"
 import { AssetLogo } from "@/components/AssetLogo"
 import { type Asset } from "@/modules/strategies/multiply/components/MultiplyPositionPreview"
 import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
 export const NetApyBreakdown = ({
   leverage,
@@ -54,7 +55,12 @@ export const NetApyBreakdown = ({
   return (
     <Stack gap="s">
       <Text fs="p6" fw={600}>
-        {t("multiply.open.netApyTooltip.atLeverage", { value: leverage })}
+        {t("multiply.open.netApyTooltip.atLeverage", {
+          value: getShownLeverage(
+            { collateralAssetId: collateral.id, debtAssetId: debt.id },
+            leverage,
+          ),
+        })}
       </Text>
       <Grid
         columnTemplate="auto 1fr auto auto auto auto auto"

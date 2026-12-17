@@ -25,8 +25,8 @@ import {
 import {
   findLoopGroup,
   isCustomLoop,
-  isInGroup,
   isNamedGroup,
+  isOfferedInGroup,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
 import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
@@ -63,7 +63,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const { mode } = useLooper()
 
   // a group row shows its best APY and best leverage across all its loops,
-  // each on its own (they may come from different loops); Bull and Bear also
+  // each on its own (they may come from different loops); Long and Short also
   // show the group's worst risk
   const pairs = listed.map((row): LoopTableRow => {
     const group = findLoopGroup(
@@ -72,7 +72,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
     )
     if (!group || !row.data || !options) return row
     const loops = options.filter((o) =>
-      isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
+      isOfferedInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
     )
     const best = getGroupBest(
       loops.map((o) => ({

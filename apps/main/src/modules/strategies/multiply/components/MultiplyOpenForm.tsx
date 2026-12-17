@@ -43,16 +43,19 @@ import {
 } from "@/modules/strategies/multiply/components/MultiplyPairPickers"
 import { MultiplyPositionPreview } from "@/modules/strategies/multiply/components/MultiplyPositionPreview"
 import { MultiplySwapResult } from "@/modules/strategies/multiply/components/MultiplySwapResult"
+import { TradePositionPreview } from "@/modules/strategies/multiply/components/TradePositionPreview"
 import {
   MULTIPLY_DEFAULT_LEVERAGE,
   MULTIPLY_LEVERAGE_STEP,
   MULTIPLY_MIN_LEVERAGE,
+  MULTIPLY_MIN_SHORT_LEVERAGE,
 } from "@/modules/strategies/multiply/config/constants"
 import {
   findLoopGroup,
-  isInGroup,
+  isOfferedInGroup,
   MULTIPLY_PAIRS,
   type MultiplyPair,
+  type TradeSide,
 } from "@/modules/strategies/multiply/config/pairs"
 import { useFactoryMaxLeverage } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useLoopFillCheck } from "@/modules/strategies/multiply/hooks/useLoopFills"
@@ -76,6 +79,13 @@ import {
   getMaxDeposit,
   projectMultiplyPosition,
 } from "@/modules/strategies/multiply/utils/projection"
+import {
+  getShortDeposit,
+  getShortSize,
+  getShownLeverage,
+  getTradeGroup,
+  getTradeSide,
+} from "@/modules/strategies/multiply/utils/trade"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import {
@@ -99,6 +109,8 @@ type MultiplyOpenFormProps = {
    */
   onPairChange: (collateralAssetId: string, debtAssetId: string) => void
   onSuccess?: () => void
+  /** lays the form out as a long or short, picking only the pairs it offers */
+  side?: TradeSide
   /** pick collateral and debt only within the pair's loop group */
   restrictToGroup?: boolean
   /**
@@ -111,7 +123,10 @@ type MultiplyOpenFormProps = {
   onSwapPendingChange?: (isPending: boolean) => void
 }
 
-// what's left under a cap, or null when uncapped
+const SHORT_SIZE_DECIMALS = 8
+
+const CTA_VARIANT = { long: "success", short: "danger" } as const
+
 export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   pair,
   metrics,
@@ -120,6 +135,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   debtReserve,
   onPairChange,
   onSuccess,
+  side,
   restrictToGroup = false,
   swapStep,
   onSwapStepChange,
@@ -146,23 +162,36 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const { slippage, setSlippage } = useLooperSettings()
   // a premade loop's pair picks only within its group; the page form and
   // custom loops from the market
-  const group = restrictToGroup
-    ? findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
-    : undefined
+  const group = side
+    ? getTradeGroup(side)
+    : restrictToGroup
+      ? findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
+      : undefined
   const { options: marketOptions } = useLoopOptions()
   // the form re-renders on every keystroke and slider tick; these read only the market
   const options = useMemo(
     () =>
       group
         ? marketOptions?.filter((o) =>
-            isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
+            isOfferedInGroup(
+              group,
+              o.pair.collateralAssetId,
+              o.pair.debtAssetId,
+            ),
           )
         : marketOptions,
     [group, marketOptions],
   )
   const collaterals = useMemo(
-    () => options && summarizeCollaterals(options),
-    [options],
+    () =>
+      options &&
+      summarizeCollaterals(
+        // a short picks its stablecoin for the asset already chosen
+        side === "short"
+          ? options.filter((o) => o.pair.debtAssetId === pair.debtAssetId)
+          : options,
+      ),
+    [options, side, pair.debtAssetId],
   )
   const canPickCollateral = !!collaterals && collaterals.length > 1
   const pickCollateral = () => setPicker("collateral")
@@ -188,6 +217,10 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
 
   const metricsMaxLeverage = metrics?.maxLeverage ?? MULTIPLY_DEFAULT_LEVERAGE
+  const minLeverage =
+    getTradeSide(pair) === "short"
+      ? MULTIPLY_MIN_SHORT_LEVERAGE
+      : MULTIPLY_MIN_LEVERAGE
   const maxLeverage = factoryMaxLeverage
     ? Math.min(metricsMaxLeverage, factoryMaxLeverage)
     : metricsMaxLeverage
@@ -209,9 +242,42 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   // the max arrives with the metrics and factory, after the form mounts or
   // the debt changes; the placeholder max while metrics load must not clamp
   useEffect(() => {
-    if (metrics && !isFactoryMaxStale && getValues("leverage") > maxLeverage)
-      setValue("leverage", maxLeverage)
-  }, [metrics, maxLeverage, isFactoryMaxStale, getValues, setValue])
+    if (!metrics || isFactoryMaxStale) return
+    const current = getValues("leverage")
+    const clamped = Math.min(Math.max(current, minLeverage), maxLeverage)
+    if (clamped !== current) setValue("leverage", clamped)
+  }, [
+    metrics,
+    minLeverage,
+    maxLeverage,
+    isFactoryMaxStale,
+    getValues,
+    setValue,
+  ])
+
+  // A short is typed either way: as its size, kept here while the deposit
+  // follows price and leverage, or (null) as the deposit, with the size derived.
+  const [typedSize, setTypedSize] = useState<string | null>(null)
+  const shortPrices = {
+    leverage,
+    assetPriceUsd: debtPriceUsd,
+    againstPriceUsd: collateralPriceUsd,
+  }
+  const shortSize =
+    typedSize ??
+    getShortSize(
+      amount,
+      shortPrices,
+      Math.min(debt.decimals, SHORT_SIZE_DECIMALS),
+    )
+  const sizedDeposit =
+    typedSize === null
+      ? null
+      : getShortDeposit(typedSize, shortPrices, collateral.decimals)
+  useEffect(() => {
+    if (sizedDeposit !== null)
+      setValue("amount", sizedDeposit, { shouldValidate: true })
+  }, [sizedDeposit, setValue])
 
   const collateralAmount = Number(amount || 0)
 
@@ -250,7 +316,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     : null
 
   const leverageLabel = (value: number) =>
-    t("cards.multiply.leverage", { value })
+    t("cards.multiply.leverage", { value: getShownLeverage(pair, value) })
   const feeBudget = formatUnits(pair.feeBudget, feeAsset.decimals)
 
   const fillCheck = useLoopFillCheck(pair, projection.debtUsd, {
@@ -288,7 +354,10 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     !isLoading &&
     !isFactoryMaxPending &&
     !isFactoryMaxStale &&
+    leverage >= minLeverage &&
     leverage <= maxLeverage &&
+    // the deposit has caught up with the typed size
+    (sizedDeposit === null || sizedDeposit === amount) &&
     formState.isValid &&
     hasFeeBudget &&
     !metrics?.unavailableReason &&
@@ -324,10 +393,22 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     overMax && {
       blocks: true,
       variant: "error",
-      description: t("multiply.open.maxAmount", {
-        amount: maxDeposit,
-        symbol: collateral.symbol,
-      }),
+      description:
+        side === "short"
+          ? t("multiply.trade.short.maxAmount", {
+              amount: getShortSize(
+                maxDeposit.toString(),
+                shortPrices,
+                SHORT_SIZE_DECIMALS,
+              ),
+              symbol: debt.symbol,
+            })
+          : t(
+              side
+                ? "multiply.trade.long.maxAmount"
+                : "multiply.open.maxAmount",
+              { amount: maxDeposit, symbol: collateral.symbol },
+            ),
     },
     cantFill && {
       blocks: true,
@@ -338,10 +419,15 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   ])
 
   const amountNum = Number(amount || 0)
+  const openLabel = side
+    ? t(`multiply.trade.${side}.cta`)
+    : t("multiply.open.cta")
   const ctaLabel = (() => {
-    if (isLoading) return t("multiply.open.cta")
+    if (isLoading) return openLabel
     if (metrics?.unavailableReason)
-      return t("multiply.open.ctaState.unavailable")
+      return side
+        ? t(`multiply.trade.${side}.unavailable`)
+        : t("multiply.open.ctaState.unavailable")
     if (!(amountNum > 0)) return t("multiply.open.ctaState.enterAmount")
     if (amountNum > Number(funding.max))
       return t("multiply.open.ctaState.insufficientBalance", {
@@ -350,10 +436,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     if (overMax || cantFill) return t("multiply.open.ctaState.tooLarge")
     if (!hasFeeBudget)
       return t("multiply.open.ctaState.feeBudget", { symbol: feeAsset.symbol })
-    return t("multiply.open.cta")
+    return openLabel
   })()
 
   const onSwapped = (received: string) => {
+    setTypedSize(null)
     setValue("amount", received, { shouldValidate: true })
     onSwapStepChange?.(false)
   }
@@ -380,6 +467,73 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
       />
     )
 
+  const preview = {
+    leverage,
+    collateral,
+    debt,
+    supplyApy: metrics?.supplyApy ?? 0,
+    borrowApy: metrics?.borrowApy ?? 0,
+    risk,
+    projection,
+    isLoading,
+  }
+  const debtAsset = {
+    symbol: debt.symbol,
+    icon: <AssetLogo id={debt.logoId} />,
+  }
+  const depositLabel =
+    side === "long"
+      ? t("multiply.group.long")
+      : side === "short"
+        ? t("multiply.trade.against")
+        : t("multiply.open.collateral")
+  const depositInput = (
+    <Controller
+      control={control}
+      name="amount"
+      render={({ field, fieldState }) => {
+        const onAmount = (value: string) => {
+          setTypedSize(null)
+          field.onChange(value)
+        }
+        return (
+          <AssetInput
+            label={depositLabel}
+            asset={{
+              symbol: collateral.symbol,
+              icon: <AssetLogo id={collateral.logoId} />,
+            }}
+            onAssetClick={canPickCollateral ? pickCollateral : undefined}
+            value={field.value}
+            onChange={onAmount}
+            isDisplayValueLoading={isLoading}
+            displayValue={t("common:currency", {
+              value: Number(field.value || 0) * collateralPriceUsd,
+            })}
+            balance={{
+              label: t("common:balance"),
+              value: t("common:number", { value: funding.balance }),
+              // MAX stops where the money market's health factor allows
+              onMax: () => onAmount(funding.max),
+              onPercentage: (percent) =>
+                onAmount(
+                  percentageOf(funding.max, percent, collateral.decimals),
+                ),
+              isMaxDisabled: !funding.isResolved || !(Number(funding.max) > 0),
+              isLoading: isBalanceLoading,
+            }}
+            amountError={
+              // a cleared size empties the deposit, which is no error of its own
+              typedSize !== null && !field.value
+                ? undefined
+                : fieldState.error?.message
+            }
+          />
+        )
+      }}
+    />
+  )
+
   return (
     <FormProvider {...form}>
       <form onSubmit={onSubmit}>
@@ -392,55 +546,42 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
               />
             </Box>
           )}
-          <Controller
-            control={control}
-            name="amount"
-            render={({ field, fieldState }) => (
-              <AssetInput
-                label={t("multiply.open.collateral")}
-                asset={{
-                  symbol: collateral.symbol,
-                  icon: <AssetLogo id={collateral.logoId} />,
-                }}
-                onAssetClick={canPickCollateral ? pickCollateral : undefined}
-                value={field.value}
-                onChange={field.onChange}
-                isDisplayValueLoading={isLoading}
-                displayValue={t("common:currency", {
-                  value: Number(field.value || 0) * collateralPriceUsd,
-                })}
-                balance={{
-                  label: t("common:balance"),
-                  value: t("common:number", { value: funding.balance }),
-                  // MAX stops where the money market's health factor allows
-                  onMax: () => field.onChange(funding.max),
-                  onPercentage: (percent) =>
-                    field.onChange(
-                      percentageOf(funding.max, percent, collateral.decimals),
-                    ),
-                  isMaxDisabled:
-                    !funding.isResolved || !(Number(funding.max) > 0),
-                  isLoading: isBalanceLoading,
-                }}
-                amountError={fieldState.error?.message}
-              />
-            )}
-          />
+          {side === "short" ? (
+            <AssetInput
+              label={t("multiply.group.short")}
+              asset={debtAsset}
+              onAssetClick={() => setPicker("debt")}
+              value={shortSize}
+              onChange={setTypedSize}
+              isDisplayValueLoading={isLoading}
+              displayValue={t("common:currency", {
+                value: Number(shortSize || 0) * debtPriceUsd,
+              })}
+            />
+          ) : (
+            depositInput
+          )}
         </Box>
 
         <Separator mx="-primary" />
 
-        <Stack gap="m" py="primary">
-          <FormLabel>{t("multiply.custom.step.borrow")}</FormLabel>
-          <AssetButton
-            asset={{
-              symbol: debt.symbol,
-              icon: <AssetLogo id={debt.logoId} />,
-            }}
-            onClick={() => setPicker("debt")}
-            fullWidth
-          />
-        </Stack>
+        {side === "short" ? (
+          <Box py="primary">{depositInput}</Box>
+        ) : (
+          <Stack gap="m" py="primary">
+            <FormLabel>
+              {side
+                ? t("multiply.trade.against")
+                : t("multiply.custom.step.borrow")}
+            </FormLabel>
+            {/* a long is against HOLLAR only: nothing to pick */}
+            <AssetButton
+              asset={debtAsset}
+              onClick={side ? undefined : () => setPicker("debt")}
+              fullWidth
+            />
+          </Stack>
+        )}
 
         <Separator mx="-primary" />
 
@@ -464,7 +605,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                 name="leverage"
                 render={({ field }) => (
                   <Slider
-                    min={MULTIPLY_MIN_LEVERAGE}
+                    min={minLeverage}
                     max={maxLeverage}
                     step={MULTIPLY_LEVERAGE_STEP}
                     value={field.value}
@@ -474,7 +615,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                       isSliderLoading
                         ? []
                         : getLeverageMarks(
-                            MULTIPLY_MIN_LEVERAGE,
+                            minLeverage,
                             maxLeverage,
                             leverageLabel,
                           )
@@ -505,19 +646,21 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
 
         <Separator mx="-primary" />
 
-        <MultiplyPositionPreview
-          leverage={leverage}
-          collateral={collateral}
-          debt={debt}
-          supplyApy={metrics?.supplyApy ?? 0}
-          borrowApy={metrics?.borrowApy ?? 0}
-          risk={risk}
-          projection={projection}
-          eModeLabel={
-            pair.eMode ? (collateralReserve?.eModeLabel ?? null) : null
-          }
-          isLoading={isLoading}
-        />
+        {side ? (
+          <TradePositionPreview
+            {...preview}
+            side={side}
+            deposit={collateralAmount}
+            entryPriceUsd={side === "long" ? collateralPriceUsd : debtPriceUsd}
+          />
+        ) : (
+          <MultiplyPositionPreview
+            {...preview}
+            eModeLabel={
+              pair.eMode ? (collateralReserve?.eModeLabel ?? null) : null
+            }
+          />
+        )}
 
         <Stack gap="m" pt="xl" pb="primary">
           {alerts.map((alert) => (
@@ -530,6 +673,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
               size="large"
               width="100%"
               isLoading={isPending}
+              variant={side && CTA_VARIANT[side]}
               disabled={!canSubmit}
               disabledVariant="muted"
             >
@@ -559,24 +703,28 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                   })}
                 />
               )}
-              <SummaryRow
-                label={t("multiply.open.totalCollateral")}
-                loading={isLoading}
-                content={t("common:currency", {
-                  prefix: t("common:approx.short"),
-                  value: projection.collateral,
-                  symbol: collateral.symbol,
-                })}
-              />
-              <SummaryRow
-                label={t("multiply.open.totalDebt")}
-                loading={isLoading}
-                content={t("common:currency", {
-                  prefix: t("common:approx.short"),
-                  value: projection.debt,
-                  symbol: debt.symbol,
-                })}
-              />
+              {!side && (
+                <SummaryRow
+                  label={t("multiply.open.totalCollateral")}
+                  loading={isLoading}
+                  content={t("common:currency", {
+                    prefix: t("common:approx.short"),
+                    value: projection.collateral,
+                    symbol: collateral.symbol,
+                  })}
+                />
+              )}
+              {!side && (
+                <SummaryRow
+                  label={t("multiply.open.totalDebt")}
+                  loading={isLoading}
+                  content={t("common:currency", {
+                    prefix: t("common:approx.short"),
+                    value: projection.debt,
+                    symbol: debt.symbol,
+                  })}
+                />
+              )}
               <SummaryRow
                 label={t("common:tradeLimit")}
                 content={
@@ -628,6 +776,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
 
       {picker === "collateral" && collaterals && (
         <CollateralPickerModal
+          title={side && t("common:selectAsset")}
           collaterals={collaterals}
           selectedId={pair.collateralAssetId}
           onSelect={(collateralAssetId) => {
@@ -647,6 +796,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
       )}
       {picker === "debt" && (
         <DebtPickerModal
+          title={side && t("common:selectAsset")}
           debts={debtOptions}
           selectedId={pair.debtAssetId}
           onSelect={(debtAssetId) =>

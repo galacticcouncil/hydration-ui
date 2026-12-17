@@ -4,7 +4,8 @@ import { persist } from "zustand/middleware"
 import {
   findLoopGroup,
   findPairByAssets,
-  isInGroup,
+  getOpenDebts,
+  isOfferedInGroup,
   isSimpleLoop,
   LOOP_GROUPS,
   MULTIPLY_PAIRS,
@@ -59,11 +60,11 @@ export const useMultiplyPairs = () => {
   const isSimple = mode === "simple"
 
   const groups = LOOP_GROUPS.flatMap((g) => {
-    const [c, d] = [g.collaterals[0]!, g.debts[0]!]
+    const [c, d] = [g.collaterals[0]!, getOpenDebts(g)[0]!]
     if (isSimple && !isSimpleLoop(c, d)) return []
     const best = sortDebtLoops(
       options?.filter((o) =>
-        isInGroup(g, o.pair.collateralAssetId, o.pair.debtAssetId),
+        isOfferedInGroup(g, o.pair.collateralAssetId, o.pair.debtAssetId),
       ) ?? [],
     )[0]
     const pair =

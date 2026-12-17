@@ -2,6 +2,7 @@ import {
   Separator,
   Summary,
   SummaryRow,
+  type SummaryRowProps,
   SummaryRowValue,
   Tooltip,
 } from "@galacticcouncil/ui/components"
@@ -13,6 +14,7 @@ import { NetApyBreakdown } from "@/modules/strategies/multiply/components/NetApy
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
 import { type projectMultiplyPosition } from "@/modules/strategies/multiply/utils/projection"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
 export type Asset = { id: string; symbol: string; logoId: string }
 
@@ -26,6 +28,8 @@ type MultiplyPositionPreviewProps = {
   risk: PairRisk | null
   eModeLabel: string | null
   isLoading?: boolean
+  /** shown above the others */
+  rows?: SummaryRowProps[]
 }
 
 export const MultiplyPositionPreview: React.FC<
@@ -40,6 +44,7 @@ export const MultiplyPositionPreview: React.FC<
   risk,
   eModeLabel,
   isLoading = false,
+  rows = [],
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const netApyBreakdown = (
@@ -59,6 +64,9 @@ export const MultiplyPositionPreview: React.FC<
       withTrailingSeparator
       separator={<Separator mx="-primary" />}
     >
+      {rows.map((row, i) => (
+        <SummaryRow key={i} {...row} />
+      ))}
       <SummaryRow
         label={t("multiply.open.netApy")}
         loading={isLoading}
@@ -94,7 +102,10 @@ export const MultiplyPositionPreview: React.FC<
             collateral={collateral.symbol}
             debt={debt.symbol}
             hf={projection.healthFactor}
-            leverage={leverage}
+            leverage={getShownLeverage(
+              { collateralAssetId: collateral.id, debtAssetId: debt.id },
+              leverage,
+            )}
             withLabel
           />
         }

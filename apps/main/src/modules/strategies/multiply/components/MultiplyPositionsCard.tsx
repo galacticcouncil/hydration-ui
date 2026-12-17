@@ -84,6 +84,7 @@ import {
   isRungExpired,
   type MultiplyPositionStatus,
 } from "@/modules/strategies/multiply/utils/status"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 import { useLooperStore } from "@/states/looper"
 import { scaleHuman } from "@/utils/formatting"
 
@@ -507,7 +508,7 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
               key={status}
               label={t(`multiply.status.${status}`)}
               progress={progress}
-              leverage={current}
+              leverage={getShownLeverage(pair, current)}
             />
           ) : (
             <Chip variant={statusVariant[status]} rounded size="small">
@@ -771,9 +772,13 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                     )}
                     {stat(
                       t("multiply.positions.leverage"),
-                      t("cards.multiply.leverage", { value: current }),
+                      t("cards.multiply.leverage", {
+                        value: getShownLeverage(pair, current),
+                      }),
                       t("multiply.positions.target", {
-                        value: t("cards.multiply.leverage", { value: target }),
+                        value: t("cards.multiply.leverage", {
+                          value: getShownLeverage(pair, target),
+                        }),
                       }),
                     )}
                     {stat(

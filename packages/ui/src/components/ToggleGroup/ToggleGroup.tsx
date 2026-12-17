@@ -12,6 +12,7 @@ import {
   SToggleGroup,
   SToggleGroupIcon,
   SToggleGroupItem,
+  ToggleGroupItemTone,
   ToggleGroupProps,
   ToggleGroupSize,
 } from "./ToggleGroup.styled"
@@ -109,6 +110,7 @@ function ToggleGroup<T extends string>({
 
 type ToggleGroupItemProps = React.ComponentProps<typeof SToggleGroupItem> & {
   size?: ToggleGroupSize
+  tone?: ToggleGroupItemTone
 }
 
 function getMeaningfulChildren(children: React.ReactNode) {
@@ -117,7 +119,12 @@ function getMeaningfulChildren(children: React.ReactNode) {
   )
 }
 
-function ToggleGroupItem({ children, size, ...props }: ToggleGroupItemProps) {
+function ToggleGroupItem({
+  children,
+  size,
+  tone,
+  ...props
+}: ToggleGroupItemProps) {
   const context = useContext(ToggleGroupContext)
   const meaningfulChildren = getMeaningfulChildren(children)
   const isIconOnly =
@@ -127,6 +134,7 @@ function ToggleGroupItem({ children, size, ...props }: ToggleGroupItemProps) {
     <SToggleGroupItem
       $iconOnly={isIconOnly}
       size={size ?? context.size}
+      data-tone={tone}
       {...props}
     >
       {children}

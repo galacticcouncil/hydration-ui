@@ -7,14 +7,15 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
+import { type TradeSide } from "@/modules/strategies/multiply/config/pairs"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
 import { getLiquidationBuffer } from "@/modules/strategies/multiply/utils/risk"
 
 type PairRiskIndicatorProps = {
   withLabel?: boolean
   size?: RiskIndicatorSize
-  /** Bull or Bear: the tooltip speaks for the group; collateral and debt are its worst pair */
-  group?: "cryptoBull" | "cryptoBear"
+  /** Long or Short: the tooltip speaks for the group; collateral and debt are its worst pair */
+  group?: TradeSide
 } & (
   | {
       risk: PairRisk
@@ -61,7 +62,7 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
 
   const { risk, collateral, debt, hf, leverage } = props
 
-  // Bear's collateral is the stable, so its fall against crypto reads as a crypto rise
+  // a short's collateral is the stable, so its fall against crypto reads as a crypto rise
   const asRise = (fall: number) => (1 / (1 - fall) - 1) * 100
   const buffer = getLiquidationBuffer(hf)
 
@@ -70,14 +71,14 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
       ? t("multiply.risk.noHistory")
       : t(`multiply.risk.${group}`, {
           pair:
-            group === "cryptoBear"
+            group === "short"
               ? `${debt}/${collateral}`
               : `${collateral}/${debt}`,
           move:
-            group === "cryptoBear"
+            group === "short"
               ? asRise(risk.largestFall)
               : risk.largestFall * 100,
-          buffer: group === "cryptoBear" ? asRise(buffer) : buffer * 100,
+          buffer: group === "short" ? asRise(buffer) : buffer * 100,
         })
     : risk.correlated
       ? t("multiply.risk.correlated")

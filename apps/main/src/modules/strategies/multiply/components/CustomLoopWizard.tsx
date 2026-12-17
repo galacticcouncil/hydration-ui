@@ -49,6 +49,7 @@ import {
   useLoopOptions,
 } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import { summarizeCollaterals } from "@/modules/strategies/multiply/utils/loops"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 import { useLooperSettings } from "@/states/looperSettings"
 
 type Candidate = LoopOption & {
@@ -123,7 +124,6 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
 
   const percent = (value: number | null) =>
     value === null ? "—" : t("common:percent", { value: value * 100 })
-  const leverage = (value: number) => t("cards.multiply.leverage", { value })
 
   // ValueStats has no weight prop; sizes match its "small" value
   const stat = (
@@ -161,7 +161,9 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
         },
         {
           label: t("cards.multiply.maxLeverage"),
-          value: leverage(pick.data.maxLeverage),
+          value: t("cards.multiply.leverage", {
+            value: getShownLeverage(pick.pair, pick.data.maxLeverage),
+          }),
         },
         {
           label: t("multiply.details.liquidityAvailable"),

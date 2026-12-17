@@ -28,6 +28,7 @@ import {
   type CollateralOption,
   type LoopOption,
 } from "@/modules/strategies/multiply/hooks/useLoopOptions"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 import { bySearchMatch } from "@/utils/sort"
 
 export type StepSearch = {
@@ -93,7 +94,11 @@ export const CollateralOptionList: React.FC<CollateralOptionListProps> = ({
                 <>
                   {cells.apy(best.maxNetApy)}
                   {cells.leverage(
-                    Math.max(...valid.map((c) => c.data.maxLeverage)),
+                    Math.max(
+                      ...valid.map((c) =>
+                        getShownLeverage(c.pair, c.data.maxLeverage),
+                      ),
+                    ),
                   )}
                 </>
               ) : (
@@ -176,7 +181,7 @@ export const DebtOptionList = <T extends LoopOption>({
                     )}
                   </TableCell>
                   {cells.apy(c.maxNetApy)}
-                  {cells.leverage(c.data.maxLeverage)}
+                  {cells.leverage(getShownLeverage(c.pair, c.data.maxLeverage))}
                 </>
               )}
             </MultiplyOptionRow>

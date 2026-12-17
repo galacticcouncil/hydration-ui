@@ -35,8 +35,8 @@ import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import {
   findLoopGroup,
-  isInGroup,
   isNamedGroup,
+  isOfferedInGroup,
 } from "@/modules/strategies/multiply/config/pairs"
 import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
@@ -52,6 +52,7 @@ import {
   getNetApy,
 } from "@/modules/strategies/multiply/utils/projection"
 import { getLiquidationBuffer } from "@/modules/strategies/multiply/utils/risk"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
 type MultiplyPairDetailsModalProps = {
   row: MultiplyPairRow | null
@@ -103,7 +104,7 @@ const PairDetailsContent: React.FC<{ initial: MultiplyPairRow }> = ({
   const groupRows = group
     ? sortDebtLoops(
         options?.filter((o) =>
-          isInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
+          isOfferedInGroup(group, o.pair.collateralAssetId, o.pair.debtAssetId),
         ) ?? [],
       )
     : []
@@ -195,7 +196,7 @@ const PairDetails: React.FC<{
   const debt = display(pair.debtAssetId).symbol
   const percent = (value: number) => t("common:percent", { value: value * 100 })
   const leverageLabel = (value: number) =>
-    t("cards.multiply.leverage", { value })
+    t("cards.multiply.leverage", { value: getShownLeverage(pair, value) })
 
   const { lt, minHf, maxLeverage, supplyApy, borrowApy } = data
   const collateralPriceUsd = Number(collateralReserve.priceInUsd)

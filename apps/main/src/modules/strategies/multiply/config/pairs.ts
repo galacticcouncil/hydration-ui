@@ -114,13 +114,18 @@ export const USD_PEGGED = [
 const CRYPTO = [TBTC, ETH_ASSET_ID, HYPE, ZEC, SOL, NEAR, PAXG]
 const STABLES = [USDT_WH, USDC_WH, EURC]
 
+/** A directional trade of a crypto asset against a stablecoin. */
+export type TradeSide = "long" | "short"
+
 /** A listed loop: any of its collaterals against any of its debts. */
 export type LoopGroup = {
   slug: string
-  /** Bull and Bear are shown by name; the others read as their pair */
-  name?: "cryptoBull" | "cryptoBear"
+  /** Long and Short are shown by name; the others read as their pair */
+  name?: TradeSide
   collaterals: string[]
   debts: string[]
+  /** what a new position may borrow, when fewer than `debts` */
+  openDebts?: string[]
   /** rated Low whatever the price history says */
   lowRisk?: true
 }
@@ -129,7 +134,7 @@ export type LoopGroup = {
 export const LOOP_GROUPS: LoopGroup[] = [
   {
     slug: "crypto-bull",
-    name: "cryptoBull",
+    name: "long",
     collaterals: [
       TBTC,
       ETH_ASSET_ID,
@@ -141,10 +146,11 @@ export const LOOP_GROUPS: LoopGroup[] = [
       PAXG,
     ],
     debts: [...STABLES, HOLLAR_ASSET_ID],
+    openDebts: [HOLLAR_ASSET_ID],
   },
   {
     slug: "crypto-bear",
-    name: "cryptoBear",
+    name: "short",
     collaterals: STABLES,
     debts: CRYPTO,
   },
@@ -175,6 +181,18 @@ export const isInGroup = (
   group.collaterals.includes(collateralAssetId) &&
   group.debts.includes(debtAssetId)
 
+/** The debts a group offers to a new position. */
+export const getOpenDebts = (group: LoopGroup) => group.openDebts ?? group.debts
+
+/** Whether a new position on the group can take this pair. */
+export const isOfferedInGroup = (
+  group: LoopGroup,
+  collateralAssetId: string,
+  debtAssetId: string,
+) =>
+  group.collaterals.includes(collateralAssetId) &&
+  getOpenDebts(group).includes(debtAssetId)
+
 export const findLoopGroup = (collateralAssetId: string, debtAssetId: string) =>
   LOOP_GROUPS.find((g) => isInGroup(g, collateralAssetId, debtAssetId))
 
@@ -186,8 +204,9 @@ export const isSimpleLoop = (collateralAssetId: string, debtAssetId: string) =>
     findLoopGroup(collateralAssetId, debtAssetId)?.slug ?? "",
   )
 
-export const isNamedGroup = (group?: LoopGroup): group is Required<LoopGroup> =>
-  !!group?.name
+export const isNamedGroup = (
+  group?: LoopGroup,
+): group is LoopGroup & { name: TradeSide } => !!group?.name
 
 const CUSTOM_LOOP_PREFIX = "custom-"
 

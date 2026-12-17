@@ -11,9 +11,9 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { TwoColumnGrid } from "@/modules/layout/components/TwoColumnGrid/TwoColumnGrid"
-import { HEADER_HEIGHT } from "@/modules/layout/constants"
 import { ReserveApyProvider } from "@/modules/money-market/apy/ReserveApyProvider"
 import { CustomLoopWizard } from "@/modules/strategies/multiply/components/CustomLoopWizard"
+import { LoopTradeTabs } from "@/modules/strategies/multiply/components/LoopTradeTabs"
 import { MultiplyAboutCard } from "@/modules/strategies/multiply/components/MultiplyAboutCard"
 import { MultiplyDepositModal } from "@/modules/strategies/multiply/components/MultiplyDepositModal"
 import { MultiplyDetailsCard } from "@/modules/strategies/multiply/components/MultiplyDetailsCard"
@@ -22,14 +22,17 @@ import { MultiplyOpenForm } from "@/modules/strategies/multiply/components/Multi
 import { MultiplyPairDetailsModal } from "@/modules/strategies/multiply/components/MultiplyPairDetailsModal"
 import { MultiplyPositionsCard } from "@/modules/strategies/multiply/components/MultiplyPositionsCard"
 import { MultiplyRewardsClaim } from "@/modules/strategies/multiply/components/MultiplyRewardsClaim"
+import { TradeOpenForm } from "@/modules/strategies/multiply/components/TradeOpenForm"
 import {
   isCustomLoop,
   type MultiplyPair,
+  type TradeSide,
 } from "@/modules/strategies/multiply/config/pairs"
 import {
   useCustomLoopsStore,
   useMultiplyPairs,
 } from "@/modules/strategies/multiply/hooks/useCustomLoops"
+import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { LoopOptionsProvider } from "@/modules/strategies/multiply/hooks/useLoopOptions"
 import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
 import {
@@ -38,6 +41,10 @@ import {
 } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 import { getLoopsToRestore } from "@/modules/strategies/multiply/utils/loops"
+import {
+  resolveTradePair,
+  switchTradeSide,
+} from "@/modules/strategies/multiply/utils/trade"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
 const MultiplyPageContent: React.FC = () => {
@@ -54,18 +61,35 @@ const MultiplyPageContent: React.FC = () => {
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null)
   const addLoop = useCustomLoopsStore((s) => s.add)
 
-  // the URL pair, or a fallback derived from it (the URL is not rewritten)
+  const { mode } = useLooper()
+  const isAdvanced = mode === "advanced"
+  const side = isAdvanced ? search.side : undefined
+
+  // the URL pair, or a fallback derived from it (the URL is not rewritten);
+  // a long or short resolves its own
   const {
     pair,
     selected,
     rows: pairs,
   } = useLoopSelection(
-    { collateral: search.collateral, debt: search.debt },
+    side ? {} : { collateral: search.collateral, debt: search.debt },
     allPairs,
   )
 
-  const selectPair = (collateral: string, debt: string) =>
-    navigate({ search: { collateral, debt }, replace: true })
+  const selectPair = (collateral: string, debt: string, pairSide?: TradeSide) =>
+    navigate({ search: { collateral, debt, side: pairSide }, replace: true })
+
+  const selectSide = (next: TradeSide | undefined) => {
+    if (next === side) return
+    if (!next || !side)
+      return navigate({ search: { side: next }, replace: true })
+    const { collateralAssetId, debtAssetId } = switchTradeSide(
+      side,
+      next,
+      resolveTradePair(side, search),
+    )
+    selectPair(collateralAssetId, debtAssetId, next)
+  }
 
   // A position on a loop missing from the list (another device, or removed)
   // puts the loop back, so the table, selector and positions agree.
@@ -141,26 +165,32 @@ const MultiplyPageContent: React.FC = () => {
         </Stack>
 
         {showOverview && (
-          <Box
-            minWidth={0}
-            sx={{
-              // sticky only when the fully expanded form fits the viewport
-              [`@media (min-height: 50rem)`]: {
-                position: [null, null, "sticky"],
-                top: `calc(${HEADER_HEIGHT} + 1rem)`,
-              },
-            }}
-          >
+          <Box minWidth={0}>
             <Paper px="primary">
-              <MultiplyOpenForm
-                key={pair.collateralAssetId}
-                pair={pair}
-                metrics={selected.data}
-                risk={selected.risk}
-                collateralReserve={selected.collateralReserve}
-                debtReserve={selected.debtReserve}
-                onPairChange={selectPair}
-              />
+              {isAdvanced && (
+                <Box pt="primary">
+                  <LoopTradeTabs side={side} onChange={selectSide} />
+                </Box>
+              )}
+              {side ? (
+                <TradeOpenForm
+                  side={side}
+                  requested={search}
+                  onPairChange={(collateral, debt) =>
+                    selectPair(collateral, debt, side)
+                  }
+                />
+              ) : (
+                <MultiplyOpenForm
+                  key={pair.collateralAssetId}
+                  pair={pair}
+                  metrics={selected.data}
+                  risk={selected.risk}
+                  collateralReserve={selected.collateralReserve}
+                  debtReserve={selected.debtReserve}
+                  onPairChange={selectPair}
+                />
+              )}
             </Paper>
           </Box>
         )}

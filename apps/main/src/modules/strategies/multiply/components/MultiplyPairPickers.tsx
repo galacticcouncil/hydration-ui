@@ -28,6 +28,7 @@ import {
   type CollateralOption,
   type LoopOption,
 } from "@/modules/strategies/multiply/hooks/useLoopOptions"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 import { useAssets } from "@/providers/assetsProvider"
 import { useAssetsPrice } from "@/states/displayAsset"
 import { scaleHuman } from "@/utils/formatting"
@@ -175,6 +176,7 @@ const useCells = () => {
 }
 
 type CollateralPickerModalProps = {
+  title?: string
   collaterals: CollateralOption[]
   selectedId: string
   onSelect: (collateralAssetId: string) => void
@@ -182,6 +184,7 @@ type CollateralPickerModalProps = {
 }
 
 export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
+  title,
   collaterals,
   selectedId,
   onSelect,
@@ -223,7 +226,7 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
 
   return (
     <PickerModal
-      title={t("multiply.select.collateral.title")}
+      title={title ?? t("multiply.select.collateral.title")}
       columns={[
         { label: t("common:asset") },
         { label: t("common:balance"), numeric: true },
@@ -261,6 +264,7 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
 }
 
 type DebtPickerModalProps = {
+  title?: string
   debts: LoopOption[]
   selectedId: string
   onSelect: (debtAssetId: string) => void
@@ -268,6 +272,7 @@ type DebtPickerModalProps = {
 }
 
 export const DebtPickerModal: React.FC<DebtPickerModalProps> = ({
+  title,
   debts,
   selectedId,
   onSelect,
@@ -281,7 +286,7 @@ export const DebtPickerModal: React.FC<DebtPickerModalProps> = ({
 
   return (
     <PickerModal
-      title={t("multiply.select.debt.title")}
+      title={title ?? t("multiply.select.debt.title")}
       columns={[
         { label: t("common:asset") },
         { label: t("multiply.risk.column") },
@@ -308,7 +313,7 @@ export const DebtPickerModal: React.FC<DebtPickerModalProps> = ({
               )}
             </Box>,
             cells.apy(c.maxNetApy),
-            cells.leverage(c.data.maxLeverage),
+            cells.leverage(getShownLeverage(c.pair, c.data.maxLeverage)),
           ],
         })),
       )}

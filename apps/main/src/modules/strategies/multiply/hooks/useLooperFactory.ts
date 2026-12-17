@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useSearch } from "@tanstack/react-router"
 import { formatUnits } from "viem"
 
 import { isHydrationFork } from "@/api/chainSpec"
@@ -14,10 +15,12 @@ import { useRpcProvider } from "@/providers/rpcProvider"
 
 // From the client's genesis hash, as rpcClient's looperEnabled is, so the mode
 // is right from the first render rather than after the chain spec loads.
+// `?style=` overrides the UI only: the factory is the one the chain has.
 export const useLooper = () => {
   const { genesisHash } = useRpcProvider()
-  const mode = getLooperMode(isHydrationFork(genesisHash))
-  return { mode, factory: LOOPER_FACTORY[mode] }
+  const style = useSearch({ strict: false, select: (s) => s.style })
+  const chainMode = getLooperMode(isHydrationFork(genesisHash))
+  return { mode: style ?? chainMode, factory: LOOPER_FACTORY[chainMode] }
 }
 
 // The factory's own cap, floored like the slider. The open form takes the

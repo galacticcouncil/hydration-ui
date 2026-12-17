@@ -28,6 +28,7 @@ import { NetApyValue } from "@/modules/strategies/multiply/components/NetApyBrea
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import {
   findLoopGroup,
+  getOpenDebts,
   isCustomLoop,
   isNamedGroup,
   type MultiplyPair,
@@ -39,10 +40,11 @@ import {
   canRemoveLoop,
   type getGroupRisk,
 } from "@/modules/strategies/multiply/utils/loops"
+import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
 export type { MultiplyPairRow }
 
-/** A table row; Bull and Bear carry their group's risk, null while it loads. */
+/** A table row; Long and Short carry their group's risk, null while it loads. */
 export type LoopTableRow = MultiplyPairRow & {
   groupRisk?: ReturnType<typeof getGroupRisk<MultiplyPair>> | null
 }
@@ -52,6 +54,9 @@ const columnHelper = createColumnHelper<LoopTableRow>()
 const RISK_RANK = { low: 0, medium: 1, high: 2 } as const
 const riskRank = (level?: keyof typeof RISK_RANK) =>
   level ? RISK_RANK[level] : undefined
+
+const shownMaxLeverage = ({ pair, data }: LoopTableRow) =>
+  data ? getShownLeverage(pair, data.maxLeverage) : undefined
 
 const AssetCell: React.FC<{ id: string; collapsed?: boolean }> = ({
   id,
@@ -112,7 +117,7 @@ export const useMultiplyPairColumns = (
               pair.collateralAssetId,
               pair.debtAssetId,
             )
-            const debts = group?.debts ?? [pair.debtAssetId]
+            const debts = group ? getOpenDebts(group) : [pair.debtAssetId]
             return (
               <EModeAssets
                 assets={debts.map(display)}
@@ -205,7 +210,7 @@ export const useMultiplyPairColumns = (
             )
           },
         }),
-        columnHelper.accessor((row) => row.data?.maxLeverage, {
+        columnHelper.accessor(shownMaxLeverage, {
           id: "maxLeverage",
           sortUndefined: "last",
           meta: { sx: { textAlign: "right" } },
@@ -214,7 +219,7 @@ export const useMultiplyPairColumns = (
             <Text fs="p4" fw={500}>
               {row.original.data
                 ? t("cards.multiply.leverage", {
-                    value: row.original.data.maxLeverage,
+                    value: shownMaxLeverage(row.original),
                   })
                 : "—"}
             </Text>

@@ -10,12 +10,13 @@ import { useTranslation } from "react-i18next"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LoopGroupTitle } from "@/modules/strategies/multiply/components/LoopGroupIcon"
 import { MultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm"
-import {
-  findLoopGroup,
-  isNamedGroup,
-  type MultiplyPair,
-} from "@/modules/strategies/multiply/config/pairs"
+import { TradeOpenForm } from "@/modules/strategies/multiply/components/TradeOpenForm"
+import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { useLoopSelection } from "@/modules/strategies/multiply/hooks/useLoopSelection"
+import {
+  getTradeSide,
+  resolveTradePair,
+} from "@/modules/strategies/multiply/utils/trade"
 
 type MultiplyDepositModalProps = {
   pair: MultiplyPair | null
@@ -43,23 +44,37 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
 }) => {
   const { t } = useTranslation("strategies")
   const display = useResolveAssetDisplay()
-  const [requested, setRequested] = useState({
-    collateral: initial.collateralAssetId,
-    debt: initial.debtAssetId,
-  })
-  const { pair, selected } = useLoopSelection(requested, [])
+  // the Long and Short rows open on the side's default pair, not the best one
+  const side = getTradeSide(initial)
+  const [requested, setRequested] = useState<{
+    collateral?: string
+    debt?: string
+  }>(
+    side
+      ? {}
+      : { collateral: initial.collateralAssetId, debt: initial.debtAssetId },
+  )
+  const { pair: loop, selected } = useLoopSelection(requested, [])
+  const pair = side ? resolveTradePair(side, requested) : loop
   const [isSwapStep, setIsSwapStep] = useState(false)
   const [isSwapPending, setIsSwapPending] = useState(false)
-  const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
-  const named = isNamedGroup(group) ? group : null
 
-  const title = named
+  const title = side
     ? t("multiply.open.groupModalTitle", {
-        group: t(`multiply.group.${named.name}`),
+        group: t(`multiply.group.${side}`),
       })
     : t("multiply.open.modalTitle", {
         pair: `${display(pair.collateralAssetId).symbol}/${display(pair.debtAssetId).symbol}`,
       })
+
+  const formProps = {
+    onPairChange: (collateral: string, debt: string) =>
+      setRequested({ collateral, debt }),
+    onSuccess: onClose,
+    swapStep: isSwapStep,
+    onSwapStepChange: setIsSwapStep,
+    onSwapPendingChange: setIsSwapPending,
+  }
 
   return (
     <>
@@ -73,29 +88,25 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
       ) : (
         <ModalHeader
           title={title}
-          customTitle={
-            named && <LoopGroupTitle name={named.name} title={title} />
-          }
+          customTitle={side && <LoopGroupTitle name={side} title={title} />}
         />
       )}
       <ModalBody scrollable={false} noPadding>
         <Box px="xl" position="relative">
-          <MultiplyOpenForm
-            key={pair.collateralAssetId}
-            pair={pair}
-            metrics={selected.data}
-            risk={selected.risk}
-            collateralReserve={selected.collateralReserve}
-            debtReserve={selected.debtReserve}
-            onPairChange={(collateral, debt) =>
-              setRequested({ collateral, debt })
-            }
-            onSuccess={onClose}
-            restrictToGroup
-            swapStep={isSwapStep}
-            onSwapStepChange={setIsSwapStep}
-            onSwapPendingChange={setIsSwapPending}
-          />
+          {side ? (
+            <TradeOpenForm side={side} requested={requested} {...formProps} />
+          ) : (
+            <MultiplyOpenForm
+              key={loop.collateralAssetId}
+              pair={loop}
+              metrics={selected.data}
+              risk={selected.risk}
+              collateralReserve={selected.collateralReserve}
+              debtReserve={selected.debtReserve}
+              restrictToGroup
+              {...formProps}
+            />
+          )}
         </Box>
       </ModalBody>
     </>

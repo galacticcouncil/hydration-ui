@@ -21,6 +21,11 @@ import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { useLooper } from "@/modules/strategies/multiply/hooks/useLooperFactory"
 import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { getIntentFloors } from "@/modules/strategies/multiply/utils/projection"
+import {
+  getShownLeverage,
+  getTradeAssets,
+  getTradeSide,
+} from "@/modules/strategies/multiply/utils/trade"
 import { type AnyPapiTx } from "@/modules/transactions/types"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -198,10 +203,15 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
         ...floors,
       })
 
+      const side = getTradeSide(pair)
+      const toastKey = side
+        ? (`multiply.trade.${side}.toast` as const)
+        : "multiply.open.toast"
       const toastValues = {
         amount,
         symbol: collateral.symbol,
-        leverage,
+        leverage: getShownLeverage(pair, leverage),
+        asset: side && display(getTradeAssets(side, pair).assetId).symbol,
       }
 
       const tx = await buildBatchTx(calls, MULTIPLY_OPEN_GAS)
@@ -210,8 +220,8 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
       return createTransaction({
         tx,
         toasts: {
-          submitted: t("multiply.open.toast.submitted", toastValues),
-          success: t("multiply.open.toast.success", toastValues),
+          submitted: t(`${toastKey}.submitted`, toastValues),
+          success: t(`${toastKey}.success`, toastValues),
         },
         invalidateQueries: [[MULTIPLY_QUERY_KEY_PREFIX]],
       })

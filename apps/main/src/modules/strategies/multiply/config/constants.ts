@@ -27,5 +27,7 @@ export const MULTIPLY_MAX_CLAIMS_GAS = 12_000_000n
 export const MULTIPLY_QUERY_KEY_PREFIX = "multiply"
 
 export const MULTIPLY_MIN_LEVERAGE = 1.1
+// a 1× short, in the contract's loop leverage
+export const MULTIPLY_MIN_SHORT_LEVERAGE = 2
 export const MULTIPLY_LEVERAGE_STEP = 0.1
 export const MULTIPLY_DEFAULT_LEVERAGE = 3
