@@ -12,7 +12,10 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { FC, Fragment } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { OnrampCurrency } from "@/modules/onramp/bank/config/schemas"
+import type {
+  DepositAsset,
+  OnrampCurrency,
+} from "@/modules/onramp/bank/config/schemas"
 import {
   formatUsdcBaseUnits,
   getRailLabels,
@@ -24,7 +27,9 @@ type BankDepositInstructionsProps = {
   currency: OnrampCurrency
   instructions: Instructions
   minimumDeposit: string | null
-  /** The session's wallet the deposits mint to (shown shortened in the notice). */
+  /** The token the deposits arrive as (never derived from the currency). */
+  asset: Exclude<DepositAsset, "unknown">
+  /** The session's wallet the deposits go to (shown shortened in the notice). */
   wallet: string
 }
 
@@ -53,6 +58,7 @@ export const BankDepositInstructions: FC<BankDepositInstructionsProps> = ({
   currency,
   instructions,
   minimumDeposit,
+  asset,
   wallet,
 }) => {
   const { t } = useTranslation(["onramp"])
@@ -97,11 +103,19 @@ export const BankDepositInstructions: FC<BankDepositInstructionsProps> = ({
       <Alert
         variant="info"
         description={[
-          t(`bank.deposit.instructions.notice.${currency}`, {
-            wallet: shortWallet,
-          }),
+          t(
+            asset === "eurc"
+              ? "bank.deposit.instructions.noticeEurc"
+              : `bank.deposit.instructions.notice.${currency}`,
+            { wallet: shortWallet },
+          ),
           minimum
-            ? t("bank.deposit.instructions.minimum", { amount: minimum })
+            ? t(
+                asset === "eurc"
+                  ? "bank.deposit.instructions.minimumEurc"
+                  : "bank.deposit.instructions.minimum",
+                { amount: minimum },
+              )
             : null,
         ]
           .filter(Boolean)

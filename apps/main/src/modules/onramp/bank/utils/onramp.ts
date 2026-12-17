@@ -1,6 +1,7 @@
 import z from "zod/v4"
 
 import type {
+  DepositAsset,
   DepositsResponse,
   OnrampAccountsResponse,
   OnrampAccountView,
@@ -40,6 +41,7 @@ export const getVisibleInstructions = (
   return {
     instructions: view.instructions,
     minimumDeposit: view.minimumDeposit,
+    asset: view.asset,
   }
 }
 
@@ -89,9 +91,9 @@ export const classifyOnrampError = (error: unknown): OnrampErrorView => {
 // ---- Deposit history ---------------------------------------------------
 
 /**
- * USDC base units (6 dp, a decimal string) as an exact decimal string, never
- * through a float: "60000000" -> "60", "500000" -> "0.5". Null for anything
- * that is not a base-unit string.
+ * USDC or EURC base units (6 dp, a decimal string) as an exact decimal string,
+ * never through a float: "60000000" -> "60", "500000" -> "0.5". Null for
+ * anything that is not a base-unit string.
  */
 export const formatUsdcBaseUnits = (value: string): string | null => {
   if (!/^\d+$/.test(value)) return null
@@ -105,7 +107,7 @@ type DepositEntry = DepositsResponse["deposits"][number]
 
 /**
  * The bank amount line of a deposit, or null. Rule 17: a EUR deposit shows
- * USDC only, so Bridge's EUR `amount` is never shown. A USD amount says
+ * its asset only, so Bridge's EUR `amount` is never shown. A USD amount says
  * "received by Bridge" only when Bridge's own `receivedAt` is set; otherwise
  * (for example `funds_scheduled`, in transit) it is a neutral transfer amount.
  */
@@ -116,12 +118,53 @@ export const getDepositAmountLine = (
     ? { amount: entry.amount, received: entry.receivedAt !== null }
     : null
 
+type DepositOrUnattributed =
+  | DepositEntry
+  | DepositsResponse["unattributed"][number]
+
+const AMOUNT_KEYS = {
+  usdc: "amountUsdc",
+  eurc: "amountEurc",
+  unknown: "amountUnknown",
+} as const
+
+/** An unknown asset shows no number: its decimals are not known. */
+export const getAssetAmountKey = (asset: DepositAsset) => AMOUNT_KEYS[asset]
+
+/**
+ * What an EURC deposit paid into the wallet: the payout of its transfers, or
+ * null until the server says `credited` (or when it names no transfer). With
+ * `shared` the deposit is only a part of that payout (API doc 5.6).
+ */
+export const getDepositReceived = (
+  entry: DepositOrUnattributed,
+): { payout: string; shared: boolean } | null =>
+  entry.asset === "eurc" && entry.status === "credited" && entry.flushes?.length
+    ? {
+        payout: entry.flushes
+          .reduce((sum, flush) => sum + BigInt(flush.payout), 0n)
+          .toString(),
+        shared: entry.flushes.some((flush) => flush.shared),
+      }
+    : null
+
+/** The copy key of a wait that completes by itself, or null. */
+export const getDepositWaitKey = (entry: DepositOrUnattributed) =>
+  entry.status === "waiting_deposit_limit"
+    ? "waitingLimit"
+    : entry.asset === "eurc" &&
+        (entry.status === "depositing" ||
+          entry.status === "queued_on_hydration")
+      ? "waitingEurc"
+      : null
+
 // The detail codes of API doc 4 (GET /v1/onramp/deposits); a code token, not copy.
 export const DEPOSIT_DETAIL_CODES = [
   "mint_cancelled",
   "mint_amount_mismatch",
   "below_flush_minimum",
   "flush_state_unreadable",
+  "flush_held",
   "chain_inconsistent",
   "bridge_refund_after_arrival",
   "tx_shared",
@@ -135,15 +178,23 @@ export const DEPOSIT_DETAIL_CODES = [
   "bridge_history_unread",
 ] as const
 
-/** The copy key of a detail code; an unknown code gets the generic one. */
+/**
+ * The copy key of a detail code; an unknown code gets the generic one. Two
+ * codes have their own copy where the USDC one does not hold.
+ */
 export const getDepositDetailKey = (
   detail: string | null,
-): (typeof DEPOSIT_DETAIL_CODES)[number] | "other" | null =>
-  detail === null
-    ? null
-    : (DEPOSIT_DETAIL_CODES as readonly string[]).includes(detail)
-      ? (detail as (typeof DEPOSIT_DETAIL_CODES)[number])
-      : "other"
+  asset: DepositAsset,
+) => {
+  if (detail === null) return null
+  const code = DEPOSIT_DETAIL_CODES.find((known) => known === detail)
+  if (!code) return "other"
+  if (code === "mint_cancelled" && asset !== "usdc")
+    return "mint_cancelledOther"
+  if (code === "below_flush_minimum" && asset === "eurc")
+    return "below_flush_minimumEurc"
+  return code
+}
 
 // ---- On-ramp account polling and header ---------------------------------
 

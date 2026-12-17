@@ -7,9 +7,11 @@ import {
   FIXTURE_CREATE_BANK_ACCOUNT,
   FIXTURE_CUSTOMER_ID,
   FIXTURE_DELETE_BANK_ACCOUNT,
+  FIXTURE_DEPOSIT_HISTORY,
   FIXTURE_DEPOSITS,
   FIXTURE_ONBOARDING_SEQUENCE,
   FIXTURE_ONRAMP_ACCOUNTS,
+  FIXTURE_ONRAMP_VIEWS,
   FIXTURE_QUOTE,
   FIXTURE_RAMP_BUILT,
   FIXTURE_RAMPS,
@@ -267,6 +269,84 @@ describe("unknown enum values fail closed", () => {
     })
     expect(parsed.links.kyc).toEqual({ url: null, readable: false })
     expect(parsed.links.tos).toEqual({ url: null, readable: false })
+  })
+})
+
+describe("the asset of an on-ramp account", () => {
+  const ready = FIXTURE_ONRAMP_VIEWS.ready
+
+  it("is the server's, whatever the currency", () => {
+    expect(onrampAccountViewSchema.parse(ready("eur"))).toMatchObject({
+      status: "ready",
+      asset: "eurc",
+      minimumDeposit: "10000000",
+    })
+    expect(onrampAccountViewSchema.parse(ready("eur", "usdc")).asset).toBe(
+      "usdc",
+    )
+  })
+
+  it("absent on a ready view means usdc; not ready means not known", () => {
+    const { asset: _asset, ...older } = ready("eur")
+    expect(onrampAccountViewSchema.parse(older)).toMatchObject({
+      status: "ready",
+      asset: "usdc",
+    })
+    expect(
+      onrampAccountViewSchema.parse(FIXTURE_ONRAMP_VIEWS.preparing("eur"))
+        .asset,
+    ).toBeNull()
+  })
+
+  it.each([
+    ["eur", "eurq"],
+    ["eur", "EURC"],
+    ["eur", null],
+    ["usd", "eurc"],
+  ] as const)(
+    "%s with asset %j: checking, no bank details",
+    (currency, asset) => {
+      expect(
+        onrampAccountViewSchema.parse({ ...ready(currency), asset }),
+      ).toMatchObject({
+        status: "checking",
+        onrampAvailable: false,
+        instructions: null,
+        minimumDeposit: null,
+        asset: null,
+      })
+    },
+  )
+})
+
+describe("the asset and the flushes of a deposit", () => {
+  const entries = depositsResponseSchema.parse(FIXTURE_DEPOSIT_HISTORY).deposits
+
+  it("the fixtures carry a queued, a credited and a shared EURC deposit", () => {
+    const eurc = entries.filter((entry) => entry.asset === "eurc")
+    expect(
+      eurc.map(({ status, flushes }) => [status, flushes?.[0]?.shared]),
+    ).toEqual([
+      ["credited", false],
+      ["credited", true],
+      ["credited", true],
+      ["queued_on_hydration", false],
+    ])
+  })
+
+  it("a malformed flush fails the answer, an absent list stays absent", () => {
+    const answer = (flushes: unknown) => ({
+      deposits: [{ ...FIXTURE_DEPOSITS.deposits[0], asset: "eurc", flushes }],
+      unattributed: [],
+    })
+    expect(
+      depositsResponseSchema.parse(answer(undefined)).deposits[0]?.flushes,
+    ).toBeUndefined()
+    expect(
+      depositsResponseSchema.safeParse(
+        answer([{ amount: "1", fee: "1", payout: "-1", shared: false }]),
+      ).success,
+    ).toBe(false)
   })
 })
 

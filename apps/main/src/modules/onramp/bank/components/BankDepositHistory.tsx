@@ -4,6 +4,7 @@ import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
 import { BankDepositEntry } from "@/modules/onramp/bank/components/BankDepositEntry"
+import type { DepositAsset } from "@/modules/onramp/bank/config/schemas"
 import { useHbrDeposits } from "@/modules/onramp/bank/hooks/useHbr"
 import { classifyBankError } from "@/modules/onramp/bank/utils/onboarding"
 import {
@@ -11,6 +12,16 @@ import {
   matchesTransferFilter,
   TransferFilter,
 } from "@/modules/onramp/bank/utils/onramp"
+
+// The server lists unattributed entries of every asset together.
+const UNATTRIBUTED: ReadonlyArray<{
+  asset: DepositAsset
+  copy: "unattributed" | "unattributedEurc" | "unattributedUnknown"
+}> = [
+  { asset: "usdc", copy: "unattributed" },
+  { asset: "eurc", copy: "unattributedEurc" },
+  { asset: "unknown", copy: "unattributedUnknown" },
+]
 
 type BankDepositHistoryProps = {
   h160: string
@@ -65,22 +76,28 @@ export const BankDepositHistory: FC<BankDepositHistoryProps> = ({
         .map((entry) => (
           <BankDepositEntry key={entry.id} entry={entry} onOpen={onOpen} />
         ))}
-      {data && filter === "all" && data.unattributed.length > 0 && (
-        <Stack gap="s" data-unattributed="1">
-          <Text fs="p4" fw={500}>
-            {t("bank.history.unattributed.title")}
-          </Text>
-          <Text fs="p5" color={getToken("text.medium")}>
-            {t("bank.history.unattributed.description")}
-          </Text>
-          {data.unattributed.map((entry, i) => (
-            <BankDepositEntry
-              key={entry.txHash ?? `opening-${i}`}
-              entry={entry}
-            />
-          ))}
-        </Stack>
-      )}
+      {filter === "all" &&
+        UNATTRIBUTED.map(({ asset, copy }) => {
+          const entries =
+            data?.unattributed.filter((entry) => entry.asset === asset) ?? []
+          if (entries.length === 0) return null
+          return (
+            <Stack key={asset} gap="s" data-unattributed={asset}>
+              <Text fs="p4" fw={500}>
+                {t(`bank.history.${copy}.title`)}
+              </Text>
+              <Text fs="p5" color={getToken("text.medium")}>
+                {t(`bank.history.${copy}.description`)}
+              </Text>
+              {entries.map((entry, i) => (
+                <BankDepositEntry
+                  key={entry.txHash ?? `opening-${i}`}
+                  entry={entry}
+                />
+              ))}
+            </Stack>
+          )
+        })}
     </Stack>
   )
 }

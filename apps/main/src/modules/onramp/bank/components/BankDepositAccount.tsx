@@ -160,6 +160,7 @@ export const BankDepositAccount: FC<BankDepositAccountProps> = ({
               currency={currency}
               instructions={visible.instructions}
               minimumDeposit={visible.minimumDeposit}
+              asset={visible.asset}
             />
             {alerts}
           </Stack>
@@ -189,10 +190,13 @@ export const BankDepositAccount: FC<BankDepositAccountProps> = ({
             })
           : t("bank.deposit.loading", { currency: currencyName })
   const status = header?.kind === "status" ? header.view.status : null
+  // Which token a EUR account pays is known only once it is ready.
   const description =
-    status && status !== "preparing"
-      ? t(`bank.deposit.status.${status}.description`)
-      : undefined
+    status === "not_requested" && currency === "eur"
+      ? t("bank.deposit.status.not_requested.descriptionEur")
+      : status && status !== "preparing"
+        ? t(`bank.deposit.status.${status}.description`)
+        : undefined
 
   const needsAttention =
     header?.kind === "failed" ||

@@ -288,6 +288,7 @@ export const FIXTURE_ONRAMP_ACCOUNTS = {
         paymentRails: ["<rail token>"],
       },
       minimumDeposit: "1000000",
+      asset: "usdc",
     },
     {
       currency: "eur",
@@ -316,6 +317,7 @@ export const FIXTURE_DEPOSITS = {
         waiting: "60000000",
         credited: "0",
       },
+      asset: "usdc",
     },
   ],
   unattributed: [],
@@ -379,7 +381,11 @@ export const FIXTURE_ONRAMP_VIEWS = {
     retryAllowed: true,
     reason: null,
   }),
-  ready: (currency: "usd" | "eur") => ({
+  // A EUR account pays EURC, or USDC when it was made before (section 5.6).
+  ready: (
+    currency: "usd" | "eur",
+    asset: "usdc" | "eurc" = currency === "eur" ? "eurc" : "usdc",
+  ) => ({
     currency,
     status: "ready",
     onrampAvailable: true,
@@ -400,9 +406,17 @@ export const FIXTURE_ONRAMP_VIEWS = {
             bankName: "<placeholder>",
             paymentRails: EUR_RAILS,
           },
-    // API doc 4: HBR's default flush minimum, 1 USDC.
-    minimumDeposit: "1000000",
+    // API doc 4: HBR's default flush minimum, 1 USDC or 10 EURC.
+    minimumDeposit: asset === "eurc" ? "10000000" : "1000000",
+    asset,
   }),
+}
+
+type FixtureFlush = {
+  amount: string
+  fee: string
+  payout: string
+  shared: boolean
 }
 
 const deposit = (
@@ -416,6 +430,8 @@ const deposit = (
     label: string
     detail: string | null
     progress: [string, string, string]
+    asset?: "usdc" | "eurc"
+    flushes?: FixtureFlush[]
   },
 ) => ({
   id: `00000000-0000-4000-8000-0000000000${n}`,
@@ -435,6 +451,17 @@ const deposit = (
     ).toString(),
     credited: fields.progress[2],
   },
+  asset: fields.asset ?? "usdc",
+  ...(fields.flushes ? { flushes: fields.flushes } : {}),
+})
+
+// `flushesOf` (depositAttribution.mjs): payout = amount - fee; the same whole
+// transfer stands in every entry it carried.
+const flush = (amount: number, shared: boolean): FixtureFlush => ({
+  amount: String(amount),
+  fee: "100000",
+  payout: String(amount - 100_000),
+  shared,
 })
 
 /**
@@ -502,6 +529,56 @@ export const FIXTURE_DEPOSIT_HISTORY = {
       detail: null,
       progress: ["97000000", "97000000", "97000000"],
     }),
+    // The example of section 5.6.
+    deposit("f8", {
+      currency: "eur",
+      amount: "50.00",
+      bridgeState: "payment_processed",
+      receivedAt: "2026-12-16T12:00:00.000Z",
+      status: "credited",
+      label: "Credited",
+      detail: null,
+      progress: ["50000000", "50000000", "50000000"],
+      asset: "eurc",
+      flushes: [flush(50_000_000, false)],
+    }),
+    // Two deposits that one transfer of 45 EURC sent on.
+    deposit("f9", {
+      currency: "eur",
+      amount: "25.00",
+      bridgeState: "payment_processed",
+      receivedAt: "2026-12-16T13:00:00.000Z",
+      status: "credited",
+      label: "Credited",
+      detail: null,
+      progress: ["25000000", "25000000", "25000000"],
+      asset: "eurc",
+      flushes: [flush(45_000_000, true)],
+    }),
+    deposit("fa", {
+      currency: "eur",
+      amount: "20.00",
+      bridgeState: "payment_processed",
+      receivedAt: "2026-12-16T13:02:00.000Z",
+      status: "credited",
+      label: "Credited",
+      detail: null,
+      progress: ["20000000", "20000000", "20000000"],
+      asset: "eurc",
+      flushes: [flush(45_000_000, true)],
+    }),
+    deposit("fb", {
+      currency: "eur",
+      amount: "120.00",
+      bridgeState: "payment_processed",
+      receivedAt: "2026-12-16T15:00:00.000Z",
+      status: "queued_on_hydration",
+      label: "Queued on Hydration",
+      detail: null,
+      progress: ["120000000", "120000000", "0"],
+      asset: "eurc",
+      flushes: [flush(120_000_000, false)],
+    }),
   ],
   // USDC on the forwarder with no Bridge delivery naming it (API doc 4).
   unattributed: [
@@ -516,6 +593,7 @@ export const FIXTURE_DEPOSIT_HISTORY = {
         waiting: "3000000",
         credited: "0",
       },
+      asset: "usdc",
     },
   ],
 }

@@ -12,13 +12,16 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
+import { BankDepositProgress } from "@/modules/onramp/bank/components/BankDepositProgress"
 import { BankStatusPill } from "@/modules/onramp/bank/components/BankStatusPill"
 import type { DepositsResponse } from "@/modules/onramp/bank/config/schemas"
 import {
   formatUsdcBaseUnits,
+  getAssetAmountKey,
   getDepositAmountLine,
   getDepositDetailKey,
   getDepositTone,
+  getDepositWaitKey,
 } from "@/modules/onramp/bank/utils/onramp"
 
 type Entry =
@@ -31,14 +34,12 @@ type BankDepositEntryProps = {
   onOpen?: (id: string) => void
 }
 
-const usdc = (value: string) => formatUsdcBaseUnits(value) ?? "-"
-
 /**
  * One deposit or unattributed entry, as a Figma M05 history card. The pill is
  * the server's label, verbatim (API doc 5.3), coloured per status; `detail`
- * is a code we write copy for; `progress` is exact USDC (rule 8). A EUR
- * deposit shows USDC only (rule 17). No Bridge state or other raw provider
- * field is shown.
+ * is a code we write copy for; `progress` is exact (rule 8). A EUR deposit
+ * shows its asset only, USDC or EURC (rule 17). No Bridge state or other raw
+ * provider field is shown.
  */
 export const BankDepositEntry: FC<BankDepositEntryProps> = ({
   entry,
@@ -47,8 +48,8 @@ export const BankDepositEntry: FC<BankDepositEntryProps> = ({
   const { t } = useTranslation(["onramp"])
   const isDeposit = "id" in entry
   const amountLine = isDeposit ? getDepositAmountLine(entry) : null
-  const detailKey = getDepositDetailKey(entry.detail)
-  const { progress } = entry
+  const detailKey = getDepositDetailKey(entry.detail, entry.asset)
+  const waitKey = getDepositWaitKey(entry)
 
   return (
     <Paper p="l" data-deposit-row={isDeposit ? entry.id : "unattributed"}>
@@ -88,8 +89,8 @@ export const BankDepositEntry: FC<BankDepositEntryProps> = ({
             <Text fs="p2" fw={500} color={getToken("text.high")}>
               {amountLine
                 ? t("bank.history.amountUsd", { amount: amountLine.amount })
-                : t("bank.history.amountUsdc", {
-                    amount: usdc(progress.arrived),
+                : t(`bank.history.${getAssetAmountKey(entry.asset)}`, {
+                    amount: formatUsdcBaseUnits(entry.progress.arrived) ?? "-",
                   })}
             </Text>
           </Flex>
@@ -114,17 +115,10 @@ export const BankDepositEntry: FC<BankDepositEntryProps> = ({
               : t("bank.history.transferUsd", { amount: amountLine.amount })}
           </Text>
         )}
-        <Text fs="p5" color={getToken("text.medium")}>
-          {t("bank.history.progress", {
-            deposited: usdc(progress.deposited),
-            arrived: usdc(progress.arrived),
-            waiting: usdc(progress.waiting),
-            credited: usdc(progress.credited),
-          })}
-        </Text>
-        {entry.status === "waiting_deposit_limit" && (
+        <BankDepositProgress entry={entry} />
+        {waitKey && (
           <Text fs="p5" color={getToken("text.medium")}>
-            {t("bank.history.waitingLimit")}
+            {t(`bank.history.${waitKey}`)}
           </Text>
         )}
         {detailKey && (

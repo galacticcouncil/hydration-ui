@@ -17,6 +17,7 @@ import {
   formatUsdcBaseUnits,
   getDepositAmountLine,
   getDepositDetailKey,
+  getDepositReceived,
   getDepositStage,
   getDepositTone,
   getOnrampHeader,
@@ -151,11 +152,14 @@ describe("deposit history", () => {
   })
 
   it("an unknown detail code gets the generic copy", () => {
-    expect(getDepositDetailKey("below_flush_minimum")).toBe(
+    expect(getDepositDetailKey("below_flush_minimum", "usdc")).toBe(
       "below_flush_minimum",
     )
-    expect(getDepositDetailKey("something_new")).toBe("other")
-    expect(getDepositDetailKey(null)).toBeNull()
+    expect(getDepositDetailKey("below_flush_minimum", "eurc")).toBe(
+      "below_flush_minimumEurc",
+    )
+    expect(getDepositDetailKey("something_new", "usdc")).toBe("other")
+    expect(getDepositDetailKey(null, "usdc")).toBeNull()
   })
 
   it("every fixture deposit parses, with the 5.3 labels", () => {
@@ -250,7 +254,7 @@ describe("wallet link copy (owner feedback 2026-11-13)", () => {
       "A one-time signature that ties this wallet to your verified profile, so you can cash out from it to your bank. It does not move funds.",
     )
     expect(onrampCopy["bank.link.description.deposit"]).toBe(
-      "A one-time signature that ties this wallet to your verified profile, so bank deposits arrive in it as HOLLAR. It does not move funds.",
+      "A one-time signature that ties this wallet to your verified profile, so bank deposits arrive in it. It does not move funds.",
     )
     expect(onrampCopy["bank.link.cta"]).toBe("Link wallet")
   })
@@ -261,6 +265,38 @@ describe("wallet link copy (owner feedback 2026-11-13)", () => {
         key.startsWith("bank.") && /receiving/i.test(String(value)),
     )
     expect(receiving).toEqual([])
+  })
+})
+
+describe("copy shown before a EUR account's token is known", () => {
+  it("names no token", () => {
+    for (const key of [
+      "bank.link.description.deposit",
+      "bank.deposit.status.not_requested.descriptionEur",
+    ] as const)
+      expect(onrampCopy[key]).not.toMatch(/HOLLAR|USDC|EURC/)
+  })
+})
+
+describe("what an EURC deposit paid out", () => {
+  const { deposits } = depositsResponseSchema.parse(FIXTURE_DEPOSIT_HISTORY)
+  const credited = deposits.find((d) => d.asset === "eurc" && d.flushes)!
+
+  it("adds up the transfers of this one deposit, exactly", () => {
+    const part = credited.flushes![0]!
+    expect(
+      getDepositReceived({
+        ...credited,
+        flushes: [
+          { ...part, payout: "9007199254740993" },
+          { ...part, payout: "1", shared: true },
+        ],
+      }),
+    ).toEqual({ payout: "9007199254740994", shared: true })
+  })
+
+  it("is null without a transfer", () => {
+    expect(getDepositReceived({ ...credited, flushes: [] })).toBeNull()
   })
 })
 

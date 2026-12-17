@@ -11,19 +11,24 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
+import { BankDepositProgress } from "@/modules/onramp/bank/components/BankDepositProgress"
 import { BankStatusPill } from "@/modules/onramp/bank/components/BankStatusPill"
 import { BankStepShell } from "@/modules/onramp/bank/components/BankStepShell"
 import { BankTimeline } from "@/modules/onramp/bank/components/BankTimeline"
 import { BankTransferSummary } from "@/modules/onramp/bank/components/BankTransferSummary"
+import type { DepositsResponse } from "@/modules/onramp/bank/config/schemas"
 import { useHbrDeposits } from "@/modules/onramp/bank/hooks/useHbr"
 import { classifyBankError } from "@/modules/onramp/bank/utils/onboarding"
 import {
   DEPOSIT_TIMELINE,
   formatUsdcBaseUnits,
+  getAssetAmountKey,
   getDepositAmountLine,
   getDepositDetailKey,
+  getDepositReceived,
   getDepositStage,
   getDepositTone,
+  getDepositWaitKey,
 } from "@/modules/onramp/bank/utils/onramp"
 
 type BankDepositDetailsProps = {
@@ -33,7 +38,11 @@ type BankDepositDetailsProps = {
 }
 
 const STAGE_NAMES = DEPOSIT_TIMELINE.map((stage) => stage.name)
-const usdc = (value: string) => formatUsdcBaseUnits(value) ?? "-"
+const CREDITED_LABELS = {
+  usdc: "bank.deposit.summary.credited",
+  eurc: "bank.deposit.summary.creditedEurc",
+  unknown: "bank.deposit.summary.creditedUnknown",
+} as const
 
 /**
  * One deposit (Figma D08-D13, opened in place of the list): the bank transfer,
@@ -50,6 +59,13 @@ export const BankDepositDetails: FC<BankDepositDetailsProps> = ({
   const { t } = useTranslation(["onramp"])
   const deposits = useHbrDeposits(h160)
   const entry = deposits.data?.deposits.find((d) => d.id === id)
+  const assetAmount = (
+    { asset }: DepositsResponse["deposits"][number],
+    value: string,
+  ) =>
+    t(`bank.history.${getAssetAmountKey(asset)}`, {
+      amount: formatUsdcBaseUnits(value) ?? "-",
+    })
 
   const body = () => {
     if (!entry) {
@@ -65,14 +81,14 @@ export const BankDepositDetails: FC<BankDepositDetailsProps> = ({
     }
     const amountLine = getDepositAmountLine(entry)
     const stage = getDepositStage(entry.status)
-    const detailKey = getDepositDetailKey(entry.detail)
-    const detail =
-      entry.status === "waiting_deposit_limit"
-        ? t("bank.history.waitingLimit")
-        : detailKey
-          ? t(`bank.history.detail.${detailKey}`)
-          : null
-    const { progress } = entry
+    const detailKey = getDepositDetailKey(entry.detail, entry.asset)
+    const waitKey = getDepositWaitKey(entry)
+    const detail = waitKey
+      ? t(`bank.history.${waitKey}`)
+      : detailKey
+        ? t(`bank.history.detail.${detailKey}`)
+        : null
+    const received = getDepositReceived(entry)
 
     return (
       <Stack gap="l">
@@ -81,9 +97,7 @@ export const BankDepositDetails: FC<BankDepositDetailsProps> = ({
             label: t("bank.deposit.summary.bankTransfer"),
             value: amountLine
               ? t("bank.history.amountUsd", { amount: amountLine.amount })
-              : t("bank.history.amountUsdc", {
-                  amount: usdc(progress.arrived),
-                }),
+              : assetAmount(entry, entry.progress.arrived),
             detail: entry.receivedAt
               ? t("bank.history.receivedAt", {
                   value: new Date(entry.receivedAt),
@@ -91,10 +105,16 @@ export const BankDepositDetails: FC<BankDepositDetailsProps> = ({
               : t("bank.history.datePending"),
           }}
           destination={{
-            label: t("bank.deposit.summary.credited"),
-            value: t("bank.history.amountUsdc", {
-              amount: usdc(progress.credited),
-            }),
+            label: t(
+              received
+                ? "bank.deposit.summary.receivedEurc"
+                : CREDITED_LABELS[entry.asset],
+            ),
+            value: received?.shared
+              ? t("bank.history.amountPartOfEurc", {
+                  amount: formatUsdcBaseUnits(received.payout) ?? "-",
+                })
+              : assetAmount(entry, received?.payout ?? entry.progress.credited),
             detail: `${h160.slice(0, 6)}…${h160.slice(-4)}`,
           }}
         />
@@ -118,14 +138,7 @@ export const BankDepositDetails: FC<BankDepositDetailsProps> = ({
             )}
           </Stack>
         )}
-        <Text fs="p5" color={getToken("text.medium")}>
-          {t("bank.history.progress", {
-            deposited: usdc(progress.deposited),
-            arrived: usdc(progress.arrived),
-            waiting: usdc(progress.waiting),
-            credited: usdc(progress.credited),
-          })}
-        </Text>
+        <BankDepositProgress entry={entry} />
       </Stack>
     )
   }

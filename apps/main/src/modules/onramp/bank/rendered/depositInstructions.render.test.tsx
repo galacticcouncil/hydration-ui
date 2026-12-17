@@ -456,6 +456,48 @@ describe("lead: deposit instructions shown only when they must be", () => {
     expect(page()).not.toContain("IBAN-E1")
   })
 
+  const showEur = async (eur: object) => {
+    signIn(A)
+    onrampQueue[A] = [
+      () => json(200, { accounts: [view("usd", "not_requested"), eur] }),
+    ]
+    setWallet(A)
+    render(app())
+    await flush()
+    await pickCurrency("eur")
+    await flush()
+  }
+
+  it("a EUR account is described by its asset, not its currency", async () => {
+    await showEur({
+      ...eurReady("E1"),
+      asset: "eurc",
+      minimumDeposit: "10000000",
+    })
+    expect(page()).toContain("IBAN-E1")
+    expect(page()).toContain("bank.deposit.instructions.noticeEurc")
+    expect(page()).toContain(
+      'bank.deposit.instructions.minimumEurc {"amount":"10"}',
+    )
+    cleanup()
+    queryClient.clear()
+    await showEur(eurReady("E2"))
+    expect(page()).toContain("IBAN-E2")
+    expect(page()).toContain("bank.deposit.instructions.notice.eur")
+    expect(page()).not.toContain("Eurc")
+  })
+
+  it("an asset the app does not know shows no bank details", async () => {
+    await showEur({ ...eurReady("E1"), asset: "eurq" })
+    expect(page()).toContain("bank.deposit.status.checking.title")
+    expect(page()).not.toContain("IBAN-E1")
+  })
+
+  it("before a EUR account exists its own copy is shown", async () => {
+    await showEur(view("eur", "not_requested"))
+    expect(page()).toContain("bank.deposit.status.not_requested.descriptionEur")
+  })
+
   it("L3c a USD view carrying EUR-shaped instructions shows nothing; EUR fields on a USD view never render", async () => {
     signIn(A)
     onrampQueue[A] = [

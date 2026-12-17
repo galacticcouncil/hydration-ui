@@ -24,7 +24,7 @@ const isoTime = z.string()
 const h160 = z.string().regex(/^0x[0-9a-fA-F]{40}$/)
 const hex32 = z.string().regex(/^0x[0-9a-f]{64}$/)
 const signature = z.string().regex(/^0x[0-9a-fA-F]{130}$/)
-// USDC base units (6 dp) as a decimal string; never parsed as a float.
+// Base units of USDC or EURC (6 dp both) as a decimal string; never parsed as a float.
 const baseUnits = z.string().regex(/^\d+$/)
 const nullableString = z.string().nullable()
 
@@ -396,6 +396,21 @@ export const onrampAccountRequestSchema = z.strictObject({
   currency: z.enum(ONRAMP_CURRENCIES),
 })
 
+export const DEPOSIT_ASSETS = ["usdc", "eurc"] as const
+export type DepositAsset = (typeof DEPOSIT_ASSETS)[number] | typeof UNKNOWN
+
+// The token an account pays and its amounts count in (API doc 5.6). Never
+// derived from the currency: a EUR account can pay either. A server from before
+// EURC sends no `asset` and pays USDC only; any other value reads unknown.
+const depositAsset = z
+  .unknown()
+  .transform(
+    (value): DepositAsset =>
+      value === undefined
+        ? "usdc"
+        : (DEPOSIT_ASSETS.find((asset) => asset === value) ?? UNKNOWN),
+  )
+
 const instructionText = z.string().min(1)
 const paymentRails = z.array(z.string()).min(1)
 
@@ -425,6 +440,8 @@ export const eurInstructionsSchema = z.object({
  * Instructions are kept only on a `ready` view whose instructions parse for
  * its own currency (rule 5). A `ready` view whose instructions do not parse
  * reads "checking", so no bank details are ever shown from a doubtful answer.
+ * The same holds for an asset this app does not know, and for EURC on an
+ * account that is not EUR (the server has none).
  */
 export const onrampAccountViewSchema = z
   .object({
@@ -436,8 +453,11 @@ export const onrampAccountViewSchema = z
     gate: nullableString.optional(),
     instructions: z.unknown().optional(),
     minimumDeposit: baseUnits.optional(),
+    asset: depositAsset,
   })
-  .transform(({ instructions, minimumDeposit, ...view }) => {
+  .transform(({ instructions, minimumDeposit, asset, ...view }) => {
+    const assetKnown =
+      asset === "usdc" || (asset === "eurc" && view.currency === "eur")
     const parsed =
       view.status !== "ready"
         ? null
@@ -446,11 +466,12 @@ export const onrampAccountViewSchema = z
           : view.currency === "eur"
             ? eurInstructionsSchema.safeParse(instructions)
             : null
-    if (parsed?.success && minimumDeposit !== undefined) {
+    if (parsed?.success && minimumDeposit !== undefined && assetKnown) {
       return {
         ...view,
         instructions: parsed.data,
         minimumDeposit,
+        asset,
       }
     }
     return {
@@ -459,6 +480,7 @@ export const onrampAccountViewSchema = z
       onrampAvailable: false,
       instructions: null,
       minimumDeposit: null,
+      asset: null,
     }
   })
 
@@ -489,12 +511,25 @@ const progressSchema = z.object({
   credited: baseUnits,
 })
 
+// One transfer that sent an EURC entry's money on (API doc 5.6): the amounts are
+// the whole transfer's. `shared`: it also carried other money of this user.
+const flushSchema = z.object({
+  amount: baseUnits,
+  fee: baseUnits,
+  payout: baseUnits,
+  shared: z.boolean(),
+})
+
 const depositLabelled = {
   status: failClosed(DEPOSIT_STATUSES),
   label: z.string(),
   // A code token, not copy (API doc 4, GET /v1/onramp/deposits).
   detail: nullableString,
+  // Always what arrived, before any fee.
   progress: progressSchema,
+  asset: depositAsset,
+  // Absent until money was sent on, and on every USDC entry.
+  flushes: z.array(flushSchema).optional(),
 }
 
 export const depositEntrySchema = z.object({

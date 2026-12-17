@@ -15,7 +15,7 @@ import { classifySignError } from "@/modules/onramp/bank/utils/signing"
 type BankLinkWalletProps = {
   h160: string
   signer: MessageSigner
-  /** Withdraw links a wallet to cash out from; deposit, one to receive HOLLAR in. */
+  /** Withdraw links a wallet to cash out from; deposit, one to receive deposits in. */
   direction: BankDirection
 }
 
