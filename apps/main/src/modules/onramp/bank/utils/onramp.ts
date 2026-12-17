@@ -152,11 +152,11 @@ export const getDepositReceived = (
 export const getDepositWaitKey = (entry: DepositOrUnattributed) =>
   entry.status === "waiting_deposit_limit"
     ? "waitingLimit"
-    : entry.asset === "eurc" &&
-        (entry.status === "depositing" ||
-          entry.status === "queued_on_hydration")
-      ? "waitingEurc"
-      : null
+    : entry.asset === "eurc" && entry.status === "depositing"
+      ? "depositingEurc"
+      : entry.asset === "eurc" && entry.status === "queued_on_hydration"
+        ? "waitingEurc"
+        : null
 
 // The detail codes of API doc 4 (GET /v1/onramp/deposits); a code token, not copy.
 export const DEPOSIT_DETAIL_CODES = [

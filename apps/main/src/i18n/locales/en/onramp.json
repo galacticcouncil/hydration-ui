@@ -451,6 +451,7 @@
   "bank.history.flush.received": "{{ amount }} EURC sent on. Fee {{ fee }} EURC, {{ payout }} EURC received.",
   "bank.history.flush.shared": "This transfer also carried other money of yours, and these amounts are for all of it.",
   "bank.history.waitingLimit": "This completes by itself when the deposit limit has room. Do not send the money again.",
+  "bank.history.depositingEurc": "This usually takes a few minutes, but can take up to about 30 minutes. It completes by itself. Do not send the money again.",
   "bank.history.waitingEurc": "This can take up to about 30 minutes and completes by itself. Do not send the money again.",
   "bank.history.unattributed.title": "Other USDC received",
   "bank.history.unattributed.description": "USDC that reached your deposit address without a matching bank transfer. It is not part of a deposit.",

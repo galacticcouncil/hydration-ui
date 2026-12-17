@@ -212,23 +212,31 @@ describe("what an EURC deposit paid into the wallet", () => {
 })
 
 describe("the wait of an EURC deposit", () => {
-  const wait = copy["bank.history.waitingEurc"]
+  const waits = {
+    depositing: copy["bank.history.depositingEurc"],
+    queued_on_hydration: copy["bank.history.waitingEurc"],
+  }
 
-  it.each(["depositing", "queued_on_hydration"])(
-    "%s tells the wait",
-    (status) => {
-      expect(list([entry({ status })])).toContain(wait)
-      cleanup()
-      expect(details(entry({ status }))).toContain(wait)
-      cleanup()
-      expect(list([entry({ status, asset: "usdc" })])).not.toContain(wait)
-    },
-  )
+  it.each([
+    ["depositing", "queued_on_hydration"],
+    ["queued_on_hydration", "depositing"],
+  ] as const)("%s tells its own wait", (status, other) => {
+    expect(list([entry({ status })])).toContain(waits[status])
+    expect(list([entry({ status })])).not.toContain(waits[other])
+    cleanup()
+    expect(details(entry({ status }))).toContain(waits[status])
+    cleanup()
+    const usdc = list([entry({ status, asset: "usdc" })])
+    expect(usdc).not.toContain(waits[status])
+  })
 
   it.each(["arrived", "credited", "needs_attention", "checking", "brand_new"])(
     "%s promises nothing",
     (status) => {
-      expect(list([entry({ status })])).not.toContain(wait)
+      const shown = list([entry({ status })])
+      for (const wait of Object.values(waits)) {
+        expect(shown).not.toContain(wait)
+      }
     },
   )
 
