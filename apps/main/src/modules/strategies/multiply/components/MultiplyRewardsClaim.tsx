@@ -1,3 +1,4 @@
+import { useMoneyMarket } from "@galacticcouncil/money-market/react"
 import {
   Button,
   Flex,
@@ -5,21 +6,19 @@ import {
   Paper,
   Stack,
   Text,
-  Tooltip,
   ValueStats,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { shortenAccountAddress } from "@galacticcouncil/utils"
 import Big from "big.js"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction"
-import { DistributorAccruedRewards } from "@/components/DistributorAccruedRewards/DistributorAccruedRewards"
+import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
+import { MultiplyRewardsModal } from "@/modules/strategies/multiply/components/MultiplyRewardsModal"
 import {
+  type ClaimableRow,
   type EarningPosition,
-  MultiplyRewardsEarningModal,
-} from "@/modules/strategies/multiply/components/MultiplyRewardsEarningModal"
+} from "@/modules/strategies/multiply/components/MultiplyRewardsModalContent"
 import {
   NothingClaimableError,
   useClaimMultiplyRewards,
@@ -39,7 +38,10 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
   const { t } = useTranslation(["strategies", "common"])
   const { positions, earning, prime, primePriceUsd, primeClaim } =
     useMultiplyRewards()
+  const { market } = useMoneyMarket()
+  // here and not in the modal, which closes on a claim
   const claim = useClaimMultiplyRewards()
+  const [isOpen, setIsOpen] = useState(false)
 
   // listed with PRIME on its way only, such a position has nothing to claim yet
   const claimable = positions.filter(({ isClaimable }) => isClaimable)
@@ -47,9 +49,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
   const rewards = mergeRewards(claimable.flatMap((p) => p.rewards))
   const isSection = variant === "section"
   const isStat = variant === "stat"
-  const total = t("common:currency", {
-    value: claimable.reduce((sum, { usd }) => sum + usd, 0),
-  })
+  const totalUsd = claimable.reduce((sum, { usd }) => sum + usd, 0)
 
   const primeHuman = (amount: bigint) =>
     prime ? scaleHuman(amount, prime.decimals) : "0"
@@ -71,97 +71,54 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
           symbol: prime.symbol,
         })
       : undefined
-  const tokenRows = [
+  const claimableRows: ClaimableRow[] = [
     ...rewards.map((reward) => ({
-      key: reward.rewardTokenAddress,
-      amount: t("common:currency", {
-        value: reward.amount,
-        symbol: reward.rewardTokenSymbol,
-      }),
-      usd: reward.amountUsd,
+      assetId: reserveAssetId(reward.rewardTokenAddress, market),
+      symbol: reward.rewardTokenSymbol,
+      amount: reward.amount,
+      amountUsd: reward.amountUsd,
     })),
     ...(prime && primeForward > 0n
       ? [
           {
-            key: prime.id,
-            amount: t("common:currency", {
-              value: primeHuman(primeForward),
-              symbol: prime.symbol,
-            }),
-            usd: primeForwardUsd,
+            assetId: prime.id,
+            symbol: prime.symbol,
+            amount: primeHuman(primeForward),
+            amountUsd: primeForwardUsd,
           },
         ]
       : []),
   ]
-  // each position's PRIME by its address, which the rewards files key it by
-  const primePositions = prime
-    ? positions.filter(({ prime }) => prime?.forward || prime?.pending)
-    : []
 
-  const claimButton = (
-    <AuthorizedAction size="small">
-      {/* small: the other sizes open a drawer on a mobile tap */}
-      <Tooltip
-        asChild
-        size="small"
-        delayDuration={0}
-        side="bottom"
-        text={
-          <Stack gap="s">
-            {tokenRows.map(({ key, amount, usd }) => (
-              <Flex key={key} justify="space-between" gap="l">
-                <Text fs="p6" fw={500}>
-                  {amount}
-                </Text>
-                <Text fs="p6" color={getToken("text.medium")}>
-                  {t("common:currency", { value: usd })}
-                </Text>
-              </Flex>
-            ))}
-            {prime &&
-              primePositions.map(({ address, prime: positionPrime }) => (
-                <Stack key={address} gap="xs">
-                  <Text fs="p6" color={getToken("text.medium")}>
-                    {t("multiply.rewards.position", {
-                      address: shortenAccountAddress(address),
-                    })}
-                  </Text>
-                  {!!positionPrime?.forward && (
-                    <Text fs="p6" fw={500}>
-                      {t("common:currency", {
-                        value: primeHuman(positionPrime.forward),
-                        symbol: prime.symbol,
-                      })}
-                    </Text>
-                  )}
-                  <DistributorAccruedRewards
-                    symbol={prime.symbol}
-                    stages={(positionPrime?.pendingAfterEpoch ?? []).map(
-                      ({ stage, amount, claimableAt }) => ({
-                        stage,
-                        amount: primeHuman(amount),
-                        claimableAt:
-                          claimableAt === undefined
-                            ? undefined
-                            : new Date(claimableAt),
-                      }),
-                    )}
-                  />
-                </Stack>
-              ))}
-          </Stack>
-        }
-      >
-        <LoadingButton
-          size="small"
-          isLoading={claim.isPending}
-          disabled={claim.isPending || !claimable.length}
-          onClick={() => claim.mutate({ positions: claimable, primeClaim })}
-        >
-          {t("common:claim")}
-        </LoadingButton>
-      </Tooltip>
-    </AuthorizedAction>
+  const action = claimable.length ? (
+    <LoadingButton
+      size="small"
+      isLoading={claim.isPending}
+      disabled={claim.isPending}
+      onClick={() => setIsOpen(true)}
+    >
+      {t("common:claim")}
+    </LoadingButton>
+  ) : (
+    <Button size="small" variant="secondary" onClick={() => setIsOpen(true)}>
+      {t("multiply.rewards.earning.details")}
+    </Button>
+  )
+  const modal = (
+    <MultiplyRewardsModal
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      claimable={claimableRows}
+      claimableUsd={totalUsd}
+      isClaiming={claim.isPending}
+      onClaim={() => {
+        setIsOpen(false)
+        claim.mutate({ positions: claimable, primeClaim })
+      }}
+      positions={earning}
+      prime={prime}
+      priceUsd={primePriceUsd}
+    />
   )
   const claimError = claim.error instanceof NothingClaimableError && (
     <Text
@@ -181,9 +138,10 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
         positions={earning}
         prime={prime}
         priceUsd={primePriceUsd}
-        action={claimable.length ? claimButton : undefined}
+        action={action}
       >
         {claimError}
+        {modal}
       </MultiplyRewardsEarning>
     )
   }
@@ -201,7 +159,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
             wrap
             size="small"
             label={t("multiply.rewards.title")}
-            value={total}
+            value={t("common:currency", { value: totalUsd })}
             bottomLabel={pendingText}
           />
         ) : (
@@ -210,7 +168,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
               {t("multiply.rewards.title")}
             </Text>
             <Text fs="p4" lh={1} fw={500}>
-              {total}
+              {t("common:currency", { value: totalUsd })}
             </Text>
             {pendingText && (
               <Text fs="p6" lh={1} color={getToken("text.low")}>
@@ -219,7 +177,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
             )}
           </Stack>
         )}
-        {claimButton}
+        {action}
       </Flex>
       {!claimable.length && (
         <Text
@@ -231,6 +189,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
         </Text>
       )}
       {claimError}
+      {modal}
     </Stack>
   )
 
@@ -245,15 +204,14 @@ const wrap = (variant: Props["variant"], content: React.ReactElement) => {
 }
 
 type EarningProps = Props & {
-  // shown in place of the details, the claim once there is something to claim
-  action?: React.ReactNode
+  action: React.ReactNode
   children?: React.ReactNode
   positions: EarningPosition[]
   prime: { symbol: string; decimals: number }
   priceUsd: string | undefined
 }
 
-// What the positions earn a day, each one in the details.
+// What the positions earn a day, each one in the modal.
 const MultiplyRewardsEarning: React.FC<EarningProps> = ({
   variant = "inline",
   action,
@@ -263,7 +221,6 @@ const MultiplyRewardsEarning: React.FC<EarningProps> = ({
   priceUsd,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const [isOpen, setIsOpen] = useState(false)
   const isLeft = variant === "section" || variant === "stat"
 
   const daily = positions.reduce(
@@ -308,24 +265,9 @@ const MultiplyRewardsEarning: React.FC<EarningProps> = ({
             </Text>
           </Stack>
         )}
-        {action ?? (
-          <Button
-            size="small"
-            variant="secondary"
-            onClick={() => setIsOpen(true)}
-          >
-            {t("multiply.rewards.earning.details")}
-          </Button>
-        )}
+        {action}
       </Flex>
       {children}
-      <MultiplyRewardsEarningModal
-        open={isOpen}
-        onOpenChange={setIsOpen}
-        positions={positions}
-        prime={prime}
-        priceUsd={priceUsd}
-      />
     </Stack>,
   )
 }

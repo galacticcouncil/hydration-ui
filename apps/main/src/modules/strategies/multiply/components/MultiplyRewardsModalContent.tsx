@@ -1,17 +1,18 @@
 import {
   Flex,
-  Modal,
-  ModalBody,
+  LoadingButton,
   ModalContentDivider,
-  ModalHeader,
   Stack,
   Text,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import Big from "big.js"
-import { FC } from "react"
+import { FC, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { RewardsModalAccrued } from "@/modules/money-market/rewards/RewardsModalAccrued"
 import { RewardsModalRow } from "@/modules/money-market/rewards/RewardsModalRow"
@@ -22,18 +23,34 @@ export type EarningPosition = ReturnType<
   typeof useMultiplyRewards
 >["earning"][number]
 
-type Props = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+export type ClaimableRow = {
+  assetId: string
+  symbol: string
+  amount: string
+  amountUsd: string
+}
+
+export type MultiplyRewardsModalContentProps = {
+  /** One per reward token; empty while there is nothing to claim. */
+  claimable: ClaimableRow[]
+  claimableUsd: number
+  isClaiming: boolean
+  onClaim: () => void
   positions: EarningPosition[]
-  prime: { symbol: string; decimals: number }
+  prime: { symbol: string; decimals: number } | undefined
   priceUsd: string | undefined
 }
 
-/** What each position earns a day, laid out as the money market's rewards window. */
-export const MultiplyRewardsEarningModal: FC<Props> = ({
-  open,
-  onOpenChange,
+type Tab = "claimable" | "overview"
+
+/** What can be claimed now, and apart from it what each position earns a day. */
+export const MultiplyRewardsModalContent: FC<
+  MultiplyRewardsModalContentProps
+> = ({
+  claimable,
+  claimableUsd,
+  isClaiming,
+  onClaim,
   positions,
   prime,
   priceUsd,
@@ -41,7 +58,11 @@ export const MultiplyRewardsEarningModal: FC<Props> = ({
   const { t } = useTranslation(["strategies", "common", "borrow"])
   const display = useResolveAssetDisplay()
 
-  const human = (raw: bigint) => scaleHuman(raw, prime.decimals)
+  const isClaimable = claimable.length > 0
+  const hasOverview = !!prime && positions.length > 0
+  const [tab, setTab] = useState<Tab>(isClaimable ? "claimable" : "overview")
+
+  const human = (raw: bigint) => (prime ? scaleHuman(raw, prime.decimals) : "0")
   const usd = (raw: bigint) =>
     priceUsd ? Big(human(raw)).times(priceUsd).toFixed() : "0"
   const daily = positions.reduce(
@@ -50,9 +71,23 @@ export const MultiplyRewardsEarningModal: FC<Props> = ({
   )
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} variant="popup">
-      <ModalHeader title={t("multiply.rewards.earning.modalTitle")} />
-      <ModalBody scrollable={false}>
+    <Stack separated separator={<ModalContentDivider />} gap="l">
+      {hasOverview && (
+        <ToggleGroup<Tab>
+          type="single"
+          fullWidth
+          value={tab}
+          onValueChange={(value) => value && setTab(value)}
+        >
+          <ToggleGroupItem value="claimable">
+            {t("common:claimable")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="overview">
+            {t("multiply.tab.overview")}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
+      {hasOverview && tab === "overview" ? (
         <Stack separated separator={<ModalContentDivider />} gap="l">
           <Flex justify="space-between" gap="m">
             <Text fs="p6" fw={500} color={getToken("text.low")}>
@@ -110,11 +145,48 @@ export const MultiplyRewardsEarningModal: FC<Props> = ({
               })}
             </Text>
           </Flex>
-          <Text fs="p6" color={getToken("text.medium")}>
-            {t("multiply.rewards.nothingClaimable")}
-          </Text>
         </Stack>
-      </ModalBody>
-    </Modal>
+      ) : isClaimable ? (
+        <Stack separated separator={<ModalContentDivider />} gap="l">
+          <Flex justify="space-between" gap="m">
+            <Text fs="p6" fw={500} color={getToken("text.low")}>
+              {t("common:asset")}
+            </Text>
+            <Text fs="p6" fw={500} color={getToken("text.low")}>
+              {t("common:balance")}
+            </Text>
+          </Flex>
+          {claimable.map((row) => (
+            <RewardsModalRow key={row.assetId} label={row.symbol} {...row} />
+          ))}
+          <Flex justify="space-between" align="center" gap="m">
+            <Text fs="p3" color={getToken("text.medium")}>
+              {t("borrow:summary.totalWorth")}
+            </Text>
+            <Text fs="p3" fw={600}>
+              {t("common:currency", {
+                value: claimableUsd,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </Flex>
+          <AuthorizedAction size="large" width="100%">
+            <LoadingButton
+              width="100%"
+              size="large"
+              isLoading={isClaiming}
+              disabled={isClaiming}
+              onClick={onClaim}
+            >
+              {t("common:claim")}
+            </LoadingButton>
+          </AuthorizedAction>
+        </Stack>
+      ) : (
+        <Text fs="p6" color={getToken("text.medium")}>
+          {t("multiply.rewards.nothingClaimable")}
+        </Text>
+      )}
+    </Stack>
   )
 }

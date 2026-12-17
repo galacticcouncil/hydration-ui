@@ -142,7 +142,6 @@
   "multiply.rewards.toast.submitted": "Claiming loop rewards...",
   "multiply.rewards.toast.success": "Claimed loop rewards",
   "multiply.rewards.nothingClaimable": "Nothing to claim yet. Earned rewards become claimable after the daily epoch closes.",
-  "multiply.rewards.position": "Position {{ address }}",
   "multiply.rewards.closePrimeNote": "{{ symbol }} earned until closing becomes claimable here after the daily epoch closes.",
   "multiply.rewards.earning.title": "Earning",
   "multiply.rewards.earning.position": "Position",
