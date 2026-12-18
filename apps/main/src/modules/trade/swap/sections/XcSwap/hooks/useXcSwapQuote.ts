@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo } from "react"
 import { UseFormReturn } from "react-hook-form"
 
+import { useIcePair } from "@/api/ice"
 import {
   bestBuyQuery,
   bestSellQuery,
@@ -139,7 +140,14 @@ export const useXcSwapQuote = ({
       : ""
     : debouncedAmountIn
 
-  const twapEnabled = !isCrossChain && isTwapEnabled(omnipoolTrade)
+  // A TWAP is always an intent, so it has no Router fallback
+  const { hasNoRoute, isLoading: isRouteLoading } = useIcePair(
+    omnipoolAssetIn,
+    omnipoolAssetOut,
+  )
+
+  const isTwapAvailable =
+    !isCrossChain && isTwapEnabled(omnipoolTrade) && !hasNoRoute
 
   const {
     data: twap,
@@ -154,17 +162,18 @@ export const useXcSwapQuote = ({
         assetOut: omnipoolAssetOut,
         amountIn: twapBudget,
       },
-      twapEnabled,
+      isTwapAvailable,
     ),
     placeholderData: twapBudget ? keepPreviousData : undefined,
   })
 
   const isTwapPreviousData =
-    twapEnabled && isTwapQuoteFetching && isTwapPlaceholderData
+    isTwapAvailable && isTwapQuoteFetching && isTwapPlaceholderData
 
-  const isTwapLoading = isOnChainBuy
-    ? isOmnipoolQuoteLoading || isTwapInitialLoading
-    : isTwapInitialLoading
+  const isTwapLoading =
+    isRouteLoading ||
+    isTwapInitialLoading ||
+    (isOnChainBuy && isOmnipoolQuoteLoading)
 
   const validXcTrade =
     xcTrade && isXcTradeForAmount(xcTrade, amountIn) ? xcTrade : undefined
@@ -177,7 +186,9 @@ export const useXcSwapQuote = ({
       ? omnipoolTrade
       : undefined
 
+  // A disabled query still returns its cached order
   const validTwap =
+    isTwapAvailable &&
     twap &&
     String(twap.assetIn) === omnipoolAssetIn &&
     String(twap.assetOut) === omnipoolAssetOut
@@ -236,6 +247,7 @@ export const useXcSwapQuote = ({
     quote,
     xcSwapParams,
     isQuoteLoading,
+    isTwapAvailable,
     isTwapLoading,
     isQuoteRefreshing,
     quoteError,

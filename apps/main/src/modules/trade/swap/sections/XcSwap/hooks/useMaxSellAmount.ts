@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useAccountBalances } from "@/api/balances"
 import { useAccountFeePaymentAssetId } from "@/api/payments"
 import { getTwapSellOrder } from "@/api/trade"
-import { getIceSwapAmounts } from "@/modules/trade/swap/sections/XcSwap/lib/iceAmounts"
+import { getIsIceSwap } from "@/modules/trade/swap/sections/XcSwap/hooks/useIsIceSwap"
 import { useMaxBalanceWithFee } from "@/modules/transactions/hooks/useMaxBalanceWithFee"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -15,14 +15,18 @@ export const useMaxSellAmount = ({
   assetIn,
   assetOut,
   enabled: isEnabled = true,
+  isIntentOnly = false,
 }: {
   assetIn: string
   assetOut: string
   enabled?: boolean
+  /** Orders that are always intents, so Max never estimates a Router swap */
+  isIntentOnly?: boolean
 }) => {
   const { account } = useAccount()
-  const { getAssetWithFallback } = useAssets()
-  const { sdk, isReady } = useRpcProvider()
+  const { getAsset, getAssetWithFallback, getErc20AToken } = useAssets()
+  const rpc = useRpcProvider()
+  const { sdk, isReady } = rpc
   const {
     swap: {
       single: { swapSlippage },
@@ -46,6 +50,7 @@ export const useMaxSellAmount = ({
       assetOut,
       swapSlippage,
       twapSlippage,
+      isIntentOnly,
       account?.address,
     ],
     queryFn: async () => {
@@ -62,10 +67,17 @@ export const useMaxSellAmount = ({
         "1",
       )
 
-      const swapTx = await sdk.tx
-        .intentLimit(swap)
-        .withMinAmountOut(getIceSwapAmounts(swap, swapSlippage).amountOut)
-        .withPartial(false)
+      const isIceSwap =
+        isIntentOnly ||
+        (await getIsIceSwap(rpc, swap, swapSlippage, {
+          getAsset,
+          getErc20AToken,
+        }))
+
+      const swapTx = await (
+        isIceSwap ? sdk.tx.intentMarket(swap) : sdk.tx.trade(swap)
+      )
+        .withSlippage(swapSlippage)
         .withBeneficiary(account?.address ?? "")
         .build()
         .then((tx) => tx.get())

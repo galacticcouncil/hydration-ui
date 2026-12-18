@@ -2,7 +2,6 @@ import { useAccount } from "@galacticcouncil/web3-connect"
 import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
-import { getIntentDeadline } from "@/api/intents"
 import {
   EXPIRY_MS,
   LimitFormValues,
@@ -15,8 +14,7 @@ export const useSubmitLimitOrder = () => {
   const { t } = useTranslation(["common", "trade"])
   const { account } = useAccount()
 
-  const rpc = useRpcProvider()
-  const { sdk } = rpc
+  const { sdk } = useRpcProvider()
 
   const createTransaction = useTransactionsStore((s) => s.createTransaction)
 
@@ -53,7 +51,7 @@ export const useSubmitLimitOrder = () => {
       const expiryMs = EXPIRY_MS[expiry]
 
       if (expiryMs) {
-        txBuilder.withDeadline(await getIntentDeadline(rpc, expiryMs))
+        txBuilder.withDeadline(await sdk.api.ice.getDeadline(expiryMs))
       }
 
       const tx = await txBuilder.build()

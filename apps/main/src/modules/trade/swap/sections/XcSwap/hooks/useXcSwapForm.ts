@@ -58,6 +58,7 @@ const useSchema = (
   maxSwapSellBalance: string,
   maxTwapSellBalance: string,
   swapSlippage: number,
+  isIceSwap: boolean,
 ) => {
   const { account } = useAccount()
 
@@ -69,9 +70,13 @@ const useSchema = (
     (form) => {
       const isOnChain =
         form.destChain === null || form.destChain.platform === "hydration"
-      // An ICE buy spends the slippage-padded amount in full (useSubmitSwap)
+      // An ICE buy spends the slippage-padded amount in full; a Router buy
+      // spends only what the trade takes
       const isIceBuy =
-        isOnChain && form.isSingleTrade && form.type === TradeType.Buy
+        isOnChain &&
+        form.isSingleTrade &&
+        form.type === TradeType.Buy &&
+        isIceSwap
 
       return validateMaxBalance(
         form.isSingleTrade ? maxSwapSellBalance : maxTwapSellBalance,
@@ -94,6 +99,7 @@ type Args = {
   readonly maxTwapSellBalance: string
   readonly isMaxSwapSellBalanceLoading: boolean
   readonly isMaxTwapSellBalanceLoading: boolean
+  readonly isIceSwap: boolean
 }
 
 export const useXcSwapForm = ({
@@ -101,6 +107,7 @@ export const useXcSwapForm = ({
   maxTwapSellBalance,
   isMaxSwapSellBalanceLoading,
   isMaxTwapSellBalanceLoading,
+  isIceSwap,
 }: Args) => {
   const { account } = useAccount()
   const { isBalanceLoaded, isBalanceLoading } = useAccountBalances()
@@ -126,7 +133,12 @@ export const useXcSwapForm = ({
     defaultValues,
     mode: "onChange",
     resolver: standardSchemaResolver(
-      useSchema(maxSwapSellBalance, maxTwapSellBalance, swapSlippage),
+      useSchema(
+        maxSwapSellBalance,
+        maxTwapSellBalance,
+        swapSlippage,
+        isIceSwap,
+      ),
     ),
   })
 
@@ -150,6 +162,7 @@ export const useXcSwapForm = ({
     isMaxSwapSellBalanceLoading,
     isMaxTwapSellBalanceLoading,
     swapSlippage,
+    isIceSwap,
     trigger,
   ])
 

@@ -3,12 +3,13 @@ import { useAccount, WalletMode } from "@galacticcouncil/web3-connect"
 import { SwapParams } from "@galacticcouncil/xc-intents"
 import { useSearch } from "@tanstack/react-router"
 import Big from "big.js"
-import { createContext, useContext, useMemo } from "react"
+import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { FormProvider } from "react-hook-form"
 
 import { HealthFactorResult } from "@/api/aave"
 import { useKrakenSpotPrice } from "@/api/external/kraken"
 import { useXcIntentsClient } from "@/api/xcIntents"
+import { useIsIceSwap } from "@/modules/trade/swap/sections/XcSwap/hooks/useIsIceSwap"
 import { useMaxSellAmount } from "@/modules/trade/swap/sections/XcSwap/hooks/useMaxSellAmount"
 import { useSubmitByQuote } from "@/modules/trade/swap/sections/XcSwap/hooks/useSubmitByQuote"
 import { useXcDestBalance } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcDestBalance"
@@ -42,6 +43,7 @@ type XcSwapContextValue = {
   /** What the cross-chain quote was asked with; null until it can run */
   readonly xcSwapParams: SwapParams | null
   readonly isQuoteLoading: boolean
+  readonly isTwapAvailable: boolean
   readonly isTwapLoading: boolean
   readonly isQuoteRefreshing: boolean
   readonly healthFactor: HealthFactorResult | undefined
@@ -70,6 +72,7 @@ const XcSwapContext = createContext<XcSwapContextValue>({
   quote: null,
   xcSwapParams: null,
   isQuoteLoading: false,
+  isTwapAvailable: false,
   isTwapLoading: false,
   isQuoteRefreshing: false,
   healthFactor: undefined,
@@ -118,11 +121,16 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
     enabled: destPlatform === HYDRATION_CHAIN_KEY,
   })
 
+  // The form validates before the quote exists, so it starts on the stricter
+  // ICE balance check until the quote decides between ICE and the Router
+  const [isIceSwap, setIsIceSwap] = useState(true)
+
   const form = useXcSwapForm({
     maxSwapSellBalance,
     maxTwapSellBalance,
     isMaxSwapSellBalanceLoading,
     isMaxTwapSellBalanceLoading,
+    isIceSwap,
   })
   const {
     swap: {
@@ -160,6 +168,7 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
     quote,
     xcSwapParams,
     isQuoteLoading,
+    isTwapAvailable,
     isTwapLoading,
     isQuoteRefreshing,
     quoteError,
@@ -172,6 +181,15 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
     isCrossChain,
     swapSlippage,
   })
+
+  const ocSwap = quote?.kind === "oc" ? quote.swap : null
+  const hasOcSwap = !!ocSwap
+  const { isIceSwap: isQuoteIceSwap, isLoading: isIceSwapLoading } =
+    useIsIceSwap(ocSwap)
+
+  useEffect(() => {
+    setIsIceSwap(!hasOcSwap || isIceSwapLoading || isQuoteIceSwap)
+  }, [hasOcSwap, isIceSwapLoading, isQuoteIceSwap])
 
   const { balance: destBalance, isLoading: isDestBalanceLoading } =
     useXcDestBalance({ form })
@@ -220,6 +238,7 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
         quote,
         xcSwapParams,
         isQuoteLoading,
+        isTwapAvailable,
         isTwapLoading,
         isQuoteRefreshing,
         healthFactor,
