@@ -43,6 +43,7 @@ type XcSwapContextValue = {
   /** What the cross-chain quote was asked with; null until it can run */
   readonly xcSwapParams: SwapParams | null
   readonly isQuoteLoading: boolean
+  readonly isTwapAvailable: boolean
   readonly isTwapLoading: boolean
   readonly isQuoteRefreshing: boolean
   readonly healthFactor: HealthFactorResult | undefined
@@ -71,6 +72,7 @@ const XcSwapContext = createContext<XcSwapContextValue>({
   quote: null,
   xcSwapParams: null,
   isQuoteLoading: false,
+  isTwapAvailable: false,
   isTwapLoading: false,
   isQuoteRefreshing: false,
   healthFactor: undefined,
@@ -166,6 +168,7 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
     quote,
     xcSwapParams,
     isQuoteLoading,
+    isTwapAvailable,
     isTwapLoading,
     isQuoteRefreshing,
     quoteError,
@@ -235,6 +238,7 @@ export const XcSwapProvider: React.FC<XcSwapProviderProps> = ({
         quote,
         xcSwapParams,
         isQuoteLoading,
+        isTwapAvailable,
         isTwapLoading,
         isQuoteRefreshing,
         healthFactor,

@@ -5,7 +5,13 @@ import { useOnChainTradeAssets } from "@/modules/trade/swap/sections/XcSwap/hook
 import { useXcSwap } from "@/modules/trade/swap/sections/XcSwap/XcSwapProvider"
 
 export const XcSwapOptions = () => {
-  const { quote, isQuoteLoading, isTwapLoading, isCrossChain } = useXcSwap()
+  const {
+    quote,
+    isQuoteLoading,
+    isTwapAvailable,
+    isTwapLoading,
+    isCrossChain,
+  } = useXcSwap()
   const { sellAsset, buyAsset } = useOnChainTradeAssets()
 
   const onChainQuote = quote?.kind === "oc" ? quote : null
@@ -23,6 +29,7 @@ export const XcSwapOptions = () => {
         swap={onChainQuote?.swap}
         twap={onChainQuote?.twap}
         isSwapLoading={isQuoteLoading}
+        isTwapAvailable={isTwapAvailable}
         isTwapLoading={isTwapLoading}
       />
     </Box>

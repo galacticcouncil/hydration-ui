@@ -15,10 +15,13 @@ export const useMaxSellAmount = ({
   assetIn,
   assetOut,
   enabled: isEnabled = true,
+  isIntentOnly = false,
 }: {
   assetIn: string
   assetOut: string
   enabled?: boolean
+  /** Orders that are always intents, so Max never estimates a Router swap */
+  isIntentOnly?: boolean
 }) => {
   const { account } = useAccount()
   const { getAsset, getAssetWithFallback, getErc20AToken } = useAssets()
@@ -47,6 +50,7 @@ export const useMaxSellAmount = ({
       assetOut,
       swapSlippage,
       twapSlippage,
+      isIntentOnly,
       account?.address,
     ],
     queryFn: async () => {
@@ -63,10 +67,12 @@ export const useMaxSellAmount = ({
         "1",
       )
 
-      const isIceSwap = await getIsIceSwap(rpc, swap, swapSlippage, {
-        getAsset,
-        getErc20AToken,
-      })
+      const isIceSwap =
+        isIntentOnly ||
+        (await getIsIceSwap(rpc, swap, swapSlippage, {
+          getAsset,
+          getErc20AToken,
+        }))
 
       const swapTx = await (
         isIceSwap ? sdk.tx.intentMarket(swap) : sdk.tx.trade(swap)

@@ -1140,10 +1140,10 @@
   resolved "https://registry.yarnpkg.com/@galacticcouncil/math-xyk/-/math-xyk-1.3.0.tgz#96d3b3e63a93544c7e60d3fa9e1be9a576a20efe"
   integrity sha512-ZYVSyI5W2pQKCqpkaRM7t1AJqtPyxQ0P04T2+KpBEEABMRjSpQz2x44s1tk6r3DdFR8dICeZJEh5BI7eQYlT6w==
 
-"@galacticcouncil/sdk-next@3.1.0-pr395-c727adf":
-  version "3.1.0-pr395-c727adf"
-  resolved "https://registry.yarnpkg.com/@galacticcouncil/sdk-next/-/sdk-next-3.1.0-pr395-c727adf.tgz#f0a9f98fba9553d6de3090cde2d9d26b600f5d51"
-  integrity sha512-JqWRljYgQBUx8MhwCc6/lBeqyRyJxfCGti9Bj/B+UtRosH/BQdV41DdSQdxiuytjuYcXd2DNuVUwnXGv+2F9+Q==
+"@galacticcouncil/sdk-next@^3.1.0":
+  version "3.1.0"
+  resolved "https://registry.yarnpkg.com/@galacticcouncil/sdk-next/-/sdk-next-3.1.0.tgz#aabcd65571b593347497d16b73b8a37266a8f6aa"
+  integrity sha512-88z5r6zxFjnDq2M+ufBVhfmMtB6FMncKiX2uJfbXpCvgzoywRd2oAZhevOB8PW9ui9mfujFM//rKF9Uus26d+w==
   dependencies:
     "@galacticcouncil/math-hsm" "^1.2.0"
     "@galacticcouncil/math-lbp" "^1.3.0"
