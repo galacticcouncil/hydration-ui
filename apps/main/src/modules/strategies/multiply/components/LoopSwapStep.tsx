@@ -76,13 +76,26 @@ export const LoopSwapStep: React.FC<Props> = ({
     picked ?? (isOptionsLoading ? undefined : payOptions[0]?.id)
 
   // the swap needs the amount before the form (whose schema needs the max)
-  // exists, so the field's value is mirrored here
-  const [quotedAmount, setQuotedAmount] = useState("")
-  const swap = useLoopSwap(pair, payAssetId, quotedAmount)
+  // exists, so the typed field's value is mirrored here
+  const [quoteInput, setQuoteInput] = useState<{
+    type: "sell" | "buy"
+    amount: string
+  }>({ type: "sell", amount: "" })
+  const swap = useLoopSwap(pair, payAssetId, quoteInput.amount, quoteInput.type)
   const form = useLoopSwapStepForm({ maxBalance: swap.max })
   const { control, handleSubmit, watch, formState, getValues, setValue } = form
-  const amount = watch("amount")
-  useEffect(() => setQuotedAmount(amount), [amount])
+  const [amount, buyAmount, type] = watch(["amount", "buyAmount", "type"])
+  const isBuy = type === "buy"
+  useEffect(
+    () => setQuoteInput({ type, amount: isBuy ? buyAmount : amount }),
+    [type, isBuy, amount, buyAmount],
+  )
+
+  // a buy is quoted for what it costs; the sell field (and its max) gets it
+  useEffect(() => {
+    if (!isBuy || swap.isTradeLoading) return
+    setValue("amount", swap.quotedIn, { shouldValidate: !!swap.quotedIn })
+  }, [isBuy, swap.isTradeLoading, swap.quotedIn, setValue])
 
   // a balance landing moves the max; the amount is checked against it again
   useEffect(() => {
@@ -90,7 +103,7 @@ export const LoopSwapStep: React.FC<Props> = ({
   }, [swap.max, getValues, form])
 
   const payAsset = swap.payAsset
-  const receiveAmount = swap.quoted
+  const receiveAmount = isBuy ? buyAmount : swap.quoted
   const [receiveDisplay, { isLoading: isReceiveDisplayLoading }] =
     useDisplayAssetPrice(collateral.id, receiveAmount || "0")
   const canSwap =
@@ -130,18 +143,27 @@ export const LoopSwapStep: React.FC<Props> = ({
                       isLoading={!payAssetId && isOptionsLoading}
                       onAssetClick={() => setIsPicking(true)}
                       value={field.value}
-                      onChange={field.onChange}
+                      onChange={(value) => {
+                        setValue("type", "sell")
+                        field.onChange(value)
+                      }}
+                      isValueLoading={isBuy && swap.isTradeLoading}
                       displayValue={t("common:currency", {
                         value: Number(field.value || 0) * swap.payPriceUsd,
                       })}
                       balance={{
                         label: t("common:balance"),
                         value: t("common:number", { value: swap.max }),
-                        onMax: () => field.onChange(swap.max),
-                        onPercentage: (percent) =>
+                        onMax: () => {
+                          setValue("type", "sell")
+                          field.onChange(swap.max)
+                        },
+                        onPercentage: (percent) => {
+                          setValue("type", "sell")
                           field.onChange(
                             percentageOf(swap.max, percent, payAsset.decimals),
-                          ),
+                          )
+                        },
                         isMaxDisabled: !(Number(swap.max) > 0),
                       }}
                       amountError={
@@ -173,8 +195,11 @@ export const LoopSwapStep: React.FC<Props> = ({
                     icon: <AssetLogo id={collateralDisplay.logoId} />,
                   }}
                   value={receiveAmount}
-                  isReadOnly
-                  isValueLoading={swap.isTradeLoading}
+                  onChange={(value) => {
+                    setValue("type", "buy")
+                    setValue("buyAmount", value)
+                  }}
+                  isValueLoading={!isBuy && swap.isTradeLoading}
                   displayValue={receiveDisplay}
                   isDisplayValueLoading={
                     swap.isTradeLoading || isReceiveDisplayLoading
@@ -227,7 +252,11 @@ export const LoopSwapStep: React.FC<Props> = ({
           selectedAssetId={payAssetId}
           onSelect={(asset) => {
             // the amount was in the previous asset
-            if (asset.id !== payAssetId) setValue("amount", "")
+            if (asset.id !== payAssetId) {
+              setValue("amount", "")
+              setValue("buyAmount", "")
+              setValue("type", "sell")
+            }
             setPicked(asset.id)
           }}
         />

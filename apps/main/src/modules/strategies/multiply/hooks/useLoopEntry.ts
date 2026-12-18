@@ -7,7 +7,7 @@ import { useLatest } from "react-use"
 import { formatUnits } from "viem"
 
 import { useAccountBalances } from "@/api/balances"
-import { bestSellWithTxQuery } from "@/api/trade"
+import { bestBuyWithTxQuery, bestSellWithTxQuery } from "@/api/trade"
 import { useAssetSelectModalAssets } from "@/components/AssetSelectModal/AssetSelectModal.utils"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
@@ -25,13 +25,15 @@ import { scaleHuman } from "@/utils/formatting"
 export type LoopSwapSetup = { payAssetId: string; amount: string }
 
 /**
- * Selling `amount` of the pay asset into the pair's collateral, quoted live.
- * Without a pay asset, or with the collateral itself, there is no swap.
+ * Selling `amount` of the pay asset into the pair's collateral, or buying
+ * `amount` of the collateral with it, quoted live. Without a pay asset, or
+ * with the collateral itself, there is no swap.
  */
 export const useLoopSwap = (
   pair: MultiplyPair,
   payAssetId: string | undefined,
   amount: string,
+  type: "sell" | "buy" = "sell",
 ) => {
   const rpc = useRpcProvider()
   const { account } = useAccount()
@@ -62,14 +64,17 @@ export const useLoopSwap = (
   })
 
   const [debouncedAmount, isAmountSynced] = useDebouncedValue(amount)
+  const quoteAmount = isSwap ? debouncedAmount : "0"
+  const quoteArgs = {
+    assetIn,
+    assetOut: collateralAssetId,
+    slippage: swapSlippage,
+    address: account?.address ?? "",
+  }
   const quote = useQuery(
-    bestSellWithTxQuery(rpc, {
-      assetIn,
-      assetOut: collateralAssetId,
-      amountIn: isSwap ? debouncedAmount : "0",
-      slippage: swapSlippage,
-      address: account?.address ?? "",
-    }),
+    type === "buy"
+      ? bestBuyWithTxQuery(rpc, { ...quoteArgs, amountOut: quoteAmount })
+      : bestSellWithTxQuery(rpc, { ...quoteArgs, amountIn: quoteAmount }),
   )
 
   const hasAmount = Big(amount || "0").gt(0)
@@ -80,7 +85,9 @@ export const useLoopSwap = (
     isSwap &&
     hasAmount &&
     !isTradeLoading &&
-    (quote.isError || !trade?.swap || trade.swap.amountOut <= 0n)
+    (quote.isError ||
+      !trade?.swap ||
+      (type === "buy" ? trade.swap.amountIn : trade.swap.amountOut) <= 0n)
 
   return {
     payAsset,
@@ -90,6 +97,10 @@ export const useLoopSwap = (
     /** what the swap is quoted to buy, before the trade limit */
     quoted: trade?.swap
       ? scaleHuman(trade.swap.amountOut, collateral.decimals)
+      : "",
+    /** what the swap is quoted to cost, in the pay asset */
+    quotedIn: trade?.swap
+      ? scaleHuman(trade.swap.amountIn, payAsset.decimals)
       : "",
     swap: trade?.swap,
     swapTx: trade?.tx ?? undefined,
