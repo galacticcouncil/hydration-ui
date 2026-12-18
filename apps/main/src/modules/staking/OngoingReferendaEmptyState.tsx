@@ -25,7 +25,7 @@ export const OngoingReferendaEmptyState: FC = () => {
           description={t("referenda.emptyState.description")}
         />
         <Button variant="emphasis" outline asChild>
-          <ExternalLink href={neckwork.governance}>
+          <ExternalLink href={neckwork.referenda}>
             {t("referenda.openArchive")}
           </ExternalLink>
         </Button>

@@ -56,6 +56,7 @@ export const neckwork = {
     return `${NECKWORK_URL}/intent/${intentId}`
   },
   governance: `${NECKWORK_URL}/governance`,
+  referenda: `${NECKWORK_URL}/governance?tab=referenda`,
   referendum: (index: number) => {
     return `${NECKWORK_URL}/referendum/opengov/${index}`
   },
