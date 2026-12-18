@@ -38,7 +38,6 @@ import { TradeLimitEditor } from "@/modules/liquidity/components/TradeLimitRow/T
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LoopSwapStep } from "@/modules/strategies/multiply/components/LoopSwapStep"
 import { LoopSwapStrip } from "@/modules/strategies/multiply/components/LoopSwapStrip"
-import { useMoneyMarketFundingAlerts } from "@/modules/strategies/multiply/components/moneyMarketFundingAlerts"
 import { useMultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm.form"
 import {
   CollateralPickerModal,
@@ -66,10 +65,10 @@ import {
   getDebtOptions,
   useLoopOptions,
 } from "@/modules/strategies/multiply/hooks/useLoopOptions"
-import { useMoneyMarketFunding } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPairMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import { useOpenMultiplyPosition } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
+import { usePayMaxBalance } from "@/modules/strategies/multiply/hooks/usePayAsset"
 import { pickAlerts } from "@/modules/strategies/multiply/utils/alerts"
 import {
   getDefaultDebt,
@@ -205,12 +204,10 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const aCollateral = getAssetWithFallback(pair.aCollateralAssetId.toString())
   const feeAsset = display(pair.feeAssetId)
 
-  // the funding needs the amount before the form (whose schema needs the
-  // balance) exists, so the field's value is mirrored here
-  const [fundedAmount, setFundedAmount] = useState("")
-  const funding = useMoneyMarketFunding(pair, fundedAmount)
+  const { maxBalance: balance, isResolved: isBalanceResolved } =
+    usePayMaxBalance(pair)
   // only to someone holding none of the collateral
-  const canSwap = !isBalanceLoading && Big(funding.balance).eq(0)
+  const canSwap = !isBalanceLoading && Big(balance).eq(0)
   // without a host modal, the swap opens in one over the form
   const [isSwapModalOpen, setIsSwapModalOpen] = useState(false)
   const setSwapOpen = onSwapStepChange ?? setIsSwapModalOpen
@@ -226,18 +223,16 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     : metricsMaxLeverage
 
   const form = useMultiplyOpenForm({
-    // the balance shows the whole supply; an amount goes only up to MAX
-    maxBalance: funding.max,
+    maxBalance: balance,
     defaultLeverage: minLeverage,
   })
   const { control, handleSubmit, watch, formState, getValues, setValue } = form
   const [amount, leverage] = watch(["amount", "leverage"])
-  useEffect(() => setFundedAmount(amount), [amount])
 
   // a fee estimate landing moves the max; the amount is checked against it again
   useEffect(() => {
     if (getValues("amount")) form.trigger("amount")
-  }, [funding.max, getValues, form])
+  }, [balance, getValues, form])
 
   // the max arrives with the metrics and factory, after the form mounts or
   // the debt changes; the placeholder max while metrics load must not clamp
@@ -363,12 +358,10 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     !metrics?.unavailableReason &&
     !cantFill &&
     !overMax &&
-    funding.isResolved &&
-    !funding.isBlocked &&
-    Big(amount || "0").lte(funding.max) &&
+    isBalanceResolved &&
+    Big(amount || "0").lte(balance) &&
     !isPending
 
-  const fundingAlerts = useMoneyMarketFundingAlerts(funding, collateral.symbol)
   // the most serious first: only the first blocker shows
   const alerts = pickAlerts([
     metrics?.unavailableReason && {
@@ -415,7 +408,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
       variant: "error",
       description: t("multiply.open.cantFill", { slippage }),
     },
-    ...fundingAlerts,
   ])
 
   const amountNum = Number(amount || 0)
@@ -429,7 +421,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
         ? t(`multiply.trade.${side}.unavailable`)
         : t("multiply.open.ctaState.unavailable")
     if (!(amountNum > 0)) return t("multiply.open.ctaState.enterAmount")
-    if (amountNum > Number(funding.max))
+    if (amountNum > Number(balance))
       return t("multiply.open.ctaState.insufficientBalance", {
         symbol: collateral.symbol,
       })
@@ -450,7 +442,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     openMutation.mutate(
       {
         amount,
-        withdraw: funding.fromMoneyMarket,
         leverage,
         collateralPriceInDebt: collateralPriceUsd / debtPriceUsd,
       },
@@ -521,15 +512,11 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
               })}
               balance={{
                 label: t("common:balance"),
-                value: t("common:number", { value: funding.balance }),
-                // MAX stops where the money market's health factor allows
-                onMax: () => onAmount(funding.max),
+                value: t("common:number", { value: balance }),
+                onMax: () => onAmount(balance),
                 onPercentage: (percent) =>
-                  onAmount(
-                    percentageOf(funding.max, percent, collateral.decimals),
-                  ),
-                isMaxDisabled:
-                  !funding.isResolved || !(Number(funding.max) > 0),
+                  onAmount(percentageOf(balance, percent, collateral.decimals)),
+                isMaxDisabled: !isBalanceResolved || !(Number(balance) > 0),
                 isLoading: isBalanceLoading,
               }}
               amountError={
@@ -687,7 +674,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
           </AuthorizedAction>
         </Stack>
 
-        <CollapsibleRoot open={formState.isValid && amountNum > 0}>
+        <CollapsibleRoot open={amountNum > 0}>
           <CollapsibleContent>
             <Separator mx="-primary" />
             <Summary
@@ -696,18 +683,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
               pb="l"
               rowHeight="tight"
             >
-              {funding.withdraws && (
-                <SummaryRow
-                  label={t("multiply.open.fromMoneyMarket")}
-                  tooltip={t("multiply.open.fromMoneyMarketTooltip", {
-                    symbol: collateral.symbol,
-                  })}
-                  content={t("common:currency", {
-                    value: funding.fromMoneyMarket,
-                    symbol: collateral.symbol,
-                  })}
-                />
-              )}
               {!side && (
                 <SummaryRow
                   label={t("multiply.open.totalCollateral")}

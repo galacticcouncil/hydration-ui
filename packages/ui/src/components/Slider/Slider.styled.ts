@@ -4,6 +4,9 @@ import { Root, Thumb, Track } from "@radix-ui/react-slider"
 
 import { pxToRem } from "@/utils"
 
+const HANDLE_WIDTH = 16
+const HANDLE_WIDTH_COARSE = 30
+
 export const SRoot = styled(Root)`
   position: relative;
   z-index: 1;
@@ -51,7 +54,7 @@ export const SThumbHandle = styled.div(
     align-items: center;
     justify-content: center;
 
-    width: 16px;
+    width: ${HANDLE_WIDTH}px;
     height: 16px;
 
     background: ${theme.controls.solid.accent};
@@ -63,7 +66,7 @@ export const SThumbHandle = styled.div(
     }
 
     @media (pointer: coarse) {
-      width: 30px;
+      width: ${HANDLE_WIDTH_COARSE}px;
       height: 32px;
 
       box-shadow:
@@ -80,18 +83,14 @@ export const SThumbHandle = styled.div(
   `,
 )
 
-// Zero-size thumb: Radix insets the thumb by its measured size to keep it in
-// bounds; at 0 it doesn't, so the handle centers exactly on value% and
-// overflows the track ends by half its width.
+// Radix keeps the thumb in bounds: its center runs linearly from half its
+// width to (track - half its width), so SMarks is inset by the same amount.
 export const SThumb = styled(Thumb)(
   ({ theme }) => css`
     all: unset;
     display: flex;
     align-items: center;
     justify-content: center;
-
-    width: 0;
-    height: 0;
 
     cursor: grab;
 
@@ -141,6 +140,11 @@ export const SMarks = styled.div(
     position: relative;
     height: ${pxToRem(24)};
     margin-top: -${theme.space.s};
+    margin-inline: ${HANDLE_WIDTH / 2}px;
+
+    @media (pointer: coarse) {
+      margin-inline: ${HANDLE_WIDTH_COARSE / 2}px;
+    }
   `,
 )
 

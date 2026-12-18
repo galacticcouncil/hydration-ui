@@ -154,6 +154,29 @@ export const MultiplyPositionsCard: React.FC = () => {
 
   if (!isShown) return null
 
+  const groups = LOOP_KINDS.map((kind) => {
+    const rows = pairs.flatMap((row) => {
+      const { pair, collateralReserve, debtReserve } = row
+      const pairPositions = positions
+        .filter((p) => p.pair.slug === pair.slug)
+        .reverse()
+      if (!pairPositions.length) return []
+      const rowKind = getLoopKind(
+        {
+          assetId: pair.collateralAssetId,
+          eMode: collateralReserve?.eModeCategoryId ?? 0,
+        },
+        {
+          assetId: pair.debtAssetId,
+          eMode: debtReserve?.eModeCategoryId ?? 0,
+        },
+        USD_PEGGED,
+      )
+      return rowKind === kind ? [{ ...row, pairPositions }] : []
+    })
+    return { kind, rows }
+  }).filter(({ rows }) => rows.length)
+
   return (
     <Paper>
       <SFoldArea
@@ -205,61 +228,41 @@ export const MultiplyPositionsCard: React.FC = () => {
         <CollapsibleContent>
           <Separator />
           <Flex direction="column" gap="xl" pt="m" px="l" pb="l">
-            {LOOP_KINDS.map((kind) => {
-              const rows = pairs.flatMap((row) => {
-                const { pair, collateralReserve, debtReserve } = row
-                const pairPositions = positions
-                  .filter((p) => p.pair.slug === pair.slug)
-                  .reverse()
-                if (!pairPositions.length) return []
-                const rowKind = getLoopKind(
-                  {
-                    assetId: pair.collateralAssetId,
-                    eMode: collateralReserve?.eModeCategoryId ?? 0,
-                  },
-                  {
-                    assetId: pair.debtAssetId,
-                    eMode: debtReserve?.eModeCategoryId ?? 0,
-                  },
-                  USD_PEGGED,
-                )
-                return rowKind === kind ? [{ ...row, pairPositions }] : []
-              })
-              if (!rows.length) return null
-              return (
-                <Flex key={kind} direction="column" gap="base">
+            {groups.map(({ kind, rows }) => (
+              <Flex key={kind} direction="column" gap="base">
+                {groups.length > 1 && (
                   <Text as="h3" font="primary" fs="p2" fw={500}>
                     {t(`multiply.positions.${kind}`)}
                   </Text>
-                  {rows.map(
-                    ({
-                      pair,
-                      data,
-                      collateralReserve,
-                      debtReserve,
-                      pairPositions,
-                    }) => (
-                      <MultiplyPairPositions
-                        key={pair.slug}
-                        pair={pair}
-                        positions={pairPositions}
-                        collateralPriceUsd={Number(
-                          collateralReserve?.priceInUsd ?? 0,
-                        )}
-                        debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
-                        supplyApy={data?.supplyApy ?? null}
-                        supplyApyWithoutProgram={
-                          data?.supplyApyWithoutProgram ?? null
-                        }
-                        borrowApy={data?.borrowApy ?? null}
-                        pnlUnit={pnlUnit}
-                        onPnlUnitToggle={togglePnlUnit}
-                      />
-                    ),
-                  )}
-                </Flex>
-              )
-            })}
+                )}
+                {rows.map(
+                  ({
+                    pair,
+                    data,
+                    collateralReserve,
+                    debtReserve,
+                    pairPositions,
+                  }) => (
+                    <MultiplyPairPositions
+                      key={pair.slug}
+                      pair={pair}
+                      positions={pairPositions}
+                      collateralPriceUsd={Number(
+                        collateralReserve?.priceInUsd ?? 0,
+                      )}
+                      debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
+                      supplyApy={data?.supplyApy ?? null}
+                      supplyApyWithoutProgram={
+                        data?.supplyApyWithoutProgram ?? null
+                      }
+                      borrowApy={data?.borrowApy ?? null}
+                      pnlUnit={pnlUnit}
+                      onPnlUnitToggle={togglePnlUnit}
+                    />
+                  ),
+                )}
+              </Flex>
+            ))}
           </Flex>
         </CollapsibleContent>
       </CollapsibleRoot>

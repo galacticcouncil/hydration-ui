@@ -65,6 +65,7 @@ export const StrategiesPage = () => {
         gap="xl"
       >
         {featureFlags.juicerEnabled && <JuicerStrategyCard />}
+        {featureFlags.looperEnabled && <MultiplyStrategyCard />}
         {featureFlags.bilEnabled && (
           <StrategyCard
             logoId={BIL_ERC20_ID}
@@ -121,7 +122,6 @@ export const StrategiesPage = () => {
             link={LINKS.strategiesHollarBonds}
           />
         )}
-        {featureFlags.looperEnabled && <MultiplyStrategyCard />}
       </Grid>
     </>
   )

@@ -2,6 +2,7 @@ import { Ellipsis, Eye, Trash } from "@galacticcouncil/ui/assets/icons"
 import {
   AssetLabel,
   Button,
+  Chip,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -40,7 +41,10 @@ import {
   canRemoveLoop,
   type getGroupRisk,
 } from "@/modules/strategies/multiply/utils/loops"
-import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
+import {
+  getShownLeverage,
+  getTradeSide,
+} from "@/modules/strategies/multiply/utils/trade"
 
 export type { MultiplyPairRow }
 
@@ -124,6 +128,26 @@ export const useMultiplyPairColumns = (
                 max={4}
                 size={debts.length >= 4 ? "small" : "medium"}
               />
+            )
+          },
+        }),
+        columnHelper.display({
+          id: "type",
+          enableSorting: false,
+          header: t("multiply.details.type"),
+          cell: ({ row }) => {
+            // long and short trade a direction; the rest loop for yield
+            const type = getTradeSide(row.original.pair)
+              ? "directional"
+              : "yield"
+            return (
+              <Chip
+                variant={type === "yield" ? "cyan" : "purple"}
+                rounded
+                size="small"
+              >
+                {t(`multiply.type.${type}`)}
+              </Chip>
             )
           },
         }),

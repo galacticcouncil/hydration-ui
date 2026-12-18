@@ -21,7 +21,6 @@ import {
   LOOPER_FACTORY,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
-import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { getIntentFloors } from "@/modules/strategies/multiply/utils/projection"
 import {
   getShownLeverage,
@@ -36,8 +35,6 @@ import { useTransactionsStore } from "@/states/transactions"
 
 export type OpenMultiplyPositionInput = {
   amount: string
-  /** what of `amount` is withdrawn from the money market first */
-  withdraw: string
   leverage: number
   collateralPriceInDebt: number
 }
@@ -45,8 +42,6 @@ export type OpenMultiplyPositionInput = {
 /** `factory.open`'s amount, floors and fee budget, in base units */
 export type OpenCallArgs = {
   amount: bigint
-  // money-market supply withdrawn into the wallet ahead of the open
-  withdraw?: bigint
   leverage: number
   minIntentDebt: bigint
   minIntentAToken: bigint
@@ -78,7 +73,7 @@ export const useAssertDryRun = () => {
 }
 
 /**
- * The open sequence: withdraws the money-market part, approves the collateral and the fee budget to the factory
+ * The open sequence: approves the collateral and the fee budget to the factory
  * when the allowance is short (exact amounts — the ERC20 precompile rejects
  * uint256.max), then `factory.open`.
  */
@@ -86,18 +81,16 @@ export const useOpenCalls = (pair: MultiplyPair) => {
   const { evm } = useRpcProvider()
   const { evmAddress } = useVaultEvmCall()
   const slippageBps = useLooperSlippageBps()
-  const buildWithdrawCalls = useMoneyMarketWithdrawCall(pair)
 
   return useCallback(
     async ({
       amount,
-      withdraw = 0n,
       leverage,
       minIntentDebt,
       minIntentAToken,
       feeBudget,
     }: OpenCallArgs) => {
-      const calls: BatchEvmCall[] = buildWithdrawCalls(withdraw)
+      const calls: BatchEvmCall[] = []
 
       const params = {
         collateral: pair.collateral,
@@ -156,13 +149,12 @@ export const useOpenCalls = (pair: MultiplyPair) => {
 
       return calls
     },
-    [pair, evm, evmAddress, slippageBps, buildWithdrawCalls],
+    [pair, evm, evmAddress, slippageBps],
   )
 }
 
 /**
- * Opens a Multiply position with the collateral itself, in one atomic batch
- * that first withdraws what the wallet lacks from the money market.
+ * Opens a Multiply position with the collateral itself, in one atomic batch.
  */
 export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
   const { t } = useTranslation("strategies")
@@ -176,7 +168,6 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
   return useMutation({
     mutationFn: async ({
       amount,
-      withdraw,
       leverage,
       collateralPriceInDebt,
     }: OpenMultiplyPositionInput) => {
@@ -198,7 +189,6 @@ export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
 
       const calls = await buildOpenCalls({
         amount: amountBig,
-        withdraw: parseUnits(withdraw, collateral.decimals),
         leverage,
         feeBudget: pair.feeBudget,
         ...floors,

@@ -26,7 +26,6 @@ import {
   LOOPER_FACTORY,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
-import { useMoneyMarketWithdrawCall } from "@/modules/strategies/multiply/hooks/useMoneyMarketFunding"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useAssertDryRun } from "@/modules/strategies/multiply/hooks/useOpenMultiplyPosition"
 import { getGiftATokens } from "@/modules/strategies/multiply/utils/gifts"
@@ -57,7 +56,6 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
   const { config, market } = useMoneyMarket()
   const { evmAddress, submitBatch, buildBatchTx } = useVaultEvmCall()
   const createTransaction = useTransactionsStore((s) => s.createTransaction)
-  const buildWithdrawCalls = useMoneyMarketWithdrawCall(pair)
   const assertDryRun = useAssertDryRun()
 
   const collateral = display(pair.collateralAssetId)
@@ -70,17 +68,12 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
     mutationFn: async ({
       position,
       amount,
-      withdraw = "0",
     }: {
       position: MultiplyPosition
       amount: string
-      // what of `amount` comes out of the money market first
-      withdraw?: string
     }) => {
       const amountBig = parseUnits(amount, collateral.decimals)
-      const calls = buildWithdrawCalls(
-        parseUnits(withdraw, collateral.decimals),
-      )
+      const calls: BatchEvmCall[] = []
 
       const allowance = await evm.readContract({
         address: pair.collateral,

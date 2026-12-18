@@ -52,7 +52,7 @@ export type SelectProps<TKey extends string> = SButtonProps &
     fullWidth?: boolean
     className?: string
     onCloseAutoFocus?: (event: Event) => void
-    /** the selected item's icon in the trigger; any CSS length */
+    /** the item icons, in the trigger and the menu; any CSS length */
     iconSize?: string
   }
 
@@ -69,7 +69,7 @@ export const Select = <TKey extends string = string>({
   variant = "muted",
   outline = true,
   size = "small",
-  iconSize = "1.15em",
+  iconSize,
   ...triggerProps
 }: SelectProps<TKey>) => {
   const selection = { multiple, value, onValueChange } as SelectionProps<TKey>
@@ -103,7 +103,7 @@ export const Select = <TKey extends string = string>({
                   <Flex key={item.key} as="span" align="center" gap="0.3em">
                     {item.icon && (
                       <Icon
-                        size={iconSize}
+                        size={iconSize ?? "1.15em"}
                         sx={
                           index === 0
                             ? { marginInlineStart: "-0.5em" }
@@ -151,7 +151,9 @@ export const Select = <TKey extends string = string>({
                     <MenuSelectionItem variant="filterLink">
                       {selectedIndicator}
                       <MenuItemLabel>
-                        {item.icon && <Icon size="s" component={item.icon} />}
+                        {item.icon && (
+                          <Icon size={iconSize ?? "s"} component={item.icon} />
+                        )}
                         {item.label}
                       </MenuItemLabel>
                     </MenuSelectionItem>
@@ -171,7 +173,9 @@ export const Select = <TKey extends string = string>({
                   >
                     <MenuSelectionItem variant="filterLink">
                       <MenuItemLabel>
-                        {item.icon && <Icon size="s" component={item.icon} />}
+                        {item.icon && (
+                          <Icon size={iconSize ?? "s"} component={item.icon} />
+                        )}
                         {item.label}
                       </MenuItemLabel>
                     </MenuSelectionItem>

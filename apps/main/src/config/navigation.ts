@@ -167,16 +167,16 @@ export const NAVIGATION: NavigationItem[] = [
         to: LINKS.strategiesJuicer,
         icon: GoalIcon,
       },
+      {
+        key: "strategiesMultiply",
+        to: LINKS.strategiesMultiply,
+        icon: Blend,
+      },
       { key: "strategiesBil", to: LINKS.strategiesBil, icon: GoalIcon },
       {
         key: "strategiesHollarBonds",
         to: LINKS.strategiesHollarBonds,
         icon: GoalIcon,
-      },
-      {
-        key: "strategiesMultiply",
-        to: LINKS.strategiesMultiply,
-        icon: Blend,
       },
     ],
   },

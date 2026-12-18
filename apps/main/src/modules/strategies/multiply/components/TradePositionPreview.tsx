@@ -77,7 +77,7 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     {
       label: t("multiply.trade.against"),
       tooltip:
-        side === "short"
+        side === "short" && againstAmount > 0
           ? t("multiply.trade.short.against.tooltip", {
               margin: deposit,
               proceeds: projection.collateral - deposit,
