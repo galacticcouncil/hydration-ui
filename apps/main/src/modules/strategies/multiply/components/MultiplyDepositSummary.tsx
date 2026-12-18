@@ -11,10 +11,12 @@ import { bestSellQuery } from "@/api/trade"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplySwapResult } from "@/modules/strategies/multiply/components/MultiplySwapResult"
+import { MultiplyTradeLimitRow } from "@/modules/strategies/multiply/components/MultiplyTradeLimitModal"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { getEntryCost } from "@/modules/strategies/multiply/utils/projection"
 import { useRpcProvider } from "@/providers/rpcProvider"
+import { toLooperBps } from "@/states/looperSettings"
 
 type Props = {
   pair: MultiplyPair
@@ -23,6 +25,8 @@ type Props = {
   amount: string
   collateralPriceUsd: number
   debtPriceUsd: number
+  // percent, as entered; the position's own until changed
+  slippage: number
 }
 
 // What a deposit adds. The position ramps the deposit to its target leverage,
@@ -33,6 +37,7 @@ export const MultiplyDepositSummary: React.FC<Props> = ({
   amount,
   collateralPriceUsd,
   debtPriceUsd,
+  slippage,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const rpc = useRpcProvider()
@@ -79,7 +84,8 @@ export const MultiplyDepositSummary: React.FC<Props> = ({
   return (
     <>
       <ModalContentDivider />
-      <Summary separator={<ModalContentDivider />}>
+      {/* mb cancels the last row's margin; the body pads the bottom */}
+      <Summary separator={<ModalContentDivider />} mb="-s">
         <SummaryRow
           label={
             entryCost < 0
@@ -106,6 +112,9 @@ export const MultiplyDepositSummary: React.FC<Props> = ({
           content={approx(newNav * leverage)}
           loading={isLoading}
         />
+        {toLooperBps(slippage) !== position.slippageBps && (
+          <MultiplyTradeLimitRow position={position} slippage={slippage} />
+        )}
       </Summary>
     </>
   )

@@ -1,4 +1,9 @@
-import { ModalBody, ModalHeader } from "@galacticcouncil/ui/components"
+import {
+  Box,
+  ModalBody,
+  ModalContentDivider,
+  ModalHeader,
+} from "@galacticcouncil/ui/components"
 import Big from "big.js"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -12,6 +17,11 @@ import { MultiplyDepositSummary } from "@/modules/strategies/multiply/components
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { usePayMaxBalance } from "@/modules/strategies/multiply/hooks/usePayAsset"
+import { TradeSlippage } from "@/modules/trade/swap/components/SettingsModal/TradeSlippage"
+import {
+  LOOPER_SLIPPAGE_OPTIONS,
+  looperSlippageSchema,
+} from "@/states/looperSettings"
 
 type Props = {
   pair: MultiplyPair
@@ -23,6 +33,8 @@ type Props = {
   onSubmit: (input: {
     /** in the collateral */
     amount: string
+    /** percent */
+    slippage: number
   }) => void
   onClose: () => void
 }
@@ -44,6 +56,10 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
   const [isSwapPending, setIsSwapPending] = useState(false)
   // what a swap bought
   const [swapped, setSwapped] = useState<string>()
+  const [slippage, setSlippage] = useState<number | null>(
+    position.slippageBps / 100,
+  )
+  const slippageCheck = looperSlippageSchema.safeParse({ slippage })
   const { maxBalance: balance, isResolved } = usePayMaxBalance(pair)
   const { isBalanceLoading } = useAccountBalances()
 
@@ -83,13 +99,29 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
         )
       }
       summary={(value) => (
-        <MultiplyDepositSummary
-          pair={pair}
-          position={position}
-          amount={value}
-          collateralPriceUsd={collateralPriceUsd}
-          debtPriceUsd={debtPriceUsd}
-        />
+        <>
+          <ModalContentDivider />
+          <Box py="l">
+            <TradeSlippage
+              label={t("common:tradeLimit")}
+              slippage={slippage}
+              options={LOOPER_SLIPPAGE_OPTIONS}
+              onSlippageChange={setSlippage}
+              description={t("multiply.tradeLimit.description")}
+              error={slippageCheck.error?.issues[0]?.message}
+            />
+          </Box>
+          <MultiplyDepositSummary
+            pair={pair}
+            position={position}
+            amount={value}
+            collateralPriceUsd={collateralPriceUsd}
+            debtPriceUsd={debtPriceUsd}
+            slippage={
+              slippageCheck.data?.slippage ?? position.slippageBps / 100
+            }
+          />
+        </>
       )}
       asset={collateral}
       max={balance}
@@ -97,8 +129,11 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
       maxLabel={t("common:balance")}
       priceUsd={collateralPriceUsd}
       isPending={isPending}
-      isBlocked={!isResolved}
-      onSubmit={(value) => onSubmit({ amount: value })}
+      isBlocked={!isResolved || !slippageCheck.success}
+      onSubmit={(value) =>
+        slippageCheck.data &&
+        onSubmit({ amount: value, slippage: slippageCheck.data.slippage })
+      }
       onClose={onClose}
     />
   )

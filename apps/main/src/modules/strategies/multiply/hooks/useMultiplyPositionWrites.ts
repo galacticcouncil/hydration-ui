@@ -21,6 +21,7 @@ import {
   MULTIPLY_GIFT_GAS,
   MULTIPLY_MAX_GIFTS,
   MULTIPLY_QUERY_KEY_PREFIX,
+  MULTIPLY_SLIPPAGE_GAS,
 } from "@/modules/strategies/multiply/config/constants"
 import {
   LOOPER_FACTORY,
@@ -31,6 +32,7 @@ import { useAssertDryRun } from "@/modules/strategies/multiply/hooks/useOpenMult
 import { getGiftATokens } from "@/modules/strategies/multiply/utils/gifts"
 import { isRungExpired } from "@/modules/strategies/multiply/utils/status"
 import { useRpcProvider } from "@/providers/rpcProvider"
+import { toLooperBps } from "@/states/looperSettings"
 import { useTransactionsStore } from "@/states/transactions"
 
 const INVALIDATE = [[MULTIPLY_QUERY_KEY_PREFIX]]
@@ -47,6 +49,17 @@ const positionCall = (
     args: args as never,
   }),
   abi: [...LOOPER_POSITION_ABI],
+})
+
+const setSlippageCall = (position: Hex, bps: number): BatchEvmCall => ({
+  to: position,
+  data: encodeFunctionData({
+    abi: LOOPER_POSITION_ABI,
+    functionName: "setSlippage",
+    args: [bps],
+  }),
+  abi: [...LOOPER_POSITION_ABI],
+  gas: MULTIPLY_SLIPPAGE_GAS,
 })
 
 export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
@@ -68,12 +81,20 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
     mutationFn: async ({
       position,
       amount,
+      slippage,
     }: {
       position: MultiplyPosition
       amount: string
+      // percent; set before the deposit, whose first step runs with it
+      slippage: number
     }) => {
       const amountBig = parseUnits(amount, collateral.decimals)
       const calls: BatchEvmCall[] = []
+
+      const bps = toLooperBps(slippage)
+      if (bps !== position.slippageBps) {
+        calls.push(setSlippageCall(position.address, bps))
+      }
 
       const allowance = await evm.readContract({
         address: pair.collateral,
@@ -248,5 +269,24 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
     },
   })
 
-  return { deposit, withdraw, close, resume }
+  const setTradeLimit = useMutation({
+    mutationFn: ({
+      position,
+      slippage,
+    }: {
+      position: MultiplyPosition
+      slippage: number
+    }) => {
+      const values = { id: position.id.toString(), value: slippage }
+      return submit(
+        [setSlippageCall(position.address, toLooperBps(slippage))],
+        {
+          submitted: t("multiply.tradeLimit.toast.submitted", values),
+          success: t("multiply.tradeLimit.toast.success", values),
+        },
+      )
+    },
+  })
+
+  return { deposit, withdraw, close, resume, setTradeLimit }
 }

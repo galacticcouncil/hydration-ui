@@ -49,6 +49,8 @@ export type MultiplyPosition = {
   pendingKind: number
   pendingDeadline: number
   pendingSubmittedAt: number
+  // the trade limit each loop step uses, in basis points
+  slippageBps: number
   // collateral base units
   nav: bigint
   pnl: bigint
@@ -171,6 +173,7 @@ const readPosition = async (
     targetLeverage,
     healthFactor,
     feeBudget,
+    slippageBps,
   ] = await Promise.all([
     read("ladder"),
     read("closing"),
@@ -188,6 +191,7 @@ const readPosition = async (
       functionName: "balanceOf",
       args: [address],
     }),
+    read("slippageBps"),
   ])
 
   return {
@@ -200,6 +204,7 @@ const readPosition = async (
     pendingKind: pending.kind,
     pendingDeadline: Number(pending.deadline),
     pendingSubmittedAt: Number(pending.submittedAt),
+    slippageBps,
     nav,
     pnl,
     principal,

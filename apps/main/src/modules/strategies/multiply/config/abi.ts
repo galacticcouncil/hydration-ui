@@ -114,6 +114,13 @@ export const LOOPER_POSITION_ABI = [
   },
   {
     type: "function",
+    name: "setSlippage",
+    inputs: [{ name: "bps", type: "uint16" }],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
     name: "execute",
     inputs: [
       { name: "target", type: "address" },
@@ -153,6 +160,8 @@ export const LOOPER_POSITION_ABI = [
     ],
     stateMutability: "view",
   },
+  // params().slippageBps is the value at open; this one follows setSlippage
+  view("slippageBps", "uint16"),
   view("ladder", "uint8"),
   view("stalled", "uint8"),
   view("closing", "bool"),

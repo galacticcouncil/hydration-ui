@@ -25,7 +25,12 @@ import {
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { useEvmAddress } from "@galacticcouncil/web3-connect"
-import { ArrowUpFromLine, ChevronDown, X } from "lucide-react"
+import {
+  ArrowUpFromLine,
+  ChevronDown,
+  SlidersHorizontal,
+  X,
+} from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
@@ -53,6 +58,7 @@ import {
 } from "@/modules/strategies/multiply/components/MultiplyPositionsCard.styled"
 import { MultiplyProgress } from "@/modules/strategies/multiply/components/MultiplyProgress"
 import { MultiplyRewardsClaim } from "@/modules/strategies/multiply/components/MultiplyRewardsClaim"
+import { MultiplyTradeLimitModal } from "@/modules/strategies/multiply/components/MultiplyTradeLimitModal"
 import { MultiplyWithdrawSummary } from "@/modules/strategies/multiply/components/MultiplyWithdrawSummary"
 import { NetApyValue } from "@/modules/strategies/multiply/components/NetApyBreakdown"
 import { Ladder, Stall } from "@/modules/strategies/multiply/config/abi"
@@ -118,7 +124,7 @@ const LOOP_KINDS = ["yield", "directional"] as const
 const isFromControl = (e: React.MouseEvent) =>
   !!(e.target as HTMLElement).closest("button, a, [role='menuitem']")
 
-type ModalKind = "deposit" | "withdraw" | "close"
+type ModalKind = "deposit" | "withdraw" | "close" | "tradeLimit"
 
 export const MultiplyPositionsCard: React.FC = () => {
   const { t } = useTranslation("strategies")
@@ -744,6 +750,26 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                                     <MenuSelectionItem
                                       variant="filterLink"
                                       onClick={() =>
+                                        setModal({
+                                          kind: "tradeLimit",
+                                          position,
+                                        })
+                                      }
+                                    >
+                                      <MenuItemIcon
+                                        component={SlidersHorizontal}
+                                      />
+                                      <MenuItemLabel>
+                                        <SMenuLabelText>
+                                          {t("multiply.action.tradeLimit")}
+                                        </SMenuLabelText>
+                                      </MenuItemLabel>
+                                    </MenuSelectionItem>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem asChild>
+                                    <MenuSelectionItem
+                                      variant="filterLink"
+                                      onClick={() =>
                                         setModal({ kind: "close", position })
                                       }
                                     >
@@ -883,6 +909,17 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                 position: modal.position,
                 amount: value,
               })
+            setModal(null)
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal?.kind === "tradeLimit" && (
+        <MultiplyTradeLimitModal
+          position={modal.position}
+          isPending={writes.setTradeLimit.isPending}
+          onSubmit={(slippage) => {
+            writes.setTradeLimit.mutate({ position: modal.position, slippage })
             setModal(null)
           }}
           onClose={() => setModal(null)}

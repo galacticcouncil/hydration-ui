@@ -7,8 +7,8 @@ import i18n from "@/i18n"
 import { MIN_TRADE_SLIPPAGE } from "@/states/tradeSettings"
 import { validNumber } from "@/utils/validators"
 
-// Each loop step loses up to this much and the losses compound, so the cap
-// stays well below what the contract accepts (99.99%).
+// Each loop step loses up to this much and the losses compound. The contract
+// caps it at 5% too (SlippageTooHigh above 500 bps), at open and on setSlippage.
 export const MAX_LOOPER_SLIPPAGE = 5
 export const LOOPER_SLIPPAGE_OPTIONS = [0.5, 1, 2]
 
@@ -45,6 +45,9 @@ export const useLooperSettings = create<
   ),
 )
 
+/** A trade limit in percent, in the contract's basis points. */
+export const toLooperBps = (slippage: number) => Math.round(slippage * 100)
+
 /** The looper slippage in the contract's basis points. */
 export const useLooperSlippageBps = () =>
-  useLooperSettings((s) => Math.round(s.slippage * 100))
+  useLooperSettings((s) => toLooperBps(s.slippage))
