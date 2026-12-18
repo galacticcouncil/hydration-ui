@@ -19,6 +19,8 @@
   "hodlar.available": "Available capacity",
   "hodlar.testnet": "Lark 0 testnet · Use a test account only",
   "hodlar.positionValue": "Current value",
+  "hodlar.earnedSinceWithdrawal": "Earned since last withdrawal",
+  "hodlar.earnedSinceDeposit": "Earned since first deposit",
   "hodlar.price": "1 HODLAR",
   "hodlar.priceValue": "{{ value, number(minimumFractionDigits: 6; maximumFractionDigits: 8) }} HOLLAR",
   "hodlar.hollar": "{{ value, number(maximumFractionDigits: 2) }} HOLLAR",

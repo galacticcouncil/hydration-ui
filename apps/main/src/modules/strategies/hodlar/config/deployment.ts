@@ -1,8 +1,9 @@
-import { parseAbi } from "viem"
+import { parseAbi, parseAbiItem } from "viem"
 
 export const LARK_GENESIS =
   "0x781592e5a5fb24aa0662137f3675d78f6d214580c751f1ec02d0816ed0288269"
 export const HODLAR_VAULT = "0x40cca3da6cead6dada9e9ffc4c06e9039791876a"
+export const HODLAR_DEPLOYMENT_BLOCK = 27631n
 export const HODLAR_IMPLEMENTATION =
   "0x71ef432a9bdb258732972e86427b42853e238f6a"
 export const HODLAR_MANAGER_ABI = parseAbi([
@@ -57,3 +58,14 @@ export const HODLAR_ABI = parseAbi([
   "function requestWithdrawal(uint256 shares) returns (uint256)",
   "function claim(uint256 id) returns (uint256)",
 ])
+export const HODLAR_EVENTS = {
+  deposited: parseAbiItem(
+    "event Deposited(address indexed user, address indexed token, uint256 amount, uint256 value, uint256 hodlar)",
+  ),
+  minted: parseAbiItem(
+    "event Minted(address indexed to, uint256 value, uint256 hodlar)",
+  ),
+  requested: parseAbiItem(
+    "event WithdrawalRequested(uint256 indexed id, address indexed owner, uint256 hodlar, uint256 owed, uint256 claimableAt)",
+  ),
+}

@@ -25,6 +25,7 @@ import {
   type HodlarState,
   useHodlarWallet,
 } from "@/modules/strategies/hodlar/hooks/useHodlar"
+import { useHodlarEarnings } from "@/modules/strategies/hodlar/hooks/useHodlarEarnings"
 import { useWithdrawalDelay } from "@/modules/strategies/hodlar/hooks/useWithdrawalDelay"
 import { valueOf } from "@/modules/strategies/hodlar/utils/quote"
 import { scaleHuman } from "@/utils/formatting"
@@ -34,6 +35,7 @@ type HodlarDetailsProps = { vault: HodlarState }
 export const HodlarDetails: FC<HodlarDetailsProps> = ({ vault }) => {
   const { t } = useTranslation(["strategies", "common"])
   const { data: wallet } = useHodlarWallet(HODLAR)
+  const earnings = useHodlarEarnings(vault, wallet?.shares)
   const units = (amount: bigint) =>
     t("hodlar.hollar", { value: scaleHuman(amount, 18) })
   const delay = useWithdrawalDelay(vault.delay)
@@ -62,6 +64,17 @@ export const HodlarDetails: FC<HodlarDetailsProps> = ({ vault }) => {
                 )}
                 wrap
               />
+              {earnings && (
+                <ValueStats
+                  label={t(
+                    earnings.sinceWithdrawal
+                      ? "hodlar.earnedSinceWithdrawal"
+                      : "hodlar.earnedSinceDeposit",
+                  )}
+                  value={units(earnings.earned)}
+                  wrap
+                />
+              )}
             </ValueStatsGroup>
           </CardBody>
         </Card>
