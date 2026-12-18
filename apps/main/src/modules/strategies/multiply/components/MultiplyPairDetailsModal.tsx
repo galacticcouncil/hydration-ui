@@ -572,7 +572,16 @@ const RateCard: React.FC<{
         <Text fs="p6" color={getToken("text.medium")}>
           {t(side === "supply" ? "supplyApy" : "borrowApy")}
         </Text>
-        <Text font="primary" fs="h5" fw={500} lh={1} color={apyColor(total)}>
+        <Text
+          font="primary"
+          fs="h5"
+          fw={500}
+          lh={1}
+          color={
+            // a borrow rate is a cost to the loop
+            apyColor(side === "borrow" && total !== null ? -total : total)
+          }
+        >
           {total === null ? "—" : t("percent", { value: total * 100 })}
         </Text>
       </Stack>

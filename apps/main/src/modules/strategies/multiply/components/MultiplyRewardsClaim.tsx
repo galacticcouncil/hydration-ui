@@ -254,6 +254,13 @@ const MultiplyRewardsEarning: React.FC<EarningProps> = ({
             size="small"
             label={t("multiply.rewards.earning.title")}
             value={value}
+            customValue={
+              daily === 0n ? (
+                <Text fs="p6" lh={1} color={getToken("text.medium")}>
+                  {value}
+                </Text>
+              ) : undefined
+            }
           />
         ) : (
           <Stack gap="s" align={isLeft ? "flex-start" : "flex-end"}>
