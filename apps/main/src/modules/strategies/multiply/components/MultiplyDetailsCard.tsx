@@ -28,6 +28,7 @@ import {
   isCustomLoop,
   isNamedGroup,
   isOfferedInGroup,
+  LOOP_GROUPS,
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
 import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
@@ -37,6 +38,8 @@ import {
 } from "@/modules/strategies/multiply/utils/loops"
 
 const GROUP_SORT = { id: "group", desc: false }
+
+const LISTED_GROUP_COUNT = LOOP_GROUPS.filter((g) => g.enabled).length
 
 const groupColumn: ColumnDef<LoopTableRow> = {
   id: GROUP_SORT.id,
@@ -146,6 +149,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
             }
             onRowClick={(row) => onDetails(row.pair)}
             isLoading={isLoading}
+            skeletonRowCount={LISTED_GROUP_COUNT}
             size="small"
           />
         </TableContainer>
@@ -155,6 +159,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
             data={presets}
             columns={columns}
             isLoading={isLoading}
+            skeletonRowCount={LISTED_GROUP_COUNT}
             statsColumns={2}
           />
           {custom.length > 0 && !isLoading && (

@@ -569,26 +569,26 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
         <Separator mx="-primary" />
 
         {side === "short" ? (
-          <Box py="primary">{depositInput}</Box>
-        ) : (
-          <Stack gap="m" py="primary">
-            <FormLabel>
-              {side
-                ? t("multiply.trade.against")
-                : t("multiply.custom.step.borrow")}
-            </FormLabel>
-            {/* a long (HOLLAR only) and vDOT/DOT have nothing to pick */}
-            <AssetButton
-              asset={debtAsset}
-              onClick={
-                debtOptions.length > 1 ? () => setPicker("debt") : undefined
-              }
-              fullWidth
-            />
-          </Stack>
-        )}
-
-        <Separator mx="-primary" />
+          <>
+            <Box py="primary">{depositInput}</Box>
+            <Separator mx="-primary" />
+          </>
+        ) : !side ? (
+          <>
+            <Stack gap="m" py="primary">
+              <FormLabel>{t("multiply.custom.step.borrow")}</FormLabel>
+              {/* vDOT/DOT has nothing to pick */}
+              <AssetButton
+                asset={debtAsset}
+                onClick={
+                  debtOptions.length > 1 ? () => setPicker("debt") : undefined
+                }
+                fullWidth
+              />
+            </Stack>
+            <Separator mx="-primary" />
+          </>
+        ) : null}
 
         <Stack gap="s" py="l">
           <Flex justify="space-between" align="center">
