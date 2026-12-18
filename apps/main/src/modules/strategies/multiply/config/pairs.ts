@@ -99,7 +99,7 @@ export const USD_PEGGED = [
 ]
 
 // what Long and Short trade
-const CRYPTO = [TBTC, ETH_ASSET_ID, SOL, PAXG]
+const CRYPTO = [TBTC, ETH_ASSET_ID, SOL, PAXG, DOT_ASSET_ID]
 const STABLES = [USDT_WH, USDC_WH, EURC]
 
 /** A directional trade of a crypto asset against a stablecoin. */
