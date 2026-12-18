@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  readIceDepositUpdates,
-  readIceMinAmountOut,
-} from "@/modules/strategies/juicer/utils/iceDeposit"
+import { readIceDepositUpdates } from "@/modules/strategies/juicer/utils/iceDeposit"
 
 const ev = (type: string, name: string, value: unknown) => ({
   type,
@@ -97,10 +94,5 @@ describe("ICE deposit events", () => {
       ev("Intent", "IntentResolved", { id: 8n, amount_in: 1n, amount_out: 1n }),
     ]
     expect(readIceDepositUpdates(events, { intentId })).toEqual([])
-  })
-
-  it("takes the slippage off the quote", () => {
-    expect(readIceMinAmountOut(10_000n, 1)).toBe(9_900n)
-    expect(readIceMinAmountOut(10_000n, 0.5)).toBe(9_950n)
   })
 })

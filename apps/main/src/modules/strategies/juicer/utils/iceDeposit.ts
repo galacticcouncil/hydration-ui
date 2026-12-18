@@ -32,10 +32,6 @@ export const encodeForwardData = (vault: Hex, minShares = 0n) =>
     [vault, minShares],
   )
 
-/** the least collateral the intent accepts: the sell quote less the slippage */
-export const readIceMinAmountOut = (quotedOut: bigint, slippagePct: number) =>
-  (quotedOut * BigInt(Math.round((100 - slippagePct) * 100))) / 10_000n
-
 type ChainEvent = { type: string; value: { type: string; value?: unknown } }
 
 export type IceDepositUpdate =

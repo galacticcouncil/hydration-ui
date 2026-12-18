@@ -18,6 +18,7 @@ import { useTradeSettings } from "@/states/tradeSettings"
 const PRICE_IMPACT_WARNING_THRESHOLD = -1
 
 export enum DcaValidationError {
+  NoRoute = "NoRoute",
   NotExecutable = "NotExecutable",
   PriceImpact = "PriceImpact",
   MinOrderBudget = "MinOrderBudget",
@@ -35,10 +36,15 @@ type DcaValidationResult = {
 export const useDcaValidation = (
   order: TradeDcaOrder | undefined | null,
   duration: TimeFrame,
+  hasNoRoute: boolean,
 ): DcaValidationResult => {
   const {
     dca: { slippage: twapSlippage },
   } = useTradeSettings()
+
+  if (hasNoRoute) {
+    return { warnings: [], errors: [DcaValidationError.NoRoute] }
+  }
 
   return validateDcaOrder(order, duration, twapSlippage)
 }

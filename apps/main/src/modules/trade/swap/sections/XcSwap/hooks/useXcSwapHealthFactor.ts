@@ -13,6 +13,8 @@ type UseXcSwapHealthFactorParams = {
   form: UseFormReturn<XcSwapFormValues>
   account: ReturnType<typeof useAccount>["account"]
   isCrossChain: boolean
+  /** What an ICE buy spends, which is more than the quoted sell amount */
+  iceBuyAmountIn: string | undefined
 }
 
 export const useXcSwapHealthFactor = ({
@@ -20,6 +22,7 @@ export const useXcSwapHealthFactor = ({
   form,
   account,
   isCrossChain,
+  iceBuyAmountIn,
 }: UseXcSwapHealthFactorParams) => {
   const { getAsset } = useAssets()
 
@@ -39,7 +42,7 @@ export const useXcSwapHealthFactor = ({
   const { data: healthFactor, isLoading: isHealthFactorLoading } = useQuery(
     healthFactorQuery(rpc, {
       fromAsset: sellAsset,
-      fromAmount: debouncedAmountIn,
+      fromAmount: iceBuyAmountIn ?? debouncedAmountIn,
       toAsset: healthFactorToAsset,
       toAmount: debouncedAmountOut,
       address: account?.address ?? "",

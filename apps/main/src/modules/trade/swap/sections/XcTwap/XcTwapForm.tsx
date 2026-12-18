@@ -13,6 +13,7 @@ import { pick } from "remeda"
 import { useShallow } from "zustand/shallow"
 
 import { healthFactorQuery } from "@/api/aave"
+import { useIcePair } from "@/api/ice"
 import { bestSellQuery } from "@/api/trade"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { HealthFactorRiskWarning } from "@/modules/money-market/health-factor/HealthFactorRiskWarning"
@@ -94,8 +95,14 @@ export const XcTwapForm: FC = () => {
     }),
   )
 
+  // The intent sells into WETH on Hydration before it's bridged
+  const { hasNoRoute, isLoading: isRouteLoading } = useIcePair(
+    sellAsset?.id,
+    NATIVE_EVM_ASSET_ID,
+  )
+
   const orderLoss =
-    orderSwap && estimate && !estimate.errors.length
+    orderSwap && estimate && !estimate.errors.length && !hasNoRoute
       ? getXcOrderLoss(orderSwap, slippage)
       : null
 
@@ -122,6 +129,7 @@ export const XcTwapForm: FC = () => {
     !!estimate &&
     !estimate.errors.length &&
     !estimateAlert &&
+    !hasNoRoute &&
     !!orderLoss &&
     orderLoss.level !== "error"
 
@@ -161,17 +169,22 @@ export const XcTwapForm: FC = () => {
     return undefined
   })()
 
-  const alertMessage =
-    estimateAlert === "unpriced"
-      ? t("trade:xc.twap.error.unpriced", {
+  const alertMessage = (() => {
+    if (hasNoRoute) return t("trade:intent.errors.noRoute")
+    switch (estimateAlert) {
+      case "unpriced":
+        return t("trade:xc.twap.error.unpriced", {
           symbol: buyAsset?.symbol,
           chain: destChain?.name,
         })
-      : estimateAlert === "gasSpike"
-        ? t("trade:xc.twap.error.gasSpike")
-        : estimateAlert === "estimateFailed"
-          ? t("trade:xc.twap.error.estimateFailed")
-          : null
+      case "gasSpike":
+        return t("trade:xc.twap.error.gasSpike")
+      case "estimateFailed":
+        return t("trade:xc.twap.error.estimateFailed")
+      default:
+        return null
+    }
+  })()
 
   return (
     <form onSubmit={handleSubmit(submit)}>
@@ -189,6 +202,7 @@ export const XcTwapForm: FC = () => {
                 isSubmitting ||
                 isEstimateLoading ||
                 isOrderSwapLoading ||
+                isRouteLoading ||
                 // No result reads as "no consent needed", so wait for it
                 isHealthFactorLoading ||
                 !isAmountSynced ||

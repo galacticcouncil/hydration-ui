@@ -28,6 +28,7 @@ import { formatUnits, parseUnits } from "viem"
 
 import { TAssetData } from "@/api/assets"
 import { useAccountBalances } from "@/api/balances"
+import { useIcePair } from "@/api/ice"
 import { spotPriceQuery } from "@/api/spotPrice"
 import { AssetSelect } from "@/components/AssetSelect/AssetSelect"
 import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction"
@@ -151,8 +152,14 @@ export const DepositForm: FC<DepositFormProps> = ({
   // costs, so the whole balance is a valid amount and the room never binds it
   const isBuyDeposit = isSwap && !isOneToOneDeposit(selected)
   // where the ICE adapter is deployed, a swap deposit is one ICE intent whose
-  // forward deposits the whole fill (see useIceDeposit), not a Router.buy batch
-  const isIce = !!ICE_DEPOSIT_ADAPTER && isBuyDeposit
+  // forward deposits the whole fill (see useIceDeposit); a pair ICE can't fill
+  // goes through the Router.buy batch
+  const mayUseIce = !!ICE_DEPOSIT_ADAPTER && isBuyDeposit
+  const { hasNoRoute, isLoading: isRouteLoading } = useIcePair(
+    mayUseIce ? assetId : undefined,
+    vault.assetId,
+  )
+  const isIce = mayUseIce && !hasNoRoute
   // Capacity is in collateral; the 1:1 swap bounds its OUTPUT, so express the
   // cap in the pay asset at spot. The swap executes below spot (fees, impact),
   // so a spot-converted fill always lands under the cap.
@@ -252,6 +259,7 @@ export const DepositForm: FC<DepositFormProps> = ({
     isSwapReady &&
     !deposit.isPending &&
     !iceDeposit.isPending &&
+    !isRouteLoading &&
     !isPaused &&
     !atCapacity &&
     !unavailable &&

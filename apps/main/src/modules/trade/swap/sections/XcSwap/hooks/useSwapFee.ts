@@ -3,7 +3,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 
 import { Trade } from "@/api/trade"
 import { ENV } from "@/config/env"
-import { getIceSwapAmounts } from "@/modules/trade/swap/sections/XcSwap/lib/iceAmounts"
+import { useIsIceSwap } from "@/modules/trade/swap/sections/XcSwap/hooks/useIsIceSwap"
+import { buildSwapTx } from "@/modules/trade/swap/sections/XcSwap/lib/buildSwapTx"
 import { useEstimateFee } from "@/modules/transactions/hooks/useEstimateFee"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useTradeSettings } from "@/states/tradeSettings"
@@ -17,14 +18,18 @@ export const useSwapFee = (swap: Trade | null, enabled = true) => {
     },
   } = useTradeSettings()
 
+  const { isIceSwap, isLoading: isVenueLoading } = useIsIceSwap(swap)
+
   const { data: tx, isLoading: isTxLoading } = useQuery({
-    enabled: !!swap && enabled,
+    enabled: !!swap && enabled && !isVenueLoading,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
     queryKey: [
       "trade",
       "swapFee",
       swapSlippage,
+      isIceSwap,
+      swap?.swaps.map(({ assetIn, assetOut }) => `${assetIn}:${assetOut}`),
       swap?.type,
       swap?.amountIn.toString(),
       swap?.amountOut.toString(),
@@ -34,18 +39,14 @@ export const useSwapFee = (swap: Trade | null, enabled = true) => {
     queryFn: async () => {
       if (!swap) throw new Error("Swap is required")
 
-      const beneficiary = account?.address || ENV.VITE_TRSRY_ADDR
+      const tx = await buildSwapTx(sdk, {
+        swap,
+        isIceSwap,
+        slippagePct: swapSlippage,
+        beneficiary: account?.address || ENV.VITE_TRSRY_ADDR,
+      })
 
-      // Estimate the same extrinsic useSubmitSwap submits
-      const { amountIn, amountOut } = getIceSwapAmounts(swap, swapSlippage)
-
-      return sdk.tx
-        .intentLimit({ ...swap, amountIn })
-        .withBeneficiary(beneficiary)
-        .withMinAmountOut(amountOut)
-        .withPartial(false)
-        .build()
-        .then((tx) => tx.get())
+      return tx.get()
     },
   })
 
@@ -55,6 +56,7 @@ export const useSwapFee = (swap: Trade | null, enabled = true) => {
 
   return {
     data,
-    isLoading: enabled && (isTxLoading || isTransactionFeeLoading),
+    isLoading:
+      enabled && (isVenueLoading || isTxLoading || isTransactionFeeLoading),
   }
 }

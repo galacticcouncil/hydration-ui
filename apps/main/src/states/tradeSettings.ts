@@ -84,6 +84,11 @@ export const liquidityLimitSchema = z.object({
   slippage: slippageSchema,
 })
 
+/** A trade limit edited outside the swap settings; saved as `swapSlippage` */
+export const tradeLimitSchema = z.object({
+  slippage: tradeSlippageSchema,
+})
+
 export type DcaOrderSettings = z.infer<typeof dcaOrderSchema>
 
 export const tradeSettingsSchema = z.object({
@@ -135,7 +140,7 @@ export const useTradeSettings = create<TradeSettingsStore>()(
     }),
     createZustandStorage({
       name: "trade-settings",
-      version: 4,
+      version: 5,
       schema: tradeSettingsSchema,
       defaultState,
       migrate: (persistedState, storedVersion) => {
@@ -148,6 +153,7 @@ export const useTradeSettings = create<TradeSettingsStore>()(
             )
           case 2:
           case 3:
+          case 4: // the trade limit editor could save less than the minimum
             return migrateSlippageLimits(persistedState as TradeSettings)
           default:
             return persistedState as TradeSettings

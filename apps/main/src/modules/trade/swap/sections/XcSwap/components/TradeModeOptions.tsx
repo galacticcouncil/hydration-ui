@@ -16,7 +16,6 @@ import {
 import { TradeOption } from "@/modules/trade/swap/components/TradeOption/TradeOption"
 import { TradeOptionSkeleton } from "@/modules/trade/swap/components/TradeOption/TradeOptionSkeleton"
 import { XcSwapFormValues } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapForm"
-import { isTwapEnabled } from "@/modules/trade/swap/sections/XcSwap/lib/isTwapEnabled"
 import { getTradeOrderErrorMessage } from "@/modules/trade/swap/sections/XcSwap/lib/tradeOrderErrorMessages"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { scaleHuman } from "@/utils/formatting"
@@ -27,6 +26,7 @@ type Props = {
   readonly swap: Trade | undefined
   readonly twap: TradeOrder | undefined
   readonly isSwapLoading: boolean
+  readonly isTwapAvailable: boolean
   readonly isTwapLoading: boolean
 }
 
@@ -36,6 +36,7 @@ export const TradeModeOptions: FC<Props> = ({
   swap,
   twap,
   isSwapLoading,
+  isTwapAvailable,
   isTwapLoading,
 }) => {
   const { t } = useTranslation("trade")
@@ -112,7 +113,7 @@ export const TradeModeOptions: FC<Props> = ({
             label={t("market.form.type.single")}
             time={t("market.form.type.single.instant")}
           />
-          {!isTwapEnabled(swap) ? (
+          {!isTwapAvailable ? (
             <OptionCard
               label={t("market.form.type.split")}
               description={t("market.form.type.split.unavailable")}

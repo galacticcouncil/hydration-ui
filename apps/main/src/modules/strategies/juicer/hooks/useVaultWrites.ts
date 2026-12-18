@@ -1,3 +1,4 @@
+import { getTradeLimits } from "@galacticcouncil/sdk-next/sor"
 import {
   getAddressFromAssetId,
   safeConvertSS58toH160,
@@ -29,7 +30,6 @@ import { AAVE_GAS_LIMIT } from "@/api/aave"
 import { getDryRunError } from "@/api/dryRun"
 import { evmAccountBindingQuery } from "@/api/evm"
 import { bestSellWithTxQuery } from "@/api/trade"
-import { calculateSlippage } from "@/api/utils/slippage"
 import { VAULT_ABI } from "@/modules/strategies/juicer/config/abi"
 import { EVM_CALL_GAS } from "@/modules/strategies/juicer/config/constants"
 import {
@@ -641,7 +641,7 @@ export function useClaim(options: VaultWriteOptions = {}) {
       minAmountOut:
         kind === "exact"
           ? collateral
-          : swap.amountOut - calculateSlippage(swap.amountOut, slippage),
+          : getTradeLimits(swap, slippage).amountOut,
       swaps: swap.swaps,
       extraGas: needsExtraGas ? AAVE_GAS_LIMIT : undefined,
     }).decodedCall

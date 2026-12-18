@@ -16,7 +16,11 @@ import { useTranslation } from "react-i18next"
 
 import { useSaveFormOnChange } from "@/hooks/useSaveFormOnChange"
 import { TradeSlippage } from "@/modules/trade/swap/components/SettingsModal/TradeSlippage"
-import { liquidityLimitSchema, useTradeSettings } from "@/states/tradeSettings"
+import {
+  liquidityLimitSchema,
+  tradeLimitSchema,
+  useTradeSettings,
+} from "@/states/tradeSettings"
 
 export enum TradeLimitType {
   Liquidity = "liquidity",
@@ -42,7 +46,9 @@ export const TradeLimit = ({ type, disabled }: TradeLimitRowProps) => {
   const form = useForm({
     mode: "onChange",
     defaultValues: { slippage: value },
-    resolver: standardSchemaResolver(liquidityLimitSchema),
+    resolver: standardSchemaResolver(
+      isLiquidity ? liquidityLimitSchema : tradeLimitSchema,
+    ),
   })
 
   useSaveFormOnChange(form, ({ slippage }) => {

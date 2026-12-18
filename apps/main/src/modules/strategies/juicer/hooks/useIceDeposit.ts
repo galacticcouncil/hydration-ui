@@ -1,14 +1,12 @@
 import { safeConvertSS58toH160 } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Enum } from "polkadot-api"
 import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
-import { formatUnits, type Hex, hexToBytes } from "viem"
+import { formatUnits, hexToBytes } from "viem"
 import { create } from "zustand"
 
 import { evmAccountBindingQuery } from "@/api/evm"
-import { getIntentDeadline } from "@/api/intents"
 import { ICE_DEPOSIT_ADAPTER } from "@/modules/strategies/juicer/config/constants"
 import { type JuicerVaultConfig } from "@/modules/strategies/juicer/config/vaults"
 import { depositCapacityQuery } from "@/modules/strategies/juicer/hooks/useVaultReads"
@@ -16,7 +14,6 @@ import {
   encodeForwardData,
   type IceDepositStage,
   readIceDepositUpdates,
-  readIceMinAmountOut,
 } from "@/modules/strategies/juicer/utils/iceDeposit"
 import { juicerQueryKeys } from "@/modules/strategies/juicer/utils/queryKeys"
 import { useAssets } from "@/providers/assetsProvider"
@@ -67,50 +64,6 @@ export const useIceDepositStore = create<IceDepositStore>((set) => ({
 
 export const isIceDepositDone = (stage: IceDepositStage) =>
   stage === "deposited" || stage === "forwardFailed" || stage === "expired"
-
-/**
- * Intent.submit_intent with an `on_resolved` forward to the deposit adapter.
- * Built untyped: Lark's runtime still encodes `partial` as a bool where the
- * descriptors carry the newer No/Yes enum, so take whichever shape encodes.
- */
-const buildIceDepositIntent = async (
-  rpc: TProviderContext,
-  input: {
-    assetIn: number
-    assetOut: number
-    amountIn: bigint
-    minAmountOut: bigint
-    deadline: bigint
-    vault: Hex
-  },
-) => {
-  const unsafe = rpc.papiClient.getUnsafeApi()
-  const intent = (partial: unknown) => ({
-    intent: {
-      data: Enum("Swap", {
-        asset_in: input.assetIn,
-        asset_out: input.assetOut,
-        amount_in: input.amountIn,
-        amount_out: input.minAmountOut,
-        partial,
-      }),
-      deadline: input.deadline,
-      on_resolved: Enum("Forward", {
-        contract: ICE_DEPOSIT_ADAPTER,
-        data: hexToBytes(encodeForwardData(input.vault)),
-      }),
-    },
-  })
-  const submitIntent = unsafe.tx.Intent?.submit_intent
-  if (!submitIntent) throw new Error("This chain has no Intent pallet")
-  let callData: Uint8Array
-  try {
-    callData = await submitIntent(intent(false)).getEncodedData()
-  } catch {
-    callData = await submitIntent(intent(Enum("No"))).getEncodedData()
-  }
-  return rpc.papi.txFromCallData(callData)
-}
 
 type ChainEvents = Awaited<
   ReturnType<TProviderContext["papi"]["query"]["System"]["Events"]["getValue"]>
@@ -192,7 +145,7 @@ export const useIceDeposit = (vault: JuicerVaultConfig) => {
           ...depositCapacityQuery(rpc, vault),
           staleTime: 0,
         }),
-        getIntentDeadline(rpc, ICE_DEPOSIT_DURATION_MS),
+        rpc.sdk.api.ice.getDeadline(ICE_DEPOSIT_DURATION_MS),
         queryClient.fetchQuery({
           ...evmAccountBindingQuery(rpc, address),
           staleTime: 0,
@@ -201,16 +154,18 @@ export const useIceDeposit = (vault: JuicerVaultConfig) => {
       // the forward deposits the whole fill: it must fit the room left
       if (sell.amountOut > capacity.maximum)
         throw new Error("The swap would fill more than the vault's room")
-      const minAmountOut = readIceMinAmountOut(sell.amountOut, Number(slippage))
 
-      const intentTx = await buildIceDepositIntent(rpc, {
-        assetIn: Number(assetIn),
-        assetOut: Number(vault.assetId),
-        amountIn,
-        minAmountOut,
-        deadline,
-        vault: vault.vaultAddress,
-      })
+      const intentTx = await rpc.sdk.tx
+        .intentMarket(sell)
+        .withSlippage(slippage)
+        .withBeneficiary(address)
+        .withDeadline(deadline)
+        .withForward({
+          contract: ICE_DEPOSIT_ADAPTER,
+          data: hexToBytes(encodeForwardData(vault.vaultAddress)),
+        })
+        .build()
+        .then((tx) => tx.get())
       // the forward deposits for the owner's EVM address: bind it first
       const tx = isBound
         ? intentTx

@@ -12,7 +12,6 @@ import { TradeFormSubmit } from "@/modules/trade/swap/components/TradeFormSubmit
 import { useXcRecipientValidation } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcRecipientValidation"
 import { useXcSwapAlerts } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapAlerts"
 import { XcSwapFormValues } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapForm"
-import { isTwapEnabled } from "@/modules/trade/swap/sections/XcSwap/lib/isTwapEnabled"
 import { isXcSwapTradeEnabled } from "@/modules/trade/swap/sections/XcSwap/lib/isXcSwapTradeEnabled"
 import { XcSwapAlerts } from "@/modules/trade/swap/sections/XcSwap/XcSwapAlerts"
 import { XcSwapFields } from "@/modules/trade/swap/sections/XcSwap/XcSwapFields"
@@ -39,6 +38,7 @@ const XcSwapForm: React.FC = () => {
     onSubmit,
     quote,
     isQuoteLoading,
+    isTwapAvailable,
     isTwapLoading,
     isQuoteRefreshing,
     isLoading,
@@ -70,10 +70,10 @@ const XcSwapForm: React.FC = () => {
 
   const onChainSwap = quote?.kind === "oc" ? quote.swap : undefined
   useEffect(() => {
-    if (onChainSwap && !isTwapEnabled(onChainSwap)) {
+    if (onChainSwap && !isTwapAvailable) {
       setValue("isSingleTrade", true, { shouldValidate: true })
     }
-  }, [onChainSwap, setValue])
+  }, [onChainSwap, isTwapAvailable, setValue])
 
   useEffect(() => {
     const subscription = watch((values, { type, name }) => {
