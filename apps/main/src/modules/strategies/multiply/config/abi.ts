@@ -1,3 +1,5 @@
+import { parseAbi } from "viem"
+
 const PARAMS_COMPONENTS = [
   { name: "collateral", type: "address" },
   { name: "aCollateral", type: "address" },
@@ -185,6 +187,12 @@ export const LOOPER_POSITION_ABI = [
     ],
   },
 ] as const
+
+// getPriceOracle is the addresses provider's, getAssetPrice the oracle's own
+export const AAVE_ORACLE_ABI = parseAbi([
+  "function getPriceOracle() view returns (address)",
+  "function getAssetPrice(address asset) view returns (uint256)",
+])
 
 // ILooperPosition enums, by ordinal.
 export enum Ladder {

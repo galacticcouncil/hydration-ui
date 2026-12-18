@@ -27,6 +27,7 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { useEvmAddress } from "@galacticcouncil/web3-connect"
 import {
   ArrowUpFromLine,
+  ChartLine,
   ChevronDown,
   SlidersHorizontal,
   X,
@@ -41,6 +42,7 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { MultiplyAmountModal } from "@/modules/strategies/multiply/components/MultiplyAmountModal"
 import { MultiplyCloseModal } from "@/modules/strategies/multiply/components/MultiplyCloseModal"
 import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
+import { MultiplyPnlHistoryModal } from "@/modules/strategies/multiply/components/MultiplyPnlHistoryModal"
 import { MultiplyPositionDepositModal } from "@/modules/strategies/multiply/components/MultiplyPositionDepositModal"
 import {
   POSITION_ROW_BREAKPOINT,
@@ -79,8 +81,19 @@ import {
   type PositionPrime,
   useMultiplyRewards,
 } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
+import { usePositionCostBases } from "@/modules/strategies/multiply/hooks/usePositionPnlHistory"
 import { getPositionSupplyApy } from "@/modules/strategies/multiply/utils/apy"
 import { getLoopKind } from "@/modules/strategies/multiply/utils/loops"
+import {
+  getDirectionalPnl,
+  pnlColor,
+  pnlPercent,
+  toShownPnl,
+} from "@/modules/strategies/multiply/utils/pnl"
+import {
+  type CostStep,
+  toCostUsd,
+} from "@/modules/strategies/multiply/utils/pnlHistory"
 import { getNetApy } from "@/modules/strategies/multiply/utils/projection"
 import {
   getMultiplyPositionStatus,
@@ -124,7 +137,7 @@ const LOOP_KINDS = ["yield", "directional"] as const
 const isFromControl = (e: React.MouseEvent) =>
   !!(e.target as HTMLElement).closest("button, a, [role='menuitem']")
 
-type ModalKind = "deposit" | "withdraw" | "close" | "tradeLimit"
+type ModalKind = "deposit" | "withdraw" | "close" | "tradeLimit" | "pnlHistory"
 
 export const MultiplyPositionsCard: React.FC = () => {
   const { t } = useTranslation("strategies")
@@ -252,6 +265,7 @@ export const MultiplyPositionsCard: React.FC = () => {
                     <MultiplyPairPositions
                       key={pair.slug}
                       pair={pair}
+                      kind={kind}
                       positions={pairPositions}
                       collateralPriceUsd={Number(
                         collateralReserve?.priceInUsd ?? 0,
@@ -361,6 +375,8 @@ const MultiplyPositionsSummaryLoading: React.FC<{ hasRewards: boolean }> = ({
 type PnlUnit = "usd" | "percent"
 
 type MultiplyPairPositionsProps = {
+  // the section the position is listed under
+  kind: (typeof LOOP_KINDS)[number]
   pnlUnit: PnlUnit
   onPnlUnitToggle: () => void
   pair: MultiplyPair
@@ -381,6 +397,7 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   supplyApyWithoutProgram,
   borrowApy,
   pnlUnit,
+  kind,
   onPnlUnitToggle,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
@@ -399,6 +416,11 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
   // a short's size is what it owes, not the collateral it holds
   const isShort = isNamedGroup(group) && group.name === "short"
+  const isDirectional = kind === "directional"
+  // PnL counts the deposits at the price they were made at, where that can
+  // differ from today's: a short's collateral is a stablecoin, and `pnl()` does
+  const hasDepositPrice = isDirectional && !isShort
+  const costBases = usePositionCostBases(positions, hasDepositPrice)
   const pairLabel = isNamedGroup(group)
     ? `${t(`multiply.group.${group.name}`)} · ${collateral.symbol}/${debt.symbol}`
     : `${collateral.symbol}/${debt.symbol}`
@@ -406,6 +428,22 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
 
   const amount = (value: bigint) => formatUnits(value, collateral.decimals)
   const leverage = (wad: bigint) => Number(formatUnits(wad, WAD_DECIMALS))
+
+  // null until the deposit prices it needs are known
+  const getPnl = (position: MultiplyPosition, costs?: CostStep[]) => {
+    if (!hasDepositPrice) {
+      const pnl = Number(amount(position.pnl))
+      return {
+        usd: pnl * collateralPriceUsd,
+        percent: pnlPercent(pnl, Number(amount(position.principal))),
+      }
+    }
+    if (!costs || !collateralPriceUsd) return null
+    return getDirectionalPnl(
+      Number(amount(position.nav)) * collateralPriceUsd,
+      toCostUsd(costs.at(-1), collateral.decimals),
+    )
+  }
 
   const stat = (label: string, value: React.ReactNode, bottom?: string) => (
     <ValueStats
@@ -462,7 +500,7 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
 
   return (
     <>
-      {positions.map((position) => {
+      {positions.map((position, i) => {
         const now = Date.now()
         const status = getMultiplyPositionStatus(position, now)
         const current = leverage(position.leverage)
@@ -481,8 +519,8 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           debtPriceUsd > 0
             ? ((size - nav) * collateralPriceUsd) / debtPriceUsd
             : 0
-        const pnl = Number(amount(position.pnl))
         const principal = Number(amount(position.principal))
+        const pnl = getPnl(position, costBases[i]?.data)
         const positionPrime = byAddress.get(position.address)?.prime
         // without the programme's rate where it excludes this position
         const positionSupplyApy = getPositionSupplyApy(
@@ -531,10 +569,6 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
             </Chip>
           )
 
-        const pnlPercent = t("common:percent", {
-          prefix: pnl > 0 ? "+" : "",
-          value: principal > 0 ? (pnl / principal) * 100 : 0,
-        })
         const cur = (value: number, symbol: string, signed = false) =>
           t("common:currency", {
             prefix: signed && value > 0 ? "+" : "",
@@ -625,44 +659,55 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                         size="small"
                         font="secondary"
                         label={t("multiply.positions.pnl")}
+                        isLoading={hasDepositPrice && costBases[i]?.isPending}
                         customValue={
-                          <SPnlToggle
-                            type="button"
-                            title={
-                              pnlUnit === "usd"
-                                ? t("multiply.positions.pnlShowPercent")
-                                : t("multiply.positions.pnlShowUsd")
-                            }
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              onPnlUnitToggle()
-                            }}
-                            onKeyDown={(e) => e.stopPropagation()}
-                          >
-                            {pnlUnit === "usd" ? (
-                              <Text fs="p3" fw={500} lh={1}>
-                                {t("common:currency", {
-                                  prefix: pnl > 0 ? "+" : "",
-                                  value: pnl * collateralPriceUsd,
-                                })}
-                              </Text>
-                            ) : (
-                              <Text
-                                fs="p3"
-                                fw={500}
-                                lh={1}
-                                color={
-                                  pnl > 0
-                                    ? getToken("accents.success.emphasis")
-                                    : pnl < 0
-                                      ? getToken("accents.danger.emphasis")
-                                      : undefined
-                                }
-                              >
-                                {pnlPercent}
-                              </Text>
+                          <Flex align="center" gap="xs">
+                            <SPnlToggle
+                              type="button"
+                              title={
+                                pnlUnit === "usd"
+                                  ? t("multiply.positions.pnlShowPercent")
+                                  : t("multiply.positions.pnlShowUsd")
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onPnlUnitToggle()
+                              }}
+                              onKeyDown={(e) => e.stopPropagation()}
+                            >
+                              {!pnl ? (
+                                <Text fs="p3" fw={500} lh={1}>
+                                  -
+                                </Text>
+                              ) : pnlUnit === "usd" ? (
+                                <Text fs="p3" fw={500} lh={1}>
+                                  {t("common:currency", toShownPnl(pnl.usd))}
+                                </Text>
+                              ) : (
+                                <Text
+                                  fs="p3"
+                                  fw={500}
+                                  lh={1}
+                                  color={pnlColor(pnl.percent)}
+                                >
+                                  {t("common:percent", toShownPnl(pnl.percent))}
+                                </Text>
+                              )}
+                            </SPnlToggle>
+                            {isDirectional && (
+                              <Button
+                                variant="ghost"
+                                size="micro"
+                                icon={ChartLine}
+                                aria-label={t("multiply.pnlHistory.show")}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setModal({ kind: "pnlHistory", position })
+                                }}
+                                onKeyDown={(e) => e.stopPropagation()}
+                              />
                             )}
-                          </SPnlToggle>
+                          </Flex>
                         }
                       />
                       {stat(
@@ -944,10 +989,36 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           onClose={() => setModal(null)}
         />
       )}
+      {modal?.kind === "pnlHistory" && (
+        <MultiplyPnlHistoryModal
+          title={pairLabel}
+          pair={pair}
+          // the latest read, so the live figures keep matching the card
+          position={
+            positions.find(({ id }) => id === modal.position.id) ??
+            modal.position
+          }
+          collateral={collateral}
+          debt={debt}
+          collateralPriceUsd={collateralPriceUsd}
+          unit={pnlUnit}
+          onClose={() => setModal(null)}
+        />
+      )}
       {modal?.kind === "close" && (
         <MultiplyCloseModal
           pair={pair}
           position={modal.position}
+          directionalPnl={
+            isDirectional
+              ? getPnl(
+                  modal.position,
+                  costBases[
+                    positions.findIndex(({ id }) => id === modal.position.id)
+                  ]?.data,
+                )
+              : undefined
+          }
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
           isPending={writes.close.isPending}

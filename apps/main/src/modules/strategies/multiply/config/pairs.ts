@@ -17,6 +17,8 @@ import { HOLLAR_ADDRESS } from "@/modules/strategies/bil/config/constants"
 import { CUSTOM_LOOPS_ENABLED } from "@/modules/strategies/multiply/config/constants"
 
 export const LOOPER_FACTORY: Hex = "0xc9Efdc68F8a107A27aB4ac614Eb3c5eD25B95522"
+// mainnet: first block where eth_getCode(LOOPER_FACTORY) is non-empty (17514218 returns 0x)
+export const LOOPER_FACTORY_DEPLOY_BLOCK = 17_514_219n
 
 export type MultiplyPair = {
   slug: string

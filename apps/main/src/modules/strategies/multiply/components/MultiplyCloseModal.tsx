@@ -22,6 +22,7 @@ import { MultiplyWithdrawSummary } from "@/modules/strategies/multiply/component
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
+import { toShownPnl } from "@/modules/strategies/multiply/utils/pnl"
 import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
 const WAD_DECIMALS = 18
@@ -29,6 +30,8 @@ const WAD_DECIMALS = 18
 type Props = {
   pair: MultiplyPair
   position: MultiplyPosition
+  // set for a directional trade, whose PnL is in USD; null while unknown
+  directionalPnl?: { usd: number; percent: number } | null
   collateralPriceUsd: number
   debtPriceUsd: number
   isPending: boolean
@@ -40,6 +43,7 @@ type Props = {
 export const MultiplyCloseModal: React.FC<Props> = ({
   pair,
   position,
+  directionalPnl,
   collateralPriceUsd,
   debtPriceUsd,
   isPending,
@@ -115,11 +119,21 @@ export const MultiplyCloseModal: React.FC<Props> = ({
             cur(nav, collateral.symbol),
             usd(nav * collateralPriceUsd),
           )}
-          {stat(
-            t("multiply.positions.pnl"),
-            cur(pnl, collateral.symbol, true),
-            usd(pnl * collateralPriceUsd),
-          )}
+          {directionalPnl === undefined
+            ? stat(
+                t("multiply.positions.pnl"),
+                cur(pnl, collateral.symbol, true),
+                usd(toShownPnl(pnl * collateralPriceUsd).value),
+              )
+            : stat(
+                t("multiply.positions.pnl"),
+                directionalPnl
+                  ? t("common:currency", toShownPnl(directionalPnl.usd))
+                  : "-",
+                directionalPnl
+                  ? t("common:percent", toShownPnl(directionalPnl.percent))
+                  : undefined,
+              )}
           {stat(
             t("multiply.positions.leverage"),
             t("cards.multiply.leverage", {
