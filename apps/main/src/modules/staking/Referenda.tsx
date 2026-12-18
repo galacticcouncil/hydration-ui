@@ -1,14 +1,12 @@
+import { ongoingReferendaTitlesQuery } from "@galacticcouncil/indexer/neckwork"
 import { useQuery } from "@tanstack/react-query"
 import Big from "big.js"
 import { FC } from "react"
 
 import { bestNumberQuery } from "@/api/chain"
 import { ReferendaTrack } from "@/api/constants"
-import {
-  OngoingGovReferenda,
-  referendumSubscanInfoQuery,
-  TAccountVote,
-} from "@/api/democracy"
+import { OngoingGovReferenda, TAccountVote } from "@/api/democracy"
+import { neckworkClient } from "@/api/neckwork"
 import { SReferenda, SReferendaBody } from "@/modules/staking/Referenda.styled"
 import {
   getPerbillPercentage,
@@ -43,9 +41,10 @@ export const Referenda: FC<Props> = ({
   const rpc = useRpcProvider()
   const { native } = useAssets()
 
-  const { data: subscanInfo, isLoading } = useQuery(
-    referendumSubscanInfoQuery(id),
-  )
+  const { data: title, isLoading } = useQuery({
+    ...ongoingReferendaTitlesQuery(neckworkClient),
+    select: (titles) => titles.get(id) ?? "",
+  })
 
   const state = useReferendaState(item)
 
@@ -112,7 +111,7 @@ export const Referenda: FC<Props> = ({
           supportTooltipPercent={getPerbillPercentage(support)}
           supportMarkPercentage={markPercentage}
           voted={voted}
-          title={subscanInfo?.title ?? ""}
+          title={title ?? ""}
           isTitledLoading={isLoading}
         />
       </SReferendaBody>
@@ -121,7 +120,7 @@ export const Referenda: FC<Props> = ({
         classId={item.track}
         voted={voted}
         isGigaStaking={isGigaStaking}
-        title={subscanInfo?.title ?? ""}
+        title={title ?? ""}
       />
     </SReferenda>
   )

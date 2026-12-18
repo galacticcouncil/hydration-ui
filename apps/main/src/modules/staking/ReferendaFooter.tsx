@@ -1,11 +1,11 @@
-import { SubSquare } from "@galacticcouncil/ui/assets/icons"
+import { SquareArrowOutUpRight } from "@galacticcouncil/ui/assets/icons"
 import {
   Button,
   ExternalLink,
   Flex,
   Icon,
 } from "@galacticcouncil/ui/components"
-import { REFERENDA_URL } from "@galacticcouncil/utils"
+import { neckwork } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { FC, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -107,10 +107,10 @@ export const ReferendaFooter: FC<Props> = ({
           variant="tertiary"
           outline
           asChild
-          aria-label={t("referenda.item.openOnSubSquare")}
+          aria-label={t("referenda.item.openInExplorer")}
         >
-          <ExternalLink href={REFERENDA_URL(id)}>
-            <Icon component={SubSquare} />
+          <ExternalLink href={neckwork.referendum(id)}>
+            <Icon component={SquareArrowOutUpRight} />
           </ExternalLink>
         </Button>
       </Flex>

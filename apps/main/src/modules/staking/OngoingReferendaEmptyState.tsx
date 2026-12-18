@@ -6,7 +6,7 @@ import {
   Image,
   Paper,
 } from "@galacticcouncil/ui/components"
-import { REFERENDA_HISTORY_URL } from "@galacticcouncil/utils"
+import { neckwork } from "@galacticcouncil/utils"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -25,7 +25,7 @@ export const OngoingReferendaEmptyState: FC = () => {
           description={t("referenda.emptyState.description")}
         />
         <Button variant="emphasis" outline asChild>
-          <ExternalLink href={REFERENDA_HISTORY_URL}>
+          <ExternalLink href={neckwork.governance}>
             {t("referenda.openArchive")}
           </ExternalLink>
         </Button>

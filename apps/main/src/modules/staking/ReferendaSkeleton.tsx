@@ -1,4 +1,4 @@
-import { SubSquare } from "@galacticcouncil/ui/assets/icons"
+import { SquareArrowOutUpRight } from "@galacticcouncil/ui/assets/icons"
 import {
   Box,
   Button,
@@ -45,9 +45,9 @@ export const ReferendaSkeleton: FC = () => {
           variant="tertiary"
           outline
           disabled
-          aria-label={t("referenda.item.openOnSubSquare")}
+          aria-label={t("referenda.item.openInExplorer")}
         >
-          <Icon component={SubSquare} />
+          <Icon component={SquareArrowOutUpRight} />
         </Button>
       </Flex>
     </SReferenda>

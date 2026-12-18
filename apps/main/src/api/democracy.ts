@@ -1,10 +1,8 @@
 import { queryOptions } from "@tanstack/react-query"
 import Big from "big.js"
 import { millisecondsInMinute } from "date-fns/constants"
-import { number, string, z } from "zod/v4"
 
 import { bestNumberQuery } from "@/api/chain"
-import { accountVotesQuery, SubsquareVoteState } from "@/api/external/subsquare"
 import { Papi } from "@/api/rpcClient"
 import { TProviderContext } from "@/providers/rpcProvider"
 import { GC_TIME, STALE_TIME } from "@/utils/consts"
@@ -202,9 +200,13 @@ export type TAccountVote = {
   readonly voteKind: TVoteKind
 }
 
+/** A lock left by removed votes: `[unlockAtBlock, amount]`, per class. */
+export type TPriorLock = readonly [number, bigint]
+
 type TAccountOpenGovVotesAccumulator = {
   votes: TAccountVote[]
   classIds: Set<number>
+  priorLocks: TPriorLock[]
 }
 
 export const accountOpenGovVotesQuery = (
@@ -219,9 +221,11 @@ export const accountOpenGovVotesQuery = (
           at: "best",
         })
 
-      const { votes, classIds } =
+      const { votes, classIds, priorLocks } =
         voteEntries.reduce<TAccountOpenGovVotesAccumulator>(
           (acc, voteClass) => {
+            acc.priorLocks.push(voteClass.value.value.prior)
+
             if (voteClass.value.type !== "Casting") {
               return acc
             }
@@ -242,48 +246,15 @@ export const accountOpenGovVotesQuery = (
 
             return acc
           },
-          { votes: [], classIds: new Set([]) },
+          { votes: [], classIds: new Set([]), priorLocks: [] },
         )
 
-      return { votes, classIds: Array.from(classIds) }
+      return { votes, classIds: Array.from(classIds), priorLocks }
     },
     enabled: isReady && !!address,
     refetchInterval: millisecondsInMinute,
   })
 }
-
-const REFERENDUM_DATA_URL =
-  "https://hydration-api.subsquare.io/gov2/referendums"
-
-const referendumSchema = z
-  .object({
-    title: string().nullable().optional(),
-    referendumIndex: number().nullable().optional(),
-    motionIndex: number().nullable().optional(),
-  })
-  .nullable()
-
-export const referendumSubscanInfoQuery = (referendumIndex: number) =>
-  queryOptions({
-    queryKey: ["referendumInfo", referendumIndex],
-    queryFn: async () => {
-      const res = await fetch(`${REFERENDUM_DATA_URL}/${referendumIndex}.json`)
-      if (!res.ok) return null
-
-      const json = await res.json()
-      const parsed = referendumSchema.parse(json)
-
-      if (
-        !parsed ||
-        parsed.referendumIndex === null ||
-        parsed.motionIndex === null ||
-        parsed.title === null
-      )
-        return null
-
-      return parsed
-    },
-  })
 
 type TChainVotes = {
   isRemovable: boolean
@@ -295,8 +266,7 @@ type TChainVotes = {
   locked: boolean
 }
 
-type TIndexedVotes = {
-  id: number
+type TLock = {
   amount: bigint
   locked: boolean
   diffBlockNumber: number | undefined
@@ -334,77 +304,29 @@ export const accountUnlockClassesQuery = (
 export const openGovUnlockedTokensQuery = (
   rpc: TProviderContext,
   address: string,
-  indexerUrl: string,
 ) =>
   queryOptions({
     queryKey: openGovUnlockedTokensQueryKey(address),
     queryFn: async () => {
-      const [accountVotes, bestNumber, subsquareAccountVotes, voteLocking] =
-        await Promise.all([
-          rpc.queryClient.ensureQueryData(
-            accountOpenGovVotesQuery(rpc, address),
-          ),
-          rpc.queryClient.ensureQueryData(bestNumberQuery(rpc)),
-          rpc.queryClient.ensureQueryData(
-            accountVotesQuery(address, indexerUrl),
-          ),
-          rpc.queryClient.ensureQueryData(voteLockingPeriodQuery(rpc)),
-        ])
+      const [accountVotes, bestNumber, voteLocking] = await Promise.all([
+        rpc.queryClient.ensureQueryData(accountOpenGovVotesQuery(rpc, address)),
+        rpc.queryClient.ensureQueryData(bestNumberQuery(rpc)),
+        rpc.queryClient.ensureQueryData(voteLockingPeriodQuery(rpc)),
+      ])
       if (!bestNumber) {
         throw new Error("Best number not found")
       }
 
       const currentBlock = bestNumber.parachainBlockNumber
 
-      const indexedVotes: TIndexedVotes[] = []
-      for (const vote of subsquareAccountVotes.items) {
-        const status = vote.proposal.state.name
-
-        const balance = vote.balance ?? vote.abstainBalance ?? "0"
-        if (status === SubsquareVoteState.Executed) {
-          const convictionBlockNumber = getConvictionBlocks(
-            voteLocking,
-            vote.conviction,
-          )
-
-          if (convictionBlockNumber === undefined) {
-            indexedVotes.push({
-              amount: BigInt(balance),
-              id: vote.referendumIndex,
-              locked: true,
-              diffBlockNumber: undefined,
-            })
-            continue
-          }
-
-          const unlockBlockNumber =
-            vote.proposal.state.indexer.blockHeight + convictionBlockNumber
-
-          const diffBlockNumber = unlockBlockNumber - currentBlock
-
-          indexedVotes.push({
-            id: vote.referendumIndex,
-            amount: BigInt(balance),
-            locked: Big(unlockBlockNumber).gt(currentBlock),
-            diffBlockNumber,
-          })
-          continue
-        } else if (
-          status === SubsquareVoteState.Ongoing ||
-          status === SubsquareVoteState.Deciding ||
-          status === SubsquareVoteState.Confirming
-        ) {
-          indexedVotes.push({
-            id: vote.referendumIndex,
-            amount: BigInt(balance),
-            locked: true,
-            diffBlockNumber: undefined,
-          })
-          continue
-        } else {
-          continue
-        }
-      }
+      // Removed votes leave their remaining lock in the class's `prior`.
+      const priorLocks: TLock[] = accountVotes.priorLocks.map(
+        ([unlockBlockNumber, amount]) => ({
+          amount,
+          locked: unlockBlockNumber > currentBlock,
+          diffBlockNumber: unlockBlockNumber - currentBlock,
+        }),
+      )
 
       const votesData: TChainVotes[] = await Promise.all(
         accountVotes.votes.map(async (accountVote) => {
@@ -466,29 +388,16 @@ export const openGovUnlockedTokensQuery = (
         }),
       )
 
-      const votesById = new Map<number, TIndexedVotes | TChainVotes>()
+      const votesToRemove: TUnlockableVote[] = votesData
+        .filter((vote) => vote.isRemovable)
+        .map((vote) => ({ voteId: vote.id, classId: vote.classId }))
 
-      for (const vote of indexedVotes) {
-        votesById.set(vote.id, vote)
-      }
-
-      for (const vote of votesData) {
-        votesById.set(vote.id, vote)
-      }
-
-      const mergedVotesMax = [...votesById.values()].reduce<{
+      const mergedVotesMax = [...votesData, ...priorLocks].reduce<{
         maxLockedValue: string
         maxLockedBlock: number | undefined
         votesToRemove: TUnlockableVote[]
       }>(
         (acc, voteData) => {
-          if ("classId" in voteData && voteData.isRemovable) {
-            acc.votesToRemove.push({
-              voteId: voteData.id,
-              classId: voteData.classId,
-            })
-          }
-
           if (!voteData.locked) return acc
 
           return {
@@ -510,7 +419,7 @@ export const openGovUnlockedTokensQuery = (
         {
           maxLockedValue: "0",
           maxLockedBlock: 0,
-          votesToRemove: [],
+          votesToRemove,
         },
       )
 
