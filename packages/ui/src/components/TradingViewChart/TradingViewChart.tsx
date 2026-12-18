@@ -19,6 +19,7 @@ import { PriceIndicator } from "@/components/TradingViewChart/components/PriceIn
 import {
   crosshair,
   grid,
+  gridLines,
   layout,
   leftPriceScale,
   rightPriceScale,
@@ -53,6 +54,7 @@ export type TradingViewChartProps = ChartTypeProps & {
   data: Array<OhlcData>
   height?: number
   hidePriceIndicator?: boolean
+  showGrid?: boolean
   timeframe?: string
 }
 
@@ -62,6 +64,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   type = "Baseline",
   height = 400,
   hidePriceIndicator,
+  showGrid,
   onCrosshairMove,
 }) => {
   const chartContainerRef = useRef<HTMLDivElement | null>(null)
@@ -97,7 +100,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       layout: layout(themeProps, uiScale),
       rightPriceScale,
       leftPriceScale,
-      grid,
+      grid: showGrid ? gridLines(themeProps) : grid,
       timeScale,
       crosshair: crosshair(themeProps),
       handleScroll: isMobile
@@ -171,7 +174,16 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     return () => {
       chart.remove()
     }
-  }, [data, height, themeProps, type, hidePriceIndicator, uiScale, isMobile])
+  }, [
+    data,
+    height,
+    themeProps,
+    type,
+    hidePriceIndicator,
+    showGrid,
+    uiScale,
+    isMobile,
+  ])
 
   return (
     <Box

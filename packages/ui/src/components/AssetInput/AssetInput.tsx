@@ -1,7 +1,8 @@
 import { ChevronDown, LockKeyhole, LockKeyholeOpen } from "lucide-react"
-import { ReactNode } from "react"
+import { ComponentProps, ReactNode } from "react"
 
 import { Button } from "@/components/Button"
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/DropdownMenu"
 import { Icon } from "@/components/Icon"
 import { LogoSkeleton } from "@/components/Logo"
 import { Skeleton } from "@/components/Skeleton"
@@ -46,6 +47,8 @@ export type AssetInputProps = {
   labelAdornment?: ReactNode
   asset?: AssetInputAsset | null
   onAssetClick?: () => void
+  /** A `DropdownMenuContent` the asset button opens, in place of `onAssetClick`. */
+  assetMenu?: ReactNode
   selectAssetLabel?: string
   value?: string
   onChange?: (value: string) => void
@@ -70,6 +73,7 @@ export const AssetInput = ({
   labelAdornment,
   asset,
   onAssetClick,
+  assetMenu,
   selectAssetLabel,
   value,
   onChange,
@@ -95,6 +99,15 @@ export const AssetInput = ({
       ? assetError
       : (amountError ?? assetError)
 
+  const assetButtonProps = {
+    asset,
+    selectAssetLabel,
+    isLoading,
+    isError: !!assetError && !isLoading,
+    isDisabled,
+    fullWidth: isAmountHidden,
+  }
+
   return (
     <SRoot isAmountHidden={isAmountHidden} className={className}>
       {(label || labelAdornment || balance) && (
@@ -112,15 +125,16 @@ export const AssetInput = ({
       )}
 
       <SAssetGroup isFullWidth={isAmountHidden}>
-        <AssetButton
-          asset={asset}
-          onClick={onAssetClick}
-          selectAssetLabel={selectAssetLabel}
-          isLoading={isLoading}
-          isError={!!assetError && !isLoading}
-          isDisabled={isDisabled}
-          fullWidth={isAmountHidden}
-        />
+        {assetMenu ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <AssetButton {...assetButtonProps} isInteractive />
+            </DropdownMenuTrigger>
+            {assetMenu}
+          </DropdownMenu>
+        ) : (
+          <AssetButton {...assetButtonProps} onClick={onAssetClick} />
+        )}
         {onLock && (
           <Tooltip text={lockLabel} size="small" asChild>
             <SLockButton
@@ -222,9 +236,14 @@ const AssetInputBalanceView = ({
   </SBalance>
 )
 
-export type AssetButtonProps = {
+export type AssetButtonProps = Omit<
+  ComponentProps<"button">,
+  "onClick" | "disabled"
+> & {
   asset?: AssetInputAsset | null
   onClick?: () => void
+  /** Clickable without `onClick`, as a menu trigger. */
+  isInteractive?: boolean
   selectAssetLabel?: string
   isLoading?: boolean
   isError?: boolean
@@ -241,14 +260,15 @@ export const AssetButton = ({
   isError = false,
   isDisabled = false,
   fullWidth = false,
-  className,
+  isInteractive: isClickable = !!onClick,
+  ...props
 }: AssetButtonProps) => {
-  const isInteractive = !!onClick && !isDisabled && !isLoading
+  const isInteractive = isClickable && !isDisabled && !isLoading
 
   return (
     <SAssetButton
       type="button"
-      className={className}
+      {...props}
       isLoading={isLoading}
       isEmpty={!asset && !isLoading}
       isError={isError}

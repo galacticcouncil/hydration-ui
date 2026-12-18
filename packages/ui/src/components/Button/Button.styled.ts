@@ -273,12 +273,12 @@ const variants = createVariants<ButtonVariant>((theme) => ({
     hoverFill(theme.buttons.secondary.accent.onRest),
   ),
   success: variantStyles(
-    theme.accents.success.onEmphasis,
+    theme.buttons.primary.high.onButton,
     theme.accents.success.emphasis,
     hoverFill(theme.accents.success.emphasis),
   ),
   warning: variantStyles(
-    theme.accents.alertAlt.onPrimary,
+    theme.buttons.primary.high.onButton,
     theme.accents.alertAlt.primary,
     hoverFill(theme.accents.alertAlt.primary),
   ),

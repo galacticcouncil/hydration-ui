@@ -39,7 +39,8 @@ const isSubmittedXcmToast = (toast: TransactionToastData) => {
 
 // Deliberately not gated on meta.authPath: a submitted toast is neither
 // stale-swept nor retried, so a legacy cross-chain swap one has to enter the
-// processing set to be settled as unknown, keeping its intentscan v1 link.
+// processing set to be settled: through 1Click when it has a deposit address,
+// as unknown otherwise.
 const isSubmittedXcSwapToast = (toast: TransactionToastData) => {
   return (
     toast.variant === "submitted" && toast.meta.type === TransactionType.XcSwap
@@ -72,7 +73,7 @@ const getToastProcessingRefetchInterval = (toast: TransactionToastData) => {
 type XcSwapToastStatus = "success" | "error" | "warning" | "unknown"
 
 export const useProcessTransactionToasts = (toasts: TransactionToastData[]) => {
-  const { t } = useTranslation(["common", "trade"])
+  const { t } = useTranslation(["common", "trade", "perps"])
   const { isReady } = useRpcProvider()
   const { edit } = useToasts()
   const { update } = useToastsStore()
@@ -122,7 +123,12 @@ export const useProcessTransactionToasts = (toasts: TransactionToastData[]) => {
         case "success":
           return { title: t("trade:xc.swap.toast.success", vars) }
         case "warning":
-          return { title: t("trade:xc.swap.toast.refunded", vars) }
+          // A 1Click refund is ETH on Ethereum, not the asset sold.
+          return {
+            title: meta.depositAddress
+              ? t("perps:deposit.toast.refunded", vars)
+              : t("trade:xc.swap.toast.refunded", vars),
+          }
         case "error":
           return { title: t("trade:xc.swap.toast.error", vars) }
         case "unknown":

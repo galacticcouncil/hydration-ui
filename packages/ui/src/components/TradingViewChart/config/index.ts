@@ -88,6 +88,11 @@ export const crosshair = (
   },
 })
 
+export const gridLines = (theme: ThemeProps): DeepPartial<GridOptions> => ({
+  horzLines: { visible: true, color: theme.details.separatorsOnDim },
+  vertLines: { visible: true, color: theme.details.separatorsOnDim },
+})
+
 export const grid: DeepPartial<GridOptions> = {
   horzLines: {
     visible: false,

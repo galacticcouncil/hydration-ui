@@ -164,6 +164,8 @@ export type TransactionXcSwapMeta = TransactionMetaCommon & {
   dstChainFeeSymbol?: string
   /** xc-intents trade key on scan v2; absent on legacy toasts persisted before it */
   authPath?: string
+  /** 1Click deposit address of a Hyperliquid deposit, tracked through 1Click instead of scan */
+  depositAddress?: string
 }
 
 export type TransactionMeta =

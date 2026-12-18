@@ -14,7 +14,7 @@ import {
   HumanizeDurationLanguage,
   UnitName,
 } from "humanize-duration-ts"
-import { isDate, isNumber, isString } from "remeda"
+import { isDate, isNullish, isNumber, isString } from "remeda"
 
 import { isValidBigSource } from "./big"
 
@@ -214,8 +214,9 @@ export const formatNumber = (
   const maxFractionDigits = intlOptions.maximumFractionDigits
 
   const parts = new Intl.NumberFormat(lng, {
+    // A max of 0 fraction digits counts as set.
     maximumSignificantDigits:
-      intlOptions.maximumSignificantDigits || maxFractionDigits
+      intlOptions.maximumSignificantDigits || !isNullish(maxFractionDigits)
         ? undefined
         : getMaxSignificantDigits(value, intlOptions),
     ...intlOptions,
@@ -304,7 +305,7 @@ export const formatCurrency = (
     style: "currency",
     currency: "USD",
     maximumSignificantDigits:
-      options.maximumSignificantDigits || maxFractionDigits
+      options.maximumSignificantDigits || !isNullish(maxFractionDigits)
         ? undefined
         : getMaxSignificantDigits(value, options),
     ...options,
