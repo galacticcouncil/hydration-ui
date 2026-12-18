@@ -485,7 +485,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     side === "long"
       ? t("multiply.group.long")
       : side === "short"
-        ? t("multiply.trade.against")
+        ? t("multiply.trade.margin")
         : t("multiply.open.collateral")
   const depositInput = (
     <>

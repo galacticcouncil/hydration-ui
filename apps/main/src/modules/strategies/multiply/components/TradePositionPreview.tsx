@@ -39,9 +39,11 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     side === "long"
       ? [collateral, projection.collateral, projection.collateralUsd]
       : [debt, projection.debt, projection.debtUsd]
-  // as the form's own Against: what a long borrows, what a short puts in
+  // the other leg: what a long borrows, what a short holds (margin + sale proceeds)
   const [against, againstAmount] =
-    side === "long" ? [debt, projection.debt] : [collateral, deposit]
+    side === "long"
+      ? [debt, projection.debt]
+      : [collateral, projection.collateral]
 
   const rows: SummaryRowProps[] = [
     {
@@ -74,6 +76,15 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     },
     {
       label: t("multiply.trade.against"),
+      tooltip:
+        side === "short"
+          ? t("multiply.trade.short.against.tooltip", {
+              margin: deposit,
+              proceeds: projection.collateral - deposit,
+              symbol: collateral.symbol,
+              asset: debt.symbol,
+            })
+          : undefined,
       loading: isLoading,
       content: t("common:currency", {
         value: againstAmount,

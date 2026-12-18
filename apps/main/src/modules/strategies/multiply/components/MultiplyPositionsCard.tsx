@@ -287,7 +287,7 @@ const MultiplyPositionsSummary: React.FC<MultiplyPositionsSummaryProps> = ({
   )
 
   let netValue = 0
-  let loopedValue = 0
+  let exposure = 0
 
   for (const position of positions) {
     const price = prices.get(position.pair.slug) ?? 0
@@ -297,7 +297,7 @@ const MultiplyPositionsSummary: React.FC<MultiplyPositionsSummaryProps> = ({
     const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
 
     netValue += nav
-    loopedValue += nav * leverage
+    exposure += nav * getShownLeverage(position.pair, leverage)
   }
 
   return (
@@ -315,8 +315,8 @@ const MultiplyPositionsSummary: React.FC<MultiplyPositionsSummaryProps> = ({
           <ValueStats
             wrap
             size="small"
-            label={t("multiply.positions.loopedValue")}
-            value={t("common:currency", { value: loopedValue })}
+            label={t("multiply.positions.exposure")}
+            value={t("common:currency", { value: exposure })}
           />
         </div>
         {/* the rewards of every position, open or closed, claimed here */}
@@ -332,7 +332,7 @@ const MultiplyPositionsSummaryLoading: React.FC<{ hasRewards: boolean }> = ({
   const { t } = useTranslation("strategies")
   const labels = [
     t("multiply.positions.netValue"),
-    t("multiply.positions.loopedValue"),
+    t("multiply.positions.exposure"),
     ...(hasRewards ? [t("multiply.rewards.title")] : []),
   ]
 
@@ -388,6 +388,8 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   const debt = display(pair.debtAssetId)
   const feeAsset = display(pair.feeAssetId)
   const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
+  // a short's size is what it owes, not the collateral it holds
+  const isShort = isNamedGroup(group) && group.name === "short"
   const pairLabel = isNamedGroup(group)
     ? `${t(`multiply.group.${group.name}`)} · ${collateral.symbol}/${debt.symbol}`
     : `${collateral.symbol}/${debt.symbol}`
@@ -578,7 +580,9 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                             lh={1}
                             color={getToken("text.high")}
                           >
-                            {cur(size, collateral.symbol)}
+                            {isShort
+                              ? cur(debtAmount, debt.symbol)
+                              : cur(size, collateral.symbol)}
                           </Text>
                           {isNamedGroup(group) && (
                             <Chip
@@ -591,7 +595,9 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                           )}
                           <Text fs="p6" lh={1} color={getToken("text.low")}>
                             {t("common:currency", {
-                              value: size * collateralPriceUsd,
+                              value: isShort
+                                ? debtAmount * debtPriceUsd
+                                : size * collateralPriceUsd,
                             })}
                           </Text>
                         </SPositionValue>
