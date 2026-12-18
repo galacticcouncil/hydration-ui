@@ -4,6 +4,7 @@ import { FormProvider } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { useAccountBalances } from "@/api/balances"
+import { useIcePair } from "@/api/ice"
 import { TradeFormShell } from "@/modules/trade/swap/components/TradeFormShell/TradeFormShell"
 import { TradeFormSubmit } from "@/modules/trade/swap/components/TradeFormSubmit"
 import { marketPriceFromQuote } from "@/modules/trade/swap/lib/quotedPrice"
@@ -66,7 +67,11 @@ export const Dca: FC = () => {
     "buyAsset",
     "sellAmount",
   ])
-  const { warnings, errors } = useDcaValidation(order, duration)
+  const { hasNoRoute, isLoading: isRouteLoading } = useIcePair(
+    sellAsset?.id,
+    buyAsset?.id,
+  )
+  const { warnings, errors } = useDcaValidation(order, duration, hasNoRoute)
 
   const { setValue } = form
 
@@ -182,6 +187,7 @@ export const Dca: FC = () => {
                 submitDcaOrder.isPending ||
                 isLoading ||
                 isRefreshing ||
+                isRouteLoading ||
                 // No result reads as "no consent needed", so wait for it
                 isHealthFactorLoading ||
                 isOpenBudgetHealthFactorLoading ||

@@ -1,9 +1,11 @@
+import { Alert, Box } from "@galacticcouncil/ui/components"
 import { useSearch } from "@tanstack/react-router"
 import Big from "big.js"
 import { FC, useEffect, useState } from "react"
 import { FormProvider, useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import { useIcePair } from "@/api/ice"
 import { HealthFactorRiskWarning } from "@/modules/money-market/health-factor/HealthFactorRiskWarning"
 import { TradeFormShell } from "@/modules/trade/swap/components/TradeFormShell/TradeFormShell"
 import { TradeFormSubmit } from "@/modules/trade/swap/components/TradeFormSubmit"
@@ -28,7 +30,7 @@ export const Limit: FC = () => {
   const {
     maxSwapSellBalance: maxSellBalance,
     isMaxSwapSellBalanceLoading: isMaxSellBalanceLoading,
-  } = useMaxSellAmount({ assetIn, assetOut })
+  } = useMaxSellAmount({ assetIn, assetOut, isIntentOnly: true })
 
   const form = useLimitForm({
     assetIn,
@@ -55,7 +57,17 @@ const LimitForm: FC<LimitFormProps> = ({ maxSellBalance }) => {
 
   const { quotedPrice, isRecalculating, ...cascade } = useLimitCascade()
 
-  const buyAmount = form.watch("buyAmount")
+  const [sellAsset, buyAsset, buyAmount] = form.watch([
+    "sellAsset",
+    "buyAsset",
+    "buyAmount",
+  ])
+
+  const { hasNoRoute, isLoading: isRouteLoading } = useIcePair(
+    sellAsset?.id,
+    buyAsset?.id,
+  )
+
   const hasBuyAmount = !!buyAmount && Big(buyAmount).gt(0)
 
   const { healthFactor, isLoading: isHealthFactorLoading } =
@@ -73,7 +85,7 @@ const LimitForm: FC<LimitFormProps> = ({ maxSellBalance }) => {
     return () => subscription.unsubscribe()
   }, [watch])
 
-  const isFormValid = form.formState.isValid && hasBuyAmount
+  const isFormValid = form.formState.isValid && hasBuyAmount && !hasNoRoute
 
   const isHealthFactorConsentRequired =
     !!healthFactor &&
@@ -104,6 +116,7 @@ const LimitForm: FC<LimitFormProps> = ({ maxSellBalance }) => {
             isLoading={
               submitLimitOrder.isPending ||
               isRecalculating ||
+              isRouteLoading ||
               isHealthFactorLoading
             }
             isEnabled={isFormValid && isHealthFactorCheckSatisfied}
@@ -121,6 +134,11 @@ const LimitForm: FC<LimitFormProps> = ({ maxSellBalance }) => {
       >
         <LimitPriceField quotedPrice={quotedPrice} />
         <LimitOrderSettings />
+        {hasNoRoute && (
+          <Box py="l">
+            <Alert variant="error" description={t("intent.errors.noRoute")} />
+          </Box>
+        )}
         {shouldRenderHealthFactorWarning && (
           <HealthFactorRiskWarning
             py="l"

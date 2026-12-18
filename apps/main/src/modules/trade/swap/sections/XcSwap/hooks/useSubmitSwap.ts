@@ -1,3 +1,4 @@
+import { getTradeLimits } from "@galacticcouncil/sdk-next/sor"
 import { HYDRATION_CHAIN_KEY } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useMutation } from "@tanstack/react-query"
@@ -6,10 +7,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 import { toLowerCase } from "remeda"
 
-import { getIntentDeadline } from "@/api/intents"
 import { bestBuyQuery, bestSellQuery, TradeType } from "@/api/trade"
 import { SellAllAlert } from "@/modules/trade/swap/sections/XcSwap/components/SellAllAlert"
-import { getIceSwapAmounts } from "@/modules/trade/swap/sections/XcSwap/lib/iceAmounts"
+import { getIsIceSwap } from "@/modules/trade/swap/sections/XcSwap/hooks/useIsIceSwap"
 import { SwapSubmitValues } from "@/modules/trade/swap/sections/XcSwap/types"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -28,7 +28,7 @@ export const useSubmitSwap = (actions?: TransactionActions) => {
   const { account } = useAccount()
   const rpc = useRpcProvider()
   const { sdk } = rpc
-  const { getErc20AToken } = useAssets()
+  const { getAsset, getErc20AToken } = useAssets()
 
   const {
     swap: {
@@ -93,25 +93,25 @@ export const useSubmitSwap = (actions?: TransactionActions) => {
         }
       })()
 
-      // An aToken and its underlying are always 1:1, so the router swaps them
-      // directly instead of going through ICE
-      const isATokenPair =
-        getErc20AToken(sellAsset.id)?.underlyingAssetId === buyAsset.id ||
-        getErc20AToken(buyAsset.id)?.underlyingAssetId === sellAsset.id
+      // ICE only sees pools in its routing table (XYK is opt-in), so a route
+      // through a pool it can't see would leave the intent unsolved forever
+      const useIce = await getIsIceSwap(rpc, swap, swapSlippage, {
+        getAsset,
+        getErc20AToken,
+      })
 
-      if (!isATokenPair) {
-        const iceAmounts = getIceSwapAmounts(swap, swapSlippage)
+      if (useIce) {
+        // A buy spends the slippage-padded input for at least the exact buy
+        // amount; these are the amounts the intent signs
+        const iceAmounts = getTradeLimits(swap, swapSlippage)
 
-        // Swap intents are exact-in: amount_in is always spent, amount_out is
-        // the floor. intentMarket builds every trade as a sell, so a buy would
-        // only guarantee buyAmount minus slippage. Build from the amounts the
-        // summary shows instead (the builder reads amountIn/amountOut/swaps).
         const tx = await sdk.tx
-          .intentLimit({ ...swap, amountIn: iceAmounts.amountIn })
+          .intentMarket(swap)
+          .withSlippage(swapSlippage)
           .withBeneficiary(account.address)
-          .withMinAmountOut(iceAmounts.amountOut)
-          .withPartial(false)
-          .withDeadline(await getIntentDeadline(rpc, MARKET_INTENT_DURATION_MS))
+          .withDeadline(
+            await sdk.api.ice.getDeadline(MARKET_INTENT_DURATION_MS),
+          )
           .build()
 
         // Exact-in for both trade types: sell `in`, receive at least `out`
