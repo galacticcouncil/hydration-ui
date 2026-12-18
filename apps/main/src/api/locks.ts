@@ -14,7 +14,6 @@ import {
   gigaTwoSecBlocksSinceQuery,
   gigaUnstakePositionsQuery,
 } from "@/api/gigaStake"
-import { PROXY_URL } from "@/api/neckwork"
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -46,7 +45,7 @@ export const useUnlockableNativeTokens = () => {
 
       if (referendaLock > 0n) {
         const unlockedTokens = await rpc.queryClient.ensureQueryData(
-          openGovUnlockedTokensQuery(rpc, address, PROXY_URL),
+          openGovUnlockedTokensQuery(rpc, address),
         )
 
         const stillLockedByVotes = BigInt(unlockedTokens.maxLockedValue)
