@@ -837,6 +837,25 @@ const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                       cur(principal, collateral.symbol),
                     )}
                     {stat(
+                      t("common:tradeLimit"),
+                      <Flex as="span" align="center" gap="s">
+                        {t("common:percent", {
+                          value: position.slippageBps / 100,
+                        })}
+                        <Button
+                          size="micro"
+                          uppercase
+                          outline
+                          variant="accent"
+                          onClick={() =>
+                            setModal({ kind: "tradeLimit", position })
+                          }
+                        >
+                          {t("common:edit")}
+                        </Button>
+                      </Flex>,
+                    )}
+                    {stat(
                       t("multiply.open.feeBudget"),
                       cur(
                         Number(
