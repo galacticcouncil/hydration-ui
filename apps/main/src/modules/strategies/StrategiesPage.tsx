@@ -8,6 +8,7 @@ import { LINKS } from "@/config/navigation"
 import { useBilStrategyMetrics } from "@/modules/strategies/bil/hooks/useBilStrategyMetrics"
 import { StrategyBadgeType } from "@/modules/strategies/components/StrategyBadge/StrategyBadge"
 import { StrategyCard } from "@/modules/strategies/components/StrategyCard/StrategyCard"
+import { HodlarStrategyCard } from "@/modules/strategies/hodlar/components/HodlarStrategyCard"
 import { JuicerStrategyCard } from "@/modules/strategies/juicer/components/JuicerStrategyCard"
 import { STABLE_BONDS } from "@/modules/strategies/stable-bonds/config/bonds"
 import { useStableBonds } from "@/modules/strategies/stable-bonds/hooks/useStableBonds"
@@ -27,6 +28,7 @@ export const StrategiesPage = () => {
   const cardCount = Math.max(
     1,
     [
+      featureFlags.hodlarEnabled,
       featureFlags.juicerEnabled,
       featureFlags.bilEnabled,
       featureFlags.hollarBondsEnabled,
@@ -62,6 +64,7 @@ export const StrategiesPage = () => {
         ]}
         gap="xl"
       >
+        {featureFlags.hodlarEnabled && <HodlarStrategyCard />}
         {featureFlags.juicerEnabled && <JuicerStrategyCard />}
         {featureFlags.bilEnabled && (
           <StrategyCard

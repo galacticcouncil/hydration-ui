@@ -8,6 +8,7 @@ import { AssetLogo } from "@/components/AssetLogo"
 import { SDetailedLink } from "@/components/DetailedLink/DetailedLink.styled"
 import { InternalNavigationItem, NavigationKey } from "@/config/navigation"
 import { useMenuTranslations } from "@/modules/layout/components/HeaderMenu.utils"
+import { HodlarLogo } from "@/modules/strategies/hodlar/components/HodlarLogo"
 import { JuicerStrategyLogo } from "@/modules/strategies/juicer/components/JuicerStrategyLogo"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -38,7 +39,9 @@ export const StrategiesHeaderSubmenu: React.FC<Props> = ({ items }) => {
     return (
       <SDetailedLink key={key} asChild>
         <Link to={to} search={search}>
-          {key === "strategiesJuicer" ? (
+          {key === "strategiesHodlar" ? (
+            <HodlarLogo />
+          ) : key === "strategiesJuicer" ? (
             <JuicerStrategyLogo size="medium" />
           ) : showAssetIcon ? (
             <AssetLogo id={assetIconId} size="medium" hideChain />

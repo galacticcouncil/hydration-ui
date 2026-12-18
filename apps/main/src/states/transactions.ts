@@ -58,6 +58,8 @@ export type TransactionCommon = {
   signerFeeAsset?: Asset
   invalidateQueries?: string[][]
   withExtraGas?: boolean | bigint
+  /** Revalidate a time-sensitive call after review, including any wrapping. */
+  beforeSign?: (tx: AnyTransaction) => Promise<void>
   isUnsigned?: boolean
   alerts?: TransactionAlert[]
   executedAmount?: TExecutedAmount

@@ -69,6 +69,7 @@ export const LINKS = {
   withdraw: "/withdraw",
   // memepad: "/memepad",
   strategies: "/strategies",
+  strategiesHodlar: "/strategies/hodlar",
   strategiesBil: "/strategies/bil-vault",
   strategiesJuicer: "/strategies/juicer",
   strategiesHollarBonds: "/strategies/hollar-bonds",
@@ -160,6 +161,7 @@ export const NAVIGATION: NavigationItem[] = [
     to: LINKS.strategies,
     icon: CoinsIcon,
     children: [
+      { key: "strategiesHodlar", to: LINKS.strategiesHodlar, icon: GoalIcon },
       {
         key: "strategiesJuicer",
         to: LINKS.strategiesJuicer,
@@ -385,6 +387,10 @@ export const getMenuTranslations = (t: TFunction) =>
     strategies: {
       title: t("navigation.strategies.title"),
       description: "",
+    },
+    strategiesHodlar: {
+      title: t("navigation.strategiesHodlar.title"),
+      description: t("navigation.strategiesHodlar.description"),
     },
     strategiesBil: {
       title: t("navigation.strategiesBil.title"),

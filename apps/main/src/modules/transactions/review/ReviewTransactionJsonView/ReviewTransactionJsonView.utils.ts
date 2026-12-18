@@ -22,6 +22,7 @@ import {
   BIL_POOL_ABI,
   VAULT_ABI,
 } from "@/modules/strategies/bil/config/abi"
+import { HODLAR_MANAGER_ABI } from "@/modules/strategies/hodlar/config/deployment"
 import { AnyTransaction } from "@/modules/transactions/types"
 import { isPapiTransaction } from "@/modules/transactions/utils/polkadot"
 import {
@@ -77,6 +78,7 @@ const KNOWN_ABIS: Abi = [
   ...VAULT_ABI,
   ...BIL_POOL_ABI,
   ...BIL_DEPOSIT_ZAP_ABI,
+  ...HODLAR_MANAGER_ABI,
   ...poolAbi,
   ...incentiveControllerAbi,
 ]

@@ -3,6 +3,7 @@ import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
 import { ENV } from "@/config/env"
+import { getDeployPreviewId } from "@/utils/deploy"
 
 type RpcListStore = {
   rpcList: Array<{
@@ -77,3 +78,18 @@ export const useProviderRpcUrlStore = create<ProviderRpcUrlStore>()(
     },
   ),
 )
+
+// A preview link can opt in to this testnet without changing production RPCs.
+if (
+  typeof window !== "undefined" &&
+  (getDeployPreviewId() || import.meta.env.DEV) &&
+  new URLSearchParams(window.location.search).get("rpc") === "lark0"
+) {
+  const rpcUrl = "wss://node0.lark.hydration.cloud"
+  useProviderRpcUrlStore.setState({
+    rpcUrl,
+    connectedRpcUrl: rpcUrl,
+    rpcUrlList: [rpcUrl],
+    autoMode: false,
+  })
+}

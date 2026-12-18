@@ -15,6 +15,7 @@ import { PublicClient } from "viem"
 import { rpcStatusQueryOptions } from "@/api/rpc"
 import { getSortedRpcUrlList } from "@/api/rpcConfig"
 import { ENV } from "@/config/env"
+import { LARK_GENESIS } from "@/modules/strategies/hodlar/config/deployment"
 import { SUBLOOP_ADDRESS } from "@/modules/strategies/juicer/config/constants"
 import { useProviderRpcUrlStore } from "@/states/provider"
 import { clearIndexedDBStore, IndexedDBStores } from "@/utils/indexedDB"
@@ -23,6 +24,7 @@ export type Papi = TypedApi<typeof hydration>
 export type PapiNext = TypedApi<typeof hydrationNext>
 
 export type TFeatureFlags = {
+  hodlarEnabled: boolean
   hollarBondsEnabled: boolean
   bilEnabled: boolean
   juicerEnabled: boolean
@@ -110,6 +112,7 @@ const getProviderData = async (
     sdk,
     rpcUrlList: urls,
     featureFlags: {
+      hodlarEnabled: genesisHash === LARK_GENESIS,
       hollarBondsEnabled: true,
       bilEnabled: true,
       juicerEnabled,
