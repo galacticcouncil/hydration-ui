@@ -25,8 +25,8 @@ import { FC, ReactNode, useEffect, useMemo } from "react"
 import { Controller } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import { AssetLogoStack } from "@/components/AssetLogoStack"
 import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction"
-import { EModeAssets } from "@/modules/money-market/actions/EModeAssets"
 import { useEModeForm } from "@/modules/money-market/actions/EModeForm.form"
 import { FindingsList } from "@/modules/money-market/actions/FindingsList"
 import { HeaderSelect } from "@/modules/money-market/actions/HeaderSelect"
@@ -166,7 +166,8 @@ export const EModeForm: FC<Props> = ({ initialCategoryId, onSubmitted }) => {
           label={t("summary.availableAssets")}
           content={
             selected ? (
-              <EModeAssets
+              <AssetLogoStack
+                size="small"
                 anchor="end"
                 assets={selected.assets.map((a) =>
                   resolveDisplay({ ...a, name: a.symbol }),

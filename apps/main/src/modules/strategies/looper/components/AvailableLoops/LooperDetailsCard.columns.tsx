@@ -22,7 +22,7 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AssetLabelFullContainer } from "@/components/AssetLabelFull"
-import { EModeAssets } from "@/modules/money-market/actions/EModeAssets"
+import { AssetLogoStack } from "@/components/AssetLogoStack"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LooperAssetCell } from "@/modules/strategies/looper/components/AvailableLoops/LooperAssetCell"
 import { LoopGroupIcon } from "@/modules/strategies/looper/components/Shared/LoopGroupIcon"
@@ -114,7 +114,7 @@ export const useLooperPairColumns = (
             )
             const debts = group ? getOpenDebts(group) : [pair.debtAssetId]
             return (
-              <EModeAssets
+              <AssetLogoStack
                 assets={debts.map(display)}
                 max={4}
                 size={debts.length >= 4 ? "small" : "medium"}
