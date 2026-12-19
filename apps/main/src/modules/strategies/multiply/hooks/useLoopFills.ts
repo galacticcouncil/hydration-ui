@@ -15,7 +15,6 @@ import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useLooperSlippageBps } from "@/states/looperSettings"
 
-// one size only: the wizard gates on the smallest unwind and shows no size hint
 const PROBE_USD = [100]
 const FILL_STALE_MS = 60_000
 // the solver does not simulate these by default, so a route through them won't fill
@@ -35,8 +34,7 @@ type FillPrices = { collateralPriceUsd: number; debtPriceUsd: number }
 const useQuoteLoss = () => {
   const { sdk } = useRpcProvider()
 
-  // Loss in bps of selling `usd` worth through the router, both sides valued
-  // at the oracle prices the position is valued at.
+  // Loss in bps, both sides valued at oracle prices.
   return async (leg: Leg, usd: number) => {
     const amountIn = (usd / leg.inPriceUsd).toFixed(leg.inDecimals)
     try {
@@ -84,7 +82,6 @@ const useLegs = () => {
   }
 }
 
-/** Whether each loop fills both ways at the probe sizes. */
 export const useLoopFillHints = (
   loops: { pair: MultiplyPair; prices: FillPrices }[],
 ) => {
@@ -120,10 +117,6 @@ export const useLoopFillHints = (
   })
 }
 
-/**
- * Whether the ramp's whole debt volume, `(L−1)·E`, fills both ways within the
- * margin. One quote of it bounds the first rung and approximates the total impact.
- */
 export const useLoopFillCheck = (
   pair: MultiplyPair,
   volumeUsd: number,
@@ -147,7 +140,6 @@ export const useLoopFillCheck = (
       ])
       return { rampLossBps, unwindLossBps }
     },
-    // margin applied outside the query, so a slippage change doesn't re-quote
     select: ({ rampLossBps, unwindLossBps }) => ({
       rampLossBps,
       unwindLossBps,

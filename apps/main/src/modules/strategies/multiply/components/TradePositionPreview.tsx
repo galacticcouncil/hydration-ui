@@ -19,13 +19,12 @@ type TradePositionPreviewProps = Omit<
   "eModeLabel" | "rows"
 > & {
   side: TradeSide
-  /** what the user puts in, in the collateral */
+  /** in the collateral */
   deposit: number
-  /** the traded asset's oracle price, which liquidation goes by */
+  /** oracle price, which liquidation goes by */
   entryPriceUsd: number
 }
 
-/** A long or short as its size and what it is against, then the loop's figures. */
 export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
   side,
   deposit,
@@ -39,7 +38,6 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     side === "long"
       ? [collateral, projection.collateral, projection.collateralUsd]
       : [debt, projection.debt, projection.debtUsd]
-  // the other leg: what a long borrows, what a short holds (margin + sale proceeds)
   const [against, againstAmount] =
     side === "long"
       ? [debt, projection.debt]

@@ -14,19 +14,16 @@ import { getLiquidationBuffer } from "@/modules/strategies/multiply/utils/risk"
 type PairRiskIndicatorProps = {
   withLabel?: boolean
   size?: RiskIndicatorSize
-  /** Long or Short: the tooltip speaks for the group; collateral and debt are its worst pair */
   group?: TradeSide
 } & (
   | {
       risk: PairRisk
       collateral: string
       debt: string
-      /** Health factor at `leverage`, or at max leverage without it. */
       hf: number
       leverage?: number
     }
   | {
-      /** Null while the risk loads: renders a skeleton. */
       risk: null
       collateral?: string
       debt?: string
@@ -62,7 +59,6 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
 
   const { risk, collateral, debt, hf, leverage } = props
 
-  // a short's collateral is the stable, so its fall against crypto reads as a crypto rise
   const asRise = (fall: number) => (1 / (1 - fall) - 1) * 100
   const buffer = getLiquidationBuffer(hf)
 

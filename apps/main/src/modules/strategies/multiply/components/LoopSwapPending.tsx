@@ -9,10 +9,6 @@ type LoopSwapPendingProps = {
   collateral: AssetDisplay
 }
 
-/**
- * The multi-transaction flow's pending screen, with the collateral coming in
- * inside the spinner.
- */
 export const LoopSwapPending: React.FC<LoopSwapPendingProps> = ({
   collateral,
 }) => {

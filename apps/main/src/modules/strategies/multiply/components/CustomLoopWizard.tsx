@@ -83,8 +83,6 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
 
   const symbol = (id: string) => display(id).symbol
 
-  // quotes only the picked loop (8 router quotes), so the rows can't show
-  // "can't be closed" until picked
   const quoted = (options ?? []).filter((o) => o.pair.slug === pickSlug)
   const fills = useLoopFillHints(
     quoted.map((o) => ({
@@ -96,12 +94,10 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     })),
   )
 
-  // the wizard offers only loops that can open
   const candidates: Candidate[] = (options ?? []).flatMap((option) => {
     if (option.unavailable) return []
     const fill = fills.get(option.pair.slug)
     const cantUnwind = fill ? !fill.unwindFills : false
-    // known only once the loop is picked and probed
     const reason = cantUnwind
       ? t("multiply.unavailable.cantUnwind", {
           slippage,
@@ -129,7 +125,6 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
       ? t("common:notAvailable")
       : t("common:percent", { value: value * 100 })
 
-  // ValueStats has no weight prop; sizes match its "small" value
   const stat = (
     label: string,
     value: string,
@@ -182,7 +177,6 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
 
   const create = () => {
     if (!pick) return
-    // a pair a group covers opens under that group, not as a custom row
     const { collateralAssetId, debtAssetId } = pick.pair
     if (!pick.existing && !findLoopGroup(collateralAssetId, debtAssetId))
       add({
@@ -193,7 +187,6 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     onClose()
   }
 
-  // a step is done once it holds a pick; done steps can be reopened
   const done = [!!collateralId, !!pick, false]
   const stepState = (i: number) =>
     done[i] ? "done" : step === i ? "active" : "todo"
@@ -314,7 +307,6 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                   )}
                 </Flex>
                 <Separator />
-                {/* stat tiles when the card is wide, plain rows when narrow */}
                 <SNarrowStats>
                   <Summary
                     px="xl"
@@ -383,7 +375,6 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
           )}
         </Collapsible>
       </ModalBody>
-      {/* not gated on the alert: the deposit form re-checks the fill at the real size */}
       {step === 2 && pick && (
         <ModalFooter>
           <Button size="large" width="100%" onClick={create}>

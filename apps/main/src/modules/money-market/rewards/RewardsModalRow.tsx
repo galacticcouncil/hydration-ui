@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next"
 import { AssetLogo } from "@/components/AssetLogo"
 
 type RewardsModalRowProps = {
-  /** Several for a pair, drawn as one split circle. */
   assetId: string | string[]
   label: string
   symbol: string

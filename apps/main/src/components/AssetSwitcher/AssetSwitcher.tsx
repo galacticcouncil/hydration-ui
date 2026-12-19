@@ -21,7 +21,6 @@ type AssetSwitcherProps = {
   readonly priceIn?: string | undefined | null
   readonly assetOutId: string
   readonly priceOut?: string | undefined | null
-  /** shown instead of the registry symbols, e.g. a pool share by its money-market name */
   readonly symbolIn?: string
   readonly symbolOut?: string
   readonly disabled?: boolean

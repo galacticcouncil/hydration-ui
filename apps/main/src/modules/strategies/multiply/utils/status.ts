@@ -23,7 +23,6 @@ export type MultiplyPositionState = {
 export const isRungExpired = (state: MultiplyPositionState, nowMs: number) =>
   state.pendingKind !== KIND_NONE && nowMs > state.pendingDeadline
 
-// Collapses the contract's ladder × stall × pending states into what users see.
 export const getMultiplyPositionStatus = (
   state: MultiplyPositionState,
   nowMs: number,
@@ -35,10 +34,7 @@ export const getMultiplyPositionStatus = (
   return state.closing ? "closing" : "withdrawing"
 }
 
-/**
- * Ladder progress as a fraction, or null when there is none. A partial withdraw keeps its
- * leverage and the contract doesn't store the starting debt, so it gets no bar.
- */
+/** The contract doesn't store the starting debt, so a partial withdraw has no progress. */
 export const getMultiplyProgress = (
   status: MultiplyPositionStatus,
   leverage: number,
@@ -56,10 +52,7 @@ export const getMultiplyProgress = (
 
 const peaks = new Map<string, { ladder: Ladder; peak: number }>()
 
-/**
- * The highest progress of the position's current ladder, so a reorg that rewinds a rung
- * doesn't pull the bar back. A new ladder starts from scratch.
- */
+/** A reorg can rewind a rung. */
 export const holdPeakProgress = (
   address: string,
   ladder: Ladder,

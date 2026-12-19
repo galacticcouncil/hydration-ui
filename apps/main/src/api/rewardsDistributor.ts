@@ -354,10 +354,7 @@ export const useRewardPriceUsd = (reward: string | undefined) => {
   }, [marketReserves, reward])
 }
 
-/**
- * The given account, else the connected wallet's, as an H160. Lowercase: the
- * claim and snapshot files key their accounts that way.
- */
+// The claim and snapshot files key their accounts in lowercase.
 const useRewardsAccountAddress = (override?: string) => {
   const { account } = useAccount()
   const address =
@@ -371,17 +368,13 @@ const useRewardsAccountAddress = (override?: string) => {
 }
 
 export type RewardsDistributorAccountEntry = {
-  /** Lowercase, as the files key their accounts. */
   account: Hex
-  /** The cumulative amount and proof under the tree's root, if it lists the account. */
   claim: { claimable: bigint; proof: Hex[] } | undefined
-  /** Raw estimate earned in the open epoch so far; 0 when none. */
+  /** Raw units. */
   accruing: bigint
-  /** The newest snapshot's entry; absent before the account's first one. */
   status: RewardsLatestFile["accounts"][string] | undefined
 }
 
-/** What the live tree and latest.json hold for one account, whatever its case. */
 export const getRewardsDistributorAccountEntry = ({
   account,
   liveTree,
@@ -472,7 +465,6 @@ const useRewardsDistributorState = (accountOverride?: string) => {
   }, [account, asset, entry, reward, root, state])
 }
 
-/** An account's unclaimed rewards on the distributor; the connected wallet's by default. */
 export const useRewardsDistributorClaim = (
   account?: string,
 ): RewardsDistributorClaim => {
@@ -614,10 +606,6 @@ export const getRewardsDistributorAccrued = ({
   }
 }
 
-/**
- * What an account has earned on the distributor and cannot claim yet; the
- * connected wallet's by default.
- */
 export const useRewardsDistributorAccrued = (
   accountOverride?: string,
 ): RewardsDistributorAccrued => {
@@ -946,10 +934,6 @@ const useRewardsProgramLive = (
   ])
 }
 
-/**
- * The newest snapshot, left out once stale or ended. The HOLLAR rule uses live
- * positions for the connected wallet only; another account is judged from the file.
- */
 export const useRewardsProgram = (accountOverride?: string): RewardsProgram => {
   const rpc = useRpcProvider()
   const account = useRewardsAccountAddress(accountOverride)
@@ -1028,16 +1012,11 @@ export const useRewardsProgramIncentives = () => {
 }
 
 export type RewardsDistributorAccount = RewardsDistributorAccountEntry & {
-  /** Raw amounts; undefined until read. */
+  /** Raw units. */
   claimed: bigint | undefined
-  /** The account's own balance of the reward token. */
   balance: bigint | undefined
 }
 
-/**
- * The distributor's figures for several accounts at once, such as looper
- * positions. Shares its file and root queries with the single-account hooks.
- */
 export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
   const rpc = useRpcProvider()
   const { getAsset } = useAssets()
@@ -1079,7 +1058,6 @@ export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
   )
 
   return {
-    /** False on a chain without the distributor, where nothing is shown. */
     isDeployed,
     distributor: DISTRIBUTOR_ADDRESS,
     root,
@@ -1087,7 +1065,6 @@ export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
     latest,
     reward,
     asset,
-    /** The distributor's own balance of the reward token, which a claim draws on. */
     distributorBalance: states.find(Boolean)?.distributorBalance,
     accounts: data,
   }

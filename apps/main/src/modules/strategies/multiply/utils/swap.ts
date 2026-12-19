@@ -1,6 +1,5 @@
 import { type TSuccessResult } from "@/states/transactions"
 
-/** The last `Router.Executed` into `assetOut` in a success result's events. */
 export const readAmountOut = (
   result: TSuccessResult | void,
   assetOut: string,

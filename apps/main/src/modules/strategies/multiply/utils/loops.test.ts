@@ -149,7 +149,6 @@ describe("loop selection", () => {
     collateralAssetId,
     valid: debts.map((debtAssetId) => ({ pair: { debtAssetId } })),
   })
-  // valid debts in max-APY order, as summarizeCollaterals returns them
   const summaries = [
     summary("15", ["10", "5"]),
     summary("22", ["7", "8"]),

@@ -2,7 +2,6 @@ import { useFilteredSearchAssets } from "@/components/AssetSelectModal/AssetSele
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { bySearchMatch } from "@/utils/sort"
 
-/** The options whose displayed asset matches, closest first; ties keep their order. */
 export const useSearchedOptions = <T>(
   options: T[],
   getAssetId: (option: T) => string,

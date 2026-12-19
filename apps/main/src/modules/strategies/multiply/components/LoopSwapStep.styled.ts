@@ -1,8 +1,6 @@
 import { css } from "@emotion/react"
 import styled from "@emotion/styled"
 
-// the swap form's sections reach the host's edges: a modal's padding, else
-// a card's
 export const SLoopSwapStep = styled.div(
   ({ theme }) => css`
     --swap-section-padding-inline: var(

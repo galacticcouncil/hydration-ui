@@ -32,7 +32,6 @@ export const SPickerRow = styled(Box, {
         cursor: default;
         background: transparent;
 
-        /* the asset fades, its status badge stays legible */
         & > :first-child {
           opacity: 0.5;
         }

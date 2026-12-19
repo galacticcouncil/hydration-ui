@@ -28,7 +28,6 @@ export const MultiplyDepositModal: React.FC<MultiplyDepositModalProps> = ({
   onClose,
 }) => (
   <Modal variant="popup" open={!!pair} onOpenChange={onClose}>
-    {/* mounted per open, so the selection starts from the clicked row */}
     {pair && <MultiplyDepositContent initial={pair} onClose={onClose} />}
   </Modal>
 )
@@ -44,7 +43,6 @@ const MultiplyDepositContent: React.FC<MultiplyDepositContentProps> = ({
 }) => {
   const { t } = useTranslation("strategies")
   const display = useResolveAssetDisplay()
-  // the Long and Short rows open on the side's default pair, not the best one
   const side = getTradeSide(initial)
   const [requested, setRequested] = useState<{
     collateral?: string

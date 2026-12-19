@@ -110,7 +110,6 @@ export const PairDetails: React.FC<PairDetailsProps> = ({
 
   const compact = (value: number | string, symbol?: string) =>
     t("common:currency.compact", { value, symbol })
-  // null means the reserve sets no cap
   const withUsd = (value: number | null, symbol: string, priceUsd: number) => (
     <Amount
       value={

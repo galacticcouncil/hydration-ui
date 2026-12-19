@@ -40,7 +40,6 @@ export type MultiplyPair = {
   feeBudget: bigint
 }
 
-// What every pair shares unless it is tuned: presets and custom loops alike.
 const MULTIPLY_DEFAULTS = {
   minHf: parseUnits("1.10", 18),
   stepHf: parseUnits("1.05", 18),
@@ -51,7 +50,6 @@ const MULTIPLY_DEFAULTS = {
   feeBudget: parseUnits("100", 12),
 } satisfies Partial<MultiplyPair>
 
-// The first is the one the open form falls back to, so it has to be enabled.
 export const MULTIPLY_PAIRS: [MultiplyPair, ...MultiplyPair[]] = [
   {
     ...MULTIPLY_DEFAULTS,
@@ -88,8 +86,7 @@ export const USDT_WH = "23"
 export const USDC_WH = "21"
 const EURC = "44"
 
-// USD assets outside eMode, counted as the Stablecoins category when sorting
-// positions into Yield and Directional: SIGIL, 2-Pool-BIL, 2-Pool-apyUSD by id.
+// USD assets outside eMode. By id: SIGIL, 2-Pool-BIL, 2-Pool-apyUSD.
 export const USD_PEGGED = [
   HOLLAR_ASSET_ID,
   PRIME_ASSET_ID,
@@ -100,29 +97,21 @@ export const USD_PEGGED = [
   "146",
 ]
 
-// what Long and Short trade
 const CRYPTO = [TBTC, ETH_ASSET_ID, SOL, PAXG, DOT_ASSET_ID]
 const STABLES = [USDT_WH, USDC_WH, EURC]
 
-/** A directional trade of a crypto asset against a stablecoin. */
 export type TradeSide = "long" | "short"
 
-/** A listed loop: any of its collaterals against any of its debts. */
 export type LoopGroup = {
   slug: string
-  /** whether it is listed and takes new positions; open ones stay manageable */
   enabled: boolean
-  /** Long and Short are shown by name; the others read as their pair */
   name?: TradeSide
   collaterals: string[]
   debts: string[]
-  /** what a new position may borrow, when fewer than `debts` */
   openDebts?: string[]
-  /** rated Low whatever the price history says */
   lowRisk?: true
 }
 
-// The list's rows, in order. A pair belongs to at most one group.
 export const LOOP_GROUPS: LoopGroup[] = [
   {
     slug: "crypto-bull",
@@ -174,10 +163,8 @@ export const isInGroup = (
   group.collaterals.includes(collateralAssetId) &&
   group.debts.includes(debtAssetId)
 
-/** The debts a group offers to a new position. */
 export const getOpenDebts = (group: LoopGroup) => group.openDebts ?? group.debts
 
-/** Whether a new position on the group can take this pair. */
 export const isOfferedInGroup = (
   group: LoopGroup,
   collateralAssetId: string,
@@ -193,14 +180,9 @@ export const isNamedGroup = (
   group?: LoopGroup,
 ): group is LoopGroup & { name: TradeSide } => !!group?.name
 
-/** Whether a pair takes new positions. */
 export const isLoopEnabled = (collateralAssetId: string, debtAssetId: string) =>
   findLoopGroup(collateralAssetId, debtAssetId)?.enabled ?? CUSTOM_LOOPS_ENABLED
 
-/**
- * Whether the yield form offers a pair. Longs and shorts have forms of their
- * own; it takes them too only when it picks from the whole market.
- */
 export const isYieldLoopEnabled = (
   collateralAssetId: string,
   debtAssetId: string,
@@ -211,7 +193,6 @@ export const isYieldLoopEnabled = (
 
 const CUSTOM_LOOP_PREFIX = "custom-"
 
-/** The preset's slug, else one under the pair's group, else a custom loop's. */
 export const getLoopSlug = (collateralAssetId: string, debtAssetId: string) => {
   const preset = findPairByAssets(
     MULTIPLY_PAIRS,
@@ -238,7 +219,6 @@ export const findPairByAssets = (
       p.debtAssetId === debtAssetId,
   )
 
-/** A loop from the reserves' own addresses and ids, everything else the defaults. */
 export const buildLoop = (
   loop: Pick<
     MultiplyPair,

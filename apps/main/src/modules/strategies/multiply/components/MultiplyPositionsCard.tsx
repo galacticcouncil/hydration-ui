@@ -40,30 +40,23 @@ export const MultiplyPositionsCard: React.FC = () => {
   const { data: positions = [], isLoaded } = useMultiplyPositions()
   const { isLoaded: isRewardsLoaded } = useMultiplyRewards()
   const { saved } = useSavedLooperAccount()
-  // the positions' own pairs, not the list's rows: a group row shows only its best pair
   const pairs = useMultiplyPairsMetrics([
     ...new Map(positions.map((p) => [p.pair.slug, p.pair])).values(),
   ])
 
   const isOpen = useLooperStore((s) => s.positionsExpanded)
   const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
-  // the first load per account only: a position opened later loads in place.
-  // The rewards stat is in the summary, so the card waits for it too.
   const [loadedFor, setLoadedFor] = useState<string>()
   if (isLoaded && isRewardsLoaded && loadedFor !== evmAddress)
     setLoadedFor(evmAddress)
-  // every position's PnL shows in the same unit; clicking one switches all
   const [pnlUnit, setPnlUnit] = useState<PnlUnit>("usd")
   const togglePnlUnit = () =>
     setPnlUnit((unit) => (unit === "usd" ? "percent" : "usd"))
 
-  // without a wallet there is nothing to list; rewards are claimed from the page header
   if (!evmAddress) return null
 
   const isLoading = loadedFor !== evmAddress
   const hasPositions = !isLoading && positions.length > 0
-  // a returning account that had positions sees the card loading at once;
-  // anyone else sees it only once loaded, if there is anything to list
   const isShown = isLoading ? saved.count > 0 : hasPositions
 
   if (!isShown) return null

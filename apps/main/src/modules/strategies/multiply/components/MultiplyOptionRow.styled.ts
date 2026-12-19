@@ -3,7 +3,6 @@ import styled from "@emotion/styled"
 import { Table, TableRow } from "@galacticcouncil/ui/components"
 import { mq } from "@galacticcouncil/ui/theme"
 
-/** Compact table whose outer cells line up with the modal's content padding. */
 export const SOptionTable = styled(Table)(
   ({ theme }) => css`
     thead th,
@@ -11,7 +10,6 @@ export const SOptionTable = styled(Table)(
       padding-inline: ${theme.space.base};
     }
 
-    /* two-word headers wrap so every column fits at phone width */
     thead th {
       white-space: normal;
       line-height: 1.2;

@@ -11,10 +11,8 @@ import { ReserveDisplay } from "@/modules/money-market/reserves/reserveDisplay"
 
 type Props = {
   readonly assets: ReadonlyArray<ReserveDisplay>
-  /** past this many, the last slot becomes a "+N" circle listing the rest */
   readonly max?: number
   readonly size?: LogoSize
-  /** which edge stays fixed when the stack fans out on hover */
   readonly anchor?: "start" | "end"
 }
 

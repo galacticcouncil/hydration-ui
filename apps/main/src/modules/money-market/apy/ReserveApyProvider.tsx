@@ -282,10 +282,6 @@ type ReserveWithRates = Pick<
   | "supplyIncentives"
 >
 
-/**
- * `useReserveApy` for a list of reserves; keeps its identity until a rate changes.
- * `withoutProgram` drops the program's rate, which is gated on the connected wallet.
- */
 export const useResolveReserveApy = ({
   withoutProgram = false,
 }: { withoutProgram?: boolean } = {}) => {

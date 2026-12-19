@@ -7,11 +7,9 @@ import { SLoopSwapStrip } from "@/modules/strategies/multiply/components/LoopSwa
 
 type LoopSwapStripProps = {
   collateral: AssetDisplay
-  /** opens the swap step */
   onSwap: () => void
 }
 
-/** Above the collateral input: offers a swap into the collateral. */
 export const LoopSwapStrip: React.FC<LoopSwapStripProps> = ({
   collateral,
   onSwap,

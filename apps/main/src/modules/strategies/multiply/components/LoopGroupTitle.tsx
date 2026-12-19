@@ -9,7 +9,6 @@ type LoopGroupTitleProps = {
   title: string
 }
 
-/** A modal title led by its group's icon, styled as ModalHeader's own. */
 export const LoopGroupTitle: React.FC<LoopGroupTitleProps> = ({
   name,
   title,

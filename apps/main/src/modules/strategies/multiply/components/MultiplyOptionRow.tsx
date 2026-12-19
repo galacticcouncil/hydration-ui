@@ -7,7 +7,6 @@ type MultiplyOptionRowProps = {
   children: React.ReactNode
 }
 
-/** A table row picked by click, Enter or Space. */
 export const MultiplyOptionRow: React.FC<MultiplyOptionRowProps> = ({
   selected,
   disabled = false,

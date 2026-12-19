@@ -30,8 +30,6 @@ type MultiplyWithdrawSummaryProps = {
   debtPriceUsd: number
 }
 
-// What a withdraw pays out and what it leaves behind. A max withdraw closes
-// the position, so it pays out the whole net value and the fee budget.
 export const MultiplyWithdrawSummary: React.FC<
   MultiplyWithdrawSummaryProps
 > = ({ pair, position, amount, isMax, collateralPriceUsd, debtPriceUsd }) => {
@@ -55,7 +53,6 @@ export const MultiplyWithdrawSummary: React.FC<
   })
   const sold = priceInDebt > 0 ? repay / priceInDebt : 0
 
-  // the unwind sells collateral for the debt it repays; quote it to price the exit
   const [debouncedSold] = useDebouncedValue(
     sold > 0 ? sold.toFixed(collateral.decimals) : "",
   )
@@ -89,7 +86,6 @@ export const MultiplyWithdrawSummary: React.FC<
   // a close pays out whatever equity is left after it
   const receive = isMax ? nav - exitCost : withdrawn
   const remainingNav = Math.max(0, nav - withdrawn - exitCost)
-  // as it lands on the user: positive is a gain
   const impact = -exitCost
 
   return (

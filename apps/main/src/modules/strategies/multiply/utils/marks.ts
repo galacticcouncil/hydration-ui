@@ -5,10 +5,6 @@ const UNITS = 100
 const MINOR_STEP = 20
 const LABEL_CLEARANCE = 40
 
-/**
- * Slider marks for a leverage range: labelled min, integers and max, with
- * minor ticks every 0.2. Integers too close to an end lose their label.
- */
 export const getLeverageMarks = (
   min: number,
   max: number,

@@ -54,7 +54,6 @@ import { useRpcProvider } from "@/providers/rpcProvider"
 import { scaleHuman } from "@/utils/formatting"
 
 const REFETCH_MS = 60_000
-// positions read at a time, each a handful of money-market reads
 const POSITION_CHUNK = 5
 
 type PrimeClaimContext = {
@@ -65,17 +64,14 @@ type PrimeClaimContext = {
 }
 
 export type PositionPrime = PositionRewardsProgram & {
-  /** Raw PRIME a claim moves into the wallet: owed plus held, or nothing. */
+  /** Raw PRIME. */
   forward: bigint
   forwardUsd: string
-  /** Raw PRIME from closed epochs whose root is not claimable yet. */
+  /** Raw PRIME. */
   pending: bigint
 }
 
-/**
- * Rewards the account's positions have accrued, closed ones included, since a close
- * pays none out. `byAddress` holds every owned position, listed or not.
- */
+/** Closed positions are included: a close pays out no rewards. */
 export const useMultiplyRewards = () => {
   const rpc = useRpcProvider()
   const { isReady } = rpc
@@ -104,7 +100,7 @@ export const useMultiplyRewards = () => {
               const [positions, userIncentives, params] = await Promise.all([
                 readPositions(config, market, address),
                 readUserIncentives(config, market, address),
-                // the same query as the position's own read: fixed at open
+                // fixed at open
                 queryClient.ensureQueryData({
                   queryKey: [MULTIPLY_QUERY_KEY_PREFIX, "params", address],
                   queryFn: () =>
@@ -140,7 +136,6 @@ export const useMultiplyRewards = () => {
   )
   const { isDeployed, reward, asset, latest, liveTree, root } = distributor
   const owner = evmAddress?.toLowerCase() as Hex | undefined
-  // the pending and closed roots, as the wallet's accrued figures read them
   const { data: pending, dataUpdatedAt: pendingReadAt } = useQuery(
     rewardsDistributorPendingRootQuery(rpc, isDeployed, owner),
   )
@@ -153,7 +148,7 @@ export const useMultiplyRewards = () => {
   const { data: closedTree } = useQuery(
     rewardsDistributorAccruedTreeQuery(rpc, latest?.latestTree?.root, owner),
   )
-  // the owner's own PRIME decides whether a forward under the deposit can land
+  // a forward under the existential deposit lands only if the owner holds PRIME
   const { data: ownerState } = useQuery(
     rewardsDistributorAccountQuery(rpc, reward, owner),
   )
@@ -161,7 +156,6 @@ export const useMultiplyRewards = () => {
   // the programme runs on the main market's reserves only
   const prime =
     isDeployed && asset && market.market === DEFAULT_MARKET ? asset : undefined
-  // priced in the main market, as the programme's own figures are
   const primePriceUsd = useRewardPriceUsd(reward)
 
   const rewarded = useMemo(() => {
@@ -279,7 +273,6 @@ export const useMultiplyRewards = () => {
     [rewarded],
   )
 
-  // PRIME still accruing or waiting on a root, shown while nothing is claimable
   const earning = useMemo(
     () =>
       rewarded.filter(
@@ -294,7 +287,6 @@ export const useMultiplyRewards = () => {
     earning,
     primePriceUsd,
     byAddress,
-    /** The reward token's registry entry; undefined where PRIME isn't paid. */
     prime,
     primeClaim: useMemo(
       (): PrimeClaimContext | undefined =>
@@ -316,10 +308,8 @@ type RewardedPosition = ReturnType<
   typeof useMultiplyRewards
 >["positions"][number]
 
-/** Every position's claim would revert; told apart from a closed review. */
 export class NothingClaimableError extends Error {}
 
-/** A position's PRIME calls; with `heldOnly`, just the forward of what it holds. */
 const getPrimeCalls = (
   { address, prime }: RewardedPosition,
   owner: Hex,
@@ -368,7 +358,6 @@ export const useClaimMultiplyRewards = () => {
       }
 
       const calls: BatchEvmCall[] = []
-      // positions over the gas cap wait for the next claim
       for (const position of positions) {
         if (!position.isClaimable) continue
         const { address, userIncentives } = position
@@ -383,8 +372,7 @@ export const useClaimMultiplyRewards = () => {
 
         if (primeClaim) {
           const prime = getPrimeCalls(position, evmAddress, primeClaim)
-          // The forward spends what the claim pays, so the pair can't be tried
-          // together: the claim is tried alone, the forward for what is held.
+          // The forward spends what the claim pays, so the pair can't be tried together.
           const claimOnly = prime.filter(
             ({ to }) => to === primeClaim.distributor,
           )

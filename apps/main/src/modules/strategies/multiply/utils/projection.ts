@@ -15,7 +15,7 @@ export const getMaxLeverage = ({
   return Math.min(minHf / (minHf - lt), 1 / (1 - ltv))
 }
 
-// Floors to 0.1×. The epsilon keeps 1.10 / 0.22 (= 4.999…) at 5.0.
+// The epsilon keeps 1.10 / 0.22 (= 4.999…) at 5.0.
 export const getSliderMaxLeverage = (maxLeverage: number) =>
   Math.floor(maxLeverage * 10 + 1e-9) / 10
 
@@ -37,7 +37,6 @@ export type MultiplyProjectionInput = {
   borrowApy: number
 }
 
-// On equity: the collateral earns supply on `leverage` of it, the debt costs borrow on the rest.
 export const getNetApy = (
   leverage: number,
   supplyApy: number,
@@ -108,8 +107,8 @@ export const getIntentFloors = ({
   }
 }
 
-// The ramp's swap cost against the oracle, in collateral; negative for a gain. One quote
-// covers the whole debt, so it overstates the price impact on thin pools a little.
+// In collateral; negative for a gain. One quote covers the whole debt, so it
+// overstates the price impact on thin pools a little.
 export const getEntryCost = ({
   amount,
   debt,
@@ -127,8 +126,7 @@ export const getEntryCost = ({
   return { cost, percent: (cost / amount) * 100 }
 }
 
-// A withdraw keeps the leverage, so it repays debt in proportion to the share
-// of the net value taken out. `debt` is the position's whole debt.
+// A withdraw keeps the leverage, so it repays debt in proportion.
 export const getWithdrawDebtRepay = ({
   amount,
   nav,
@@ -139,8 +137,7 @@ export const getWithdrawDebtRepay = ({
   debt: number
 }) => (nav > 0 ? debt * Math.min(1, amount / nav) : 0)
 
-// The unwind's cost against the oracle, in collateral: `sold` collateral is swapped for
-// `quotedOut` debt. Negative when the swap beats the oracle.
+// In collateral; negative when the swap beats the oracle.
 export const getExitCost = ({
   sold,
   quotedOut,
@@ -154,14 +151,11 @@ export const getExitCost = ({
     ? sold - quotedOut / collateralPriceInDebt
     : 0
 
-/** What is left under a cap, or null when the cap is 0 (uncapped). */
+/** Aave treats a cap of 0 as uncapped. */
 export const getCapRoom = (cap: string, used: string) =>
   Number(cap) > 0 ? Number(cap) - Number(used) : null
 
-/**
- * The largest deposit, in collateral, the market can take: the ramp supplies `L·E` and
- * borrows `(L−1)·E` worth of debt. Null rooms are uncapped; null when nothing caps it.
- */
+/** The ramp supplies `L·E` and borrows `(L−1)·E` worth of debt. */
 export const getMaxDeposit = ({
   leverage,
   collateralPriceUsd,

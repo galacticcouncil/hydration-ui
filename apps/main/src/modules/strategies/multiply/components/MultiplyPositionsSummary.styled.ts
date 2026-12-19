@@ -1,7 +1,5 @@
 import { containerSize, css, styled } from "@galacticcouncil/ui/utils"
 
-// two columns, or one row once the cells fit. Each cell draws its bottom and left
-// hairline; the negative margin hides the outer ones
 export const SSummary = styled.div(
   ({ theme }) => css`
     container-type: inline-size;

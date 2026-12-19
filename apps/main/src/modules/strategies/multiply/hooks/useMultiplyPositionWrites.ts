@@ -171,8 +171,8 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
     },
   })
 
-  // Transfers that would revert are left out; the gift stays claimable through
-  // `execute` after the close. Read one by one: lark3 caps a JSON-RPC batch.
+  // A gift stays claimable through `execute` after the close.
+  // Read one by one: lark3 caps a JSON-RPC batch.
   const getGiftCalls = async (position: Hex): Promise<BatchEvmCall[]> => {
     const [{ reserves }, { positions }] = await Promise.all([
       readReserves(config, market),
@@ -226,7 +226,6 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
   const close = useMutation({
     mutationFn: async (position: MultiplyPosition) => {
       const values = { id: position.id.toString() }
-      // a gift must never stand in the way of closing
       const giftCalls = await getGiftCalls(position.address).catch((error) => {
         console.error("Failed to read gifts", error)
         return []

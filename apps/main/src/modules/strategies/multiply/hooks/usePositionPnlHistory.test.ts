@@ -15,10 +15,6 @@ const HOUR = 3600
 // 2026-12-16T00:00:00Z
 const DEC16 = 1_797_379_200
 
-/**
- * A fake chain: block D + i has timestamp times[i], the clone has code from `created`
- * on, and each view at block b reads `values(b)`.
- */
 const fakeChain = ({
   times,
   created,
@@ -30,10 +26,8 @@ const fakeChain = ({
   created: bigint
   values?: (b: bigint) => { price: bigint; nav: bigint; principal: bigint }
   archive?: boolean
-  // the number of the chain's first block
   first?: bigint
 }) => {
-  // `times` can grow between queries, moving the head
   const head = () => first + BigInt(times.length - 1)
   const at = (b: bigint | undefined) => b ?? head()
   return {
@@ -69,7 +63,6 @@ const fakeChain = ({
   } as unknown as TProviderContext["evm"]
 }
 
-/** n blocks from `start`, with gaps cycling through `gaps` seconds */
 const blockTimes = (start: number, n: number, gaps: number[]) => {
   const times = [start]
   for (let i = 1; i < n; i++) times.push(times[i - 1]! + gaps[i % gaps.length]!)
@@ -78,7 +71,6 @@ const blockTimes = (start: number, n: number, gaps: number[]) => {
 
 const position = (seed: bigint) =>
   ({
-    // a fresh address per call keeps the module caches apart
     address: `0x${(0xabc000n + seed).toString(16).padStart(40, "0")}`,
     collateral: "0xc0",
     addressesProvider: "0xad",
@@ -158,7 +150,6 @@ describe("Hourly points", () => {
     const { points } = await history(fakeChain({ times, created: D }), 30n)
     const start = times[0]!
     const head = times.at(-1)!
-    // created on a full hour, so the next point is an hour later
     const hours = Array.from(
       { length: Math.floor((head - start) / HOUR) + 1 },
       (_, i) => start + i * HOUR,
@@ -166,7 +157,6 @@ describe("Hourly points", () => {
     expect(points).toHaveLength(hours.length)
     for (const [i, { time, block }] of points.entries()) {
       expect(Math.abs(time - hours[i]!)).toBeLessThan(60)
-      // charted at the block's real time, not the hour it stands for
       expect(time).toBe(times[Number(block - D)])
     }
   })
@@ -221,9 +211,9 @@ describe("Hourly points", () => {
     const [getBlock, getCode, readContract] = calls.map(
       (spy) => spy.mock.calls.length,
     )
-    expect(getBlock).toBe(1) // the head
+    expect(getBlock).toBe(1)
     expect(getCode).toBe(0)
-    expect(readContract).toBe(4) // one multicall
+    expect(readContract).toBe(4)
   })
 })
 
@@ -267,10 +257,9 @@ describe("A position older than a month", () => {
 })
 
 describe("Cost basis", () => {
-  // 40 days, so older than the chart's month
+  // 40 days of 2.5 s blocks
   const times = blockTimes(DEC16, 1_382_400, [2, 3])
   const created = D + 1000n
-  // two deposits minutes apart, then 60% withdrawn a month later
   const values = (b: bigint) => ({
     price: b - D,
     nav: 1n,

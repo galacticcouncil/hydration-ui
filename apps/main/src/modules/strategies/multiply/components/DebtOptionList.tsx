@@ -20,13 +20,11 @@ import { useSearchedOptions } from "@/modules/strategies/multiply/hooks/useSearc
 import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
 type DebtOptionListProps<T extends LoopOption> = StepSearchProps & {
-  /** one collateral's loops, in display order */
   debts: T[]
   selectedId: string | null
   onSelect: (option: T) => void
 }
 
-/** Search + one collateral's loops: Asset | Risk | Max APY | Max leverage. */
 export const DebtOptionList = <T extends LoopOption>({
   debts,
   selectedId,

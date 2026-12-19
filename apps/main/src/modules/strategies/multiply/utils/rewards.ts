@@ -18,10 +18,7 @@ import {
   MULTIPLY_PRIME_FORWARD_GAS,
 } from "@/modules/strategies/multiply/config/constants"
 
-/**
- * Claims everything a position has accrued straight to `to`. The position is
- * the account that earns, so it has to make the claim itself, via `execute`.
- */
+/** The position is the account that earns, so it has to claim itself, via `execute`. */
 export const buildPositionClaimCalls = (
   position: Hex,
   userIncentives: UserReserveIncentives[],
@@ -50,9 +47,7 @@ export type PositionPrimeClaim = {
   /** Cumulative amount in the tree, the leaf the proof is for. */
   claimable: bigint
   proof: Hex[]
-  /** claimable minus what the distributor has already paid the position. */
   owed: bigint
-  /** PRIME the position holds before the claim. */
   heldInPosition: bigint
   ownerPrimeBalance: bigint
   existentialDeposit: bigint
@@ -71,10 +66,6 @@ const isPrimeClaimed = ({
 }: PrimeAmounts) =>
   owed > 0n && (owed >= existentialDeposit || heldInPosition > 0n)
 
-/**
- * The PRIME a claim moves to the owner: what the position is owed and holds, or nothing
- * when that is under the existential deposit of a wallet without PRIME.
- */
 export const getPrimeForwardAmount = (amounts: PrimeAmounts): bigint => {
   const total =
     amounts.heldInPosition + (isPrimeClaimed(amounts) ? amounts.owed : 0n)
@@ -85,10 +76,7 @@ export const getPrimeForwardAmount = (amounts: PrimeAmounts): bigint => {
   return forwards ? total : 0n
 }
 
-/**
- * The distributor pays a position's PRIME to the position, so the position
- * then forwards it, with any PRIME it already held, to the owner via `execute`.
- */
+/** The distributor pays the position, which forwards it to the owner via `execute`. */
 export const buildPositionPrimeClaimCalls = ({
   position,
   owner,
@@ -135,10 +123,7 @@ export const buildPositionPrimeClaimCalls = ({
   ]
 }
 
-/**
- * Whether one more claim fits the batch: the inner calls' gas must stay under the
- * permit's cap. A call without its own gas gets the batch's default.
- */
+/** The inner calls' gas must stay under the permit's cap. */
 export const fitsClaimBatch = (
   batch: BatchEvmCall[],
   claim: BatchEvmCall[],
@@ -149,10 +134,6 @@ export const fitsClaimBatch = (
   return calls.length <= MULTIPLY_MAX_CLAIMS && gas <= MULTIPLY_MAX_CLAIMS_GAS
 }
 
-/**
- * A position is claimed once its GDOT and PRIME together pass the minimum, and
- * listed while it has that, or PRIME from a closed epoch still on its way.
- */
 export const getPositionRewardsListing = ({
   rewardsUsd,
   primeUsd,
@@ -171,7 +152,6 @@ export const getPositionRewardsListing = ({
 export const sumRewardsUsd = (rewards: ClaimableReward[]): string =>
   rewards.reduce((sum, r) => sum.plus(r.amountUsd), Big(0)).toFixed()
 
-/** One entry per reward token, however many positions earned it. */
 export const mergeRewards = (rewards: ClaimableReward[]): ClaimableReward[] => {
   const merged = new Map<Hex, ClaimableReward>()
 

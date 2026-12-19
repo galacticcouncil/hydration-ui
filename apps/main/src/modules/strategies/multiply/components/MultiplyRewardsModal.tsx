@@ -12,7 +12,6 @@ type MultiplyRewardsModalProps = MultiplyRewardsModalContentProps & {
   onOpenChange: (open: boolean) => void
 }
 
-/** The loops' rewards, laid out as the money market's rewards window. */
 export const MultiplyRewardsModal: FC<MultiplyRewardsModalProps> = ({
   open,
   onOpenChange,
@@ -30,7 +29,6 @@ export const MultiplyRewardsModal: FC<MultiplyRewardsModalProps> = ({
         }
       />
       <ModalBody scrollable={false}>
-        {/* mounted while open only, so every opening starts at its default tab */}
         <MultiplyRewardsModalContent {...content} />
       </ModalBody>
     </Modal>

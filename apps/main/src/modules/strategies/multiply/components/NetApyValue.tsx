@@ -10,7 +10,6 @@ import { apyColor } from "@/modules/strategies/multiply/utils/apy"
 
 type NetApyValueProps = NetApyBreakdownProps & TextProps
 
-/** The net APY, underlined, with its breakdown at `leverage` on hover. */
 export const NetApyValue: React.FC<NetApyValueProps> = ({
   leverage,
   collateral,

@@ -97,25 +97,14 @@ import { percentageOf } from "@/utils/formatting"
 
 type MultiplyOpenFormProps = {
   pair: MultiplyPair
-  /** metrics and reserves are missing while they load; the form shows skeletons */
   metrics?: MultiplyPairMetrics | null
   risk: PairRisk | null
   collateralReserve?: ReserveSummary | null
   debtReserve?: ReserveSummary | null
-  /**
-   * Key the form on the collateral: a new collateral starts a fresh form, a new
-   * debt keeps the amount and leverage.
-   */
   onPairChange: (collateralAssetId: string, debtAssetId: string) => void
   onSuccess?: () => void
-  /** lays the form out as a long or short, picking only the pairs it offers */
   side?: TradeSide
-  /** pick collateral and debt only within the pair's loop group */
   restrictToGroup?: boolean
-  /**
-   * Shows the swap step in place of the form, under the host modal's header.
-   * Without it the form opens the swap in a modal of its own.
-   */
   swapStep?: boolean
   onSwapStepChange?: (open: boolean) => void
   onSwapPendingChange?: (isPending: boolean) => void
@@ -153,20 +142,16 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     isPending: isFactoryMaxPending,
     isPlaceholderData: isFactoryMaxStale,
   } = useFactoryMaxLeverage(pair)
-  // the slider's range needs both caps; it would jump if drawn on a fallback
   const isSliderLoading = isLoading || isFactoryMaxPending
   const openMutation = useOpenMultiplyPosition(pair)
   const isPending = openMutation.isPending
   const { slippage, setSlippage } = useLooperSettings()
-  // a premade loop's pair picks only within its group; the page form and
-  // custom loops from the market
   const group = side
     ? getTradeGroup(side)
     : restrictToGroup
       ? findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
       : undefined
   const { options: marketOptions } = useLoopOptions()
-  // the form re-renders on every keystroke and slider tick; these read only the market
   const options = useMemo(
     () =>
       marketOptions?.filter(({ pair: { collateralAssetId, debtAssetId } }) =>
@@ -180,7 +165,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     () =>
       options &&
       summarizeCollaterals(
-        // a short picks its stablecoin for the asset already chosen
         side === "short"
           ? options.filter((o) => o.pair.debtAssetId === pair.debtAssetId)
           : options,
@@ -202,9 +186,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
 
   const { maxBalance: balance, isResolved: isBalanceResolved } =
     usePayMaxBalance(pair)
-  // only to someone holding none of the collateral
   const canSwap = !isBalanceLoading && Big(balance).eq(0)
-  // without a host modal, the swap opens in one over the form
   const [isSwapModalOpen, setIsSwapModalOpen] = useState(false)
   const setSwapOpen = onSwapStepChange ?? setIsSwapModalOpen
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
@@ -225,13 +207,10 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
   const { control, handleSubmit, watch, formState, getValues, setValue } = form
   const [amount, leverage] = watch(["amount", "leverage"])
 
-  // a fee estimate landing moves the max; the amount is checked against it again
   useEffect(() => {
     if (getValues("amount")) form.trigger("amount")
   }, [balance, getValues, form])
 
-  // the max arrives with the metrics and factory, after the form mounts or
-  // the debt changes; the placeholder max while metrics load must not clamp
   useEffect(() => {
     if (!metrics || isFactoryMaxStale) return
     const current = getValues("leverage")
@@ -246,8 +225,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     setValue,
   ])
 
-  // A short is typed either way: as its size, kept here while the deposit
-  // follows price and leverage, or (null) as the deposit, with the size derived.
   const [typedSize, setTypedSize] = useState<string | null>(null)
   const shortPrices = {
     leverage,
@@ -283,7 +260,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     borrowApy: metrics?.borrowApy ?? 0,
   })
 
-  // The ramp swaps the whole debt into collateral; quote it to price the entry.
   const [debouncedDebt] = useDebouncedValue(
     projection.debt > 0 ? projection.debt.toFixed(debt.decimals) : "",
   )
@@ -347,7 +323,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     !isFactoryMaxStale &&
     leverage >= minLeverage &&
     leverage <= maxLeverage &&
-    // the deposit has caught up with the typed size
     (sizedDeposit === null || sizedDeposit === amount) &&
     formState.isValid &&
     hasFeeBudget &&
@@ -358,7 +333,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
     Big(amount || "0").lte(balance) &&
     !isPending
 
-  // the most serious first: only the first blocker shows
   const alerts = pickAlerts([
     metrics?.unavailableReason && {
       blocks: true,
@@ -516,7 +490,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                 isLoading: isBalanceLoading,
               }}
               amountError={
-                // a cleared size empties the deposit, which is no error of its own
                 typedSize !== null && !field.value
                   ? undefined
                   : fieldState.error?.message
@@ -560,7 +533,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
           <>
             <Stack gap="m" py="primary">
               <FormLabel>{t("multiply.custom.step.borrow")}</FormLabel>
-              {/* vDOT/DOT has nothing to pick */}
               <AssetButton
                 asset={debtAsset}
                 onClick={
@@ -766,7 +738,6 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
           collaterals={collaterals}
           selectedId={pair.collateralAssetId}
           onSelect={(collateralAssetId) => {
-            // in a group, the current debt carries over when it is valid for the new collateral
             const keepsDebt =
               group &&
               collaterals

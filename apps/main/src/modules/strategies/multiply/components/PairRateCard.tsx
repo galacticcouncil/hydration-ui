@@ -42,10 +42,7 @@ export const PairRateCard: React.FC<PairRateCardProps> = ({
           fs="h5"
           fw={500}
           lh={1}
-          color={
-            // a borrow rate is a cost to the loop
-            apyColor(side === "borrow" && total !== null ? -total : total)
-          }
+          color={apyColor(side === "borrow" && total !== null ? -total : total)}
         >
           {total === null
             ? t("notAvailable")

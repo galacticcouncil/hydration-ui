@@ -1,6 +1,5 @@
 import { containerSize, css, pxToRem, styled } from "@galacticcouncil/ui/utils"
 
-// the card's summary row; clicking it expands the details
 export const SPositionHeader = styled.div(
   ({ theme }) => css`
     cursor: pointer;
@@ -19,16 +18,11 @@ export const SPositionHeader = styled.div(
   `,
 )
 
-// the card width from which a position is one row: PositionCard's breakpoint
 export const POSITION_ROW_BREAKPOINT = "36rem"
 
-// one row: the name and each of the two stats one even share, the actions
-// their own width; the shares line the stats up across cards
 export const POSITION_ROW_COLUMNS =
   "minmax(max-content, 1fr) minmax(0, 2fr) max-content"
 
-// value, Long or Short badge, USD value. On a narrow card the badge sits beside the
-// shorter USD value, so it doesn't push the actions onto their own line
 export const SPositionValue = styled.div(
   ({ theme }) => css`
     display: grid;
@@ -60,14 +54,10 @@ export const SPositionValue = styled.div(
   `,
 )
 
-// the width of one stat on a row, so every card's PnL and APY line up
 const STAT_ROW_WIDTH = pxToRem(96)
 
-// the min width of a value column, in the stats and in the details below them
 export const STAT_COLUMN_WIDTH = 150
 
-// Wrapped under the value (narrow card), the stats take the details' columns
-// so the two line up; on one row they sit side by side at a fixed width each.
 export const SStats = styled.div(
   ({ theme }) => css`
     display: grid;
@@ -89,7 +79,6 @@ export const SStats = styled.div(
   `,
 )
 
-// the PnL value: one click switches every position between $ and %
 export const SPnlToggle = styled.button(
   ({ theme }) => css`
     padding: 0;
@@ -112,8 +101,6 @@ export const SPnlToggle = styled.button(
   `,
 )
 
-// two or four columns, so eight stats leave no short row. Each stat draws its bottom
-// and left hairline; the negative margin hides the outer ones
 export const SDetails = styled.div(
   ({ theme }) => css`
     container-type: inline-size;
@@ -124,7 +111,6 @@ export const SDetails = styled.div(
       grid-template-columns: repeat(2, minmax(0, 1fr));
       margin: 0 0 -1px -1px;
 
-      /* four columns of STAT_COLUMN_WIDTH (150px) */
       ${containerSize(
         "37.5rem",
         css`

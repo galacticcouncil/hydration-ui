@@ -11,7 +11,6 @@ type MultiplyTradeLimitRowProps = {
   slippage: number
 }
 
-/** `current → new`; render it only while `slippage` differs from the position's. */
 export const MultiplyTradeLimitRow: React.FC<MultiplyTradeLimitRowProps> = ({
   position,
   slippage,

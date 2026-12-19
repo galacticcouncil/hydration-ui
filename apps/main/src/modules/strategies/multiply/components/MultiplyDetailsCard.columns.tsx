@@ -47,14 +47,12 @@ import {
   getTradeSide,
 } from "@/modules/strategies/multiply/utils/trade"
 
-/** A table row; Long and Short carry their group's risk, null while it loads. */
 export type LoopTableRow = MultiplyPairRow & {
   groupRisk?: ReturnType<typeof getGroupRisk<MultiplyPair>> | null
 }
 
 const columnHelper = createColumnHelper<LoopTableRow>()
 
-// a hidden column that keeps custom loops below the presets
 export const GROUP_COLUMN_ID = "group"
 
 export const groupColumn: ColumnDef<LoopTableRow> = {
@@ -131,7 +129,6 @@ export const useMultiplyPairColumns = (
           enableSorting: false,
           header: t("common:type"),
           cell: ({ row }) => {
-            // long and short trade a direction; the rest loop for yield
             const type = getTradeSide(row.original.pair)
               ? "directional"
               : "yield"
@@ -181,7 +178,6 @@ export const useMultiplyPairColumns = (
                   />
                 )
               }
-              // with the reserves loaded, risk is null only while the price history loads
               if (!risk) return <PairRiskIndicator risk={null} />
               return (
                 <PairRiskIndicator

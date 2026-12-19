@@ -14,7 +14,6 @@ type TradeRoutesProps = {
   readonly swapType: TradeType
   readonly totalFeesDisplay: string
   readonly routes: ReadonlyArray<Swap>
-  /** shown instead of the registry's, e.g. a pool share by its money-market name */
   readonly assets?: ReadonlyArray<TAsset>
 }
 

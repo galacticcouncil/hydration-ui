@@ -36,8 +36,7 @@ export type AvailabilityContext = {
   sameAsset: boolean
   maxLeverage: number
   hasAToken: boolean
-  // HOLLAR is minted, so its room is the facilitator bucket; undefined when the
-  // debt is not HOLLAR, null while the bucket loads
+  // HOLLAR is minted, so its room is the facilitator bucket
   hollarRoom?: string | null
 }
 
@@ -45,8 +44,8 @@ const isFull = (cap: string, used: string) =>
   Big(cap).gt(0) && Big(used).gte(cap)
 
 /**
- * Why a new position could not open or ramp, or null when it can. Checks that make
- * `open` revert come first, then those that let it open but stall the ramp at 1×.
+ * Checks that make `open` revert come first, then those that let it open but stall
+ * the ramp at 1×.
  */
 export const getMultiplyUnavailableReason = (
   collateral: AvailabilityReserve,

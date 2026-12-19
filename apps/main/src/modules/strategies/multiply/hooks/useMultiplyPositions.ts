@@ -36,7 +36,6 @@ import {
 
 const OWNED_REFETCH_MS = 60_000
 const IDLE_REFETCH_MS = 30_000
-// a fixed interval in place of a best-block subscription: a step can show 6 s late
 const RUNNING_REFETCH_MS = 6_000
 
 export type MultiplyPosition = {
@@ -49,7 +48,7 @@ export type MultiplyPosition = {
   pendingKind: number
   pendingDeadline: number
   pendingSubmittedAt: number
-  // the trade limit each loop step uses, in basis points
+  // basis points
   slippageBps: number
   // collateral base units
   nav: bigint
@@ -65,10 +64,6 @@ export type MultiplyPosition = {
 
 type OwnedPosition = { id: bigint; address: Hex }
 
-/**
- * Every position the connected account holds, closed ones included. One scan
- * shared by the positions and the rewards; an open or a close invalidates it.
- */
 export const useOwnedMultiplyPositions = () => {
   const { evm, isReady } = useRpcProvider()
   const evmAddress = useEvmAddress()
@@ -107,10 +102,7 @@ export const useOwnedMultiplyPositions = () => {
   })
 }
 
-/**
- * One position's state, or null once closed. Each wave of reads starts in one
- * tick so a `batch.multicall` client folds it into a single `eth_call`.
- */
+/** Reads start in one tick so a `batch.multicall` client folds them into one `eth_call`. */
 const readPosition = async (
   evm: PublicClient,
   queryClient: QueryClient,
@@ -138,7 +130,6 @@ const readPosition = async (
 
   const collateralAssetId = reserveAssetId(params.collateral, market)
   const debtAssetId = params.debtAssetId.toString()
-  // a custom loop keeps the position's own params, not today's defaults
   const pair: MultiplyPair = findPairByAssets(
     MULTIPLY_PAIRS,
     collateralAssetId,
@@ -215,20 +206,15 @@ const readPosition = async (
   }
 }
 
-// module-level so useQueries memoizes it: a stable array between fetches
+// module-level so useQueries memoizes it
 const combinePositions = (
   results: { data?: MultiplyPosition | null; isPending: boolean }[],
 ) => ({
   data: results.flatMap(({ data }) => (data ? [data] : [])),
   isPending: results.some((r) => r.isPending),
-  // every position read at least once; a failed read has no data and so never counts
   isLoaded: results.every((r) => r.data !== undefined),
 })
 
-/**
- * The connected account's open positions, on presets and custom loops. Each polls on
- * its own: a running one every 6 s, the rest every 30 s, a closed one never again.
- */
 export const useMultiplyPositions = () => {
   const { evm } = useRpcProvider()
   const { market } = useMoneyMarket()
@@ -261,7 +247,6 @@ export const useMultiplyPositions = () => {
   }
 }
 
-/** What the last load found for the connected account on this looper. */
 export const useSavedLooperAccount = () => {
   const evmAddress = useEvmAddress()
   const key = `${LOOPER_FACTORY}:${evmAddress}`

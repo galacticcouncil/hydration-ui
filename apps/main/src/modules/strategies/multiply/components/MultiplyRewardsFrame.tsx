@@ -12,7 +12,6 @@ export const MultiplyRewardsFrame: React.FC<MultiplyRewardsFrameProps> = ({
   children,
 }) => {
   if (variant === "section") return <Paper p="l">{children}</Paper>
-  // its own grid cell, so the summary has no empty one without rewards
   if (variant === "stat") return <div>{children}</div>
   return children
 }

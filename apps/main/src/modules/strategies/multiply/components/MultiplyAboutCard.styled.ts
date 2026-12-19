@@ -1,7 +1,6 @@
 import { Flex } from "@galacticcouncil/ui/components"
 import { css, styled } from "@galacticcouncil/ui/utils"
 
-// the line joins each number to the next; its offsets follow the number's `xl` size
 export const SAboutStep = styled(Flex)(
   ({ theme }) => css`
     position: relative;

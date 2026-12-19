@@ -63,14 +63,11 @@ import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 const CHART_HEIGHT = [200, 260]
 const STROKE_WIDTH = 2
 const DOT_RADIUS = 5
-// keeps the dots whole at the edges of the plot, with room above for the time
 const CHART_MARGIN = { top: 40, right: 8, bottom: 8, left: 8 }
-// minimums hold the stats still while the values before them change length
 const STAT_COLUMNS = [
   "repeat(2, auto)",
   `minmax(${pxToRem(150)}, auto) minmax(${pxToRem(200)}, auto) auto`,
 ]
-// short enough to keep up with a moving cursor
 const VALUE_ANIMATION_MS = 250
 
 const RANGES = Object.keys(PNL_RANGE_MS) as PnlRange[]
@@ -86,7 +83,6 @@ export type MultiplyPnlHistoryModalProps = {
   onClose: () => void
 }
 
-/** A position's PnL over its last day, week or month, in the card's unit. */
 export const MultiplyPnlHistoryModal: React.FC<
   MultiplyPnlHistoryModalProps
 > = ({
@@ -102,11 +98,10 @@ export const MultiplyPnlHistoryModal: React.FC<
   const { t } = useTranslation(["strategies", "common"])
   const { themeProps } = useTheme()
   const [range, setRange] = useState<PnlRange>("week")
-  // the time under the cursor, ms
+  // ms
   const [focusedTime, setFocusedTime] = useState<number | null>(null)
 
-  // the chart measures itself once, so it has to wait until the modal has
-  // finished scaling in
+  // the chart measures itself once, so wait until the modal has scaled in
   const [isModalOpen, setIsModalOpen] = useState(false)
   const modalRef = useCallback((modal: HTMLDivElement | null) => {
     if (!modal) return
@@ -117,7 +112,6 @@ export const MultiplyPnlHistoryModal: React.FC<
   const history = usePositionPnlHistory(position)
 
   const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
-  // a short's collateral is a stablecoin: no deposit prices to look up
   const isShort = isNamedGroup(group) && group.name === "short"
   const [costBasis] = usePositionCostBases([position], !isShort)
   const costs = isShort ? null : costBasis?.data
@@ -125,13 +119,11 @@ export const MultiplyPnlHistoryModal: React.FC<
 
   const creation = history.data?.creationTimestamp
   const age = creation === undefined ? 0 : Date.now() - creation * 1000
-  // a range shows once the one before it no longer holds the whole position
   const ranges = RANGES.filter((_, i) => {
     const shorter = RANGES[i - 1]
     return !shorter || PNL_RANGE_MS[shorter] < age
   })
 
-  // ends on the live point, which needs no history
   const series = useMemo(
     () =>
       costs !== undefined
@@ -255,12 +247,10 @@ export const MultiplyPnlHistoryModal: React.FC<
       x: { scale: scaleLinear, axis: false },
       y: { scale: scaleLinear, axis: false },
       focus: "group-x",
-      // a young position has few points, far apart: no dead zones between them
       maxFocusDistance: Infinity,
       tooltip: {
         use: tooltip,
         ...chartTimeTooltipPlacement("top"),
-        // above the crosshair, which snaps to a point, not under the cursor
         anchor: { x: "value", y: "plot-top" },
       },
     })
@@ -272,7 +262,6 @@ export const MultiplyPnlHistoryModal: React.FC<
   const formatAmount = (value: number) =>
     t("common:currency", { value, symbol: collateral.symbol })
 
-  // the point under the cursor, or else the card's live figures
   const shown = series.find(({ time }) => time === focusedTime) ?? series.at(-1)
   const formatPnl = (value: number, inUnit: PnlUnit) =>
     t(

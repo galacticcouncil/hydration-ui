@@ -31,7 +31,6 @@ export type ClaimableRow = {
 }
 
 export type MultiplyRewardsModalContentProps = {
-  /** One per reward token; empty while there is nothing to claim. */
   claimable: ClaimableRow[]
   claimableUsd: number
   isClaiming: boolean
@@ -43,7 +42,6 @@ export type MultiplyRewardsModalContentProps = {
 
 type Tab = "claimable" | "overview"
 
-/** What can be claimed now, and apart from it what each position earns a day. */
 export const MultiplyRewardsModalContent: FC<
   MultiplyRewardsModalContentProps
 > = ({

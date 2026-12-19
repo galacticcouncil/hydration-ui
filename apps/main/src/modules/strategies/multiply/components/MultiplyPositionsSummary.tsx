@@ -61,7 +61,6 @@ export const MultiplyPositionsSummary: React.FC<
             value={t("common:currency", { value: exposure })}
           />
         </div>
-        {/* the rewards of every position, open or closed, claimed here */}
         <MultiplyRewardsClaim variant="stat" />
       </div>
     </SSummary>

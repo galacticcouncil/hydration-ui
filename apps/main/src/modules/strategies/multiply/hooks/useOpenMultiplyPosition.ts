@@ -39,7 +39,7 @@ export type OpenMultiplyPositionInput = {
   collateralPriceInDebt: number
 }
 
-/** `factory.open`'s amount, floors and fee budget, in base units */
+/** Base units. */
 export type OpenCallArgs = {
   amount: bigint
   leverage: number
@@ -71,10 +71,7 @@ export const useAssertDryRun = () => {
   )
 }
 
-/**
- * Approves the collateral and fee budget when the allowance is short, then opens.
- * Approvals are exact amounts: the ERC20 precompile rejects uint256.max.
- */
+/** Approvals are exact amounts: the ERC20 precompile rejects uint256.max. */
 export const useOpenCalls = (pair: MultiplyPair) => {
   const { evm } = useRpcProvider()
   const { evmAddress } = useVaultEvmCall()
@@ -151,9 +148,6 @@ export const useOpenCalls = (pair: MultiplyPair) => {
   )
 }
 
-/**
- * Opens a Multiply position with the collateral itself, in one atomic batch.
- */
 export const useOpenMultiplyPosition = (pair: MultiplyPair) => {
   const { t } = useTranslation("strategies")
   const { getAssetWithFallback } = useAssets()

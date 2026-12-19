@@ -29,7 +29,6 @@ type MultiplyPositionPreviewProps = {
   risk: PairRisk | null
   eModeLabel: string | null
   isLoading?: boolean
-  /** shown above the others */
   rows?: SummaryRowProps[]
 }
 
@@ -99,7 +98,6 @@ export const MultiplyPositionPreview: React.FC<
       {eModeLabel && (
         <SummaryRow label={t("multiply.custom.eMode")} content={eModeLabel} />
       )}
-      {/* risk is null until its price history loads */}
       <SummaryRow
         label={t("multiply.risk.column")}
         content={

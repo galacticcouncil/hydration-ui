@@ -39,8 +39,7 @@ const variantStyles = (color: string, bg: string) => css`
   color: ${color};
 `
 
-// for palette hues without an upstream `tags.soft` token; `text.high` is white in
-// dark and near-black in light, so mixing toward it adapts to the theme
+// for palette hues without an upstream `tags.soft` token
 const softMixStyles = (hue: string, text: string) =>
   variantStyles(
     `color-mix(in srgb, ${hue}, ${text} 50%)`,

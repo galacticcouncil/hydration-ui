@@ -6,7 +6,6 @@ type CompletionBarProps = {
   readonly percent: number
 }
 
-// A thin bar in currentColor, sized to sit inside a status label or chip.
 export const CompletionBar: FC<CompletionBarProps> = ({ percent }) => {
   const clipped = Math.min(100, Math.max(0, percent))
 

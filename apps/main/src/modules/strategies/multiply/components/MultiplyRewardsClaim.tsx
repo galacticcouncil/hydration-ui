@@ -32,7 +32,6 @@ type MultiplyRewardsClaimProps = {
   variant?: MultiplyRewardsVariant
 }
 
-// The rewards of open and closed positions alike, claimed together.
 export const MultiplyRewardsClaim: React.FC<MultiplyRewardsClaimProps> = ({
   variant = "inline",
 }) => {
@@ -40,11 +39,9 @@ export const MultiplyRewardsClaim: React.FC<MultiplyRewardsClaimProps> = ({
   const { positions, earning, prime, primePriceUsd, primeClaim } =
     useMultiplyRewards()
   const { market } = useMoneyMarket()
-  // here and not in the modal, which closes on a claim
   const claim = useClaimMultiplyRewards()
   const [isOpen, setIsOpen] = useState(false)
 
-  // listed with PRIME on its way only, such a position has nothing to claim yet
   const claimable = positions.filter(({ isClaimable }) => isClaimable)
 
   const rewards = mergeRewards(claimable.flatMap((p) => p.rewards))

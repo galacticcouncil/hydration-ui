@@ -54,7 +54,6 @@ export const StepList: React.FC<StepListProps> = ({
   )
 }
 
-// the rest of the modal, search row included
 const LIST_MAX_HEIGHT = ["100dvh", "75dvh"].map(
   (viewport) => `calc(${viewport} - ${pxToRem(320)})`,
 )

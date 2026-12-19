@@ -16,8 +16,6 @@ type MultiplyProgressProps = {
   readonly leverage: number
 }
 
-// Ladder progress: a striped bar with the status and percent above it, and the
-// current leverage on the right. Both numbers count to their new value.
 export const MultiplyProgress: FC<MultiplyProgressProps> = ({
   label,
   progress,

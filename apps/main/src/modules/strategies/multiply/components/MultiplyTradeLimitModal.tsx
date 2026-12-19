@@ -26,7 +26,6 @@ type MultiplyTradeLimitModalProps = {
   onClose: () => void
 }
 
-// Changes the trade limit an open position's next loop steps use.
 export const MultiplyTradeLimitModal: React.FC<
   MultiplyTradeLimitModalProps
 > = ({ position, isPending, onSubmit, onClose }) => {

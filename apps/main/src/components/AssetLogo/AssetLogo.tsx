@@ -33,7 +33,6 @@ type AssetLogoProps = Omit<AssetLogoPrimitiveProps, "id"> & {
   id: string | string[]
   isLoading?: boolean
   hideChain?: boolean
-  /** merge each asset's logos (e.g. a pool's members) into one split circle */
   collapsed?: boolean
 }
 
@@ -76,7 +75,6 @@ export const AssetLogo: React.FC<AssetLogoProps> = ({
 
   const isSide = chainPosition === "side" && !hideChain
 
-  // a list of assets: merge each asset's logos into one circle, keep the list
   if (collapsed && Array.isArray(id) && id.length > 1) {
     return (
       <MultipleAssetLogoWrapper

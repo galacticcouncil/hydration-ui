@@ -50,7 +50,6 @@ export type MultiplyPairRow = ReturnType<
   ReturnType<typeof usePairMetricsResolver>
 >
 
-/** A loop is correlated when both reserves sit in the same non-zero eMode category. */
 export const isCorrelated = (
   collateral: ReserveSummary,
   debt: ReserveSummary,
@@ -58,11 +57,8 @@ export const isCorrelated = (
   collateral.eModeCategoryId !== 0 &&
   collateral.eModeCategoryId === debt.eModeCategoryId
 
-// Turns any pair into its reserve-derived figures, risk and availability.
-// Needs a ReserveApyProvider above it.
 const usePairMetricsResolver = () => {
   const { data: reserves, isPending } = useReserveSummaries()
-  // the program's rate is added per loop below, not per wallet
   const resolveApy = useResolveReserveApy({ withoutProgram: true })
   const { market } = useMoneyMarket()
   // the program runs on the main market's reserves only
@@ -78,14 +74,11 @@ const usePairMetricsResolver = () => {
   )
 
   const facilitatorData = facilitator.data
-  // the loop candidates look up two reserves for each of N² pairs
   const reserveByAddress = useMemo(
     () => new Map(reserves?.map((r) => [r.underlyingAsset.toLowerCase(), r])),
     [reserves],
   )
 
-  // stable while the reserves, rates and risk series are, so the loop
-  // candidates below are computed once per change, not once per render
   return useCallback(
     (pair: MultiplyPair) => {
       const findReserve = (address: string) =>
@@ -144,7 +137,6 @@ const usePairMetricsResolver = () => {
               hf: data.maxLeverageHf,
             })
           : null
-      // the level is overridden; the tooltip still reads the price history
       const isLowRisk = !!findLoopGroup(
         pair.collateralAssetId,
         pair.debtAssetId,
@@ -156,7 +148,6 @@ const usePairMetricsResolver = () => {
         risk: risk && isLowRisk ? { ...risk, level: "low" as const } : risk,
         collateralReserve,
         debtReserve,
-        /** The collateral's supply rate, with the program's rate if the loop earns it. */
         supplyRate,
         isLoading:
           isPending ||
@@ -177,7 +168,6 @@ const usePairMetricsResolver = () => {
   )
 }
 
-/** Reserve-derived figures for the given pairs (the enabled presets), in order. */
 export const useMultiplyPairsMetrics = (
   pairs: MultiplyPair[] = MULTIPLY_PAIRS.filter((p) =>
     isLoopEnabled(p.collateralAssetId, p.debtAssetId),
@@ -200,7 +190,7 @@ const useChainATokenIds = (aTokens: string[]) => {
     enabled: isReady && key.length > 0,
     staleTime: Infinity,
     queryFn: async () => {
-      // not in the app's runtime descriptors, so called untyped
+      // not in the app's runtime descriptors
       const mapping = papiClient.getUnsafeApi().apis.Erc20MappingApi
       if (!mapping) return new Map<string, number>()
       const ids: unknown[] = await Promise.all(
@@ -220,10 +210,6 @@ const useChainATokenIds = (aTokens: string[]) => {
   }).data
 }
 
-/**
- * Builds a custom loop from two registry asset ids, or null while the
- * reserves load or when either asset has no reserve.
- */
 export const useLoopBuilder = () => {
   const { data: reserves } = useReserveSummaries()
   const { data: raw } = useMarketReserves()
@@ -272,15 +258,10 @@ export const useLoopBuilder = () => {
   }, [reserves, raw, market, getRelatedAToken, chainATokenIds])
 }
 
-/**
- * Every collateral × debt combination of the market as a custom loop, with
- * its metrics, risk and availability. Pure arithmetic over cached reads.
- */
 export const useLoopCandidates = () => {
   const { build, assetIds, isReady } = useLoopBuilder()
   const resolve = usePairMetricsResolver()
 
-  // computed once per reserve, rate or risk change; every consumer reads it
   return useMemo(() => {
     if (!isReady) return null
 
@@ -308,11 +289,10 @@ const getPairMetrics = ({
   collateralReserve: ReserveSummary
   debtReserve: ReserveSummary
   supplyApy: number | null
-  /** For a position the program excludes, though the loop qualifies. */
   supplyApyWithoutProgram: number | null
   borrowApy: number | null
   // Hollar is minted, so its room is the facilitator bucket, not the reserve's
-  // liquidity; undefined when the debt is not Hollar
+  // liquidity
   hollarRoom: string | null | undefined
   hasAToken: boolean
 }) => {
@@ -360,7 +340,6 @@ const getPairMetrics = ({
     ltv,
     minHf,
     maxLeverage,
-    // above minHf when LTV, not minHf, caps the leverage
     maxLeverageHf: getDeployHealthFactor(lt, minHf, maxLeverage),
     supplyApy,
     supplyApyWithoutProgram,

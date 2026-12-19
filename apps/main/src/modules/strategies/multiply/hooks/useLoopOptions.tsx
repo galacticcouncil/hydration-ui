@@ -22,7 +22,6 @@ import {
 
 type Row = MultiplyPairRow
 
-// reasons that won't clear on their own: these loops aren't offered at all
 const HIDDEN_REASONS = [
   "sameAsset",
   "isolated",
@@ -50,7 +49,6 @@ export type CollateralOption = ReturnType<
   typeof summarizeCollaterals<LoopOption>
 >[number]
 
-/** A collateral's loops for the debt table, best first. */
 export const getDebtOptions = <T extends LoopOption>(
   options: T[],
   collateralAssetId: string | null,
@@ -67,7 +65,6 @@ const useLoopOptionsValue = () => {
   const { t } = useTranslation("strategies")
   const rows = useLoopCandidates()
 
-  // hidden reserves never get here; loops blocked for good aren't offered
   const options = useMemo(
     () =>
       rows?.flatMap((row): LoopOption[] => {
@@ -86,7 +83,6 @@ const useLoopOptionsValue = () => {
             collateralAssetId: row.pair.collateralAssetId,
             maxNetApy: data.maxNetApy,
             unavailable: !!reason,
-            // a short status for the picker's badge
             reason: reason && t(`multiply.unavailable.badge.${reason}`),
           },
         ]
@@ -110,7 +106,6 @@ const LoopOptionsContext = createContext<ReturnType<
   typeof useLoopOptionsValue
 > | null>(null)
 
-/** Builds the market's loops once for the page; every consumer reads them here. */
 export const LoopOptionsProvider: React.FC<PropsWithChildren> = ({
   children,
 }) => (
@@ -119,10 +114,6 @@ export const LoopOptionsProvider: React.FC<PropsWithChildren> = ({
   </LoopOptionsContext.Provider>
 )
 
-/**
- * Loops that can't open are `unavailable`, with a short status in `reason`. Both
- * lists are null while the reserves load. Needs a LoopOptionsProvider above it.
- */
 export const useLoopOptions = () => {
   const value = useContext(LoopOptionsContext)
   if (!value) throw new Error("useLoopOptions needs a LoopOptionsProvider")

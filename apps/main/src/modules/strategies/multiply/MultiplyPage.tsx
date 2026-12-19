@@ -62,8 +62,6 @@ const MultiplyPageContent: React.FC = () => {
 
   const { side } = search
 
-  // the URL pair, or a fallback derived from it (the URL is not rewritten);
-  // a long or short resolves its own
   const {
     pair,
     selected,
@@ -88,8 +86,6 @@ const MultiplyPageContent: React.FC = () => {
     selectPair(collateralAssetId, debtAssetId, next)
   }
 
-  // A position on a loop missing from the list (another device, or removed)
-  // puts the loop back, so the table, selector and positions agree.
   useEffect(() => {
     getLoopsToRestore(
       (positions ?? []).map((p) => p.pair),
@@ -98,7 +94,6 @@ const MultiplyPageContent: React.FC = () => {
     ).forEach(addLoop)
   }, [positions, allPairs, addLoop])
 
-  // remembered for the next visit, which lays the positions card out from it
   const count = positions?.length ?? 0
   const hasRewards = rewarded.length > 0
   useEffect(() => {
@@ -108,12 +103,9 @@ const MultiplyPageContent: React.FC = () => {
     if (isRewardsLoaded) save({ hasRewards })
   }, [isRewardsLoaded, hasRewards, save])
 
-  // below md the grid stacks into one column, so the page splits into tabs
   const { gte } = useBreakpoints()
   const stacked = !gte("md")
   const [tab, setTab] = useState<"overview" | "positions">("overview")
-  // rewards outlive a close, and are claimed from the positions card
-  // until loaded, the last visit's answer, so the tabs do not pop in late
   const hasPositions =
     (isLoaded ? count > 0 : saved.count > 0) ||
     (isRewardsLoaded ? hasRewards : saved.hasRewards)

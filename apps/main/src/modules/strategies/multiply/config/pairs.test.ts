@@ -26,7 +26,7 @@ describe("loop groups", () => {
     // ETH / Wormhole USDT
     expect(findLoopGroup("34", "23")?.slug).toBe("crypto-bull")
     expect(findLoopGroup("23", "34")?.slug).toBe("crypto-bear")
-    // Asset Hub USDT is no group's debt
+    // Asset Hub USDT
     expect(findLoopGroup("34", "10")).toBeUndefined()
   })
 

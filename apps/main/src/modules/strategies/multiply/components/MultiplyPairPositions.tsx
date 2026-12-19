@@ -101,7 +101,6 @@ import { scaleHuman } from "@/utils/formatting"
 type ModalKind = "deposit" | "withdraw" | "close" | "tradeLimit" | "pnlHistory"
 
 type MultiplyPairPositionsProps = {
-  // the section the position is listed under
   kind: (typeof LOOP_KINDS)[number]
   pnlUnit: PnlUnit
   onPnlUnitToggle: () => void
@@ -140,11 +139,8 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   const debt = display(pair.debtAssetId)
   const feeAsset = display(pair.feeAssetId)
   const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
-  // a short's size is what it owes, not the collateral it holds
   const isShort = isNamedGroup(group) && group.name === "short"
   const isDirectional = kind === "directional"
-  // PnL counts the deposits at the price they were made at, where that can
-  // differ from today's: a short's collateral is a stablecoin, and `pnl()` does
   const hasDepositPrice = isDirectional && !isShort
   const costBases = usePositionCostBases(positions, hasDepositPrice)
   const pairLabel = isNamedGroup(group)
@@ -155,7 +151,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
   const amount = (value: bigint) => formatUnits(value, collateral.decimals)
   const leverage = (wad: bigint) => Number(formatUnits(wad, WAD_DECIMALS))
 
-  // null until the deposit prices it needs are known
   const getPnl = (position: MultiplyPosition, costs?: CostStep[]) => {
     if (!hasDepositPrice) {
       const pnl = Number(amount(position.pnl))
@@ -186,7 +181,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
     />
   )
 
-  // what the programme pays this position: its daily share, or why not
   const getPrimeStat = (
     { status, accruingToday, forward }: PositionPrime,
     { symbol, decimals }: { symbol: string; decimals: number },
@@ -218,7 +212,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
               ? t("multiply.rewards.prime.reason.hollarDebt")
               : t("multiply.rewards.prime.reason.excluded"),
         }
-      // a collateral the programme doesn't pay on, or no fresh snapshot
       default:
         return claimable ? { value: claimable, bottom: undefined } : undefined
     }
@@ -238,9 +231,7 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           rawProgress,
         )
         const nav = Number(amount(position.nav))
-        // the collateral held; leverage is collateral / net value
         const size = nav * current
-        // what the debt is worth in collateral is what separates size from net value
         const debtAmount =
           debtPriceUsd > 0
             ? ((size - nav) * collateralPriceUsd) / debtPriceUsd
@@ -248,7 +239,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
         const principal = Number(amount(position.principal))
         const pnl = getPnl(position, costBases[i]?.data)
         const positionPrime = byAddress.get(position.address)?.prime
-        // without the programme's rate where it excludes this position
         const positionSupplyApy = getPositionSupplyApy(
           { supplyApy, supplyApyWithoutProgram },
           positionPrime?.status,
@@ -275,8 +265,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
         const statusChip =
           progress !== null ? (
             <MultiplyProgress
-              // a ramp climbs to target and a close falls to 1×, so a new
-              // ladder starts a fresh bar instead of counting from the old one
               key={status}
               label={t(`multiply.status.${status}`)}
               progress={progress}
@@ -285,7 +273,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           ) : (
             <Chip variant={statusVariant[status]} rounded size="small">
               {t(`multiply.status.${status}`)}
-              {/* preventDefault keeps the click from toggling the card */}
               {reason && (
                 <Tooltip
                   text={reason}
@@ -375,7 +362,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                       </Flex>
                     </Stack>
                   }
-                  // one column: the stats spread evenly between the value and the actions
                   columns={1}
                   breakpoint={POSITION_ROW_BREAKPOINT}
                   rowColumns={POSITION_ROW_COLUMNS}
@@ -458,7 +444,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
                   }
                   cta={
                     <Flex align="center" gap="m">
-                      {/* the actions act on their own, not on the card */}
                       <Flex
                         align="center"
                         onClick={(e) => e.stopPropagation()}
@@ -693,8 +678,8 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
           priceUsd={collateralPriceUsd}
           isPending={isExiting}
           onSubmit={(value, isMax) => {
-            // max is the net value as last read; close() empties the position
-            // even after interest has moved it, a withdraw of it could leave dust
+            // max is the net value as last read; once interest accrues, a withdraw of it
+            // could leave dust
             if (isMax) writes.close.mutate(modal.position)
             else
               writes.withdraw.mutate({
@@ -721,7 +706,6 @@ export const MultiplyPairPositions: React.FC<MultiplyPairPositionsProps> = ({
         <MultiplyPnlHistoryModal
           title={pairLabel}
           pair={pair}
-          // the latest read, so the live figures keep matching the card
           position={
             positions.find(({ id }) => id === modal.position.id) ??
             modal.position

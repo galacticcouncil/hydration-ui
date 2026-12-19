@@ -21,13 +21,9 @@ import { useTradeSettings } from "@/states/tradeSettings"
 import { useTransactionsStore } from "@/states/transactions"
 import { scaleHuman } from "@/utils/formatting"
 
-/** A swap into the collateral: `amount` of the pay asset. */
+/** `amount` is in the pay asset. */
 export type LoopSwapSetup = { payAssetId: string; amount: string }
 
-/**
- * Quotes selling `amount` of the pay asset into the pair's collateral, or buying
- * `amount` of the collateral. No swap when the pay asset is the collateral.
- */
 export const useLoopSwap = (
   pair: MultiplyPair,
   payAssetId: string | undefined,
@@ -91,13 +87,13 @@ export const useLoopSwap = (
   return {
     payAsset,
     payPriceUsd: payPrice.isValid ? Number(payPrice.price) : 0,
-    /** what MAX takes and the amount may reach, in the pay asset */
+    /** in the pay asset */
     max,
-    /** what the swap is quoted to buy, before the trade limit */
+    /** in the collateral, before the trade limit */
     quoted: trade?.swap
       ? scaleHuman(trade.swap.amountOut, collateral.decimals)
       : "",
-    /** what the swap is quoted to cost, in the pay asset */
+    /** in the pay asset */
     quotedIn: trade?.swap
       ? scaleHuman(trade.swap.amountIn, payAsset.decimals)
       : "",
@@ -105,12 +101,10 @@ export const useLoopSwap = (
     swapTx: trade?.tx ?? undefined,
     isTradeLoading,
     noRoute,
-    /** the swap is quoted, or there is none */
     isReady: !isSwap || (!isTradeLoading && !noRoute && !!trade?.tx),
   }
 }
 
-/** What a swap into the collateral may pay with: any tradable asset, worth most in USD first. */
 export const useLoopPayOptions = (pair: MultiplyPair) => {
   const { tradable } = useAssets()
   const { collateralAssetId } = pair
@@ -127,10 +121,6 @@ export const useLoopPayOptions = (pair: MultiplyPair) => {
   return { payOptions: sortedAssets, isLoading }
 }
 
-/**
- * Sends the swap and, once the balance shows it, hands `onReceived` what it bought,
- * capped at what the wallet may pay into the loop. `sent` is the swap until then.
- */
 export const useLoopSwapSubmit = (
   pair: MultiplyPair,
   onReceived: (amount: string) => void,
@@ -145,7 +135,6 @@ export const useLoopSwapSubmit = (
   const onReceivedRef = useLatest(onReceived)
 
   const [sent, setSent] = useState<LoopSwapSetup | null>(null)
-  // the swap landed; the balance before it and the router's report
   const [landed, setLanded] = useState<{
     before: bigint
     amountOut?: bigint
@@ -183,8 +172,7 @@ export const useLoopSwapSubmit = (
     onError: () => setSent(null),
   })
 
-  // the balance streams in a block after the swap lands; the form's max
-  // reads it, so the amount waits for it
+  // the balance streams in a block after the swap lands
   useEffect(() => {
     if (!landed || balance === landed.before) return
     const received = scaleHuman(
@@ -216,7 +204,6 @@ export const useLoopSwapSubmit = (
 
   return {
     send: mutation.mutate,
-    /** signing, before the swap goes out */
     isSigning: mutation.isPending && !sent,
     sent,
   }

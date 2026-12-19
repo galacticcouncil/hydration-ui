@@ -61,8 +61,6 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const columns = useMultiplyPairColumns(onDeposit, onDetails)
   const { options } = useLoopOptions()
 
-  // a group's best APY and best leverage may come from different loops; Long and
-  // Short also show the group's worst risk
   const pairs = listed.map((row): LoopTableRow => {
     const group = findLoopGroup(
       row.pair.collateralAssetId,
@@ -98,8 +96,6 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const isLoading =
     pairs.every((p) => p.data === null) && pairs.some((p) => p.isLoading)
 
-  // custom loops stay below the presets whatever the sort: a hidden group
-  // column always sorts first
   const [sorting, setSorting] = useState<SortingState>([])
   const groupedSorting = [GROUP_SORT, ...sorting]
   const presets = pairs.filter((p) => !isCustomLoop(p.pair))

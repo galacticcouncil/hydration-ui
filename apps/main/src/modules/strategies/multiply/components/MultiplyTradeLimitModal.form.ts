@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form"
 
 import { looperSlippageSchema } from "@/states/looperSettings"
 
-/** @param slippage the position's own limit, percent */
+/** @param slippage percent */
 export const useMultiplyTradeLimitForm = (slippage: number) =>
   useForm({
     defaultValues: { slippage },

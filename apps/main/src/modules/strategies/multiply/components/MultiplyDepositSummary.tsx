@@ -26,12 +26,10 @@ type MultiplyDepositSummaryProps = {
   amount: string
   collateralPriceUsd: number
   debtPriceUsd: number
-  // percent, as entered; the position's own until changed
+  // percent
   slippage: number
 }
 
-// What a deposit adds. The position ramps the deposit to its target leverage,
-// borrowing debt and swapping it into collateral, as an open does.
 export const MultiplyDepositSummary: React.FC<MultiplyDepositSummaryProps> = ({
   pair,
   position,
@@ -85,7 +83,6 @@ export const MultiplyDepositSummary: React.FC<MultiplyDepositSummaryProps> = ({
   return (
     <>
       <ModalContentDivider />
-      {/* -s pulls the last row in; the body pads the bottom */}
       <Summary separator={<ModalContentDivider />} mb="-s">
         <SummaryRow
           label={

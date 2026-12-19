@@ -28,7 +28,6 @@ type TradeLimitEditorProps = {
   disabled?: boolean
 }
 
-/** A slippage value with an Edit button that opens the trade limit modal. */
 export const TradeLimitEditor = ({
   value,
   onChange,

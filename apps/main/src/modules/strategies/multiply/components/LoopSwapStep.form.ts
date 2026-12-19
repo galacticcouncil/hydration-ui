@@ -8,9 +8,8 @@ const getSchema = (maxBalance: string) =>
   z.object({
     // in the pay asset
     amount: required.pipe(positive).check(validateFieldMaxBalance(maxBalance)),
-    // in the collateral; what a buy is quoted for
+    // in the collateral
     buyAmount: z.string(),
-    // which field the user typed into last; the other one is quoted
     type: z.enum(["sell", "buy"]),
   })
 

@@ -15,7 +15,6 @@ export const RISK_INDICATOR_SIZES: Record<
   large: { dot: 10, gap: 5, fs: "p4" },
 }
 
-// low/high: palette tokens, same in light and dark; medium matches the warning Alert
 export const RISK_COLORS = {
   low: "colors.successGreen.500",
   medium: "accents.alertAlt.primary",

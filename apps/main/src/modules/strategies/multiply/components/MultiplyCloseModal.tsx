@@ -29,7 +29,6 @@ import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 type MultiplyCloseModalProps = {
   pair: MultiplyPair
   position: MultiplyPosition
-  // set for a directional trade, whose PnL is in USD; null while unknown
   directionalPnl?: { usd: number; percent: number } | null
   collateralPriceUsd: number
   debtPriceUsd: number
@@ -38,7 +37,6 @@ type MultiplyCloseModalProps = {
   onClose: () => void
 }
 
-// Confirms a full exit: the same payout a max withdraw shows, no amount to enter.
 export const MultiplyCloseModal: React.FC<MultiplyCloseModalProps> = ({
   pair,
   position,
@@ -60,7 +58,6 @@ export const MultiplyCloseModal: React.FC<MultiplyCloseModalProps> = ({
   const earnsPrime =
     !!prime && (primeStatus === "earning" || primeStatus === "pendingSnapshot")
 
-  // same figures the position card shows, so the user sees what they exit
   const nav = Number(formatUnits(position.nav, collateral.decimals))
   const pnl = Number(formatUnits(position.pnl, collateral.decimals))
   const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
@@ -174,7 +171,6 @@ export const MultiplyCloseModal: React.FC<MultiplyCloseModalProps> = ({
           </Box>
         )}
       </ModalBody>
-      {/* the modal draws its own border between body and footer */}
       <ModalFooter>
         <LoadingButton
           size="large"

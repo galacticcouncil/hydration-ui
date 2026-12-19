@@ -8,7 +8,6 @@ import {
 } from "@galacticcouncil/ui/components"
 import { containerSize, css, pxToRem, styled } from "@galacticcouncil/ui/utils"
 
-// the width from which the stepper turns from vertical to horizontal
 const STEPPER_WIDE = "26rem"
 
 export const SSteps = styled(Grid)(css`
@@ -40,7 +39,6 @@ export const SStep = styled(Grid)(
   `,
 )
 
-// the step's icon with the lines that join it to its neighbours
 export const SStepTrack = styled(Flex)(css`
   flex-direction: column;
 

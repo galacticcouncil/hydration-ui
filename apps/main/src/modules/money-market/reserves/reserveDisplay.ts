@@ -46,7 +46,6 @@ export const assetDisplay = (
   return asset && { name: asset.name, symbol: asset.symbol, logoId: assetId }
 }
 
-/** {@link assetDisplay} for a reserve, named as the chain names it when the registry has none. */
 export const reserveDisplay = (
   reserve: ReserveDisplayInput,
   market: MarketDescriptor,

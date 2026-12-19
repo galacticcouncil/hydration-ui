@@ -412,8 +412,7 @@ export const getAccruedRewards = ({
 const isSameAddress = (a: string, b: string) =>
   a.toLowerCase() === b.toLowerCase()
 
-// latest.json names each earning asset by symbol only, so the address of the
-// reserve's underlying token is mapped here.
+// latest.json names each earning asset by symbol only.
 export const PROGRAM_ASSET_UNDERLYING: Record<string, string> = {
   HUSDC: "0x000000000000000000000000000000010000006e",
   HUSDT: "0x000000000000000000000000000000010000006f",
@@ -423,7 +422,6 @@ export const PROGRAM_ASSET_UNDERLYING: Record<string, string> = {
   "HUSDT.wh": "0x0000000000000000000000000000000100000073",
 }
 
-/** The program's entry for a reserve, by its underlying, in any letter case. */
 const getRewardsProgramAsset = (
   latest: RewardsLatestFile,
   underlying: string,
@@ -466,10 +464,7 @@ export const getRewardsProgramApr = ({
   return apr.gt(0) ? apr.toString() : null
 }
 
-/**
- * The program's yearly rate for a loop, on its gross supply. None when the loop
- * borrows HOLLAR, which the program never pays, or its collateral isn't paid.
- */
+/** The program pays on gross supply, never to a loop that borrows HOLLAR. */
 export const getLoopRewardsProgramApr = ({
   collateral,
   debt,
@@ -477,7 +472,6 @@ export const getLoopRewardsProgramApr = ({
   latest,
   rewardPriceUsd,
 }: {
-  /** The underlying tokens of the loop's reserves. */
   collateral: string
   debt: string
   hollar: string
@@ -501,32 +495,20 @@ export const getLoopRewardsProgramApr = ({
 export type PositionRewardsStatus =
   | { kind: "earning" }
   | { kind: "notEarning"; reason: string }
-  /** A qualifying loop that no hourly snapshot has seen yet. */
   | { kind: "pendingSnapshot" }
-  /** A loop on a collateral the program pays nothing on. */
   | { kind: "ineligible" }
 
 export type PositionRewardsProgram = {
-  /** Unknown without a fresh file, and from the program's end on. */
   status: PositionRewardsStatus | undefined
-  /** Raw units claimable now: what the live root holds above what is claimed. */
+  /** Raw units. */
   owed: bigint
-  /** The position's leaf under the live root; undefined until read or without one. */
   claim: { claimable: bigint; proof: Hex[] } | undefined
   heldInPosition: bigint
-  /**
-   * Raw units a day while it earns: its share of the day's budget by its
-   * supply, or the open epoch's estimate while the supply is not read.
-   */
+  /** Raw units a day. */
   accruingToday: bigint
-  /** Earned in epochs that have closed, waiting for their root to be claimable. */
   pendingAfterEpoch: RewardsAccrued[]
 }
 
-/**
- * The program's status for a loop position, by the position's own address. Before
- * its first snapshot: a paid collateral, with HOLLAR debt within the program's cap.
- */
 export const getPositionRewardsProgram = ({
   position,
   collateral,
@@ -545,9 +527,7 @@ export const getPositionRewardsProgram = ({
 }: {
   /** Lowercase, as the files key their accounts. */
   position: string
-  /** The underlying token of the loop's collateral reserve. */
   collateral: string
-  /** The position's HOLLAR debt in dollars; undefined until read. */
   hollarDebtUsd: string | undefined
   latest: RewardsLatestFile | null | undefined
   /** Milliseconds. */
@@ -559,9 +539,8 @@ export const getPositionRewardsProgram = ({
   pendingTree: RewardsClaimsFile | null | undefined
   closedTree: RewardsClaimsFile | null | undefined
   claimed: bigint | undefined
-  /** The reward the position holds already, in raw units. */
+  /** Raw units. */
   heldInPosition: bigint
-  /** The position's supply in dollars; undefined until read. */
   suppliedUsd: string | undefined
 }): PositionRewardsProgram => {
   const getStatus = (): PositionRewardsStatus | undefined => {

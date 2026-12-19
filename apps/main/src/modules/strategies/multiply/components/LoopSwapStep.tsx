@@ -31,16 +31,10 @@ import { percentageOf, scaleHuman } from "@/utils/formatting"
 
 type LoopSwapStepProps = {
   pair: MultiplyPair
-  /** the swap went out; the host hides its way back until it lands */
   onPendingChange?: (isPending: boolean) => void
-  /** the swap landed: what it bought, in the collateral */
   onSwapped: (amount: string) => void
 }
 
-/**
- * Swaps another asset into the loop's collateral in its own transaction. The form
- * keeps its values while the swap is pending, so a failed swap comes back to them.
- */
 export const LoopSwapStep: React.FC<LoopSwapStepProps> = ({
   pair,
   onPendingChange,
@@ -49,14 +43,12 @@ export const LoopSwapStep: React.FC<LoopSwapStepProps> = ({
   const { t } = useTranslation(["strategies", "common"])
   const submit = useLoopSwapSubmit(pair, onSwapped)
   const isPending = !!submit.sent
-  // leaving the step (the swap landed) ends what the host was told
   useEffect(() => {
     onPendingChange?.(isPending)
     return () => onPendingChange?.(false)
   }, [isPending, onPendingChange])
   const { getAssetWithFallback } = useAssets()
   const { getTransferableBalance } = useAccountBalances()
-  // the collateral as the looper shows it (HUSDT, not its pool share)
   const collateralDisplay = useResolveAssetDisplay()(pair.collateralAssetId)
   const collateral = {
     ...getAssetWithFallback(pair.collateralAssetId),
@@ -65,12 +57,9 @@ export const LoopSwapStep: React.FC<LoopSwapStepProps> = ({
   const { payOptions, isLoading: isOptionsLoading } = useLoopPayOptions(pair)
   const [picked, setPicked] = useState<string>()
   const [isPicking, setIsPicking] = useState(false)
-  // defaults to the option worth most, once balances have sorted them
   const payAssetId =
     picked ?? (isOptionsLoading ? undefined : payOptions[0]?.id)
 
-  // the swap needs the amount before the form (whose schema needs the max)
-  // exists, so the typed field's value is mirrored here
   const [quoteInput, setQuoteInput] = useState<{
     type: "sell" | "buy"
     amount: string
@@ -85,13 +74,11 @@ export const LoopSwapStep: React.FC<LoopSwapStepProps> = ({
     [type, isBuy, amount, buyAmount],
   )
 
-  // a buy is quoted for what it costs; the sell field (and its max) gets it
   useEffect(() => {
     if (!isBuy || swap.isTradeLoading) return
     setValue("amount", swap.quotedIn, { shouldValidate: !!swap.quotedIn })
   }, [isBuy, swap.isTradeLoading, swap.quotedIn, setValue])
 
-  // a balance landing moves the max; the amount is checked against it again
   useEffect(() => {
     if (getValues("amount")) form.trigger("amount")
   }, [swap.max, getValues, form])
@@ -173,7 +160,6 @@ export const LoopSwapStep: React.FC<LoopSwapStepProps> = ({
                 />
               </Box>
 
-              {/* the swap only goes into the collateral: no flipping */}
               <TradeAssetSwitcher
                 assetInId={payAssetId ?? ""}
                 assetOutId={collateral.id}
@@ -245,7 +231,6 @@ export const LoopSwapStep: React.FC<LoopSwapStepProps> = ({
           sortedAssets={payOptions}
           selectedAssetId={payAssetId}
           onSelect={(asset) => {
-            // the amount was in the previous asset
             if (asset.id !== payAssetId) {
               setValue("amount", "")
               setValue("buyAmount", "")

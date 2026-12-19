@@ -10,8 +10,7 @@ import {
 import { getSliderMaxLeverage } from "@/modules/strategies/multiply/utils/projection"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
-// The factory's own cap, floored like the slider. The open form takes the
-// lower of this and the reserve-derived cap, so `open` never reverts LeverageTooHigh.
+// `open` reverts LeverageTooHigh above the factory's own cap.
 export const useFactoryMaxLeverage = (pair: MultiplyPair) => {
   const { evm, isReady } = useRpcProvider()
 

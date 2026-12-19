@@ -3,14 +3,12 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { useTranslation } from "react-i18next"
 
 type MultiplySwapResultProps = {
-  // what the swaps leave the user with against the oracle: positive is a gain
+  // against the oracle; positive is a gain
   value: number
-  // share of this amount, for the percent
   base: number
   symbol: string
 }
 
-// "+0.12 PRIME (+0.49%)": the percent in green for a gain, red for a cost.
 export const MultiplySwapResult: React.FC<MultiplySwapResultProps> = ({
   value,
   base,

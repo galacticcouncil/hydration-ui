@@ -12,8 +12,7 @@ export const SEModeAssets = styled.span<{ anchor: "start" | "end" }>`
     display: flex;
   }
 
-  /* transform, unlike margin, keeps the stack's width when it spreads. --i is the
-     item's index, --n the item count; the anchor is the edge that stays put. */
+  /* transform, unlike margin, keeps the stack's width when it spreads */
   --spread: calc(
     ${({ theme }) => theme.space.s} + ${({ theme }) => theme.space.xs}
   );

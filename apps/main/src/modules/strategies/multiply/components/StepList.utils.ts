@@ -1,6 +1,5 @@
 export type StepSearch = {
   phrase: string
-  /** the list's height before searching, held so the modal doesn't move while typing */
   listHeight: number
 }
 

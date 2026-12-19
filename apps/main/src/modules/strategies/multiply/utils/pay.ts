@@ -1,9 +1,6 @@
 import Big from "big.js"
 
-/**
- * What the amount input may spend, in human units. `spendable` already leaves the tx
- * fee; paying with the fee-budget asset also keeps the budget the open pulls.
- */
+/** Human units. `spendable` already leaves the tx fee. */
 export const getPayMaxBalance = ({
   spendable,
   payAssetId,

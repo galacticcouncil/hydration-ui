@@ -9,7 +9,6 @@ import {
   withSupplyIncentive,
 } from "@/modules/money-market/apy/effectiveApy"
 
-/** Green when positive, red when negative, neutral otherwise. */
 export const apyColor = (value: number | null | undefined) =>
   getToken(
     !value
@@ -19,10 +18,7 @@ export const apyColor = (value: number | null | undefined) =>
         : "accents.danger.secondary",
   )
 
-/**
- * Adds the program's rate to a loop's collateral supply when the loop qualifies,
- * whatever the wallet's own status. The rate is on the gross (leveraged) supply.
- */
+/** The program pays its rate on the gross (leveraged) supply. */
 export const withLoopProgramIncentive = (
   apy: ReserveApy,
   loop: Parameters<typeof getLoopRewardsProgramApr>[0],
@@ -37,10 +33,6 @@ export const withLoopProgramIncentive = (
     : apy
 }
 
-/**
- * A position's supply rate: the loop's, which counts the program when the loop
- * qualifies, unless the program has excluded this position.
- */
 export const getPositionSupplyApy = <T extends number | null>(
   {
     supplyApy,

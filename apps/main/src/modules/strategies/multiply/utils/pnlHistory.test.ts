@@ -16,7 +16,6 @@ describe("toCostSteps", () => {
       toCostSteps([
         { block: 1n, principal: 100n, price: 2n },
         { block: 5n, principal: 150n, price: 4n },
-        // the price does not matter to a withdrawal
         { block: 9n, principal: 75n, price: 1000n },
       ]),
     ).toEqual([
@@ -113,7 +112,6 @@ describe("selectPnlRange", () => {
     principal: 1,
     principalUsd: 1,
   })
-  // ten days of hours, each three minutes early, then the live point
   const start = NOW - 240 * HOUR
   const series = [
     ...Array.from({ length: 240 }, (_, i) =>

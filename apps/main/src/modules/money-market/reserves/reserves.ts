@@ -42,7 +42,6 @@ export const isGigaStakingReserve = (
 export const isPoolShareReserve = (address: string, market: MarketDescriptor) =>
   isPoolShareAsset(reserveAssetId(address, market), market)
 
-/** {@link isPoolShareReserve} by registry asset id. */
 export const isPoolShareAsset = (assetId: string, market: MarketDescriptor) =>
   market.market === "hydration_v3" &&
   MONEY_MARKET_STRATEGY_ASSETS.includes(assetId)

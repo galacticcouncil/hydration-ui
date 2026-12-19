@@ -44,7 +44,6 @@ export const MultiplyAboutCard: FC = () => {
           >
             {STAGES.map((stage, index) => (
               <SAboutStep key={stage} as="li" gap="m">
-                {/* the Stepper's "todo" circle from @galacticcouncil/ui */}
                 <Flex
                   aria-hidden="true"
                   align="center"

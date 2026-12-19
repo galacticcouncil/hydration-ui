@@ -36,7 +36,6 @@ describe("resolveTradePair", () => {
     expect(resolveTradePair("short", { collateral: EURC, debt: ETH })).toEqual(
       pair(EURC, ETH),
     )
-    // a long is only against HOLLAR, though older ones have other debts
     expect(resolveTradePair("long", { collateral: ETH, debt: USDT })).toEqual(
       pair(ETH, HOLLAR),
     )

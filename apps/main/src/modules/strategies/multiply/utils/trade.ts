@@ -9,7 +9,6 @@ import {
 
 type AssetPair = { collateralAssetId: string; debtAssetId: string }
 
-/** The side a pair trades, or null when it is a yield or custom loop. */
 export const getTradeSide = ({
   collateralAssetId,
   debtAssetId,
@@ -19,13 +18,11 @@ export const getTradeSide = ({
 export const getTradeGroup = (side: TradeSide) =>
   LOOP_GROUPS.find((g) => g.name === side)!
 
-/** The traded asset and the stablecoin it is traded against. */
 export const getTradeAssets = (side: TradeSide, pair: AssetPair) =>
   side === "long"
     ? { assetId: pair.collateralAssetId, againstId: pair.debtAssetId }
     : { assetId: pair.debtAssetId, againstId: pair.collateralAssetId }
 
-/** The requested pair, each leg the side doesn't offer replaced by its first. */
 export const resolveTradePair = (
   side: TradeSide,
   requested: { collateral?: string; debt?: string },
@@ -40,7 +37,6 @@ export const resolveTradePair = (
   }
 }
 
-/** The other side's pair on the same traded asset, where it offers it. */
 export const switchTradeSide = (
   from: TradeSide,
   to: TradeSide,
@@ -57,7 +53,6 @@ export const switchTradeSide = (
 // its leverage, as on perps, is debt / deposit: one less.
 const SHORT_LEVERAGE_OFFSET = 1
 
-/** The leverage to show for a pair at the contract's loop leverage. */
 export const getShownLeverage = (pair: AssetPair, leverage: number) =>
   getTradeSide(pair) === "short" ? leverage - SHORT_LEVERAGE_OFFSET : leverage
 
@@ -71,7 +66,6 @@ type ShortPrices = {
 const toDecimals = (value: Big, decimals: number) =>
   value.round(decimals, Big.roundHalfUp).toFixed()
 
-/** The deposit a short of `size` takes, "" without an amount or prices. */
 export const getShortDeposit = (
   size: string,
   { leverage, assetPriceUsd, againstPriceUsd }: ShortPrices,
@@ -90,7 +84,6 @@ export const getShortDeposit = (
       )
     : ""
 
-/** The short a deposit opens, "" without an amount or prices. */
 export const getShortSize = (
   deposit: string,
   { leverage, assetPriceUsd, againstPriceUsd }: ShortPrices,
@@ -106,10 +99,6 @@ export const getShortSize = (
       )
     : ""
 
-/**
- * The traded asset's USD price at which the position is liquidated, with the
- * stablecoin's price held: a long's collateral falls, a short's debt rises.
- */
 export const getLiquidationPrice = (
   side: TradeSide,
   entryPriceUsd: number,

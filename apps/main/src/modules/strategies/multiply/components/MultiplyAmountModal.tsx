@@ -23,36 +23,27 @@ import { useMultiplyAmountForm } from "@/modules/strategies/multiply/components/
 type MultiplyAmountModalProps = {
   title: string
   cta: string
-  // replaces `cta` while the amount is the max
   maxCta?: string
   note?: string
-  // replaces `note` while the amount is the max
   maxNote?: string
-  // rendered below the input, from the amount being entered
   summary?: (amount: string, isMax: boolean) => React.ReactNode
-  // rendered above the input
   intro?: React.ReactNode
   asset: AssetDisplay
-  // the input's label; defaults to `cta`
   label?: React.ReactNode
-  // sets the amount from outside (what a swap bought) each time it changes
   presetAmount?: string
-  // replaces the header and form while given, keeping the form's state
   step?: React.ReactNode
-  // human units: what MAX takes and the amount may reach; the balance shown (defaults to max)
+  // human units
   max: string
   balance?: string
   maxLabel: string
   priceUsd: number
   isPending: boolean
-  // holds the submit back beyond the amount's own checks
   isBlocked?: boolean
   onAmountChange?: (amount: string) => void
   onSubmit: (amount: string, isMax: boolean) => void
   onClose: () => void
 }
 
-// Deposit into and withdraw from an existing position: one amount, capped.
 export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   title,
   cta,

@@ -19,7 +19,6 @@ import { SearchEmptyState } from "@/components/EmptyState"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { SPickerRow } from "@/modules/strategies/multiply/components/PickerModal.styled"
 
-// same row height as the trade page's asset select
 const ROW_HEIGHT = 50
 
 type Column = { label: string; numeric?: boolean }
@@ -27,7 +26,6 @@ type Column = { label: string; numeric?: boolean }
 export type PickerItem = {
   key: string
   assetId: string
-  /** set when the item can't be picked: shown faded, with this status badge on the right */
   reason: string | null
   cells: React.ReactNode[]
 }
@@ -35,7 +33,6 @@ export type PickerItem = {
 type PickerModalProps = {
   title: string
   columns: Column[]
-  /** grid-template-columns of the header and every row */
   grid: string
   items: PickerItem[]
   selectedId: string
@@ -45,7 +42,6 @@ type PickerModalProps = {
   onClose: () => void
 }
 
-/** The trade page's asset select layout, with loop columns: available first, unavailable faded below. */
 export const PickerModal: React.FC<PickerModalProps> = ({
   title,
   columns,

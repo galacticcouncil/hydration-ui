@@ -145,7 +145,6 @@ const getMatchScore = (text: string, searchTerm: string): number => {
   return 0
 }
 
-/** Closest match first: by symbol, or by name when neither symbol matches. */
 export const bySearchMatch =
   (search: string): Compare<Pick<TAssetData, "symbol" | "name">> =>
   (a, b) => {

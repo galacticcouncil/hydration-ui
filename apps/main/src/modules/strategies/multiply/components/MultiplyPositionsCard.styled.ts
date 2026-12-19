@@ -39,8 +39,6 @@ export const SCollapseTrigger = styled.button(
   `,
 )
 
-// a part of the card that folds or unfolds the list: the header, and the
-// summary while folded. Hover marks it and lifts the Hide/Show label.
 export const SFoldArea = styled("div", {
   shouldForwardProp: (prop) =>
     prop !== "isTop" && prop !== "isBottom" && prop !== "inactive",
@@ -74,8 +72,6 @@ export const SFoldArea = styled("div", {
   `,
 )
 
-// the number of positions beside the title: the lavender tab count badge,
-// inline and a size up
 export const SCountBadge = styled(TabMenuBadge)(
   ({ theme }) => css`
     position: static;

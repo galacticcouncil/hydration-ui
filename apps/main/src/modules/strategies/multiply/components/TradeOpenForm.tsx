@@ -12,11 +12,9 @@ type TradeOpenFormProps = Pick<
   | "onSwapPendingChange"
 > & {
   side: TradeSide
-  /** legs the side doesn't offer fall back to its defaults */
   requested: { collateral?: string; debt?: string }
 }
 
-/** The open form of a long or a short. */
 export const TradeOpenForm: React.FC<TradeOpenFormProps> = ({
   side,
   requested,
@@ -26,7 +24,6 @@ export const TradeOpenForm: React.FC<TradeOpenFormProps> = ({
 
   return (
     <MultiplyOpenForm
-      // another traded asset starts over; another stablecoin keeps the amounts
       key={`${side}-${getTradeAssets(side, pair).assetId}`}
       side={side}
       pair={pair}

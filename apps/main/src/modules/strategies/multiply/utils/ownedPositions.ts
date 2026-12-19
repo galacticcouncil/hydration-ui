@@ -3,11 +3,9 @@ import { type Hex, type PublicClient } from "viem"
 
 import { LOOPER_FACTORY_ABI } from "@/modules/strategies/multiply/config/abi"
 
-/**
- * Ids of every position whose NFT `account` holds, closed ones included. The NFT can be
- * transferred, so ownership is read live. Never await between reads: one tick is one multicall.
- */
-// one read per id ever minted; an indexer of Transfer events would replace the scan
+/** Never await between the reads: viem folds one tick into one multicall. */
+// ponytail: one read per id ever minted; an indexer of Transfer events would
+// replace the scan
 export const readOwnedPositionIds = async (
   evm: Pick<PublicClient, "readContract">,
   factory: Hex,

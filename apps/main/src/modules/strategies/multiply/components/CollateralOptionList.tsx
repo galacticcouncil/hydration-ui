@@ -23,7 +23,6 @@ type CollateralOptionListProps = StepSearchProps & {
   onSelect: (collateralAssetId: string) => void
 }
 
-/** Search + one row per collateral: Asset | Best max APY | Max leverage. */
 export const CollateralOptionList: React.FC<CollateralOptionListProps> = ({
   collaterals,
   selectedId,

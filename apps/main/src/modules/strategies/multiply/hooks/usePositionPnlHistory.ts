@@ -42,25 +42,18 @@ export type PnlHistoryPoint = {
   // collateral base units
   nav: bigint
   principal: bigint
-  // the collateral's USD price at the Aave oracle, which `nav` is valued at
+  // USD at the Aave oracle
   price: bigint
 }
 
-/**
- * A position's past hours. The point at `now` is not here: it is the live
- * figures the positions card already reads.
- */
 export type PnlHistory = {
   creationBlock: bigint
   // unix seconds
   creationTimestamp: number
-  // one per UTC hour of the last week and per UTC day of the last month, after
-  // the creation point when that is within the month; ascending
   points: PnlHistoryPoint[]
 }
 
-// Hours are estimated between blocks this far apart, about two a day: points
-// then land within minutes of their hour for few extra calls.
+// blocks, about half a day
 const ANCHOR_INTERVAL = 20_000n
 
 const WEEK_SECONDS = PNL_RANGE_MS.week / 1000
@@ -70,20 +63,14 @@ const MONTH_SECONDS = PNL_RANGE_MS.month / 1000
 const MONTH_MAX_BLOCKS = BigInt(MONTH_SECONDS / 2)
 
 type ChainCache = {
-  // anchor block -> its timestamp
   anchorTimes: Map<bigint, number>
   creationBlocks: Map<string, bigint>
-  // full hour (unix seconds) -> the block estimated for it; kept so a moving
-  // head does not shift past points and have them read again
+  // full hour in unix seconds -> block
   hourBlocks: Map<number, bigint>
-  // `${address}:${block}` -> the position's figures at that block
   pastPoints: Map<string, PnlHistoryPoint>
-  // addresses provider -> its price oracle
   oracles: Map<Hex, Hex>
 }
 
-// None of these change once known, so they live as long as the client: a
-// switch of RPC (and so maybe of chain) starts afresh.
 const caches = new WeakMap<Evm, ChainCache>()
 const cacheOf = (evm: Evm) => {
   let cache = caches.get(evm)
@@ -112,7 +99,6 @@ const readAnchor = async (evm: Evm, block: bigint): Promise<Anchor> => {
   return { block, time }
 }
 
-/** The first block where the clone has code: a binary search on getCode. */
 const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
   const { creationBlocks } = cacheOf(evm)
   const cached = creationBlocks.get(address)
@@ -130,10 +116,7 @@ const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
   return lo
 }
 
-/**
- * A block near each full hour in (`lo`, `hi`], by even spacing. Real spacing varies,
- * so a block can be minutes off its hour: chart it at its own timestamp.
- */
+/** Real block spacing varies, so a block can be minutes off its hour. */
 const hourlyBlocks = (
   evm: Evm,
   lo: Anchor,
@@ -173,10 +156,7 @@ const readOracle = async (evm: Evm, addressesProvider: Hex) => {
   return oracle
 }
 
-/**
- * A position's figures at one past block, read in one tick so multicall makes them a
- * single call. Past state never changes, so it is cached.
- */
+/** Read in one tick so multicall makes them a single call. */
 const readPoint = async (
   evm: Evm,
   { address, collateral }: PositionRef,
@@ -217,10 +197,7 @@ const readPoint = async (
   return point
 }
 
-/**
- * The first point of each new `principal` in (`lo`, `hi`], by binary search. Misses
- * changes that cancel out to the same base unit.
- */
+/** Misses changes that cancel out to the same base unit. */
 const findPrincipalChanges = async (
   lo: PnlHistoryPoint,
   hi: PnlHistoryPoint,
@@ -236,10 +213,6 @@ const findPrincipalChanges = async (
   return halves.flat()
 }
 
-/**
- * A position's USD cost basis, each deposit at the price of its own block. `principal`
- * is the current one, so a new deposit or withdrawal changes the key.
- */
 export const positionCostBasisQuery = (
   evm: Evm,
   position: PositionRef,
@@ -262,7 +235,6 @@ export const positionCostBasisQuery = (
         findCreationBlock(evm, position.address, head).then(read),
         read(head),
       ])
-      // kept forever under this principal, so never store another one's cost
       if (latest.principal !== principal)
         throw new Error("The position's principal has changed")
 
@@ -276,7 +248,6 @@ export const positionCostBasisQuery = (
 
 export const positionPnlHistoryQuery = (evm: Evm, position: PositionRef) =>
   queryOptions({
-    // the hour in the key adds the hour just passed
     queryKey: [
       MULTIPLY_QUERY_KEY_PREFIX,
       "pnlHistory",
@@ -296,7 +267,6 @@ export const positionPnlHistoryQuery = (evm: Evm, position: PositionRef) =>
         head.block,
       )
 
-      // the anchors start with the month, or at creation if that came later
       const monthBlock = head.block - MONTH_MAX_BLOCKS
       const isOlder = creationBlock < monthBlock
       const gridBlocks: bigint[] = []
@@ -323,7 +293,6 @@ export const positionPnlHistoryQuery = (evm: Evm, position: PositionRef) =>
         anchors
           .slice(1)
           .flatMap((hi, i) => hourlyBlocks(evm, anchors[i]!, hi, isCharted))
-          // an hour right after creation can be estimated at or before it
           .filter((block) => block > creationBlock)
           .map(read),
       )
@@ -350,12 +319,10 @@ export const usePositionPnlHistory = (position: MultiplyPosition) => {
       toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
     ),
     enabled: isReady,
-    // keep the line up while a new hour's point loads
     placeholderData: keepPreviousData,
   })
 }
 
-/** The cost basis of each position, in order; idle unless `enabled`. */
 export const usePositionCostBases = (
   positions: MultiplyPosition[],
   enabled = true,

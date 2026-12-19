@@ -19,7 +19,6 @@ type MultiplyRewardsEarningProps = {
   priceUsd: string | undefined
 }
 
-// What the positions earn a day, each one in the modal.
 export const MultiplyRewardsEarning: React.FC<MultiplyRewardsEarningProps> = ({
   variant = "inline",
   action,

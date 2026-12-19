@@ -51,10 +51,7 @@ export const MultiplyPairDetailsModal: React.FC<
           named && <LoopGroupTitle name={named.name} title={title} />
         }
       />
-      <ModalBody>
-        {/* mounted per open, so the picker starts from the clicked row */}
-        {row && <PairDetailsContent initial={row} />}
-      </ModalBody>
+      <ModalBody>{row && <PairDetailsContent initial={row} />}</ModalBody>
     </Modal>
   )
 }
@@ -63,7 +60,6 @@ type PairDetailsContentProps = {
   initial: MultiplyPairRow
 }
 
-/** A group's row offers each of its pairs, best first; any other row is its own. */
 const PairDetailsContent: React.FC<PairDetailsContentProps> = ({ initial }) => {
   const display = useResolveAssetDisplay()
   const { options } = useLoopOptions()
@@ -84,7 +80,6 @@ const PairDetailsContent: React.FC<PairDetailsContentProps> = ({ initial }) => {
   const { collateralAssetId, debtAssetId } = row.pair
 
   const symbol = (id: string) => display(id).symbol
-  // Select sizes the icon box; the logo must match it (small = 18px)
   const assetIcon = (id: string) => {
     const AssetIcon = () => (
       <AssetLogo id={display(id).logoId} size="small" hideChain collapsed />
@@ -94,7 +89,6 @@ const PairDetailsContent: React.FC<PairDetailsContentProps> = ({ initial }) => {
   const collaterals = [
     ...new Set(groupRows.map((r) => r.pair.collateralAssetId)),
   ]
-  // the debts loopable against the chosen collateral, best first
   const debtRows = groupRows.filter(
     (r) => r.pair.collateralAssetId === collateralAssetId,
   )

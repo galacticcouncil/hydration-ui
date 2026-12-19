@@ -8,14 +8,11 @@ export type RankableLoop = {
 const byApy = (a: RankableLoop, b: RankableLoop) =>
   (b.maxNetApy ?? -Infinity) - (a.maxNetApy ?? -Infinity)
 
-/** The wizard's borrow step: available loops by max net APY, unavailable ones last. */
 export const sortDebtLoops = <T extends RankableLoop>(loops: T[]) =>
   [...loops].sort(
     (a, b) => Number(a.unavailable) - Number(b.unavailable) || byApy(a, b),
   )
 
-// The reason most of a collateral's loops are blocked by; collateral-side
-// limits (no withdrawable liquidity, supply cap) block every loop alike.
 const commonReason = (loops: RankableLoop[]) => {
   const counts = new Map<string, number>()
   for (const { reason } of loops)
@@ -23,10 +20,6 @@ const commonReason = (loops: RankableLoop[]) => {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
-/**
- * One row per collateral for the wizard's first step: its best APY, how many
- * loops it can open and, with none, why; collaterals with no valid loop last.
- */
 export const summarizeCollaterals = <T extends RankableLoop>(loops: T[]) => {
   const byCollateral = new Map<string, T[]>()
   for (const loop of loops) {
@@ -53,7 +46,7 @@ export const summarizeCollaterals = <T extends RankableLoop>(loops: T[]) => {
     )
 }
 
-/** Swap loss in bps against oracle values; negative when the swap beats the oracle. */
+/** Negative when the swap beats the oracle. */
 export const getSwapLossBps = (inValue: number, outValue: number) =>
   inValue > 0 ? (1 - outValue / inValue) * 10_000 : Infinity
 
@@ -63,10 +56,6 @@ export type FillProbe = {
   unwindLossBps: number
 }
 
-/**
- * The largest probed size that, with every smaller one, fills both ways within the
- * margin; 0 when none does. `unwindFills` is false when the smallest unwind fails.
- */
 export const getFillsUpTo = (probes: FillProbe[], marginBps: number) => {
   const sorted = [...probes].sort((a, b) => a.usd - b.usd)
   let fillsUpTo = 0
@@ -81,7 +70,6 @@ export const getFillsUpTo = (probes: FillProbe[], marginBps: number) => {
   }
 }
 
-/** How far below the swap's slippage a quote has to stay to count as filling. */
 export const FILL_MARGIN_BPS = 25
 
 type LoopPair = {
@@ -90,10 +78,6 @@ type LoopPair = {
   debtAssetId: string
 }
 
-/**
- * Custom loops the user holds a position on but that aren't in the list
- * (opened on another device, or removed), so they can be put back.
- */
 export const getLoopsToRestore = (
   positionPairs: LoopPair[],
   listed: LoopPair[],
@@ -112,7 +96,6 @@ export const getLoopsToRestore = (
   })
 }
 
-/** A loop can only be removed from the list while no position is open on it. */
 export const canRemoveLoop = (slug: string, positionSlugs: string[]) =>
   !positionSlugs.includes(slug)
 
@@ -123,10 +106,6 @@ type CollateralSummary = {
   valid: { pair: { debtAssetId: string } }[]
 }
 
-/**
- * The debt a collateral starts with: the preset's when a preset has that
- * collateral and its debt is valid, else the highest-APY valid debt.
- */
 export const getDefaultDebt = (
   collateralAssetId: string,
   presets: AssetPair[],
@@ -144,10 +123,6 @@ export const getDefaultDebt = (
   return preset?.debtAssetId ?? valid[0] ?? null
 }
 
-/**
- * The pair from `?collateral=&debt=`, else the first preset. While loop options load
- * (`summaries` is null) the URL pair is kept if it can be built.
- */
 export const resolveLoopSelection = ({
   collateral,
   debt,
@@ -188,10 +163,6 @@ export const resolveLoopSelection = ({
   }
 }
 
-/**
- * A group's headline figures: its best APY and its best leverage among the
- * loops that can open, each taken on its own; null when none can open.
- */
 export const getGroupBest = (
   loops: {
     maxNetApy: number | null
@@ -217,10 +188,6 @@ type GroupRiskLoop<P> = {
   unavailable: boolean
 }
 
-/**
- * A group's worst risk level, largest fall and lowest health factor across the loops
- * that can open. Null while any risk loads, undefined when no loop can open.
- */
 export const getGroupRisk = <P>(loops: GroupRiskLoop<P>[]) => {
   const open = loops.filter((l) => !l.unavailable)
   if (!open.length) return undefined
@@ -249,7 +216,6 @@ type LoopSide = { assetId: string; eMode: number }
 const eModeOf = (side: LoopSide, usdPegged: string[]) =>
   usdPegged.includes(side.assetId) ? STABLECOINS_EMODE : side.eMode
 
-/** Yield when both sides share a non-zero eMode category, else a directional trade. */
 export const getLoopKind = (
   collateral: LoopSide,
   debt: LoopSide,

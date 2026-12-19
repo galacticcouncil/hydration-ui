@@ -1274,7 +1274,6 @@ describe("getHollarDebtUsd", () => {
   })
 })
 
-// the reserves a loop pairs, by their underlying token
 const HUSDC = "0x000000000000000000000000000000010000006E"
 const USDC = "0x0000000000000000000000000000000100000016"
 const HOLLAR = "0x0000000000000000000000000000000100000222"
@@ -1319,7 +1318,6 @@ describe("getLoopRewardsProgramApr", () => {
 describe("getPositionRewardsProgram", () => {
   const LATEST = latestFileSchema.parse(LATEST_SAMPLE)
   const TREE = claimsFileSchema.parse(TREE_SAMPLE)
-  // a position the sample's snapshot has not seen
   const NEW_POSITION = "0x2be60ffc04c12e078d5df567757dd031b1cda7c2"
   const HOLLAR_DEBTOR = "0x08668d9785b8ab9246b45cbf26998563eac007d2"
   // seventy minutes into the hour after the sample's snapshot

@@ -36,7 +36,6 @@ export type AssetSelectProps = {
   onSelect?: (asset: TAssetData) => void
   emptyState?: ReactNode
   searchInputVariant?: InputProps["variant"]
-  /** drops the standalone search's top padding, e.g. under a step trigger that has its own */
   flushTop?: boolean
   height?: number
 }

@@ -28,8 +28,6 @@ type CustomLoopsStore = {
 const isSame = (a: SavedCustomLoop, b: SavedCustomLoop) =>
   a.collateralAssetId === b.collateralAssetId && a.debtAssetId === b.debtAssetId
 
-// One list per browser, shared by every wallet: a loop is a market
-// preference, not account data. Kept in creation order.
 export const useCustomLoopsStore = create<CustomLoopsStore>()(
   persist(
     (set) => ({
@@ -47,10 +45,6 @@ export const useCustomLoopsStore = create<CustomLoopsStore>()(
   ),
 )
 
-/**
- * One row per enabled group, as its best pair (the first pair while the options
- * load), then the saved custom loops, if enabled, in creation order.
- */
 export const useMultiplyPairs = () => {
   const loops = useCustomLoopsStore((s) => s.loops)
   const { build } = useLoopBuilder()

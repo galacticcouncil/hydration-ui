@@ -38,11 +38,9 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
   )
   const [search, setSearch] = useState("")
 
-  // biggest balance by value first, like the trade page; search then reorders by match
   const byBalance = collaterals
     .map((c) => {
-      // the wallet plus the transferable money-market supply, as the form's
-      // balance; an aToken has its reserve's decimals
+      // an aToken has its reserve's decimals
       const aToken = getRelatedAToken(c.collateralAssetId)
       const balance = scaleHuman(
         getTransferableBalance(c.collateralAssetId) +

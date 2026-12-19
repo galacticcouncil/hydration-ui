@@ -11,7 +11,6 @@ import { type TradeSide } from "@/modules/strategies/multiply/config/pairs"
 const YIELD = "yield"
 
 type LoopTradeTabsProps = {
-  /** undefined on the yield loop */
   side: TradeSide | undefined
   onChange: (side: TradeSide | undefined) => void
 }
@@ -27,7 +26,7 @@ export const LoopTradeTabs: React.FC<LoopTradeTabsProps> = ({
       type="single"
       fullWidth
       value={side ?? YIELD}
-      // empty when the selected tab is clicked again
+      // Radix passes an empty value when the selected tab is clicked again
       onValueChange={(value) =>
         value && onChange(value === YIELD ? undefined : value)
       }

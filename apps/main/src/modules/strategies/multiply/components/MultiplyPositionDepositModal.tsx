@@ -56,7 +56,6 @@ export const MultiplyPositionDepositModal: React.FC<
   const collateral = display(pair.collateralAssetId)
   const [isSwapStep, setIsSwapStep] = useState(false)
   const [isSwapPending, setIsSwapPending] = useState(false)
-  // what a swap bought
   const [swapped, setSwapped] = useState<string>()
   const [slippage, setSlippage] = useState<number | null>(
     position.slippageBps / 100,
@@ -91,7 +90,6 @@ export const MultiplyPositionDepositModal: React.FC<
       }
       presetAmount={swapped}
       intro={
-        // only to someone holding none of the collateral
         !isBalanceLoading &&
         Big(balance).eq(0) && (
           <LoopSwapStrip

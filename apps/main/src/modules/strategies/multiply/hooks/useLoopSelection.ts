@@ -11,10 +11,6 @@ import {
 } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import { resolveLoopSelection } from "@/modules/strategies/multiply/utils/loops"
 
-/**
- * Resolves a requested collateral and debt into a loop, preset or built, with its
- * metrics row. A pair missing from `listed` still gets its metrics.
- */
 export const useLoopSelection = (
   requested: { collateral?: string; debt?: string },
   listed: MultiplyPair[],

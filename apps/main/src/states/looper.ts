@@ -8,11 +8,9 @@ const savedAccountSchema = z.object({
   hasRewards: z.boolean(),
 })
 
-/** Looper UI state that survives a reload; settings live in looperSettings. */
 const looperSchema = z.object({
   positionsExpanded: z.boolean(),
-  // what the last load found, by `factory:evmAddress`, so a returning visit
-  // can lay the positions card out before its data arrives
+  // by `factory:evmAddress`
   accounts: z.record(z.string(), savedAccountSchema),
 })
 
