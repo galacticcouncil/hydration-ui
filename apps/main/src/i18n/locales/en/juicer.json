@@ -27,12 +27,13 @@
   "strategy.risk.low": "Low",
   "strategy.col.asset": "Asset",
   "strategy.col.tvl": "TVL",
-  "strategy.col.netApy": "Est. APY",
+  "strategy.col.netApy": "Est. APY now",
   "strategy.action.deposit": "Deposit",
+  "strategy.targetApy": "{{ value, percent }} at target",
+  "strategy.aprWithWeeklyPrime": "At today’s exposure, the past week’s PRIME growth implies {{ value, percent }} APR before compounding.",
   "strategy.apyEstimate": [
-    "Estimated annual return at current rates and target borrowing, after borrowing interest and the protocol harvest share.",
-    "Actual returns depend on deployment and market conditions. Swap fees, slippage and conversion delays are excluded.",
-    "Pending yield is an estimate until harvested and converted into your deposited asset."
+    "The current estimate uses this vault’s share of the PRIME loop and its actual debt. The target assumes full deployment at the configured leverage and borrowing levels.",
+    "Both APYs use current rates and compound earnings after interest and the harvest fee. Trading costs and harvest delays can reduce returns."
   ],
   "strategy.pendingDeployment": "Awaiting deployment",
   "strategy.deploymentDescription": [
@@ -42,7 +43,7 @@
   ],
   "positions.title": "My positions",
   "positions.col.amount": "Amount",
-  "positions.col.netApy": "Est. APY",
+  "positions.col.netApy": "Est. APY now",
   "positions.col.netApy.note": "variable rate",
   "positions.col.netApy.deployed": "Borrowing at {{ value, number(maximumFractionDigits: 0) }}% of target",
   "positions.earning": "earning",

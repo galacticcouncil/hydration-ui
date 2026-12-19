@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest"
 
 import {
   computeVaultApr,
+  positionApr,
+  primeSupplyApr,
   sharePrice,
   withdrawalComplete,
   withdrawalState,
 } from "./accounting"
+import { targetLoopLeverage, toApy } from "./yieldRate"
 
 const rates = {
   targetLtv: 0.75,
@@ -73,6 +76,67 @@ describe("Juicer return estimate", () => {
   it("reports negative carry rather than hiding it and rejects impossible APY", () => {
     expect(computeVaultApr({ ...rates, primeSupplyApy: 0 })).toBeCloseTo(-16.5)
     expect(computeVaultApr({ ...rates, primeSupplyApy: -100 })).toBeNull()
+  })
+})
+
+describe("Juicer current yield", () => {
+  const terms = {
+    borrowRate: 0.05354076730768043,
+    protocolFeeBps: 6900,
+    loopDiscountBps: 9000,
+    mainDiscountBps: 4000,
+  }
+  const jeth = {
+    collateralUsd: 50504.05213492,
+    suppliedUsd: 207498.51739147,
+    loopDebtUsd: 167478.61996534,
+    mainDebtUsd: 39403.28933185,
+  }
+  const jbtc = {
+    collateralUsd: 34648.4792308,
+    suppliedUsd: 141252.44292028,
+    loopDebtUsd: 114009.31681063,
+    mainDebtUsd: 27527.1935602,
+  }
+
+  it("distinguishes both deployed positions from their common target at block 18,201,669", () => {
+    const primeSupplyApy = 10.24426785
+    const prime = primeSupplyApr(primeSupplyApy)
+    expect(toApy(positionApr(jeth, terms, prime))).toBeCloseTo(9.8175565, 6)
+    expect(toApy(positionApr(jbtc, terms, prime))).toBeCloseTo(9.6663401, 6)
+    expect(
+      toApy(
+        computeVaultApr({
+          ...terms,
+          targetLtv: 0.78,
+          leverage: targetLoopLeverage(1.05, 8800),
+          primeSupplyApy,
+        }),
+      ),
+    ).toBeCloseTo(12.0637692, 6)
+
+    const weeklyPrime = 0.07121133972737939
+    expect(positionApr(jeth, terms, weeklyPrime)).toBeCloseTo(6.013087, 5)
+    expect(positionApr(jbtc, terms, weeklyPrime)).toBeCloseTo(5.901257, 5)
+  })
+
+  it("charges interest on idle borrowing without earning PRIME on it", () => {
+    const idle = {
+      ...jeth,
+      suppliedUsd: 0,
+      loopDebtUsd: 0,
+      mainDebtUsd: jeth.collateralUsd,
+    }
+    expect(positionApr(idle, terms, 0.1)).toBeCloseTo(-3.212446, 6)
+    expect(positionApr({ ...idle, mainDebtUsd: 0 }, terms, 0.1)).toBe(0)
+  })
+
+  it("does not substitute the target for unavailable or invalid position data", () => {
+    expect(positionApr(undefined, terms, 0.1)).toBeNull()
+    expect(positionApr({ ...jbtc, collateralUsd: 0 }, terms, 0.1)).toBeNull()
+    expect(positionApr({ ...jbtc, mainDebtUsd: -1 }, terms, 0.1)).toBeNull()
+    expect(positionApr(jbtc, terms, primeSupplyApr(null))).toBeNull()
+    expect(positionApr(jbtc, terms, Number.NaN)).toBeNull()
   })
 })
 
