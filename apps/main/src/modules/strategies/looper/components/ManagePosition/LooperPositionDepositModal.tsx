@@ -10,13 +10,14 @@ import { useTranslation } from "react-i18next"
 
 import { useAccountBalances } from "@/api/balances"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
-import { LoopSwapStep } from "@/modules/strategies/looper/components/LoopSwap/LoopSwapStep"
 import { LoopSwapStrip } from "@/modules/strategies/looper/components/LoopSwap/LoopSwapStrip"
 import { LooperAmountModal } from "@/modules/strategies/looper/components/ManagePosition/LooperAmountModal"
 import { LooperDepositSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperDepositSummary"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { useLoopSwap } from "@/modules/strategies/looper/hooks/useLoopSwap"
 import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
+import { InlineSwap } from "@/modules/trade/swap/components/InlineSwap/InlineSwap"
 import { TradeSlippage } from "@/modules/trade/swap/components/SettingsModal/TradeSlippage"
 import {
   LOOPER_SLIPPAGE_OPTIONS,
@@ -63,6 +64,7 @@ export const LooperPositionDepositModal: React.FC<
   const slippageCheck = looperSlippageSchema.safeParse({ slippage })
   const { maxBalance: balance, isResolved } = usePayMaxBalance(pair)
   const { isBalanceLoading } = useAccountBalances()
+  const { swapProps, clampReceived } = useLoopSwap(pair)
 
   return (
     <LooperAmountModal
@@ -76,14 +78,16 @@ export const LooperPositionDepositModal: React.FC<
               onBack={isSwapPending ? undefined : () => setIsSwapStep(false)}
             />
             <ModalBody>
-              <LoopSwapStep
-                pair={pair}
-                onPendingChange={setIsSwapPending}
-                onSwapped={(received) => {
-                  setSwapped(received)
-                  setIsSwapStep(false)
-                }}
-              />
+              {swapProps && (
+                <InlineSwap
+                  {...swapProps}
+                  onPendingChange={setIsSwapPending}
+                  onSuccess={({ amountOut }) => {
+                    setSwapped(clampReceived(amountOut))
+                    setIsSwapStep(false)
+                  }}
+                />
+              )}
             </ModalBody>
           </>
         ) : undefined

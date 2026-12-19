@@ -69,7 +69,7 @@ const getFinalizedTransactionLink = (
   return getExplorerTxLink(meta, number, index) ?? null
 }
 
-const getIntentIdFromEvents = (
+export const getIntentIdFromEvents = (
   events: ReadonlyArray<{ type: string; value: unknown }>,
 ): string | null => {
   for (const event of events) {

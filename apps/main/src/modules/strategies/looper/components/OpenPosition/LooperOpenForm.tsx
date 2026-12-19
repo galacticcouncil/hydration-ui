@@ -38,7 +38,6 @@ import { TradeLimitEditor } from "@/modules/liquidity/components/TradeLimitRow/T
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { CollateralPickerModal } from "@/modules/strategies/looper/components/LoopPicker/CollateralPickerModal"
 import { DebtPickerModal } from "@/modules/strategies/looper/components/LoopPicker/DebtPickerModal"
-import { LoopSwapStep } from "@/modules/strategies/looper/components/LoopSwap/LoopSwapStep"
 import { LoopSwapStrip } from "@/modules/strategies/looper/components/LoopSwap/LoopSwapStrip"
 import { useLooperOpenForm } from "@/modules/strategies/looper/components/OpenPosition/LooperOpenForm.form"
 import { LooperPositionPreview } from "@/modules/strategies/looper/components/OpenPosition/LooperPositionPreview"
@@ -64,6 +63,7 @@ import {
   getDebtOptions,
   useLoopOptions,
 } from "@/modules/strategies/looper/hooks/useLoopOptions"
+import { useLoopSwap } from "@/modules/strategies/looper/hooks/useLoopSwap"
 import { useOpenLooperPosition } from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
 import { type PairRisk } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
 import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
@@ -86,6 +86,10 @@ import {
   getTradeGroup,
   getTradeSide,
 } from "@/modules/strategies/looper/utils/trade"
+import {
+  InlineSwap,
+  type InlineSwapResult,
+} from "@/modules/trade/swap/components/InlineSwap/InlineSwap"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import {
@@ -187,6 +191,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   const { maxBalance: balance, isResolved: isBalanceResolved } =
     usePayMaxBalance(pair)
   const canSwap = !isBalanceLoading && Big(balance).eq(0)
+  const { swapProps, clampReceived } = useLoopSwap(pair)
   const [isSwapModalOpen, setIsSwapModalOpen] = useState(false)
   const setSwapOpen = onSwapStepChange ?? setIsSwapModalOpen
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
@@ -397,11 +402,18 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     return openLabel
   })()
 
-  const onSwapped = (received: string) => {
+  const onSwapped = ({ amountOut }: InlineSwapResult) => {
     setTypedSize(null)
-    setValue("amount", received, { shouldValidate: true })
+    setValue("amount", clampReceived(amountOut), { shouldValidate: true })
     setSwapOpen(false)
   }
+  const loopSwap = swapProps && (
+    <InlineSwap
+      {...swapProps}
+      onSuccess={onSwapped}
+      onPendingChange={onSwapPendingChange}
+    />
+  )
 
   const onSubmit = handleSubmit(({ amount, leverage }) => {
     if (!canSubmit) return
@@ -415,14 +427,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     )
   })
 
-  if (swapStep)
-    return (
-      <LoopSwapStep
-        pair={pair}
-        onPendingChange={onSwapPendingChange}
-        onSwapped={onSwapped}
-      />
-    )
+  if (swapStep) return loopSwap
 
   const preview = {
     leverage,
@@ -723,9 +728,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
           <ModalHeader
             title={t("looper.swap.title", { symbol: collateral.symbol })}
           />
-          <ModalBody>
-            <LoopSwapStep pair={pair} onSwapped={onSwapped} />
-          </ModalBody>
+          <ModalBody>{loopSwap}</ModalBody>
         </Modal>
       )}
       {picker === "collateral" && collaterals && (

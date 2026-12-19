@@ -5,6 +5,10 @@ import { XcSwapErrorCode } from "@/modules/trade/swap/sections/XcTwap/utils/erro
 
 type OnChainSwapError = Trade["swaps"][number]["errors"][number]
 
+export const getOnChainSwapError = (
+  swap: Trade,
+): OnChainSwapError | undefined => swap.swaps.flatMap((s) => s.errors)[0]
+
 export const getOnChainSwapErrorMessage = (
   error: OnChainSwapError,
   t: TFunction<"trade">,

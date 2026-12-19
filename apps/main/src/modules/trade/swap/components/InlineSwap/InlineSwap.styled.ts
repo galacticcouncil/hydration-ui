@@ -1,7 +1,7 @@
 import { css } from "@emotion/react"
 import styled from "@emotion/styled"
 
-export const SLoopSwapStep = styled.div(
+export const SInlineSwap = styled.div(
   ({ theme }) => css`
     --swap-section-padding-inline: var(
       --modal-content-padding,

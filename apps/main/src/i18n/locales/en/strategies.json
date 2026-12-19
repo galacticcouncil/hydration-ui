@@ -46,7 +46,6 @@
   "looper.details.debt": "Debt asset",
   "looper.details.liquidityAvailable": "Liquidity available",
   "looper.open.collateral": "Collateral",
-  "looper.open.noRoute": "No swap route from {{ symbol }} to the collateral",
   "looper.swap.title": "Swap into {{ symbol }}",
   "looper.swap.pending.title": "Getting your {{ symbol }}",
   "looper.swap.pending.description": "Once the swap lands, you can finish setting up your position.",
