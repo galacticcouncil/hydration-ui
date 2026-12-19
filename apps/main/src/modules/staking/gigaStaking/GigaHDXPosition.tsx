@@ -1,5 +1,6 @@
 import { InfinityIcon } from "@galacticcouncil/ui/assets/icons"
 import {
+  Alert,
   Amount,
   Box,
   Button,
@@ -34,6 +35,7 @@ import { GigaHDXBorrowModal } from "@/modules/staking/gigaStaking/borrow/GigaHDX
 import { GigaHDXDocLink } from "@/modules/staking/gigaStaking/GigaHDXDocLink"
 import { useClaimAndCompound } from "@/modules/staking/gigaStaking/GigaHDXPosition.utils"
 import { SChartLegendContainer } from "@/modules/staking/gigaStaking/GigaStaking.styled"
+import { getLiquidationRisk } from "@/modules/staking/gigaStaking/liquidationRisk"
 import { GigaHDXRepayModal } from "@/modules/staking/gigaStaking/repay/GigaHDXRepayModal"
 import { GigaHDXSupplyInfo } from "@/modules/staking/gigaStaking/supplyInfo/GigaHDXSupplyInfo"
 import { useGigaBorrowSummary } from "@/modules/staking/gigaStaking/useGigaBorrowSummary"
@@ -42,6 +44,9 @@ import { useRpcProvider } from "@/providers/rpcProvider"
 import { scaleHuman } from "@/utils/formatting"
 
 const GIGAHDX_MIN_REWARDS_VISIBLE = 0.1
+
+/** Projected HF below this turns the market-below-average alert red. */
+const DANGER_PROJECTED_HF = 1.05
 
 export const GigaHDXPosition = () => {
   const { t } = useTranslation(["staking", "common", "borrow"])
@@ -70,8 +75,9 @@ export const GigaHDXPosition = () => {
     ? Big(debt).div(totalBorrowCapacity).times(100).toNumber()
     : 0
 
-  const { healthFactor, healthFactorColor } = useFormattedHealthFactor(
-    account?.healthFactor || "-1",
+  const rpc = useRpcProvider()
+  const { data: spotPriceData } = useQuery(
+    spotPriceQuery(rpc, native.id, HOLLAR_ASSET_ID),
   )
 
   const { data: gigaAccountBalance, isLoading: isGigaAccountBalanceLoading } =
@@ -115,6 +121,37 @@ export const GigaHDXPosition = () => {
     return liqPxHollarPerGhdx.div(rate)
   }, [account, hdxReserve, debt, gigaHdxBalanceHuman, exchangeRate])
   const hasDebt = Big(debt).gt(0)
+
+  const liquidationRisk = useMemo(() => {
+    if (!liquidationPriceHollarPerHdx || !account || !hdxReserve) return null
+
+    const rate = Big(exchangeRate?.toString() || "0")
+    if (rate.lte(0)) return null
+
+    const healthFactor = Big(account.healthFactor)
+    if (healthFactor.lte(0)) return null
+
+    return getLiquidationRisk({
+      healthFactor,
+      oraclePrice: Big(hdxReserve.priceInUsd).div(rate),
+      spotPrice: spotPriceData?.spotPrice ? Big(spotPriceData.spotPrice) : null,
+      liquidationPrice: liquidationPriceHollarPerHdx,
+    })
+  }, [
+    liquidationPriceHollarPerHdx,
+    account,
+    hdxReserve,
+    exchangeRate,
+    spotPriceData?.spotPrice,
+  ])
+
+  const { healthFactor } = useFormattedHealthFactor(
+    account?.healthFactor || "-1",
+  )
+  // Colour by where HF is heading once the oracle catches up with spot.
+  const { healthFactorColor } = useFormattedHealthFactor(
+    liquidationRisk?.riskHf.toString() || account?.healthFactor || "-1",
+  )
 
   return (
     <>
@@ -217,12 +254,14 @@ export const GigaHDXPosition = () => {
                 <LiquidationPrice
                   isLoading={isLoading}
                   liquidationPriceHollarPerHdx={liquidationPriceHollarPerHdx}
-                  hollarAssetId={HOLLAR_ASSET_ID}
-                  nativeAssetId={native.id}
+                  bufferPct={liquidationRisk?.bufferPct ?? null}
                   symbol={`${hollarReserve?.symbol ?? ""}/${native.symbol}`}
                 />
               )}
             </Stack>
+            {liquidationRisk && (
+              <LiquidationRiskAlert liquidationRisk={liquidationRisk} />
+            )}
           </>
         )}
         <Separator />
@@ -494,45 +533,23 @@ const ClaimableRewards = ({
 const LiquidationPrice = ({
   isLoading,
   liquidationPriceHollarPerHdx,
-  hollarAssetId,
-  nativeAssetId,
+  bufferPct,
   symbol,
 }: {
   isLoading: boolean
   liquidationPriceHollarPerHdx: Big | null
+  /** How far HDX can fall before liquidation: `1 − 1/HF`. */
+  bufferPct: number | null
   symbol: string
-  hollarAssetId: string
-  nativeAssetId: string
 }) => {
   const { t } = useTranslation(["common", "staking"])
-  const rpc = useRpcProvider()
-
-  const { data: spotPriceData, isPending: isSpotPricePending } = useQuery(
-    spotPriceQuery(rpc, nativeAssetId, hollarAssetId),
-  )
-
-  const spotDropToLiquidationPercent = useMemo(() => {
-    if (!liquidationPriceHollarPerHdx || !spotPriceData?.spotPrice) return null
-
-    const spotPrice = Big(spotPriceData.spotPrice)
-    if (spotPrice.lte(0)) return null
-
-    const dropPercent = spotPrice
-      .minus(liquidationPriceHollarPerHdx)
-      .div(spotPrice)
-      .times(100)
-
-    if (dropPercent.lte(0)) return null
-
-    return dropPercent.toNumber()
-  }, [liquidationPriceHollarPerHdx, spotPriceData?.spotPrice])
 
   return (
     <ValueStats
       size="small"
       label={t("staking:gigaStaking.position.liquidationPrice.label")}
       wrap={[false, false, false, true]}
-      isLoading={isLoading || isSpotPricePending}
+      isLoading={isLoading}
       customValue={
         <Stack
           direction={["column", "column", "column", "row"]}
@@ -555,11 +572,11 @@ const LiquidationPrice = ({
                 })
               : "-"}
           </Text>
-          {spotDropToLiquidationPercent !== null && (
+          {bufferPct !== null && (
             <Text fs="p6" lh={1} color={getToken("text.medium")}>
               (
               {t("staking:gigaStaking.position.liquidationPrice.spotDrop", {
-                value: spotDropToLiquidationPercent,
+                value: bufferPct,
               })}
               )
             </Text>
@@ -567,5 +584,49 @@ const LiquidationPrice = ({
         </Stack>
       }
     />
+  )
+}
+
+type LiquidationRisk = ReturnType<typeof getLiquidationRisk>
+
+const LiquidationRiskAlert = ({
+  liquidationRisk,
+}: {
+  liquidationRisk: LiquidationRisk
+}) => {
+  const { t } = useTranslation("staking")
+
+  if (liquidationRisk.isSpotBelowLiquidation) {
+    return (
+      <Box px={["m", "xl"]} pb="l">
+        <Alert
+          variant="error"
+          description={t(
+            "gigaStaking.position.liquidationPrice.belowLiquidation",
+          )}
+        />
+      </Box>
+    )
+  }
+
+  const { isMarketBelowOracle, projectedHf, marketGapPct } = liquidationRisk
+  if (!isMarketBelowOracle || !projectedHf) return null
+
+  // Colour follows the figure shown, so "1.05" is never red.
+  const shownHf = projectedHf.round(2, Big.roundDown)
+
+  return (
+    <Box px={["m", "xl"]} pb="l">
+      <Alert
+        variant={shownHf.lt(DANGER_PROJECTED_HF) ? "error" : "warning"}
+        description={t(
+          "gigaStaking.position.liquidationPrice.marketBelowOracle",
+          {
+            gap: marketGapPct,
+            healthFactor: shownHf.toFixed(2),
+          },
+        )}
+      />
+    </Box>
   )
 }
