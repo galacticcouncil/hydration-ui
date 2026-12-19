@@ -1,6 +1,6 @@
 import { type IntentOutcome } from "@/modules/transactions/utils/toasts/intentOutcomes"
-import { getIntentIdFromEvents } from "@/modules/transactions/utils/toasts/successToastUpdate"
-import { isSubstrateTxResult, type TSuccessResult } from "@/states/transactions"
+import { getPlacedIntentId } from "@/modules/transactions/utils/toasts/successToastUpdate"
+import { type TSuccessResult } from "@/states/transactions"
 
 export type InlineSwapSubmitted =
   | { kind: "intent"; intentId: string; deadline: number }
@@ -67,9 +67,7 @@ export const getInlineSwapSubmitted = (
   assetOut: string,
   deadline: number,
 ): InlineSwapSubmitted => {
-  const intentId = isSubstrateTxResult(result)
-    ? getIntentIdFromEvents(result.events)
-    : null
+  const intentId = getPlacedIntentId(result)
   return intentId
     ? { kind: "intent", intentId, deadline }
     : { kind: "router", amountOut: readAmountOut(result, assetOut) }

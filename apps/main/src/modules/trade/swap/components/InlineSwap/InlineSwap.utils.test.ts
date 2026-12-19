@@ -169,6 +169,18 @@ describe("getInlineSwapSubmitted", () => {
     })
   })
 
+  it("tracks an intent placed by an EVM wallet", () => {
+    const receipt = {
+      blockNumber: 1n,
+      intentId: "7",
+    } as unknown as TSuccessResult
+    expect(getInlineSwapSubmitted(receipt, "10", 1000)).toEqual({
+      kind: "intent",
+      intentId: "7",
+      deadline: 1000,
+    })
+  })
+
   it("treats a non-substrate result as a router trade without an amount", () => {
     const receipt = { blockNumber: 1n } as unknown as TSuccessResult
     expect(getInlineSwapSubmitted(receipt, "10", 1000)).toEqual({
