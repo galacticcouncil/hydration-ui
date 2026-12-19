@@ -167,6 +167,7 @@ export const EModeForm: FC<Props> = ({ initialCategoryId, onSubmitted }) => {
           content={
             selected ? (
               <EModeAssets
+                anchor="end"
                 assets={selected.assets.map((a) =>
                   resolveDisplay({ ...a, name: a.symbol }),
                 )}

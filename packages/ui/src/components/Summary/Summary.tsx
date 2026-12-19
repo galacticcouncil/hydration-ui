@@ -1,6 +1,7 @@
-import { Stack, StackProps } from "@galacticcouncil/ui/components"
+import { StackProps } from "@galacticcouncil/ui/components"
 import { ReactNode } from "react"
 
+import { SSummary, SummaryRowHeight } from "./Summary.styled"
 import { SummaryRow, SummaryRowProps } from "./SummaryRow"
 
 type ContentProps =
@@ -13,16 +14,18 @@ type ContentProps =
       readonly rows?: never
     }
 
-type SummaryProps = Omit<StackProps, "children"> & ContentProps
+type SummaryProps = Omit<StackProps, "children"> &
+  ContentProps & { readonly rowHeight?: SummaryRowHeight }
 
 export const Summary = ({
   rows,
   children,
   separated = true,
+  rowHeight = "compact",
   ...props
 }: SummaryProps) => (
-  <Stack separated={separated} {...props}>
+  <SSummary separated={separated} rowHeight={rowHeight} {...props}>
     {rows?.map((row, i) => <SummaryRow key={`${row.label}_${i}`} {...row} />) ??
       children}
-  </Stack>
+  </SSummary>
 )

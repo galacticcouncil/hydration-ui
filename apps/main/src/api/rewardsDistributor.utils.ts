@@ -409,6 +409,31 @@ export const getAccruedRewards = ({
   return stages
 }
 
+const isSameAddress = (a: string, b: string) =>
+  a.toLowerCase() === b.toLowerCase()
+
+// latest.json names each earning asset by symbol only, so the address of the
+// reserve's underlying token is mapped here.
+export const PROGRAM_ASSET_UNDERLYING: Record<string, string> = {
+  HUSDC: "0x000000000000000000000000000000010000006e",
+  HUSDT: "0x000000000000000000000000000000010000006f",
+  HEURC: "0x000000000000000000000000000000010000273c",
+  // the Wormhole H-tokens, assets 1114 and 1115
+  "HUSDC.wh": "0x0000000000000000000000000000000100000072",
+  "HUSDT.wh": "0x0000000000000000000000000000000100000073",
+}
+
+/** The program's entry for a reserve, by its underlying, in any letter case. */
+const getRewardsProgramAsset = (
+  latest: RewardsLatestFile,
+  underlying: string,
+) => {
+  const name = Object.keys(PROGRAM_ASSET_UNDERLYING).find((name) =>
+    isSameAddress(PROGRAM_ASSET_UNDERLYING[name] ?? "", underlying),
+  )
+  return name === undefined ? undefined : latest.assets[name]
+}
+
 const DAYS_PER_YEAR = 365
 
 /**
@@ -441,6 +466,183 @@ export const getRewardsProgramApr = ({
   return apr.gt(0) ? apr.toString() : null
 }
 
+/**
+ * The program's yearly rate for a loop, on its gross supply: the collateral's
+ * rate, as the position's own supply earns it. None for a loop that borrows
+ * HOLLAR, which the program never pays, nor for a collateral it pays nothing on.
+ */
+export const getLoopRewardsProgramApr = ({
+  collateral,
+  debt,
+  hollar,
+  latest,
+  rewardPriceUsd,
+}: {
+  /** The underlying tokens of the loop's reserves. */
+  collateral: string
+  debt: string
+  hollar: string
+  latest: RewardsLatestFile | null | undefined
+  rewardPriceUsd: string | undefined
+}) => {
+  if (!latest || !rewardPriceUsd || isSameAddress(debt, hollar)) return
+
+  const asset = getRewardsProgramAsset(latest, collateral)
+  if (!asset) return
+
+  return (
+    getRewardsProgramApr({
+      ...asset,
+      rewardDecimals: latest.reward.decimals,
+      rewardPriceUsd,
+    }) ?? undefined
+  )
+}
+
+export type PositionRewardsStatus =
+  | { kind: "earning" }
+  | { kind: "notEarning"; reason: string }
+  /** A qualifying loop that no hourly snapshot has seen yet. */
+  | { kind: "pendingSnapshot" }
+  /** A loop on a collateral the program pays nothing on. */
+  | { kind: "ineligible" }
+
+export type PositionRewardsProgram = {
+  /** Unknown without a fresh file, and from the program's end on. */
+  status: PositionRewardsStatus | undefined
+  /** Raw units claimable now: what the live root holds above what is claimed. */
+  owed: bigint
+  /** The position's leaf under the live root; undefined until read or without one. */
+  claim: { claimable: bigint; proof: Hex[] } | undefined
+  heldInPosition: bigint
+  /**
+   * Raw units a day while it earns: its share of the day's budget by its
+   * supply, or the open epoch's estimate while the supply is not read.
+   */
+  accruingToday: bigint
+  /** Earned in epochs that have closed, waiting for their root to be claimable. */
+  pendingAfterEpoch: RewardsAccrued[]
+}
+
+/**
+ * The program as a loop position meets it, by the position's own address and
+ * not its owner's. Before its first snapshot the loop itself tells whether it
+ * qualifies: a collateral the program pays on, and HOLLAR debt no larger than
+ * the program's cap, as the runner judges it.
+ */
+export const getPositionRewardsProgram = ({
+  position,
+  collateral,
+  hollarDebtUsd,
+  latest,
+  now,
+  timelock,
+  liveRoot,
+  liveTree,
+  pending,
+  pendingTree,
+  closedTree,
+  claimed,
+  heldInPosition,
+  suppliedUsd,
+}: {
+  /** Lowercase, as the files key their accounts. */
+  position: string
+  /** The underlying token of the loop's collateral reserve. */
+  collateral: string
+  /** The position's HOLLAR debt in dollars; undefined until read. */
+  hollarDebtUsd: string | undefined
+  latest: RewardsLatestFile | null | undefined
+  /** Milliseconds. */
+  now: number
+  timelock: number | undefined
+  liveRoot: Hex | null | undefined
+  liveTree: RewardsClaimsFile | null | undefined
+  pending: RewardsPendingRoot | null | undefined
+  pendingTree: RewardsClaimsFile | null | undefined
+  closedTree: RewardsClaimsFile | null | undefined
+  claimed: bigint | undefined
+  /** The reward the position holds already, in raw units. */
+  heldInPosition: bigint
+  /** The position's supply in dollars; undefined until read. */
+  suppliedUsd: string | undefined
+}): PositionRewardsProgram => {
+  const getStatus = (): PositionRewardsStatus | undefined => {
+    if (
+      !latest ||
+      isRewardsLatestStale(latest.asOf.hour, now) ||
+      hasRewardsProgramEnded(latest.program, now)
+    ) {
+      return undefined
+    }
+    if (!getRewardsProgramAsset(latest, collateral)) {
+      return { kind: "ineligible" }
+    }
+
+    const entry = latest.accounts[position]
+    if (entry?.earning) return { kind: "earning" }
+    if (entry) return { kind: "notEarning", reason: entry.reason ?? "unknown" }
+
+    if (hollarDebtUsd === undefined) return undefined
+    return Big(hollarDebtUsd).gt(latest.program.maxHollarDebtUsd)
+      ? { kind: "notEarning", reason: "hollar_debt" }
+      : { kind: "pendingSnapshot" }
+  }
+
+  const leaf = liveTree?.claims[position]
+  const claim =
+    leaf && claimed !== undefined
+      ? { claimable: BigInt(leaf.claimable), proof: leaf.proof }
+      : undefined
+
+  const status = getStatus()
+
+  const getAccruingToday = () => {
+    if (status?.kind !== "earning" && status?.kind !== "pendingSnapshot") {
+      return 0n
+    }
+
+    const asset = latest && getRewardsProgramAsset(latest, collateral)
+    if (
+      suppliedUsd !== undefined &&
+      asset?.budgetPerDay &&
+      Big(asset.eligibleUsd).gt(0)
+    ) {
+      return BigInt(
+        Big(suppliedUsd)
+          .div(asset.eligibleUsd)
+          .times(asset.budgetPerDay)
+          .round(0, Big.roundDown)
+          .toFixed(0),
+      )
+    }
+
+    return BigInt(latest?.openEpoch?.accruing?.[position] ?? 0)
+  }
+
+  const pendingAfterEpoch = getAccruedRewards({
+    account: position,
+    claimed,
+    timelock,
+    now,
+    liveRoot,
+    liveTree,
+    pending,
+    pendingTree,
+    latest,
+    closedTree,
+  }).filter(({ stage }) => stage !== "accruing")
+
+  return {
+    status,
+    owed: claim ? getOwedReward(claim.claimable, claimed ?? 0n) : 0n,
+    claim,
+    heldInPosition,
+    accruingToday: getAccruingToday(),
+    pendingAfterEpoch,
+  }
+}
+
 export type RewardsIncentive = {
   incentiveAPR: string
   rewardTokenAddress: string
@@ -471,9 +673,6 @@ export const mergeRewardsIncentive = <T extends RewardsIncentive>(
       : incentive,
   )
 }
-
-const isSameAddress = (a: string, b: string) =>
-  a.toLowerCase() === b.toLowerCase()
 
 type HollarDebtPosition = Pick<
   Position,

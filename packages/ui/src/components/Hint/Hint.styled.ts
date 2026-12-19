@@ -2,7 +2,7 @@ import { css } from "@emotion/react"
 import styled from "@emotion/styled"
 import { Arrow, Content } from "@radix-ui/react-popover"
 
-import { ButtonTransparent } from "@/components"
+import { ButtonTransparent } from "@/components/Button"
 import { floatingScaleAnimation } from "@/styles/animations"
 import { pxToRem } from "@/utils"
 

@@ -1,7 +1,8 @@
 import { StylePropertyValue } from "@theme-ui/css"
 
 import { BarChartSkeleton, LineChartSkeleton } from "@/assets/visuals"
-import { Box, Flex } from "@/components"
+import { Box } from "@/components/Box"
+import { Flex } from "@/components/Flex"
 import { getToken } from "@/utils"
 
 export type ChartSkeletonProps = {

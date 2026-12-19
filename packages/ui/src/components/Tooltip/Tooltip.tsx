@@ -19,11 +19,12 @@ import { getToken } from "@/utils"
 import {
   SContent,
   STrigger,
+  TooltipMaxWidth,
   TooltipSize,
   tooltipTextFontSize,
 } from "./Tooltip.styled"
 
-export type { TooltipSize }
+export type { TooltipMaxWidth, TooltipSize }
 
 export type InfoTooltipProps = {
   text: ReactNode | string
@@ -39,6 +40,8 @@ export type InfoTooltipProps = {
   iconColor?: BoxProps["color"]
   /** The surface, border and shadow of a `Paper`, for rich content. */
   paper?: boolean
+  /** A theme size or any CSS length; the default 4xl fits a sentence or two. */
+  maxWidth?: TooltipMaxWidth
 }
 
 export const Tooltip = ({
@@ -54,6 +57,7 @@ export const Tooltip = ({
   preventDefault,
   iconColor,
   paper,
+  maxWidth,
 }: InfoTooltipProps) => {
   const [open, setOpen] = useState(false)
   const { isMobile } = useBreakpoints()
@@ -154,6 +158,7 @@ export const Tooltip = ({
         <SContent
           size={size}
           paper={paper}
+          maxWidth={maxWidth}
           side={side}
           align={align}
           sideOffset={sideOffset}

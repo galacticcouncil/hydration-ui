@@ -145,6 +145,18 @@ const getMatchScore = (text: string, searchTerm: string): number => {
   return 0
 }
 
+/** Closest match first: by symbol, or by name when neither symbol matches. */
+export const bySearchMatch =
+  (search: string): Compare<Pick<TAssetData, "symbol" | "name">> =>
+  (a, b) => {
+    const symbolScoreA = getMatchScore(a.symbol, search)
+    const symbolScoreB = getMatchScore(b.symbol, search)
+
+    return symbolScoreA === 0 && symbolScoreB === 0
+      ? getMatchScore(b.name, search) - getMatchScore(a.name, search)
+      : symbolScoreB - symbolScoreA
+  }
+
 export const sortAssets = <T extends TAssetData>(
   assets: Array<T>,
   balanceKey: Extract<KeyOfType<T, string>, string>,
@@ -170,24 +182,8 @@ export const sortAssets = <T extends TAssetData>(
 
   return [...assets].sort((a, b) => {
     if (search?.length) {
-      const symbolScoreA = getMatchScore(a.symbol, search)
-      const symbolScoreB = getMatchScore(b.symbol, search)
-
-      if (symbolScoreA === 0 && symbolScoreB === 0) {
-        const nameScoreA = getMatchScore(a.name, search)
-        const nameScoreB = getMatchScore(b.name, search)
-
-        const nameScoreDiff = nameScoreB - nameScoreA
-        if (nameScoreDiff !== 0) {
-          return nameScoreDiff
-        }
-      } else {
-        const symbolScoreDiff = symbolScoreB - symbolScoreA
-
-        if (symbolScoreDiff !== 0) {
-          return symbolScoreDiff
-        }
-      }
+      const matchDiff = bySearchMatch(search)(a, b)
+      if (matchDiff !== 0) return matchDiff
     }
     // 1. Prioritize first asset if provided
     if (a.id === firstAssetId) return -1

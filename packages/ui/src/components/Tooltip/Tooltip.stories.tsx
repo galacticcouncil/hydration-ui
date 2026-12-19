@@ -36,3 +36,13 @@ export const Sizes: Story = {
 export const Paper: Story = {
   render: (args) => <Template {...args} paper text={LIPSUM} />,
 }
+
+export const MaxWidth: Story = {
+  render: (args) => (
+    <div style={{ display: "flex", gap: "2rem", padding: "4rem" }}>
+      <Template {...args} text={LIPSUM} />
+      <Template {...args} maxWidth="5xl" text={LIPSUM} />
+      <Template {...args} maxWidth="30rem" text={LIPSUM} />
+    </div>
+  ),
+}

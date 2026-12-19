@@ -2,7 +2,7 @@ import { useCopy } from "@galacticcouncil/utils"
 import { ThemeUICSSProperties } from "@theme-ui/css"
 
 import { CheckIcon, CopyIcon } from "@/assets/icons"
-import { Icon } from "@/components"
+import { Icon } from "@/components/Icon"
 
 type RenderProps = {
   copied: boolean

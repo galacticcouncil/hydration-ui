@@ -6,7 +6,9 @@ import {
   claimsFileSchema,
   getAccruedRewards,
   getHollarDebtUsd,
+  getLoopRewardsProgramApr,
   getOwedReward,
+  getPositionRewardsProgram,
   getRewardsProgramApr,
   getRewardsReadTime,
   getRewardsRetryInterval,
@@ -1269,5 +1271,258 @@ describe("getHollarDebtUsd", () => {
         NOW,
       ),
     ).toBeUndefined()
+  })
+})
+
+// the reserves a loop pairs, by their underlying token
+const HUSDC = "0x000000000000000000000000000000010000006E"
+const USDC = "0x0000000000000000000000000000000100000016"
+const HOLLAR = "0x0000000000000000000000000000000100000222"
+const VDOT = "0x000000000000000000000000000000010000000f"
+
+describe("getLoopRewardsProgramApr", () => {
+  const LATEST = latestFileSchema.parse(LATEST_SAMPLE)
+  // 275.616 PRIME a day at $2, shared over $836,117.05 of HUSDC
+  const HUSDC_APR = 0.24063578179634057
+
+  it("is the collateral's program rate for a loop that borrows other than HOLLAR", () => {
+    const apr = getLoopRewardsProgramApr({
+      collateral: HUSDC,
+      debt: USDC,
+      hollar: HOLLAR,
+      latest: LATEST,
+      rewardPriceUsd: "2",
+    })
+
+    expect(Number(apr)).toBeCloseTo(HUSDC_APR, 12)
+  })
+
+  it.each([
+    ["a loop that borrows HOLLAR", { debt: HOLLAR.toLowerCase() }],
+    ["a collateral the program does not pay on", { collateral: VDOT }],
+    ["no file read", { latest: undefined }],
+    ["no price", { rewardPriceUsd: undefined }],
+  ])("has no rate for %s", (_, change) => {
+    expect(
+      getLoopRewardsProgramApr({
+        collateral: HUSDC,
+        debt: USDC,
+        hollar: HOLLAR,
+        latest: LATEST,
+        rewardPriceUsd: "2",
+        ...change,
+      }),
+    ).toBeUndefined()
+  })
+})
+
+describe("getPositionRewardsProgram", () => {
+  const LATEST = latestFileSchema.parse(LATEST_SAMPLE)
+  const TREE = claimsFileSchema.parse(TREE_SAMPLE)
+  // a position the sample's snapshot has not seen
+  const NEW_POSITION = "0x2be60ffc04c12e078d5df567757dd031b1cda7c2"
+  const HOLLAR_DEBTOR = "0x08668d9785b8ab9246b45cbf26998563eac007d2"
+  // seventy minutes into the hour after the sample's snapshot
+  const NOW = (LATEST.asOf.hour + 4200) * millisecondsInSecond
+
+  const summary = (
+    change: Partial<Parameters<typeof getPositionRewardsProgram>[0]> = {},
+  ) =>
+    getPositionRewardsProgram({
+      position: ACCOUNT,
+      collateral: HUSDC,
+      hollarDebtUsd: "0",
+      latest: LATEST,
+      now: NOW,
+      timelock: 600,
+      liveRoot: TREE.root,
+      liveTree: TREE,
+      pending: null,
+      pendingTree: null,
+      closedTree: TREE,
+      claimed: 0n,
+      heldInPosition: 0n,
+      suppliedUsd: undefined,
+      ...change,
+    })
+
+  describe("status", () => {
+    it("is earning for a position the snapshot found earning", () => {
+      expect(summary().status).toEqual({ kind: "earning" })
+    })
+
+    it("is not earning, with the file's reason, for a position it excluded", () => {
+      expect(summary({ position: HOLLAR_DEBTOR }).status).toEqual({
+        kind: "notEarning",
+        reason: "hollar_debt",
+      })
+    })
+
+    it("waits for the first snapshot for a qualifying loop the file has not seen", () => {
+      expect(summary({ position: NEW_POSITION }).status).toEqual({
+        kind: "pendingSnapshot",
+      })
+    })
+
+    it("is not earning, for its HOLLAR debt, for an unseen loop whose HOLLAR debt is over the program's cap", () => {
+      expect(
+        summary({ position: NEW_POSITION, hollarDebtUsd: "5.01" }).status,
+      ).toEqual({ kind: "notEarning", reason: "hollar_debt" })
+    })
+
+    it("waits for the first snapshot for an unseen loop whose HOLLAR debt is within the cap", () => {
+      expect(
+        summary({ position: NEW_POSITION, hollarDebtUsd: "5.00" }).status,
+      ).toEqual({ kind: "pendingSnapshot" })
+    })
+
+    it("is unknown for an unseen loop whose HOLLAR debt is not read", () => {
+      expect(
+        summary({ position: NEW_POSITION, hollarDebtUsd: undefined }).status,
+      ).toBeUndefined()
+    })
+
+    it("is ineligible for a loop on a collateral the program pays nothing on", () => {
+      expect(summary({ collateral: VDOT }).status).toEqual({
+        kind: "ineligible",
+      })
+    })
+
+    it.each([
+      ["no file read", { latest: undefined }],
+      ["a stale file", { now: NOW + 6 * 60 * millisecondsInMinute }],
+      [
+        "an ended program",
+        {
+          latest: {
+            ...LATEST,
+            program: { ...LATEST.program, endsAt: LATEST.asOf.hour + 60 },
+          },
+        },
+      ],
+    ])("is unknown with %s", (_, change) => {
+      expect(summary(change).status).toBeUndefined()
+    })
+  })
+
+  describe("claim", () => {
+    it("owes what the live root holds above what the position has claimed, with its proof", () => {
+      const { owed, claim } = summary({ claimed: 690911n })
+
+      expect(owed).toBe(4000000n)
+      expect(claim).toEqual({
+        claimable: 4690911n,
+        proof: TREE_SAMPLE.claims[ACCOUNT].proof,
+      })
+    })
+
+    it("owes nothing once all is claimed, and still names the proof", () => {
+      const { owed, claim } = summary({ claimed: 4690911n })
+
+      expect(owed).toBe(0n)
+      expect(claim?.claimable).toBe(4690911n)
+    })
+
+    it.each([
+      ["a position the live root does not hold", { position: NEW_POSITION }],
+      ["the live tree not read", { liveTree: undefined }],
+      ["what is claimed not read", { claimed: undefined }],
+    ])("owes nothing with %s", (_, change) => {
+      const { owed, claim } = summary(change)
+
+      expect(owed).toBe(0n)
+      expect(claim).toBeUndefined()
+    })
+
+    it("owes what is claimable whatever the file says, as an ended program still pays", () => {
+      expect(summary({ latest: undefined }).owed).toBe(4690911n)
+    })
+
+    it("passes on the reward the position holds already", () => {
+      expect(summary({ heldInPosition: 12345n }).heldInPosition).toBe(12345n)
+    })
+  })
+
+  describe("accruing today", () => {
+    const ACCRUING = {
+      ...LATEST,
+      openEpoch: { ...OPEN_EPOCH, accruing: { [ACCOUNT]: "123456" } },
+    }
+
+    it("is the position's share of the day's budget, by its supply", () => {
+      // 1% of the $836,117.05 eligible, of 275.616 PRIME a day
+      expect(
+        summary({ latest: ACCRUING, suppliedUsd: "8361.1705" }).accruingToday,
+      ).toBe(2756160n)
+    })
+
+    it("is the same before the first snapshot, for a qualifying loop", () => {
+      expect(
+        summary({ position: NEW_POSITION, suppliedUsd: "8361.1705" })
+          .accruingToday,
+      ).toBe(2756160n)
+    })
+
+    it("is the open epoch's estimate while the supply is not read", () => {
+      expect(summary({ latest: ACCRUING }).accruingToday).toBe(123456n)
+    })
+
+    it.each([
+      [
+        "a position that is not earning",
+        { position: HOLLAR_DEBTOR, suppliedUsd: "8361.1705" },
+      ],
+      [
+        "a loop with HOLLAR debt over the cap",
+        {
+          position: NEW_POSITION,
+          hollarDebtUsd: "250944.35",
+          suppliedUsd: "8361.1705",
+        },
+      ],
+      ["no file read", { latest: undefined, suppliedUsd: "8361.1705" }],
+      ["no supply read nor estimate", {}],
+    ])("is nothing for %s", (_, change) => {
+      expect(summary(change).accruingToday).toBe(0n)
+    })
+  })
+
+  describe("pending after the epoch", () => {
+    it("lists what a pending root adds, to be claimable at its validAt", () => {
+      const validAt = LATEST.asOf.hour + 4500
+      const pendingTree: RewardsClaimsFile = {
+        ...TREE,
+        root: `0x${"b".repeat(64)}`,
+        claims: {
+          [ACCOUNT]: { claimable: "5690911", proof: [] },
+          [OTHER_ACCOUNT]: { claimable: "234133", proof: [] },
+        },
+      }
+
+      expect(
+        summary({
+          claimed: 4690911n,
+          pending: { root: pendingTree.root, validAt },
+          pendingTree,
+        }).pendingAfterEpoch,
+      ).toEqual([
+        {
+          stage: "pending",
+          amount: 1000000n,
+          claimableAt: validAt * millisecondsInSecond,
+        },
+      ])
+    })
+
+    it("leaves out the open epoch's estimate, which is accruing today", () => {
+      const latest = {
+        ...LATEST,
+        openEpoch: { ...OPEN_EPOCH, accruing: { [ACCOUNT]: "123456" } },
+      }
+
+      expect(summary({ latest, claimed: 4690911n }).pendingAfterEpoch).toEqual(
+        [],
+      )
+    })
   })
 })
