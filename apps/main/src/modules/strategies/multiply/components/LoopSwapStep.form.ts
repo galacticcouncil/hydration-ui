@@ -4,25 +4,21 @@ import { z } from "zod/v4"
 
 import { positive, required, validateFieldMaxBalance } from "@/utils/validators"
 
-export type LoopSwapStepFormValues = {
-  /** in the pay asset */
-  amount: string
-  /** in the collateral; what a buy is quoted for */
-  buyAmount: string
-  /** which field the user typed into last; the other one is quoted */
-  type: "sell" | "buy"
-}
-
-const useSchema = (maxBalance: string) =>
+const getSchema = (maxBalance: string) =>
   z.object({
+    // in the pay asset
     amount: required.pipe(positive).check(validateFieldMaxBalance(maxBalance)),
+    // in the collateral; what a buy is quoted for
     buyAmount: z.string(),
+    // which field the user typed into last; the other one is quoted
     type: z.enum(["sell", "buy"]),
   })
+
+export type LoopSwapStepFormValues = z.infer<ReturnType<typeof getSchema>>
 
 export const useLoopSwapStepForm = ({ maxBalance }: { maxBalance: string }) =>
   useForm<LoopSwapStepFormValues>({
     defaultValues: { amount: "", buyAmount: "", type: "sell" },
-    resolver: standardSchemaResolver(useSchema(maxBalance)),
+    resolver: standardSchemaResolver(getSchema(maxBalance)),
     mode: "onChange",
   })

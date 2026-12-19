@@ -12,16 +12,17 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { type ColumnDef, type SortingState } from "@tanstack/react-table"
+import { type SortingState } from "@tanstack/react-table"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
+  GROUP_COLUMN_ID,
+  groupColumn,
   type LoopTableRow,
-  type MultiplyPairRow,
   useMultiplyPairColumns,
-} from "@/modules/strategies/multiply/components/MultiplyPairs.columns"
+} from "@/modules/strategies/multiply/components/MultiplyDetailsCard.columns"
 import { CUSTOM_LOOPS_ENABLED } from "@/modules/strategies/multiply/config/constants"
 import {
   findLoopGroup,
@@ -32,19 +33,15 @@ import {
   type MultiplyPair,
 } from "@/modules/strategies/multiply/config/pairs"
 import { useLoopOptions } from "@/modules/strategies/multiply/hooks/useLoopOptions"
+import { type MultiplyPairRow } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
 import {
   getGroupBest,
   getGroupRisk,
 } from "@/modules/strategies/multiply/utils/loops"
 
-const GROUP_SORT = { id: "group", desc: false }
+const GROUP_SORT = { id: GROUP_COLUMN_ID, desc: false }
 
 const LISTED_GROUP_COUNT = LOOP_GROUPS.filter((g) => g.enabled).length
-
-const groupColumn: ColumnDef<LoopTableRow> = {
-  id: GROUP_SORT.id,
-  accessorFn: (row) => (isCustomLoop(row.pair) ? 1 : 0),
-}
 
 type MultiplyDetailsCardProps = {
   pairs: MultiplyPairRow[]
@@ -64,9 +61,8 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
   const columns = useMultiplyPairColumns(onDeposit, onDetails)
   const { options } = useLoopOptions()
 
-  // a group row shows its best APY and best leverage across all its loops,
-  // each on its own (they may come from different loops); Long and Short also
-  // show the group's worst risk
+  // a group's best APY and best leverage may come from different loops; Long and
+  // Short also show the group's worst risk
   const pairs = listed.map((row): LoopTableRow => {
     const group = findLoopGroup(
       row.pair.collateralAssetId,
@@ -123,7 +119,7 @@ export const MultiplyDetailsCard: React.FC<MultiplyDetailsCardProps> = ({
         {CUSTOM_LOOPS_ENABLED && (
           <Button size="small" variant="accent" outline onClick={onCustomLoop}>
             <Icon size="s" component={Plus} />
-            {t("multiply.custom.cta")}
+            {t("multiply.custom.title")}
           </Button>
         )}
       </Flex>

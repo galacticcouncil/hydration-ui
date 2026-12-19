@@ -1,6 +1,5 @@
-// An under-gassed rung does not revert: LooperLogic catches the out-of-gas and
-// records an AaveRefused stall, so these stay generous rather than estimated.
-// ponytail: placeholders until the lark3 measurement ticket (#101) records real gas per action
+// An under-gassed rung does not revert: LooperLogic records an AaveRefused stall.
+// These stay generous until ticket #101 records the real gas per action.
 export const MULTIPLY_OPEN_GAS = 5_000_000n
 export const MULTIPLY_ACTION_GAS = 3_500_000n
 // approve measured on lark3: 26k (asset precompiles), 47k (HOLLAR)
@@ -28,6 +27,9 @@ export const MULTIPLY_QUERY_KEY_PREFIX = "multiply"
 
 /** Whether loops outside the listed groups can be created and opened. */
 export const CUSTOM_LOOPS_ENABLED: boolean = false
+
+// the contract's leverage and health factor are 1e18 fixed-point
+export const WAD_DECIMALS = 18
 
 export const MULTIPLY_MIN_LEVERAGE = 1.1
 // a 1× short, in the contract's loop leverage

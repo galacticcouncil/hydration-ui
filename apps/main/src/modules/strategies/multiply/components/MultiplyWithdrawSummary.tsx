@@ -11,6 +11,7 @@ import { bestSellQuery } from "@/api/trade"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplySwapResult } from "@/modules/strategies/multiply/components/MultiplySwapResult"
+import { WAD_DECIMALS } from "@/modules/strategies/multiply/config/constants"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import {
@@ -19,7 +20,7 @@ import {
 } from "@/modules/strategies/multiply/utils/projection"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
-type Props = {
+type MultiplyWithdrawSummaryProps = {
   pair: MultiplyPair
   position: MultiplyPosition
   // human units
@@ -31,14 +32,9 @@ type Props = {
 
 // What a withdraw pays out and what it leaves behind. A max withdraw closes
 // the position, so it pays out the whole net value and the fee budget.
-export const MultiplyWithdrawSummary: React.FC<Props> = ({
-  pair,
-  position,
-  amount,
-  isMax,
-  collateralPriceUsd,
-  debtPriceUsd,
-}) => {
+export const MultiplyWithdrawSummary: React.FC<
+  MultiplyWithdrawSummaryProps
+> = ({ pair, position, amount, isMax, collateralPriceUsd, debtPriceUsd }) => {
   const { t } = useTranslation(["strategies", "common"])
   const rpc = useRpcProvider()
   const display = useResolveAssetDisplay()
@@ -47,7 +43,7 @@ export const MultiplyWithdrawSummary: React.FC<Props> = ({
   const feeAsset = display(pair.feeAssetId)
 
   const nav = Number(formatUnits(position.nav, collateral.decimals))
-  const leverage = Number(formatUnits(position.leverage, 18))
+  const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
   const priceInDebt = debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
   const debtTotal = (nav * leverage - nav) * priceInDebt
 

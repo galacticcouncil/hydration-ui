@@ -45,10 +45,8 @@ const isFull = (cap: string, used: string) =>
   Big(cap).gt(0) && Big(used).gte(cap)
 
 /**
- * Why a new position on this collateral/debt could not open or ramp, or null
- * when it can. Ordered: the factory's own checks first (open reverts), then a
- * full supply cap (open reverts inside Aave), then what lets open succeed but
- * stalls the ramp at 1×, which the chain does not stop.
+ * Why a new position could not open or ramp, or null when it can. Checks that make
+ * `open` revert come first, then those that let it open but stall the ramp at 1×.
  */
 export const getMultiplyUnavailableReason = (
   collateral: AvailabilityReserve,

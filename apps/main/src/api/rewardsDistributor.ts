@@ -947,10 +947,8 @@ const useRewardsProgramLive = (
 }
 
 /**
- * The reward program's newest snapshot, left out once stale or ended, with the
- * HOLLAR rule judged on the account's positions now once they are read.
- * Another account than the connected wallet is judged from the file alone:
- * only the wallet's own money-market positions are read.
+ * The newest snapshot, left out once stale or ended. The HOLLAR rule uses live
+ * positions for the connected wallet only; another account is judged from the file.
  */
 export const useRewardsProgram = (accountOverride?: string): RewardsProgram => {
   const rpc = useRpcProvider()
@@ -1038,9 +1036,7 @@ export type RewardsDistributorAccount = RewardsDistributorAccountEntry & {
 
 /**
  * The distributor's figures for several accounts at once, such as looper
- * positions: each one's claim and proof under the live root, open-epoch
- * estimate, snapshot status, claimed amount and reward-token balance. The
- * files and roots are the queries every other hook reads.
+ * positions. Shares its file and root queries with the single-account hooks.
  */
 export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
   const rpc = useRpcProvider()

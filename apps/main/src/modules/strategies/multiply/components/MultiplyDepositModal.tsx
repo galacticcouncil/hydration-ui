@@ -8,7 +8,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
-import { LoopGroupTitle } from "@/modules/strategies/multiply/components/LoopGroupIcon"
+import { LoopGroupTitle } from "@/modules/strategies/multiply/components/LoopGroupTitle"
 import { MultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm"
 import { TradeOpenForm } from "@/modules/strategies/multiply/components/TradeOpenForm"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"

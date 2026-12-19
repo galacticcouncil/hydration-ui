@@ -25,9 +25,8 @@ import { scaleHuman } from "@/utils/formatting"
 export type LoopSwapSetup = { payAssetId: string; amount: string }
 
 /**
- * Selling `amount` of the pay asset into the pair's collateral, or buying
- * `amount` of the collateral with it, quoted live. Without a pay asset, or
- * with the collateral itself, there is no swap.
+ * Quotes selling `amount` of the pay asset into the pair's collateral, or buying
+ * `amount` of the collateral. No swap when the pay asset is the collateral.
  */
 export const useLoopSwap = (
   pair: MultiplyPair,
@@ -129,10 +128,8 @@ export const useLoopPayOptions = (pair: MultiplyPair) => {
 }
 
 /**
- * Sends a swap into the collateral on its own transaction and, once the
- * wallet's balance shows it, hands `onReceived` what it bought: the router's
- * `amount_out`, or the balance's rise without one, capped at what the wallet
- * may pay into the loop. `sent` is the swap from its submission until then.
+ * Sends the swap and, once the balance shows it, hands `onReceived` what it bought,
+ * capped at what the wallet may pay into the loop. `sent` is the swap until then.
  */
 export const useLoopSwapSubmit = (
   pair: MultiplyPair,

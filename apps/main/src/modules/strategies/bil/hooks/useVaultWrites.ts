@@ -171,9 +171,8 @@ export function useVaultEvmCall(writeOptions: VaultWriteOptions = {}) {
     [buildEvmTxs],
   )
 
-  // A single call goes out bare: batch_all around one call adds nothing.
-  // Each call is dispatched: a reverting bare EVM.call does not fail batch_all,
-  // so without it an earlier call (approve, withdraw) would land on its own.
+  // A reverting bare EVM.call does not fail batch_all, so each call is dispatched;
+  // otherwise an earlier approve or withdraw would land on its own.
   const buildBatchTx = useCallback(
     async (calls: BatchEvmCall[], callGas?: bigint) => {
       const txs = await buildEvmTxs(calls, callGas)

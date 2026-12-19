@@ -108,10 +108,8 @@ export const getIntentFloors = ({
   }
 }
 
-// What the ramp's swaps lose against the oracle the position is valued at, in
-// collateral; negative when they beat it. `quotedOut` is a router quote for the whole debt volume.
-// ponytail: one quote for the full volume; the ramp swaps it in shrinking rungs
-// through intents, so price impact is overstated a little on thin pools
+// The ramp's swap cost against the oracle, in collateral; negative for a gain. One quote
+// covers the whole debt, so it overstates the price impact on thin pools a little.
 export const getEntryCost = ({
   amount,
   debt,
@@ -141,9 +139,8 @@ export const getWithdrawDebtRepay = ({
   debt: number
 }) => (nav > 0 ? debt * Math.min(1, amount / nav) : 0)
 
-// What unwinding loses against the oracle, in collateral: `sold` collateral
-// is swapped for `quotedOut` debt, worth `sold * collateralPriceInDebt`.
-// Negative when the swap beats the oracle, which then shows up as a gain.
+// The unwind's cost against the oracle, in collateral: `sold` collateral is swapped for
+// `quotedOut` debt. Negative when the swap beats the oracle.
 export const getExitCost = ({
   sold,
   quotedOut,
@@ -162,9 +159,8 @@ export const getCapRoom = (cap: string, used: string) =>
   Number(cap) > 0 ? Number(cap) - Number(used) : null
 
 /**
- * The largest deposit, in collateral, the market can take at this leverage: the
- * ramp supplies `L·E` of collateral and borrows `(L−1)·E` worth of debt. Rooms
- * are null when uncapped; null overall when nothing caps it.
+ * The largest deposit, in collateral, the market can take: the ramp supplies `L·E` and
+ * borrows `(L−1)·E` worth of debt. Null rooms are uncapped; null when nothing caps it.
  */
 export const getMaxDeposit = ({
   leverage,

@@ -7,10 +7,8 @@ import { getPayMaxBalance } from "@/modules/strategies/multiply/utils/pay"
 import { useAssets } from "@/providers/assetsProvider"
 
 /**
- * What the amount input may spend of the collateral, in human units: its
- * transferable balance, less the fee budget when it is the pair's fee asset.
- * The open is a single EVM batch, so its fee isn't reserved here. While the
- * account's fee asset loads `isResolved` is false; MAX and submit wait for it.
+ * The spendable collateral, less the fee budget when it is the pair's fee asset. MAX
+ * and submit wait for `isResolved`, false while the account's fee asset loads.
  */
 export const usePayMaxBalance = (pair: MultiplyPair) => {
   const { getAssetWithFallback } = useAssets()

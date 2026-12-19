@@ -36,10 +36,8 @@ export const getMultiplyPositionStatus = (
 }
 
 /**
- * Ladder progress as a fraction, or null when there is none to show. A ramp
- * climbs from 1× to its target, a close comes back down to 1×. A partial
- * withdraw keeps its leverage, so leverage cannot measure it.
- * ponytail: no bar for withdrawing; it needs the debt at ladder start, which the contract does not keep
+ * Ladder progress as a fraction, or null when there is none. A partial withdraw keeps its
+ * leverage and the contract doesn't store the starting debt, so it gets no bar.
  */
 export const getMultiplyProgress = (
   status: MultiplyPositionStatus,
@@ -59,9 +57,8 @@ export const getMultiplyProgress = (
 const peaks = new Map<string, { ladder: Ladder; peak: number }>()
 
 /**
- * The highest progress a position's current ladder has shown. A lark reorg
- * rewinds a ramp by a rung or two, and the bar should not follow it back. A
- * new ladder, or one that ended, starts from scratch.
+ * The highest progress of the position's current ladder, so a reorg that rewinds a rung
+ * doesn't pull the bar back. A new ladder starts from scratch.
  */
 export const holdPeakProgress = (
   address: string,

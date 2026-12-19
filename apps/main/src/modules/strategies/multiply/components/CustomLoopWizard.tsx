@@ -26,13 +26,14 @@ import { useTranslation } from "react-i18next"
 import { AssetLabelFullContainer } from "@/components/AssetLabelFull"
 import { AssetLogo } from "@/components/AssetLogo"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { CollateralOptionList } from "@/modules/strategies/multiply/components/CollateralOptionList"
 import {
-  CollateralOptionList,
-  DebtOptionList,
-  NO_SEARCH,
-} from "@/modules/strategies/multiply/components/LoopOptionLists"
-import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
+  SNarrowStats,
+  SWideStats,
+} from "@/modules/strategies/multiply/components/CustomLoopWizard.styled"
+import { DebtOptionList } from "@/modules/strategies/multiply/components/DebtOptionList"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
+import { NO_SEARCH } from "@/modules/strategies/multiply/components/StepList.utils"
 import {
   findLoopGroup,
   findPairByAssets,
@@ -48,6 +49,7 @@ import {
   type LoopOption,
   useLoopOptions,
 } from "@/modules/strategies/multiply/hooks/useLoopOptions"
+import { apyColor } from "@/modules/strategies/multiply/utils/apy"
 import { summarizeCollaterals } from "@/modules/strategies/multiply/utils/loops"
 import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 import { useLooperSettings } from "@/states/looperSettings"
@@ -81,8 +83,8 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
 
   const symbol = (id: string) => display(id).symbol
 
-  // ponytail: quotes only the loop under review (8 router quotes); rows can't
-  // show "can't be closed" or fill sizes until picked
+  // quotes only the picked loop (8 router quotes), so the rows can't show
+  // "can't be closed" until picked
   const quoted = (options ?? []).filter((o) => o.pair.slug === pickSlug)
   const fills = useLoopFillHints(
     quoted.map((o) => ({
@@ -123,7 +125,9 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
   const pick = candidates.find((c) => c.pair.slug === pickSlug) ?? null
 
   const percent = (value: number | null) =>
-    value === null ? "—" : t("common:percent", { value: value * 100 })
+    value === null
+      ? t("common:notAvailable")
+      : t("common:percent", { value: value * 100 })
 
   // ValueStats has no weight prop; sizes match its "small" value
   const stat = (
@@ -155,7 +159,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
           label: t("cards.multiply.maxApy"),
           value:
             pick.maxNetApy === null
-              ? "—"
+              ? t("common:notAvailable")
               : t("common:percent.compact", { value: pick.maxNetApy * 100 }),
           color: apyColor(pick.maxNetApy),
         },
@@ -311,7 +315,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                 </Flex>
                 <Separator />
                 {/* stat tiles when the card is wide, plain rows when narrow */}
-                <Box sx={{ [WIDE]: { display: "none" } }}>
+                <SNarrowStats>
                   <Summary
                     px="xl"
                     withTrailingSeparator
@@ -323,8 +327,8 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                       ),
                     }))}
                   />
-                </Box>
-                <Box display="none" sx={{ [WIDE]: { display: "block" } }}>
+                </SNarrowStats>
+                <SWideStats>
                   <Box p="xl">
                     <ValueStatsGroup>
                       {stats.map(({ label, value, color }) => (
@@ -335,7 +339,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                     </ValueStatsGroup>
                   </Box>
                   <Separator />
-                </Box>
+                </SWideStats>
                 <Summary
                   px="xl"
                   separator={<Separator mx="-xl" />}
@@ -379,7 +383,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
           )}
         </Collapsible>
       </ModalBody>
-      {/* ponytail: not gated on the alert; the deposit form re-checks the fill at the real size */}
+      {/* not gated on the alert: the deposit form re-checks the fill at the real size */}
       {step === 2 && pick && (
         <ModalFooter>
           <Button size="large" width="100%" onClick={create}>
@@ -394,6 +398,3 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
 }
 
 const STEPS = ["collateral", "borrow", "review"] as const
-
-// 580px
-const WIDE = "@container (width >= 29rem)"

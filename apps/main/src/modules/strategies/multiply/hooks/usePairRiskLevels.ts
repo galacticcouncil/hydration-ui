@@ -103,9 +103,8 @@ const fallCache = new WeakMap<
 >()
 
 /**
- * Risk levels for any pair of the given reserves. One hourly 30-day series per
- * reserve against USDT, divided client-side, never one request per pair: the
- * price API is rate-limited.
+ * Risk levels for any pair of the reserves, from one hourly 30-day series per reserve
+ * against USDT. One request per pair would hit the price API's rate limit.
  */
 export const usePairRiskLevels = (assetIds: string[]) => {
   const ids = [...new Set(assetIds)].filter((id) => id !== USDT_ASSET_ID)

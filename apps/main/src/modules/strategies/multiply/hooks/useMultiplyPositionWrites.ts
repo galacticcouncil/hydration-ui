@@ -240,10 +240,8 @@ export const useMultiplyPositionWrites = (pair: MultiplyPair) => {
   })
 
   /**
-   * A stalled ladder resumes with id 0. A rung past its deadline needs its live
-   * intent id, read from the position's own account; when the intent is
-   * already cleaned up, the id is rebuilt from its submission second, which
-   * still passes the contract's prefix check and falls through to reconcile.
+   * A stalled ladder resumes with id 0, a rung past its deadline with its intent id.
+   * An id already cleaned up is rebuilt from its submission second, which the contract accepts.
    */
   const resume = useMutation({
     mutationFn: async (position: MultiplyPosition) => {

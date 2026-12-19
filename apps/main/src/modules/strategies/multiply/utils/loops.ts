@@ -64,9 +64,8 @@ export type FillProbe = {
 }
 
 /**
- * The largest probed rung size that fills both ways within the margin, with
- * every smaller size filling too; 0 when even the smallest fails one way.
- * `unwindFills` is false when the unwind fails at the smallest size.
+ * The largest probed size that, with every smaller one, fills both ways within the
+ * margin; 0 when none does. `unwindFills` is false when the smallest unwind fails.
  */
 export const getFillsUpTo = (probes: FillProbe[], marginBps: number) => {
   const sorted = [...probes].sort((a, b) => a.usd - b.usd)
@@ -146,9 +145,8 @@ export const getDefaultDebt = (
 }
 
 /**
- * The selected pair from `?collateral=&debt=`; falls back to the first preset.
- * `summaries` is null while loop options load: the URL pair is kept then if
- * it can be built.
+ * The pair from `?collateral=&debt=`, else the first preset. While loop options load
+ * (`summaries` is null) the URL pair is kept if it can be built.
  */
 export const resolveLoopSelection = ({
   collateral,
@@ -220,9 +218,8 @@ type GroupRiskLoop<P> = {
 }
 
 /**
- * A group's risk across the loops that can open: the worst level, the largest
- * fall and its pair, and the lowest health factor (the max-leverage one).
- * Null while any risk loads, undefined when no loop can open.
+ * A group's worst risk level, largest fall and lowest health factor across the loops
+ * that can open. Null while any risk loads, undefined when no loop can open.
  */
 export const getGroupRisk = <P>(loops: GroupRiskLoop<P>[]) => {
   const open = loops.filter((l) => !l.unavailable)

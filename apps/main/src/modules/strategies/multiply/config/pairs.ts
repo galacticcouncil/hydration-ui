@@ -46,7 +46,7 @@ const MULTIPLY_DEFAULTS = {
   stepHf: parseUnits("1.05", 18),
   feeAssetId: HDX_ASSET_ID,
   feeAsset: getAddressFromAssetId(HDX_ASSET_ID) as Hex,
-  // ponytail: placeholders until the lark3 measurement ticket (#101) sizes the per-callback fee
+  // placeholders until ticket #101 measures the per-callback fee on lark3
   feeReserve: parseUnits("5", 12),
   feeBudget: parseUnits("100", 12),
 } satisfies Partial<MultiplyPair>

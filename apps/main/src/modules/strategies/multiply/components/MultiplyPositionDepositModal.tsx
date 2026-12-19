@@ -23,7 +23,7 @@ import {
   looperSlippageSchema,
 } from "@/states/looperSettings"
 
-type Props = {
+type MultiplyPositionDepositModalProps = {
   pair: MultiplyPair
   position: MultiplyPosition
   title: string
@@ -39,7 +39,9 @@ type Props = {
   onClose: () => void
 }
 
-export const MultiplyPositionDepositModal: React.FC<Props> = ({
+export const MultiplyPositionDepositModal: React.FC<
+  MultiplyPositionDepositModalProps
+> = ({
   pair,
   position,
   title,
@@ -66,7 +68,7 @@ export const MultiplyPositionDepositModal: React.FC<Props> = ({
   return (
     <MultiplyAmountModal
       title={title}
-      cta={t("multiply.deposit.cta")}
+      cta={t("common:add")}
       step={
         isSwapStep ? (
           <>

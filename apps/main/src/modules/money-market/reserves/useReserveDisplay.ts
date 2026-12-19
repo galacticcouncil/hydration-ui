@@ -30,9 +30,8 @@ export const useReserveDisplay = (reserve: ReserveDisplayInput) =>
   useResolveReserveDisplay()(reserve)
 
 /**
- * A registry asset named and drawn as the app shows it: a pool share as its
- * aToken (GDOT, not 2-Pool-GDOT). Draw it with `logoId`, not `id`. Needs no
- * reserve data, so it's right before reserves load.
+ * A registry asset as the app shows it: a pool share as its aToken (GDOT, not
+ * 2-Pool-GDOT). Draw it with `logoId`, not `id`. Works before reserves load.
  */
 export const useResolveAssetDisplay = () => {
   const { market } = useMoneyMarket()

@@ -65,8 +65,8 @@ const ANCHOR_INTERVAL = 20_000n
 
 const WEEK_SECONDS = PNL_RANGE_MS.week / 1000
 const MONTH_SECONDS = PNL_RANGE_MS.month / 1000
-// ponytail: assumes blocks at least 2 s apart (2.4 s now); faster ones would cut
-// the start off the month, so lower this if the chain speeds up
+// assumes blocks at least 2 s apart (2.4 s now); faster ones would cut the start
+// off the month
 const MONTH_MAX_BLOCKS = BigInt(MONTH_SECONDS / 2)
 
 type ChainCache = {
@@ -131,9 +131,8 @@ const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
 }
 
 /**
- * A block near each full hour after `lo`, up to `hi`, that `isCharted`, as if
- * blocks between them were evenly spaced. They are not quite, so a block can be
- * minutes off its hour: chart it at its own timestamp.
+ * A block near each full hour in (`lo`, `hi`], by even spacing. Real spacing varies,
+ * so a block can be minutes off its hour: chart it at its own timestamp.
  */
 const hourlyBlocks = (
   evm: Evm,
@@ -175,9 +174,8 @@ const readOracle = async (evm: Evm, addressesProvider: Hex) => {
 }
 
 /**
- * The block's time, nav, principal and collateral price at one past block, in
- * one tick so multicall makes them a single call. Past state never changes, so
- * it is cached.
+ * A position's figures at one past block, read in one tick so multicall makes them a
+ * single call. Past state never changes, so it is cached.
  */
 const readPoint = async (
   evm: Evm,
@@ -220,11 +218,9 @@ const readPoint = async (
 }
 
 /**
- * The first point of each new `principal` after `lo`, up to `hi`: a binary
- * search, as only a deposit or a withdrawal moves it.
+ * The first point of each new `principal` in (`lo`, `hi`], by binary search. Misses
+ * changes that cancel out to the same base unit.
  */
-// ponytail: misses changes that cancel out to the very base unit; an indexer of
-// the position's Deposited events replaces the search if that ever happens
 const findPrincipalChanges = async (
   lo: PnlHistoryPoint,
   hi: PnlHistoryPoint,
@@ -241,9 +237,8 @@ const findPrincipalChanges = async (
 }
 
 /**
- * A position's USD cost basis since creation, each deposit at the price of its
- * own block. `principal` is the position's current one: a new deposit or
- * withdrawal changes the key.
+ * A position's USD cost basis, each deposit at the price of its own block. `principal`
+ * is the current one, so a new deposit or withdrawal changes the key.
  */
 export const positionCostBasisQuery = (
   evm: Evm,

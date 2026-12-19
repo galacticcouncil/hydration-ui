@@ -12,11 +12,8 @@ export const SEModeAssets = styled.span<{ anchor: "start" | "end" }>`
     display: flex;
   }
 
-  /* spreading moves the icons with transform, not margin, so the stack's
-     box (and a table column sized to it) never changes width. Each item
-     carries its index as --i, the wrapper its item count as --n. The
-     anchored item stays put: "start" fans right, "end" fans left so a
-     right-aligned stack stays inside its container. */
+  /* transform, unlike margin, keeps the stack's width when it spreads. --i is the
+     item's index, --n the item count; the anchor is the edge that stays put. */
   --spread: calc(
     ${({ theme }) => theme.space.s} + ${({ theme }) => theme.space.xs}
   );

@@ -20,7 +20,7 @@ import {
   SummaryRow,
   Text,
 } from "@galacticcouncil/ui/components"
-import { getToken } from "@galacticcouncil/ui/utils"
+import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useQuery } from "@tanstack/react-query"
 import Big from "big.js"
@@ -34,15 +34,13 @@ import { bestSellQuery } from "@/api/trade"
 import { AssetLogo } from "@/components/AssetLogo"
 import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
-import { TradeLimitEditor } from "@/modules/liquidity/components/TradeLimitRow/TradeLimitRow"
+import { TradeLimitEditor } from "@/modules/liquidity/components/TradeLimitRow/TradeLimitEditor"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { CollateralPickerModal } from "@/modules/strategies/multiply/components/CollateralPickerModal"
+import { DebtPickerModal } from "@/modules/strategies/multiply/components/DebtPickerModal"
 import { LoopSwapStep } from "@/modules/strategies/multiply/components/LoopSwapStep"
 import { LoopSwapStrip } from "@/modules/strategies/multiply/components/LoopSwapStrip"
 import { useMultiplyOpenForm } from "@/modules/strategies/multiply/components/MultiplyOpenForm.form"
-import {
-  CollateralPickerModal,
-  DebtPickerModal,
-} from "@/modules/strategies/multiply/components/MultiplyPairPickers"
 import { MultiplyPositionPreview } from "@/modules/strategies/multiply/components/MultiplyPositionPreview"
 import { MultiplySwapResult } from "@/modules/strategies/multiply/components/MultiplySwapResult"
 import { TradePositionPreview } from "@/modules/strategies/multiply/components/TradePositionPreview"
@@ -105,9 +103,8 @@ type MultiplyOpenFormProps = {
   collateralReserve?: ReserveSummary | null
   debtReserve?: ReserveSummary | null
   /**
-   * Called when the user picks another collateral or debt. Mount the form
-   * keyed on the collateral: a new collateral starts a fresh form, a new debt
-   * keeps the amount and leverage.
+   * Key the form on the collateral: a new collateral starts a fresh form, a new
+   * debt keeps the amount and leverage.
    */
   onPairChange: (collateralAssetId: string, debtAssetId: string) => void
   onSuccess?: () => void
@@ -116,9 +113,8 @@ type MultiplyOpenFormProps = {
   /** pick collateral and debt only within the pair's loop group */
   restrictToGroup?: boolean
   /**
-   * Whether the swap step shows, in place of the form; the host modal draws
-   * its header, without a way back while the swap is pending. Without these
-   * the form opens the swap in a modal of its own.
+   * Shows the swap step in place of the form, under the host modal's header.
+   * Without it the form opens the swap in a modal of its own.
    */
   swapStep?: boolean
   onSwapStepChange?: (open: boolean) => void
@@ -584,7 +580,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
             </Text>
             <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
               {isSliderLoading ? (
-                <Skeleton width={32} height="1em" />
+                <Skeleton width={pxToRem(32)} height="1em" />
               ) : (
                 leverageLabel(leverage)
               )}
@@ -622,12 +618,12 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                 top={0}
                 left={0}
                 right={0}
-                height={24}
+                height={pxToRem(24)}
                 align="center"
               >
                 <Box
                   width="100%"
-                  height={4}
+                  height={pxToRem(4)}
                   borderRadius="full"
                   bg={getToken("details.skeleton")}
                 />
@@ -735,7 +731,7 @@ export const MultiplyOpenForm: React.FC<MultiplyOpenFormProps> = ({
                       symbol={collateral.symbol}
                     />
                   ) : (
-                    "-"
+                    t("common:notAvailable")
                   )
                 }
               />

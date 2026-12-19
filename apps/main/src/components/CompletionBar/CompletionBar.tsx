@@ -1,15 +1,18 @@
 import { Box } from "@galacticcouncil/ui/components"
+import { pxToRem } from "@galacticcouncil/ui/utils"
 import { FC } from "react"
 
+type CompletionBarProps = {
+  readonly percent: number
+}
+
 // A thin bar in currentColor, sized to sit inside a status label or chip.
-export const CompletionBar: FC<{ readonly percent: number }> = ({
-  percent,
-}) => {
+export const CompletionBar: FC<CompletionBarProps> = ({ percent }) => {
   const clipped = Math.min(100, Math.max(0, percent))
 
   return (
     <Box
-      width="2.25rem"
+      width={pxToRem(36)}
       height="3xs"
       borderRadius="full"
       overflow="hidden"
@@ -26,7 +29,8 @@ export const CompletionBar: FC<{ readonly percent: number }> = ({
         right={0}
         bottom={0}
         left={0}
-        sx={{ backgroundColor: "currentColor", opacity: 0.25 }}
+        bg="currentColor"
+        sx={{ opacity: 0.25 }}
       />
       <Box
         position="absolute"
@@ -34,7 +38,7 @@ export const CompletionBar: FC<{ readonly percent: number }> = ({
         bottom={0}
         left={0}
         width={`${clipped}%`}
-        sx={{ backgroundColor: "currentColor" }}
+        bg="currentColor"
       />
     </Box>
   )

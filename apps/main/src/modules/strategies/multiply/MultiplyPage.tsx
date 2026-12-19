@@ -47,7 +47,7 @@ import {
 import { useRpcProvider } from "@/providers/rpcProvider"
 
 const MultiplyPageContent: React.FC = () => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation(["strategies", "common"])
   const search = useSearch({ from: "/strategies/looper/" })
   const navigate = useNavigate({ from: "/strategies/looper/" })
   const allPairs = useMultiplyPairs()
@@ -135,7 +135,7 @@ const MultiplyPageContent: React.FC = () => {
             {t("multiply.tab.overview")}
           </ToggleGroupItem>
           <ToggleGroupItem value="positions">
-            {t("multiply.tab.myPositions")}
+            {t("common:myPositions")}
           </ToggleGroupItem>
         </ToggleGroup>
       )}

@@ -4,17 +4,14 @@ import { z } from "zod/v4"
 
 import { positive, required, validateFieldMaxBalance } from "@/utils/validators"
 
-export type MultiplyOpenFormValues = {
-  /** in the collateral */
-  amount: string
-  leverage: number
-}
-
-const useSchema = (maxBalance: string) =>
+const getSchema = (maxBalance: string) =>
   z.object({
+    // in the collateral
     amount: required.pipe(positive).check(validateFieldMaxBalance(maxBalance)),
     leverage: z.number(),
   })
+
+export type MultiplyOpenFormValues = z.infer<ReturnType<typeof getSchema>>
 
 export const useMultiplyOpenForm = ({
   maxBalance,
@@ -30,6 +27,6 @@ export const useMultiplyOpenForm = ({
       amount: defaultAmount,
       leverage: defaultLeverage,
     },
-    resolver: standardSchemaResolver(useSchema(maxBalance)),
+    resolver: standardSchemaResolver(getSchema(maxBalance)),
     mode: "onChange",
   })

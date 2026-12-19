@@ -72,9 +72,8 @@ const isPrimeClaimed = ({
   owed > 0n && (owed >= existentialDeposit || heldInPosition > 0n)
 
 /**
- * The PRIME a position's claim moves into the owner's wallet: what it is owed
- * and already holds, or nothing when the transfer would be under the
- * existential deposit into a wallet without PRIME.
+ * The PRIME a claim moves to the owner: what the position is owed and holds, or nothing
+ * when that is under the existential deposit of a wallet without PRIME.
  */
 export const getPrimeForwardAmount = (amounts: PrimeAmounts): bigint => {
   const total =
@@ -137,9 +136,8 @@ export const buildPositionPrimeClaimCalls = ({
 }
 
 /**
- * Whether one more position's claim fits the batch: every inner call's gas
- * adds to the permit's, which has to stay under its cap. A call without its
- * own gas gets the batch's default.
+ * Whether one more claim fits the batch: the inner calls' gas must stay under the
+ * permit's cap. A call without its own gas gets the batch's default.
  */
 export const fitsClaimBatch = (
   batch: BatchEvmCall[],

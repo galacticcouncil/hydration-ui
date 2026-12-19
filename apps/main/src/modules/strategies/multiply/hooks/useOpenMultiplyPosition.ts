@@ -49,9 +49,8 @@ export type OpenCallArgs = {
 }
 
 /**
- * Throws when the batch would fail. Its calls are dispatched, so a revert
- * surfaces only as `EvmCallFailed`; an EVM-wallet permit would still be charged
- * its whole gas, so it is never signed.
+ * Throws when the batch would fail. A revert surfaces only as `EvmCallFailed`, and
+ * an EVM-wallet permit is still charged its whole gas, so it must not be signed.
  */
 export const useAssertDryRun = () => {
   const rpc = useRpcProvider()
@@ -73,9 +72,8 @@ export const useAssertDryRun = () => {
 }
 
 /**
- * The open sequence: approves the collateral and the fee budget to the factory
- * when the allowance is short (exact amounts — the ERC20 precompile rejects
- * uint256.max), then `factory.open`.
+ * Approves the collateral and fee budget when the allowance is short, then opens.
+ * Approvals are exact amounts: the ERC20 precompile rejects uint256.max.
  */
 export const useOpenCalls = (pair: MultiplyPair) => {
   const { evm } = useRpcProvider()

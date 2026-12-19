@@ -1,8 +1,5 @@
-import { ArrowRight } from "@galacticcouncil/ui/assets/icons"
 import {
   Box,
-  Flex,
-  Icon,
   LoadingButton,
   Modal,
   ModalBody,
@@ -12,49 +9,17 @@ import {
   Separator,
   Stack,
   Summary,
-  SummaryRow,
-  Text,
 } from "@galacticcouncil/ui/components"
-import { getToken } from "@galacticcouncil/ui/utils"
-import { standardSchemaResolver } from "@hookform/resolvers/standard-schema"
-import { Controller, useForm } from "react-hook-form"
+import { Controller } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import { useMultiplyTradeLimitForm } from "@/modules/strategies/multiply/components/MultiplyTradeLimitModal.form"
+import { MultiplyTradeLimitRow } from "@/modules/strategies/multiply/components/MultiplyTradeLimitRow"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { TradeSlippage } from "@/modules/trade/swap/components/SettingsModal/TradeSlippage"
-import {
-  LOOPER_SLIPPAGE_OPTIONS,
-  looperSlippageSchema,
-  toLooperBps,
-} from "@/states/looperSettings"
+import { LOOPER_SLIPPAGE_OPTIONS, toLooperBps } from "@/states/looperSettings"
 
-/** `current → new`; render it only while `slippage` differs from the position's. */
-export const MultiplyTradeLimitRow: React.FC<{
-  position: MultiplyPosition
-  // percent
-  slippage: number
-}> = ({ position, slippage }) => {
-  const { t } = useTranslation(["strategies", "common"])
-
-  return (
-    <SummaryRow
-      label={t("multiply.tradeLimit.new")}
-      content={
-        <Flex gap="s" align="center">
-          <Text fs="p5" fw={500} color={getToken("text.medium")}>
-            {t("common:percent", { value: position.slippageBps / 100 })}
-          </Text>
-          <Icon component={ArrowRight} size="s" />
-          <Text fs="p5" fw={500}>
-            {t("common:percent", { value: slippage })}
-          </Text>
-        </Flex>
-      }
-    />
-  )
-}
-
-type Props = {
+type MultiplyTradeLimitModalProps = {
   position: MultiplyPosition
   isPending: boolean
   onSubmit: (slippage: number) => void
@@ -62,19 +27,13 @@ type Props = {
 }
 
 // Changes the trade limit an open position's next loop steps use.
-export const MultiplyTradeLimitModal: React.FC<Props> = ({
-  position,
-  isPending,
-  onSubmit,
-  onClose,
-}) => {
+export const MultiplyTradeLimitModal: React.FC<
+  MultiplyTradeLimitModalProps
+> = ({ position, isPending, onSubmit, onClose }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const current = position.slippageBps / 100
-  const { control, handleSubmit, formState, watch } = useForm({
-    mode: "onChange",
-    defaultValues: { slippage: current },
-    resolver: standardSchemaResolver(looperSlippageSchema),
-  })
+  const { control, handleSubmit, formState, watch } = useMultiplyTradeLimitForm(
+    position.slippageBps / 100,
+  )
   const slippage = watch("slippage")
   const isUnchanged = toLooperBps(slippage) === position.slippageBps
 
@@ -104,7 +63,6 @@ export const MultiplyTradeLimitModal: React.FC<Props> = ({
               )}
             />
             {formState.isValid && !isUnchanged && (
-              // mb cancels the last row's margin; the body pads the bottom
               <Summary withLeadingSeparator separator={<ModalContentDivider />}>
                 <MultiplyTradeLimitRow
                   position={position}

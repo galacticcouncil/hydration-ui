@@ -1,3 +1,5 @@
+import { getToken } from "@galacticcouncil/ui/utils"
+
 import {
   getLoopRewardsProgramApr,
   type PositionRewardsStatus,
@@ -7,10 +9,19 @@ import {
   withSupplyIncentive,
 } from "@/modules/money-market/apy/effectiveApy"
 
+/** Green when positive, red when negative, neutral otherwise. */
+export const apyColor = (value: number | null | undefined) =>
+  getToken(
+    !value
+      ? "text.high"
+      : value > 0
+        ? "accents.success.emphasis"
+        : "accents.danger.secondary",
+  )
+
 /**
- * Adds the reward program's rate to a loop's collateral supply when the loop
- * itself qualifies, whatever the wallet's own status. The rate applies to the
- * gross (leveraged) supply, like any other supply rate.
+ * Adds the program's rate to a loop's collateral supply when the loop qualifies,
+ * whatever the wallet's own status. The rate is on the gross (leveraged) supply.
  */
 export const withLoopProgramIncentive = (
   apy: ReserveApy,

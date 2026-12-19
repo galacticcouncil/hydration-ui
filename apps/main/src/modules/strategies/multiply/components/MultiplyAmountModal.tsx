@@ -12,15 +12,13 @@ import {
   Text,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { standardSchemaResolver } from "@hookform/resolvers/standard-schema"
 import { useEffect } from "react"
-import { Controller, useForm } from "react-hook-form"
+import { Controller } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { z } from "zod/v4"
 
 import { AssetLogo } from "@/components/AssetLogo"
 import { type AssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
-import { positive, required, validateFieldMaxBalance } from "@/utils/validators"
+import { useMultiplyAmountForm } from "@/modules/strategies/multiply/components/MultiplyAmountModal.form"
 
 type MultiplyAmountModalProps = {
   title: string
@@ -78,17 +76,8 @@ export const MultiplyAmountModal: React.FC<MultiplyAmountModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation("common")
-  const { control, handleSubmit, formState, watch, setValue } = useForm<{
-    amount: string
-  }>({
-    defaultValues: { amount: "" },
-    resolver: standardSchemaResolver(
-      z.object({
-        amount: required.pipe(positive).check(validateFieldMaxBalance(max)),
-      }),
-    ),
-    mode: "onChange",
-  })
+  const { control, handleSubmit, formState, watch, setValue } =
+    useMultiplyAmountForm(max)
 
   const amount = watch("amount")
   useEffect(() => {

@@ -23,9 +23,8 @@ const ORACLE_DECIMALS = 8
 export type CostStep = { block: bigint; costUsd: bigint }
 
 /**
- * The cost basis after each change of `principal`, ascending. A deposit adds
- * its amount at that block's price; a withdrawal scales the cost as the
- * contract scales `principal`. In collateral base units times oracle price.
+ * The cost basis after each change of `principal`, ascending, in collateral base units
+ * times oracle price. A withdrawal scales it as the contract scales `principal`.
  */
 export const toCostSteps = (
   changes: Pick<PnlHistoryPoint, "block" | "principal" | "price">[],
@@ -75,10 +74,8 @@ type Params = {
 }
 
 /**
- * A position's hourly PnL, net value and cost basis, ending on the card's live
- * figures at `now` so chart, header and card agree. Net value is at each
- * point's own price, cost basis at the prices its deposits were made at when
- * `costs` has them.
+ * A position's hourly PnL, ending on the card's live figures so the two agree. Net value
+ * uses each point's own price, cost basis the deposit prices when `costs` has them.
  */
 export const toPnlChartSeries = ({
   points,
@@ -143,10 +140,8 @@ const FILL_OPACITY = 0.4
 const BASELINE_PADDING = 0.15
 
 /**
- * How to paint a PnL line green above zero and red below it. The area fades
- * into `baseline`: zero, or the near edge of a range that stays clear of zero,
- * so zooming in does not flatten the line. Splits are the share of each mark's
- * own height above its baseline, which is how SVG places gradient stops.
+ * Paints a PnL line green above zero, red below. `baseline` is zero or the range's near
+ * edge. Splits are shares of each mark's own height, which SVG gradient stops use.
  */
 export const getPnlChartPaint = (values: number[]) => {
   const min = Math.min(...values)

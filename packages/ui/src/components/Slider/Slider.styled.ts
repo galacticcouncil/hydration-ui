@@ -54,8 +54,8 @@ export const SThumbHandle = styled.div(
     align-items: center;
     justify-content: center;
 
-    width: ${HANDLE_WIDTH}px;
-    height: 16px;
+    width: ${pxToRem(HANDLE_WIDTH)};
+    height: ${pxToRem(HANDLE_WIDTH)};
 
     background: ${theme.controls.solid.accent};
     border-radius: ${theme.radii.full};
@@ -66,14 +66,14 @@ export const SThumbHandle = styled.div(
     }
 
     @media (pointer: coarse) {
-      width: ${HANDLE_WIDTH_COARSE}px;
-      height: 32px;
+      width: ${pxToRem(HANDLE_WIDTH_COARSE)};
+      height: ${pxToRem(32)};
 
       box-shadow:
         0 0 17.2px 0 rgba(0, 0, 0, 0.03),
         0 4px 2.8px 0 rgba(0, 0, 0, 0.1);
 
-      border-radius: 12px;
+      border-radius: ${theme.radii.l};
       transition: all ${theme.transitions.transform};
 
       & > span {
@@ -140,10 +140,10 @@ export const SMarks = styled.div(
     position: relative;
     height: ${pxToRem(24)};
     margin-top: -${theme.space.s};
-    margin-inline: ${HANDLE_WIDTH / 2}px;
+    margin-inline: ${pxToRem(HANDLE_WIDTH / 2)};
 
     @media (pointer: coarse) {
-      margin-inline: ${HANDLE_WIDTH_COARSE / 2}px;
+      margin-inline: ${pxToRem(HANDLE_WIDTH_COARSE / 2)};
     }
   `,
 )

@@ -339,3 +339,17 @@ export const WithPinnedColumn: Story = {
     },
   },
 }
+
+/** A heading row before the first coin of the second half. */
+export const WithRowBefore: Story = {
+  render: MockTable,
+  args: {
+    data: TABLE_DATA,
+    renderRowBefore: (coin) =>
+      coin === TABLE_DATA[Math.floor(TABLE_DATA.length / 2)] && (
+        <Text fs="p5" fw={500} color={getToken("text.medium")}>
+          More coins
+        </Text>
+      ),
+  },
+}

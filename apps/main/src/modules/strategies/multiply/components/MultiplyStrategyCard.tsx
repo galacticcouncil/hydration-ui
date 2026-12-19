@@ -4,12 +4,8 @@ import { ReserveApyProvider } from "@/modules/money-market/apy/ReserveApyProvide
 import { StrategyBadgeType } from "@/modules/strategies/components/StrategyBadge/StrategyBadge"
 import { StrategyCard } from "@/modules/strategies/components/StrategyCard/StrategyCard"
 import { MultiplyLogo } from "@/modules/strategies/multiply/components/MultiplyLogo"
+import { best } from "@/modules/strategies/multiply/components/MultiplyStrategyCard.utils"
 import { useMultiplyPairsMetrics } from "@/modules/strategies/multiply/hooks/useMultiplyPairMetrics"
-
-const best = (values: (number | null | undefined)[]) => {
-  const known = values.filter((v): v is number => v !== null && v !== undefined)
-  return known.length ? Math.max(...known) : null
-}
 
 const MultiplyStrategyCardContent: React.FC = () => {
   const { t } = useTranslation(["strategies", "common"])
@@ -29,7 +25,7 @@ const MultiplyStrategyCardContent: React.FC = () => {
           value:
             maxApy !== null
               ? t("common:percent", { value: maxApy * 100 })
-              : "-",
+              : t("common:notAvailable"),
           isLoading: maxApy === null && isLoading,
         },
         {
@@ -37,7 +33,7 @@ const MultiplyStrategyCardContent: React.FC = () => {
           value:
             maxLeverage !== null
               ? t("cards.multiply.leverage", { value: maxLeverage })
-              : "-",
+              : t("common:notAvailable"),
           isLoading: maxLeverage === null && isLoading,
         },
       ]}

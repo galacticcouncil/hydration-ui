@@ -35,6 +35,7 @@ import { formatUnits } from "viem"
 
 import { AssetLogo } from "@/components/AssetLogo"
 import { ChartState } from "@/components/ChartState"
+import { WAD_DECIMALS } from "@/modules/strategies/multiply/config/constants"
 import {
   findLoopGroup,
   isNamedGroup,
@@ -45,7 +46,11 @@ import {
   usePositionCostBases,
   usePositionPnlHistory,
 } from "@/modules/strategies/multiply/hooks/usePositionPnlHistory"
-import { pnlColor, toShownPnl } from "@/modules/strategies/multiply/utils/pnl"
+import {
+  pnlColor,
+  type PnlUnit,
+  toShownPnl,
+} from "@/modules/strategies/multiply/utils/pnl"
 import {
   getPnlChartPaint,
   PNL_RANGE_MS,
@@ -68,8 +73,6 @@ const STAT_COLUMNS = [
 // short enough to keep up with a moving cursor
 const VALUE_ANIMATION_MS = 250
 
-const WAD_DECIMALS = 18
-
 const RANGES = Object.keys(PNL_RANGE_MS) as PnlRange[]
 
 export type MultiplyPnlHistoryModalProps = {
@@ -79,7 +82,7 @@ export type MultiplyPnlHistoryModalProps = {
   collateral: { symbol: string; decimals: number; logoId: string }
   debt: { symbol: string; logoId: string }
   collateralPriceUsd: number
-  unit: "usd" | "percent"
+  unit: PnlUnit
   onClose: () => void
 }
 
@@ -271,7 +274,7 @@ export const MultiplyPnlHistoryModal: React.FC<
 
   // the point under the cursor, or else the card's live figures
   const shown = series.find(({ time }) => time === focusedTime) ?? series.at(-1)
-  const formatPnl = (value: number, inUnit: "usd" | "percent") =>
+  const formatPnl = (value: number, inUnit: PnlUnit) =>
     t(
       inUnit === "usd" ? "common:currency" : "common:percent",
       toShownPnl(value),
@@ -301,7 +304,7 @@ export const MultiplyPnlHistoryModal: React.FC<
       <ModalHeader
         title={title}
         customTitle={
-          <Flex align="center" gap="base" pr={40}>
+          <Flex align="center" gap="base" pr={pxToRem(40)}>
             <AssetLogo
               id={[collateral.logoId, debt.logoId]}
               size="medium"
@@ -339,7 +342,7 @@ export const MultiplyPnlHistoryModal: React.FC<
                 size="medium"
                 label={t("multiply.positions.pnl")}
                 isLoading={isCostPending}
-                value="-"
+                value={t("common:notAvailable")}
                 customValue={
                   shown && (
                     <ValueStatsValue
@@ -363,7 +366,7 @@ export const MultiplyPnlHistoryModal: React.FC<
                   size="medium"
                   label={label}
                   isLoading={isCostPending}
-                  value="-"
+                  value={t("common:notAvailable")}
                   customValue={
                     usd === undefined ? undefined : (
                       <ValueStatsValue size="medium">

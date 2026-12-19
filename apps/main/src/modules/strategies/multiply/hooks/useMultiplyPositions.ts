@@ -36,7 +36,7 @@ import {
 
 const OWNED_REFETCH_MS = 60_000
 const IDLE_REFETCH_MS = 30_000
-// ponytail: a fixed interval stands in for "every block"; switch to the best-block subscription if 6 s lags
+// a fixed interval in place of a best-block subscription: a step can show 6 s late
 const RUNNING_REFETCH_MS = 6_000
 
 export type MultiplyPosition = {
@@ -226,10 +226,8 @@ const combinePositions = (
 })
 
 /**
- * The connected account's open positions, on presets and custom loops alike. A
- * position on no preset carries its loop in `params()`. Each position loads and
- * polls on its own: a running one every 6 s, the rest every 30 s, a closed one
- * never again.
+ * The connected account's open positions, on presets and custom loops. Each polls on
+ * its own: a running one every 6 s, the rest every 30 s, a closed one never again.
  */
 export const useMultiplyPositions = () => {
   const { evm } = useRpcProvider()

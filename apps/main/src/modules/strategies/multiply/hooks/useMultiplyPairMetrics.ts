@@ -311,9 +311,8 @@ const getPairMetrics = ({
   /** For a position the program excludes, though the loop qualifies. */
   supplyApyWithoutProgram: number | null
   borrowApy: number | null
-  // Hollar is minted, so its room is the facilitator bucket, not the
-  // reserve's liquidity (same rule as the borrow dashboard); undefined when
-  // the debt is not Hollar
+  // Hollar is minted, so its room is the facilitator bucket, not the reserve's
+  // liquidity; undefined when the debt is not Hollar
   hollarRoom: string | null | undefined
   hasAToken: boolean
 }) => {

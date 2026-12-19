@@ -12,9 +12,8 @@ import {
 import { resolveLoopSelection } from "@/modules/strategies/multiply/utils/loops"
 
 /**
- * Resolves a requested collateral/debt into the loop to open (preset, else
- * built) and its metrics row, together with the rows of `listed`. A pair
- * missing from `listed` still gets its metrics from the same resolver.
+ * Resolves a requested collateral and debt into a loop, preset or built, with its
+ * metrics row. A pair missing from `listed` still gets its metrics.
  */
 export const useLoopSelection = (
   requested: { collateral?: string; debt?: string },

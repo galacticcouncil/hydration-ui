@@ -1,5 +1,7 @@
 import { getToken } from "@galacticcouncil/ui/utils"
 
+export type PnlUnit = "usd" | "percent"
+
 /** PnL as a % of the cost basis; 0 while there is no cost basis. */
 export const pnlPercent = (pnl: number, principal: number) =>
   principal > 0 ? (pnl / principal) * 100 : 0

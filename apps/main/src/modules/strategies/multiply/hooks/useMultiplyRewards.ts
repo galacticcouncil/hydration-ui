@@ -73,11 +73,8 @@ export type PositionPrime = PositionRewardsProgram & {
 }
 
 /**
- * What the account's positions have accrued, closed positions included: a
- * close pays no rewards out. GDOT from the money market's incentives
- * controller and, where the rewards distributor is deployed, PRIME, which the
- * programme pays to each position's own address. Listed by value, the highest
- * first; `byAddress` holds every owned position, listed or not.
+ * Rewards the account's positions have accrued, closed ones included, since a close
+ * pays none out. `byAddress` holds every owned position, listed or not.
  */
 export const useMultiplyRewards = () => {
   const rpc = useRpcProvider()
@@ -371,7 +368,7 @@ export const useClaimMultiplyRewards = () => {
       }
 
       const calls: BatchEvmCall[] = []
-      // ponytail: what is over the cap waits for the next claim
+      // positions over the gas cap wait for the next claim
       for (const position of positions) {
         if (!position.isClaimable) continue
         const { address, userIncentives } = position

@@ -283,10 +283,8 @@ type ReserveWithRates = Pick<
 >
 
 /**
- * `useReserveApy` for a list of reserves, where a hook per reserve cannot be
- * called. The resolver keeps its identity until a rate really changes.
- * `withoutProgram` leaves out the reward program's rate, which is gated on the
- * connected wallet, for surfaces that judge it per position instead.
+ * `useReserveApy` for a list of reserves; keeps its identity until a rate changes.
+ * `withoutProgram` drops the program's rate, which is gated on the connected wallet.
  */
 export const useResolveReserveApy = ({
   withoutProgram = false,

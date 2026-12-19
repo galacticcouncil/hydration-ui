@@ -6,13 +6,14 @@ import {
   SummaryRowValue,
   Tooltip,
 } from "@galacticcouncil/ui/components"
+import { pxToRem } from "@galacticcouncil/ui/utils"
 import { useTranslation } from "react-i18next"
 
 import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthFactorNumber"
-import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
 import { NetApyBreakdown } from "@/modules/strategies/multiply/components/NetApyBreakdown"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import { type PairRisk } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
+import { apyColor } from "@/modules/strategies/multiply/utils/apy"
 import { type projectMultiplyPosition } from "@/modules/strategies/multiply/utils/projection"
 import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
@@ -71,7 +72,12 @@ export const MultiplyPositionPreview: React.FC<
         label={t("multiply.open.netApy")}
         loading={isLoading}
         content={
-          <Tooltip text={netApyBreakdown} side="left" maxWidth="18rem" asChild>
+          <Tooltip
+            text={netApyBreakdown}
+            side="left"
+            maxWidth={pxToRem(288)}
+            asChild
+          >
             <SummaryRowValue
               color={apyColor(projection.netApy)}
               sx={{ cursor: "help" }}

@@ -27,9 +27,8 @@ export const getLargestFall = (points: PriceRatioPoint[]) => {
 }
 
 /**
- * Correlated loops are Low. Volatile loops are Medium when the largest 30-day
- * fall stays under a third of the liquidation buffer over a full window, else
- * High (including when history is missing or short).
+ * Correlated loops are Low. Volatile ones are Medium when the 30-day fall is under a
+ * third of the liquidation buffer, else High, as when the history is missing or short.
  */
 export const getRiskLevel = ({
   correlated,

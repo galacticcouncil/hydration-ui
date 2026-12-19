@@ -15,17 +15,18 @@ import {
   Text,
   Tooltip,
 } from "@galacticcouncil/ui/components"
+import { pxToRem } from "@galacticcouncil/ui/utils"
 import { type ColumnDef, createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AssetLabelFullContainer } from "@/components/AssetLabelFull"
-import { AssetLogo } from "@/components/AssetLogo"
 import { EModeAssets } from "@/modules/money-market/actions/EModeAssets"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LoopGroupIcon } from "@/modules/strategies/multiply/components/LoopGroupIcon"
-import { SMenuLabelText } from "@/modules/strategies/multiply/components/MultiplyPairs.styled"
-import { NetApyValue } from "@/modules/strategies/multiply/components/NetApyBreakdown"
+import { SMenuLabelText } from "@/modules/strategies/multiply/components/MenuLabelText.styled"
+import { MultiplyAssetCell } from "@/modules/strategies/multiply/components/MultiplyAssetCell"
+import { NetApyValue } from "@/modules/strategies/multiply/components/NetApyValue"
 import { PairRiskIndicator } from "@/modules/strategies/multiply/components/PairRiskIndicator"
 import {
   findLoopGroup,
@@ -46,8 +47,6 @@ import {
   getTradeSide,
 } from "@/modules/strategies/multiply/utils/trade"
 
-export type { MultiplyPairRow }
-
 /** A table row; Long and Short carry their group's risk, null while it loads. */
 export type LoopTableRow = MultiplyPairRow & {
   groupRisk?: ReturnType<typeof getGroupRisk<MultiplyPair>> | null
@@ -55,25 +54,21 @@ export type LoopTableRow = MultiplyPairRow & {
 
 const columnHelper = createColumnHelper<LoopTableRow>()
 
+// a hidden column that keeps custom loops below the presets
+export const GROUP_COLUMN_ID = "group"
+
+export const groupColumn: ColumnDef<LoopTableRow> = {
+  id: GROUP_COLUMN_ID,
+  accessorFn: (row) => (isCustomLoop(row.pair) ? 1 : 0),
+}
+
 const RISK_RANK = { low: 0, medium: 1, high: 2 } as const
+
 const riskRank = (level?: keyof typeof RISK_RANK) =>
   level ? RISK_RANK[level] : undefined
 
 const shownMaxLeverage = ({ pair, data }: LoopTableRow) =>
   data ? getShownLeverage(pair, data.maxLeverage) : undefined
-
-const AssetCell: React.FC<{ id: string; collapsed?: boolean }> = ({
-  id,
-  collapsed,
-}) => {
-  const asset = useResolveAssetDisplay()(id)
-  return (
-    <AssetLabelFullContainer>
-      <AssetLogo id={asset.logoId} collapsed={collapsed} />
-      <AssetLabel symbol={asset.symbol} />
-    </AssetLabelFullContainer>
-  )
-}
 
 export const useMultiplyPairColumns = (
   onDeposit: (pair: MultiplyPair) => void,
@@ -107,7 +102,7 @@ export const useMultiplyPairColumns = (
                 <AssetLabel symbol={t(`multiply.group.${group.name}`)} />
               </AssetLabelFullContainer>
             ) : (
-              <AssetCell id={pair.collateralAssetId} collapsed />
+              <MultiplyAssetCell id={pair.collateralAssetId} collapsed />
             )
           },
         }),
@@ -134,7 +129,7 @@ export const useMultiplyPairColumns = (
         columnHelper.display({
           id: "type",
           enableSorting: false,
-          header: t("multiply.details.type"),
+          header: t("common:type"),
           cell: ({ row }) => {
             // long and short trade a direction; the rest loop for yield
             const type = getTradeSide(row.original.pair)
@@ -166,7 +161,7 @@ export const useMultiplyPairColumns = (
                 return row.original.isLoading ? (
                   <PairRiskIndicator risk={null} />
                 ) : (
-                  "—"
+                  t("common:notAvailable")
                 )
               const group = findLoopGroup(
                 pair.collateralAssetId,
@@ -208,7 +203,7 @@ export const useMultiplyPairColumns = (
             const { pair, data } = row.original
             const apy = data?.maxNetApy ?? null
             if (apy === null && row.original.isLoading)
-              return <Skeleton width={48} />
+              return <Skeleton width={pxToRem(48)} />
             if (
               apy === null ||
               !data ||
@@ -217,7 +212,7 @@ export const useMultiplyPairColumns = (
             )
               return (
                 <Text fs="p4" fw={600}>
-                  —
+                  {t("common:notAvailable")}
                 </Text>
               )
             return (
@@ -245,7 +240,7 @@ export const useMultiplyPairColumns = (
                 ? t("cards.multiply.leverage", {
                     value: shownMaxLeverage(row.original),
                   })
-                : "—"}
+                : t("common:notAvailable")}
             </Text>
           ),
         }),
@@ -300,6 +295,7 @@ export const useMultiplyPairColumns = (
                       outline
                       size="small"
                       icon={Ellipsis}
+                      aria-label={t("common:actions")}
                     />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" size="small">

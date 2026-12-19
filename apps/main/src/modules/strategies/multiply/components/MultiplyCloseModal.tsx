@@ -19,15 +19,14 @@ import {
 } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplyWithdrawSummary } from "@/modules/strategies/multiply/components/MultiplyWithdrawSummary"
+import { WAD_DECIMALS } from "@/modules/strategies/multiply/config/constants"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { useMultiplyRewards } from "@/modules/strategies/multiply/hooks/useMultiplyRewards"
 import { toShownPnl } from "@/modules/strategies/multiply/utils/pnl"
 import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
-const WAD_DECIMALS = 18
-
-type Props = {
+type MultiplyCloseModalProps = {
   pair: MultiplyPair
   position: MultiplyPosition
   // set for a directional trade, whose PnL is in USD; null while unknown
@@ -40,7 +39,7 @@ type Props = {
 }
 
 // Confirms a full exit: the same payout a max withdraw shows, no amount to enter.
-export const MultiplyCloseModal: React.FC<Props> = ({
+export const MultiplyCloseModal: React.FC<MultiplyCloseModalProps> = ({
   pair,
   position,
   directionalPnl,
@@ -129,7 +128,7 @@ export const MultiplyCloseModal: React.FC<Props> = ({
                 t("multiply.positions.pnl"),
                 directionalPnl
                   ? t("common:currency", toShownPnl(directionalPnl.usd))
-                  : "-",
+                  : t("common:notAvailable"),
                 directionalPnl
                   ? t("common:percent", toShownPnl(directionalPnl.percent))
                   : undefined,

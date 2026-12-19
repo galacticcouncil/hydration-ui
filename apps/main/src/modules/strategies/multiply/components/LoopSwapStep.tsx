@@ -1,9 +1,7 @@
 import {
   AssetInput,
   Box,
-  Flex,
   LoadingButton,
-  Spinner,
   Stack,
 } from "@galacticcouncil/ui/components"
 import { useEffect, useState } from "react"
@@ -16,11 +14,8 @@ import { useDisplayAssetPrice } from "@/components/AssetPrice"
 import { AssetSelectModal } from "@/components/AssetSelectModal"
 import { TradeAssetSwitcher } from "@/components/AssetSwitcher/TradeAssetSwitcher"
 import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction"
-import { TransactionStatusText } from "@/components/TransactionStatus"
-import {
-  type AssetDisplay,
-  useResolveAssetDisplay,
-} from "@/modules/money-market/reserves/useReserveDisplay"
+import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { LoopSwapPending } from "@/modules/strategies/multiply/components/LoopSwapPending"
 import { useLoopSwapStepForm } from "@/modules/strategies/multiply/components/LoopSwapStep.form"
 import { SLoopSwapStep } from "@/modules/strategies/multiply/components/LoopSwapStep.styled"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
@@ -34,7 +29,7 @@ import { SwapSummary } from "@/modules/trade/swap/sections/XcSwap/components/Sum
 import { useAssets } from "@/providers/assetsProvider"
 import { percentageOf, scaleHuman } from "@/utils/formatting"
 
-type Props = {
+type LoopSwapStepProps = {
   pair: MultiplyPair
   /** the swap went out; the host hides its way back until it lands */
   onPendingChange?: (isPending: boolean) => void
@@ -43,11 +38,10 @@ type Props = {
 }
 
 /**
- * Swaps another asset into the loop's collateral on its own transaction,
- * laid out as the swap form, then waits for it in place of the form. The
- * form keeps its values, so a failed swap comes back to them.
+ * Swaps another asset into the loop's collateral in its own transaction. The form
+ * keeps its values while the swap is pending, so a failed swap comes back to them.
  */
-export const LoopSwapStep: React.FC<Props> = ({
+export const LoopSwapStep: React.FC<LoopSwapStepProps> = ({
   pair,
   onPendingChange,
   onSwapped,
@@ -262,44 +256,5 @@ export const LoopSwapStep: React.FC<Props> = ({
         />
       )}
     </SLoopSwapStep>
-  )
-}
-
-type LoopSwapPendingProps = {
-  collateral: AssetDisplay
-}
-
-/**
- * The multi-transaction flow's pending screen, with the collateral coming in
- * inside the spinner.
- */
-const LoopSwapPending: React.FC<LoopSwapPendingProps> = ({ collateral }) => {
-  const { t } = useTranslation(["strategies", "common"])
-  return (
-    <Flex direction="column" justify="center" align="center" gap="base" p="xl">
-      <Box position="relative">
-        <Spinner size="3xl" />
-        <Flex
-          position="absolute"
-          top={0}
-          right={0}
-          bottom={0}
-          left={0}
-          align="center"
-          justify="center"
-        >
-          <AssetLogo
-            id={collateral.logoId}
-            size="extra-large"
-            hideChain
-            collapsed
-          />
-        </Flex>
-      </Box>
-      <TransactionStatusText
-        title={t("multiply.swap.pending.title", { symbol: collateral.symbol })}
-        description={t("multiply.swap.pending.description")}
-      />
-    </Flex>
   )
 }

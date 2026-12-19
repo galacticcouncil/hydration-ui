@@ -91,7 +91,7 @@ export const MultiplyRewardsModalContent: FC<
         <Stack separated separator={<ModalContentDivider />} gap="l">
           <Flex justify="space-between" gap="m">
             <Text fs="p6" fw={500} color={getToken("text.low")}>
-              {t("multiply.rewards.earning.position")}
+              {t("common:position")}
             </Text>
             <Text fs="p6" fw={500} color={getToken("text.low")}>
               {t("multiply.rewards.earning.perDayHead")}

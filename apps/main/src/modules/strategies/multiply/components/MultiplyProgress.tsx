@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next"
 
 const PROGRESS_MOVE_MS = 900
 
-type Props = {
+type MultiplyProgressProps = {
   readonly label: string
   readonly progress: number
   readonly leverage: number
@@ -18,7 +18,11 @@ type Props = {
 
 // Ladder progress: a striped bar with the status and percent above it, and the
 // current leverage on the right. Both numbers count to their new value.
-export const MultiplyProgress: FC<Props> = ({ label, progress, leverage }) => {
+export const MultiplyProgress: FC<MultiplyProgressProps> = ({
+  label,
+  progress,
+  leverage,
+}) => {
   const { t } = useTranslation(["strategies", "common"])
 
   return (

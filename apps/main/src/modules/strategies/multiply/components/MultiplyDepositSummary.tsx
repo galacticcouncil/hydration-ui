@@ -11,14 +11,15 @@ import { bestSellQuery } from "@/api/trade"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { MultiplySwapResult } from "@/modules/strategies/multiply/components/MultiplySwapResult"
-import { MultiplyTradeLimitRow } from "@/modules/strategies/multiply/components/MultiplyTradeLimitModal"
+import { MultiplyTradeLimitRow } from "@/modules/strategies/multiply/components/MultiplyTradeLimitRow"
+import { WAD_DECIMALS } from "@/modules/strategies/multiply/config/constants"
 import { type MultiplyPair } from "@/modules/strategies/multiply/config/pairs"
 import { type MultiplyPosition } from "@/modules/strategies/multiply/hooks/useMultiplyPositions"
 import { getEntryCost } from "@/modules/strategies/multiply/utils/projection"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { toLooperBps } from "@/states/looperSettings"
 
-type Props = {
+type MultiplyDepositSummaryProps = {
   pair: MultiplyPair
   position: MultiplyPosition
   // human units
@@ -31,7 +32,7 @@ type Props = {
 
 // What a deposit adds. The position ramps the deposit to its target leverage,
 // borrowing debt and swapping it into collateral, as an open does.
-export const MultiplyDepositSummary: React.FC<Props> = ({
+export const MultiplyDepositSummary: React.FC<MultiplyDepositSummaryProps> = ({
   pair,
   position,
   amount,
@@ -46,7 +47,7 @@ export const MultiplyDepositSummary: React.FC<Props> = ({
   const debt = display(pair.debtAssetId)
 
   const nav = Number(formatUnits(position.nav, collateral.decimals))
-  const leverage = Number(formatUnits(position.targetLeverage, 18))
+  const leverage = Number(formatUnits(position.targetLeverage, WAD_DECIMALS))
   const priceInDebt = debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
   const deposited = Number(amount || 0)
   const borrowed = deposited * (leverage - 1) * priceInDebt
@@ -84,7 +85,7 @@ export const MultiplyDepositSummary: React.FC<Props> = ({
   return (
     <>
       <ModalContentDivider />
-      {/* mb cancels the last row's margin; the body pads the bottom */}
+      {/* -s pulls the last row in; the body pads the bottom */}
       <Summary separator={<ModalContentDivider />} mb="-s">
         <SummaryRow
           label={

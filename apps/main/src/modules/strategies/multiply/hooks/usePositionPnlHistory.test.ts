@@ -16,9 +16,8 @@ const HOUR = 3600
 const DEC16 = 1_797_379_200
 
 /**
- * A fake chain from the factory's deploy block by default: block D + i has timestamp
- * times[i]; the clone has code from `created` on; each view at block b reads
- * `values(b)`.
+ * A fake chain: block D + i has timestamp times[i], the clone has code from `created`
+ * on, and each view at block b reads `values(b)`.
  */
 const fakeChain = ({
   times,

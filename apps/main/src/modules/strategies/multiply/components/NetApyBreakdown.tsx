@@ -4,8 +4,6 @@ import {
   Separator,
   Stack,
   Text,
-  type TextProps,
-  Tooltip,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { Fragment } from "react"
@@ -13,23 +11,25 @@ import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
 import { type Asset } from "@/modules/strategies/multiply/components/MultiplyPositionPreview"
-import { apyColor } from "@/modules/strategies/multiply/components/MultiplyStat"
+import { apyColor } from "@/modules/strategies/multiply/utils/apy"
 import { getShownLeverage } from "@/modules/strategies/multiply/utils/trade"
 
-export const NetApyBreakdown = ({
-  leverage,
-  collateral,
-  debt,
-  supplyApy,
-  borrowApy,
-  netApy,
-}: {
+export type NetApyBreakdownProps = {
   leverage: number
   collateral: Asset
   debt: Asset
   supplyApy: number
   borrowApy: number
   netApy: number
+}
+
+export const NetApyBreakdown: React.FC<NetApyBreakdownProps> = ({
+  leverage,
+  collateral,
+  debt,
+  supplyApy,
+  borrowApy,
+  netApy,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const percent = (value: number) => t("common:percent", { value: value * 100 })
@@ -38,14 +38,14 @@ export const NetApyBreakdown = ({
   const rows = [
     {
       asset: collateral,
-      label: t("multiply.open.netApyTooltip.supply"),
+      label: t("common:supplyApy"),
       apy: supplyApy,
       multiplier: leverage,
       value: leverage * supplyApy,
     },
     {
       asset: debt,
-      label: t("multiply.open.netApyTooltip.borrow"),
+      label: t("common:borrowApy"),
       apy: -borrowApy,
       multiplier: leverage - 1,
       value: -(leverage - 1) * borrowApy,
@@ -67,11 +67,7 @@ export const NetApyBreakdown = ({
         gap="s"
         align="center"
         color={getToken("text.medium")}
-        sx={{
-          fontSize: "p6",
-          fontVariantNumeric: "tabular-nums",
-          textAlign: "end",
-        }}
+        sx={{ textAlign: "end" }}
       >
         {rows.map((row) => (
           <Fragment key={row.asset.id}>
@@ -79,11 +75,24 @@ export const NetApyBreakdown = ({
             <Text fs="p6" color={getToken("text.high")} align="start">
               {row.label}
             </Text>
-            <span>{percent(row.apy)}</span>
-            <span>×</span>
-            <span>{multiplier(row.multiplier)}</span>
-            <span>=</span>
-            <Text fs="p6" fw={600} color={apyColor(row.value)}>
+            <Text as="span" fs="p6" fontVariantNumeric="tabular-nums">
+              {percent(row.apy)}
+            </Text>
+            <Text as="span" fs="p6">
+              ×
+            </Text>
+            <Text as="span" fs="p6" fontVariantNumeric="tabular-nums">
+              {multiplier(row.multiplier)}
+            </Text>
+            <Text as="span" fs="p6">
+              =
+            </Text>
+            <Text
+              fs="p6"
+              fw={600}
+              fontVariantNumeric="tabular-nums"
+              color={apyColor(row.value)}
+            >
               {percent(row.value)}
             </Text>
           </Fragment>
@@ -94,7 +103,12 @@ export const NetApyBreakdown = ({
         <Text fs="p6" fw={600}>
           {t("multiply.open.netApy")}
         </Text>
-        <Text fs="p6" fw={600} color={apyColor(netApy)}>
+        <Text
+          fs="p6"
+          fw={600}
+          fontVariantNumeric="tabular-nums"
+          color={apyColor(netApy)}
+        >
           {percent(netApy)}
         </Text>
       </Flex>
@@ -102,47 +116,5 @@ export const NetApyBreakdown = ({
         {t("multiply.open.netApyTooltip.description")}
       </Text>
     </Stack>
-  )
-}
-
-/** The net APY, underlined, with its breakdown at `leverage` on hover. */
-export const NetApyValue = ({
-  leverage,
-  collateral,
-  debt,
-  supplyApy,
-  borrowApy,
-  netApy,
-  ...props
-}: React.ComponentProps<typeof NetApyBreakdown> & TextProps) => {
-  const { t } = useTranslation(["strategies", "common"])
-  return (
-    <Tooltip
-      side="left"
-      maxWidth="18rem"
-      text={
-        <NetApyBreakdown
-          leverage={leverage}
-          collateral={collateral}
-          debt={debt}
-          supplyApy={supplyApy}
-          borrowApy={borrowApy}
-          netApy={netApy}
-        />
-      }
-      asChild
-    >
-      <Text
-        as="span"
-        color={apyColor(netApy)}
-        decoration={(theme) =>
-          `underline dotted color-mix(in srgb, ${getToken("text.low")(theme)} 75%, transparent) 1px`
-        }
-        style={{ textUnderlineOffset: 3, cursor: "help" }}
-        {...props}
-      >
-        {t("common:percent", { value: netApy * 100 })}
-      </Text>
-    </Tooltip>
   )
 }

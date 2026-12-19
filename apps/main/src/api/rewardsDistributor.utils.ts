@@ -467,9 +467,8 @@ export const getRewardsProgramApr = ({
 }
 
 /**
- * The program's yearly rate for a loop, on its gross supply: the collateral's
- * rate, as the position's own supply earns it. None for a loop that borrows
- * HOLLAR, which the program never pays, nor for a collateral it pays nothing on.
+ * The program's yearly rate for a loop, on its gross supply. None when the loop
+ * borrows HOLLAR, which the program never pays, or its collateral isn't paid.
  */
 export const getLoopRewardsProgramApr = ({
   collateral,
@@ -525,10 +524,8 @@ export type PositionRewardsProgram = {
 }
 
 /**
- * The program as a loop position meets it, by the position's own address and
- * not its owner's. Before its first snapshot the loop itself tells whether it
- * qualifies: a collateral the program pays on, and HOLLAR debt no larger than
- * the program's cap, as the runner judges it.
+ * The program's status for a loop position, by the position's own address. Before
+ * its first snapshot: a paid collateral, with HOLLAR debt within the program's cap.
  */
 export const getPositionRewardsProgram = ({
   position,

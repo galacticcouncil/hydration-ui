@@ -2,9 +2,9 @@ import { Range } from "@radix-ui/react-slider"
 import { FC } from "react"
 
 import { Union } from "@/assets/icons"
+import { Box } from "@/components/Box"
 import { getToken } from "@/utils"
 
-import { Box } from "../Box"
 import { Icon } from "../Icon/Icon"
 import {
   SMark,

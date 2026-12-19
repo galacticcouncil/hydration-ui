@@ -39,9 +39,8 @@ const variantStyles = (color: string, bg: string) => css`
   color: ${color};
 `
 
-// ponytail: palette hues with no upstream soft token. text.high is white in
-// dark and near-black in light, so mixing toward it adapts per theme. Move to
-// hydration-styles tags.soft if these stick.
+// for palette hues without an upstream `tags.soft` token; `text.high` is white in
+// dark and near-black in light, so mixing toward it adapts to the theme
 const softMixStyles = (hue: string, text: string) =>
   variantStyles(
     `color-mix(in srgb, ${hue}, ${text} 50%)`,

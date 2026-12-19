@@ -1,4 +1,5 @@
 import { Flex, LogoSize, Text, Tooltip } from "@galacticcouncil/ui/components"
+import { getToken } from "@galacticcouncil/ui/utils"
 import { CSSProperties, FC } from "react"
 
 import { AssetLogo } from "@/components/AssetLogo"
@@ -74,7 +75,7 @@ export const EModeAssets: FC<Props> = ({
             size={size}
             style={{ "--i": shown.length } as CSSProperties}
           >
-            <Text fs="p6" fw={600} color="#fff">
+            <Text fs="p6" fw={600} color={getToken("colors.basePalette.white")}>
               +{rest.length}
             </Text>
           </SEModeAssetsMore>

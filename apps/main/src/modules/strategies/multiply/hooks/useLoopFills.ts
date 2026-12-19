@@ -15,7 +15,7 @@ import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useLooperSlippageBps } from "@/states/looperSettings"
 
-// ponytail: the wizard only gates on the smallest unwind; add rungs back if a size hint returns
+// one size only: the wizard gates on the smallest unwind and shows no size hint
 const PROBE_USD = [100]
 const FILL_STALE_MS = 60_000
 // the solver does not simulate these by default, so a route through them won't fill
@@ -121,9 +121,8 @@ export const useLoopFillHints = (
 }
 
 /**
- * Whether the whole ramp volume, `(L−1)·E` worth of debt, fills both ways
- * within the margin. One quote of the whole volume bounds the first rung and
- * approximates the rungs' cumulative impact, and an oracle gap shows up as loss.
+ * Whether the ramp's whole debt volume, `(L−1)·E`, fills both ways within the
+ * margin. One quote of it bounds the first rung and approximates the total impact.
  */
 export const useLoopFillCheck = (
   pair: MultiplyPair,

@@ -3,7 +3,6 @@ import {
   Button,
   Flex,
   LoadingButton,
-  Paper,
   Stack,
   Text,
   ValueStats,
@@ -14,11 +13,13 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
-import { MultiplyRewardsModal } from "@/modules/strategies/multiply/components/MultiplyRewardsModal"
+import { MultiplyRewardsEarning } from "@/modules/strategies/multiply/components/MultiplyRewardsEarning"
 import {
-  type ClaimableRow,
-  type EarningPosition,
-} from "@/modules/strategies/multiply/components/MultiplyRewardsModalContent"
+  MultiplyRewardsFrame,
+  type MultiplyRewardsVariant,
+} from "@/modules/strategies/multiply/components/MultiplyRewardsFrame"
+import { MultiplyRewardsModal } from "@/modules/strategies/multiply/components/MultiplyRewardsModal"
+import { type ClaimableRow } from "@/modules/strategies/multiply/components/MultiplyRewardsModalContent"
 import {
   NothingClaimableError,
   useClaimMultiplyRewards,
@@ -27,12 +28,12 @@ import {
 import { mergeRewards } from "@/modules/strategies/multiply/utils/rewards"
 import { scaleHuman } from "@/utils/formatting"
 
-type Props = {
-  variant?: "inline" | "section" | "stat"
+type MultiplyRewardsClaimProps = {
+  variant?: MultiplyRewardsVariant
 }
 
 // The rewards of open and closed positions alike, claimed together.
-export const MultiplyRewardsClaim: React.FC<Props> = ({
+export const MultiplyRewardsClaim: React.FC<MultiplyRewardsClaimProps> = ({
   variant = "inline",
 }) => {
   const { t } = useTranslation(["strategies", "common"])
@@ -101,7 +102,7 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
     </LoadingButton>
   ) : (
     <Button size="small" variant="secondary" onClick={() => setIsOpen(true)}>
-      {t("multiply.rewards.earning.details")}
+      {t("common:details")}
     </Button>
   )
   const modal = (
@@ -147,134 +148,51 @@ export const MultiplyRewardsClaim: React.FC<Props> = ({
   }
   if (!positions.length) return null
 
-  const content = (
-    <Stack gap="s">
-      <Flex
-        align="center"
-        justify={isSection || isStat ? "space-between" : "flex-end"}
-        gap="m"
-      >
-        {isStat ? (
-          <ValueStats
-            wrap
-            size="small"
-            label={t("multiply.rewards.title")}
-            value={t("common:currency", { value: totalUsd })}
-            bottomLabel={pendingText}
-          />
-        ) : (
-          <Stack gap="s" align={isSection ? "flex-start" : "flex-end"}>
-            <Text fs="p6" lh={1} color={getToken("text.medium")}>
-              {t("multiply.rewards.title")}
-            </Text>
-            <Text fs="p4" lh={1} fw={500}>
-              {t("common:currency", { value: totalUsd })}
-            </Text>
-            {pendingText && (
-              <Text fs="p6" lh={1} color={getToken("text.low")}>
-                {pendingText}
-              </Text>
-            )}
-          </Stack>
-        )}
-        {action}
-      </Flex>
-      {!claimable.length && (
-        <Text
-          fs="p6"
-          align={isSection || isStat ? "left" : "right"}
-          color={getToken("text.medium")}
+  return (
+    <MultiplyRewardsFrame variant={variant}>
+      <Stack gap="s">
+        <Flex
+          align="center"
+          justify={isSection || isStat ? "space-between" : "flex-end"}
+          gap="m"
         >
-          {t("multiply.rewards.nothingClaimable")}
-        </Text>
-      )}
-      {claimError}
-      {modal}
-    </Stack>
-  )
-
-  return wrap(variant, content)
-}
-
-const wrap = (variant: Props["variant"], content: React.ReactElement) => {
-  if (variant === "section") return <Paper p="l">{content}</Paper>
-  // its own grid cell, so the summary has no empty one without rewards
-  if (variant === "stat") return <div>{content}</div>
-  return content
-}
-
-type EarningProps = Props & {
-  action: React.ReactNode
-  children?: React.ReactNode
-  positions: EarningPosition[]
-  prime: { symbol: string; decimals: number }
-  priceUsd: string | undefined
-}
-
-// What the positions earn a day, each one in the modal.
-const MultiplyRewardsEarning: React.FC<EarningProps> = ({
-  variant = "inline",
-  action,
-  children,
-  positions,
-  prime,
-  priceUsd,
-}) => {
-  const { t } = useTranslation(["strategies", "common"])
-  const isLeft = variant === "section" || variant === "stat"
-
-  const daily = positions.reduce(
-    (sum, p) => sum + (p.prime?.accruingToday ?? 0n),
-    0n,
-  )
-  const dailyHuman = scaleHuman(daily, prime.decimals)
-  const value =
-    daily === 0n
-      ? t("multiply.rewards.earning.pending")
-      : priceUsd
-        ? t("multiply.rewards.earning.usdPerDay", {
-            value: Big(dailyHuman).times(priceUsd).toFixed(),
-          })
-        : t("multiply.rewards.prime.perDay", {
-            value: dailyHuman,
-            symbol: prime.symbol,
-          })
-
-  return wrap(
-    variant,
-    <Stack gap="s">
-      <Flex
-        align="center"
-        justify={isLeft ? "space-between" : "flex-end"}
-        gap="m"
-      >
-        {variant === "stat" ? (
-          <ValueStats
-            wrap
-            size="small"
-            label={t("multiply.rewards.earning.title")}
-            value={value}
-            customValue={
-              daily === 0n ? (
-                <Text fs="p6" lh={1} color={getToken("text.medium")}>
-                  {value}
+          {isStat ? (
+            <ValueStats
+              wrap
+              size="small"
+              label={t("multiply.rewards.title")}
+              value={t("common:currency", { value: totalUsd })}
+              bottomLabel={pendingText}
+            />
+          ) : (
+            <Stack gap="s" align={isSection ? "flex-start" : "flex-end"}>
+              <Text fs="p6" lh={1} color={getToken("text.medium")}>
+                {t("multiply.rewards.title")}
+              </Text>
+              <Text fs="p4" lh={1} fw={500}>
+                {t("common:currency", { value: totalUsd })}
+              </Text>
+              {pendingText && (
+                <Text fs="p6" lh={1} color={getToken("text.low")}>
+                  {pendingText}
                 </Text>
-              ) : undefined
-            }
-          />
-        ) : (
-          <Stack gap="s" align={isLeft ? "flex-start" : "flex-end"}>
-            <Text fs="p6" lh={1} color={getToken("text.medium")}>
-              {t("multiply.rewards.earning.title")}
-            </Text>
-            <Text fs="p4" lh={1} fw={500}>
-              {value}
-            </Text>
-          </Stack>
+              )}
+            </Stack>
+          )}
+          {action}
+        </Flex>
+        {!claimable.length && (
+          <Text
+            fs="p6"
+            align={isSection || isStat ? "left" : "right"}
+            color={getToken("text.medium")}
+          >
+            {t("multiply.rewards.nothingClaimable")}
+          </Text>
         )}
-        {action}
-      </Flex>
-      {children}
-    </Stack>,
+        {claimError}
+        {modal}
+      </Stack>
+    </MultiplyRewardsFrame>
   )
 }

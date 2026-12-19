@@ -120,10 +120,8 @@ export const LoopOptionsProvider: React.FC<PropsWithChildren> = ({
 )
 
 /**
- * `options` is every enabled loop of the market, `collaterals` one row per
- * collateral of the yield form's; loops that can't open are `unavailable` with
- * a short status in `reason`. Both are null while the reserves load. Needs a
- * LoopOptionsProvider above it.
+ * Loops that can't open are `unavailable`, with a short status in `reason`. Both
+ * lists are null while the reserves load. Needs a LoopOptionsProvider above it.
  */
 export const useLoopOptions = () => {
   const value = useContext(LoopOptionsContext)

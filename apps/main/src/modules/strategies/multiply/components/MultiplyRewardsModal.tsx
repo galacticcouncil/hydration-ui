@@ -7,13 +7,13 @@ import {
   type MultiplyRewardsModalContentProps,
 } from "@/modules/strategies/multiply/components/MultiplyRewardsModalContent"
 
-type Props = MultiplyRewardsModalContentProps & {
+type MultiplyRewardsModalProps = MultiplyRewardsModalContentProps & {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 /** The loops' rewards, laid out as the money market's rewards window. */
-export const MultiplyRewardsModal: FC<Props> = ({
+export const MultiplyRewardsModal: FC<MultiplyRewardsModalProps> = ({
   open,
   onOpenChange,
   ...content
