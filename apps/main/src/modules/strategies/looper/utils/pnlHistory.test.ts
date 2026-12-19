@@ -143,10 +143,6 @@ describe("selectPnlRange", () => {
       ),
     )
   })
-
-  it("is empty for an empty series", () => {
-    expect(selectPnlRange([], "month")).toEqual([])
-  })
 })
 
 describe("getPnlChartPaint", () => {

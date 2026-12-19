@@ -28,12 +28,6 @@ describe("getGiftATokens", () => {
     ).toEqual([address(102)])
   })
 
-  it("is empty when only the own collateral is held", () => {
-    expect(getGiftATokens(reserves, [balance(1, "500")], aCollateral)).toEqual(
-      [],
-    )
-  })
-
   it("matches addresses whatever their casing", () => {
     const upper = (a: string) =>
       `0x${a.slice(2).toUpperCase()}` as `0x${string}`

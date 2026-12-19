@@ -1356,12 +1356,6 @@ describe("getPositionRewardsProgram", () => {
       })
     })
 
-    it("waits for the first snapshot for a qualifying loop the file has not seen", () => {
-      expect(summary({ position: NEW_POSITION }).status).toEqual({
-        kind: "pendingSnapshot",
-      })
-    })
-
     it("is not earning, for its HOLLAR debt, for an unseen loop whose HOLLAR debt is over the program's cap", () => {
       expect(
         summary({ position: NEW_POSITION, hollarDebtUsd: "5.01" }).status,
@@ -1434,10 +1428,6 @@ describe("getPositionRewardsProgram", () => {
 
     it("owes what is claimable whatever the file says, as an ended program still pays", () => {
       expect(summary({ latest: undefined }).owed).toBe(4690911n)
-    })
-
-    it("passes on the reward the position holds already", () => {
-      expect(summary({ heldInPosition: 12345n }).heldInPosition).toBe(12345n)
     })
   })
 

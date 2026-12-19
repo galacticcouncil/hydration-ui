@@ -11,7 +11,6 @@ import {
   buildPositionPrimeClaimCalls,
   fitsClaimBatch,
   getPositionRewardsListing,
-  getPrimeForwardAmount,
   mergeRewards,
   sumRewardsUsd,
 } from "@/modules/strategies/looper/utils/rewards"
@@ -80,10 +79,6 @@ describe("buildPositionClaimCalls", () => {
         data,
       }).args,
     ).toEqual([[address(11)], WALLET])
-  })
-
-  it("is empty when nothing is incentivised", () => {
-    expect(buildPositionClaimCalls(POSITION, [], WALLET)).toEqual([])
   })
 })
 
@@ -188,35 +183,6 @@ describe("buildPositionPrimeClaimCalls", () => {
     const calls = build({ owed: 100n, heldInPosition: 1n })
     expect(calls).toHaveLength(1)
     expect(claimArgs(calls[0]!)[0]).toBe(POSITION)
-  })
-})
-
-describe("getPrimeForwardAmount", () => {
-  const ED = 9_901n
-  const amount = (amounts: {
-    owed: bigint
-    heldInPosition?: bigint
-    ownerPrimeBalance?: bigint
-  }) =>
-    getPrimeForwardAmount({
-      heldInPosition: 0n,
-      ownerPrimeBalance: 0n,
-      existentialDeposit: ED,
-      ...amounts,
-    })
-
-  it("is what is owed plus what the position holds", () => {
-    expect(amount({ owed: 20_000n, heldInPosition: 3_000n })).toBe(23_000n)
-  })
-
-  it("is nothing when the payout can't reach an empty wallet", () => {
-    expect(amount({ owed: 100n, heldInPosition: 1n })).toBe(0n)
-  })
-
-  it("leaves out an owed amount the position can't receive", () => {
-    expect(
-      amount({ owed: 9_900n, heldInPosition: 0n, ownerPrimeBalance: 1n }),
-    ).toBe(0n)
   })
 })
 

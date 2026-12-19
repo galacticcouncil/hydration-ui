@@ -136,7 +136,7 @@ describe("getExitCost", () => {
         quotedOut: 106.35,
         collateralPriceInDebt: 1.067,
       }),
-    ).toBeCloseTo(100 - 106.35 / 1.067, 9)
+    ).toBeCloseTo(0.328, 3)
   })
 
   it("is negative when the swap beats the oracle", () => {

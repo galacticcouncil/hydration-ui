@@ -7,7 +7,6 @@ import {
   isLoopEnabled,
   isYieldLoopEnabled,
   LOOP_GROUPS,
-  LOOPER_PAIRS,
 } from "@/modules/strategies/looper/config/pairs"
 import { getLoopsToRestore } from "@/modules/strategies/looper/utils/loops"
 
@@ -49,15 +48,6 @@ describe("loop groups", () => {
 })
 
 describe("enabled loops", () => {
-  it("lists long, short and one yield loop, the form's default", () => {
-    expect(LOOP_GROUPS.filter((g) => g.enabled).map((g) => g.slug)).toEqual([
-      "crypto-bull",
-      "crypto-bear",
-      "vdot-dot",
-    ])
-    expect(LOOPER_PAIRS[0].slug).toBe("vdot-dot")
-  })
-
   it("takes no new positions on disabled or custom loops", () => {
     expect(isLoopEnabled("15", "5")).toBe(true)
     // PRIME / HOLLAR

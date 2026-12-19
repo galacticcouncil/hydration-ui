@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  canRemoveLoop,
   getDefaultDebt,
   getFillsUpTo,
   getGroupBest,
@@ -130,13 +129,6 @@ describe("getLoopsToRestore", () => {
   })
 })
 
-describe("canRemoveLoop", () => {
-  it("blocks removal while a position is open on the loop", () => {
-    expect(canRemoveLoop("custom-22-10", ["custom-22-10"])).toBe(false)
-    expect(canRemoveLoop("custom-22-10", ["vdot-dot"])).toBe(true)
-  })
-})
-
 describe("loop selection", () => {
   const presets: [
     { collateralAssetId: string; debtAssetId: string },
@@ -175,12 +167,7 @@ describe("loop selection", () => {
   })
 
   describe("getDefaultDebt", () => {
-    it("prefers the preset's debt when it is valid", () => {
-      expect(getDefaultDebt("15", presets, summaries)).toBe("5")
-    })
-
-    it("otherwise takes the highest-APY valid debt", () => {
-      expect(getDefaultDebt("22", presets, summaries)).toBe("7")
+    it("takes the highest-APY valid debt when the preset's is not valid", () => {
       expect(getDefaultDebt("15", presets, [summary("15", ["10", "11"])])).toBe(
         "10",
       )

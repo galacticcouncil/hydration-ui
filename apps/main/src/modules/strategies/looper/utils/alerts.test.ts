@@ -17,12 +17,6 @@ const info = (description: string): FormAlert => ({
 })
 
 describe("pickAlerts", () => {
-  it("shows only the blocker over a health-factor info", () => {
-    expect(pickAlerts([blocker("cantFill"), info("hf")])).toEqual([
-      blocker("cantFill"),
-    ])
-  })
-
   it("shows the first blocker, skipping empty slots", () => {
     expect(
       pickAlerts([

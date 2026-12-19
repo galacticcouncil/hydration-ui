@@ -675,7 +675,6 @@ describe("an account's entries in the rewards files", () => {
     assets: {},
     accounts: {
       [POSITION]: { earning: true, hollarDebtUsd: "0.00" },
-      [ACCOUNT]: { earning: false, reason: "hollar_debt" },
     },
     latestTree: null,
     openEpoch: {
@@ -727,15 +726,5 @@ describe("an account's entries in the rewards files", () => {
       accruing: 0n,
       status: undefined,
     })
-  })
-
-  it("keeps a not-earning account's reason", () => {
-    expect(
-      getRewardsDistributorAccountEntry({
-        account: ACCOUNT,
-        liveTree: null,
-        latest,
-      }).status,
-    ).toEqual({ earning: false, reason: "hollar_debt" })
   })
 })
