@@ -50,6 +50,7 @@
   "looper.swap.pending.title": "Getting your {{ symbol }}",
   "looper.swap.pending.description": "Once the swap lands, you can finish setting up your position.",
   "looper.swap.offer.title": "Need more {{ symbol }}?",
+  "looper.swap.offer.description": "Swap from any asset in your wallet",
   "looper.swap.offer.cta": "Get {{ symbol }}",
   "looper.trade.yieldLoop": "Yield loop",
   "looper.trade.size": "Size",
