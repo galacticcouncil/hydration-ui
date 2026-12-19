@@ -25,7 +25,7 @@ import {
 import {
   LOOPER_FACTORY_ABI,
   LOOPER_POSITION_ABI,
-} from "@/modules/strategies/multiply/config/abi"
+} from "@/modules/strategies/looper/config/abi"
 import { AnyTransaction } from "@/modules/transactions/types"
 import { isPapiTransaction } from "@/modules/transactions/utils/polkadot"
 import {

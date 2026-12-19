@@ -20,7 +20,7 @@ import { Page404 } from "@/components/Page404"
 import { RouteError } from "@/components/RouteError"
 import i18n from "@/i18n"
 import { useRemoveInitialLoader } from "@/modules/layout/hooks/useRemoveInitialLoader"
-import { setupRiskSeriesPersistence } from "@/modules/strategies/multiply/hooks/usePairRiskLevels"
+import { setupRiskSeriesPersistence } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
 import { applyResetTutorialsParam } from "@/modules/tutorials/utils/resetTutorials"
 
 import { routeTree } from "./routeTree.gen"

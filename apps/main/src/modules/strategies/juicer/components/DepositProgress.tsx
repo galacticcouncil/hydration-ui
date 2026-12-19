@@ -16,7 +16,7 @@ type Props = {
   readonly progress: number
 }
 
-// The looper's MultiplyProgress bar, without leverage: the status above it on
+// The looper's LooperProgress bar, without leverage: the status above it on
 // the left, the percent on the right, counting to its new value.
 export const DepositProgress: FC<Props> = ({ label, progress }) => {
   const { t } = useTranslation("common")

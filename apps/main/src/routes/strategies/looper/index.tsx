@@ -3,7 +3,7 @@ import * as z from "zod/v4"
 
 import { getPageMeta } from "@/config/navigation"
 import { StrategyPageSkeleton } from "@/modules/strategies/components/StrategyPageSkeleton"
-import { MultiplyPage } from "@/modules/strategies/multiply/MultiplyPage"
+import { LooperPage } from "@/modules/strategies/looper/LooperPage"
 
 const searchSchema = z.object({
   collateral: z.coerce.string().optional(),
@@ -12,7 +12,7 @@ const searchSchema = z.object({
 })
 
 export const Route = createFileRoute("/strategies/looper/")({
-  component: MultiplyPage,
+  component: LooperPage,
   pendingComponent: StrategyPageSkeleton,
   validateSearch: searchSchema,
   staticData: { crumb: true },
@@ -21,6 +21,6 @@ export const Route = createFileRoute("/strategies/looper/")({
       context: { i18n },
     },
   }) => ({
-    meta: getPageMeta("strategiesMultiply", i18n.t),
+    meta: getPageMeta("strategiesLooper", i18n.t),
   }),
 })

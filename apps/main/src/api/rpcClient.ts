@@ -16,7 +16,7 @@ import { rpcStatusQueryOptions } from "@/api/rpc"
 import { getSortedRpcUrlList } from "@/api/rpcConfig"
 import { ENV } from "@/config/env"
 import { SUBLOOP_ADDRESS } from "@/modules/strategies/juicer/config/constants"
-import { LOOPER_FACTORY } from "@/modules/strategies/multiply/config/pairs"
+import { LOOPER_FACTORY } from "@/modules/strategies/looper/config/pairs"
 import { useProviderRpcUrlStore } from "@/states/provider"
 import { clearIndexedDBStore, IndexedDBStores } from "@/utils/indexedDB"
 

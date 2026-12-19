@@ -9,7 +9,7 @@ import { SDetailedLink } from "@/components/DetailedLink/DetailedLink.styled"
 import { InternalNavigationItem, NavigationKey } from "@/config/navigation"
 import { useMenuTranslations } from "@/modules/layout/components/HeaderMenu.utils"
 import { JuicerStrategyLogo } from "@/modules/strategies/juicer/components/JuicerStrategyLogo"
-import { MultiplyLogo } from "@/modules/strategies/multiply/components/MultiplyLogo"
+import { LooperLogo } from "@/modules/strategies/looper/components/LooperLogo"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
@@ -43,8 +43,8 @@ export const StrategiesHeaderSubmenu: React.FC<Props> = ({ items }) => {
             <JuicerStrategyLogo size="medium" />
           ) : showAssetIcon ? (
             <AssetLogo id={assetIconId} size="medium" hideChain />
-          ) : key === "strategiesMultiply" ? (
-            <MultiplyLogo size="medium" />
+          ) : key === "strategiesLooper" ? (
+            <LooperLogo size="medium" />
           ) : null}
           <Box>
             <Text fw={600} fs="p4" lh={1.4}>

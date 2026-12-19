@@ -73,7 +73,7 @@ export const LINKS = {
   strategiesBil: "/strategies/bil-vault",
   strategiesJuicer: "/strategies/juicer",
   strategiesHollarBonds: "/strategies/hollar-bonds",
-  strategiesMultiply: "/strategies/looper",
+  strategiesLooper: "/strategies/looper",
   submitTransaction: "/submit-transaction",
 } satisfies Record<string, Route>
 
@@ -168,8 +168,8 @@ export const NAVIGATION: NavigationItem[] = [
         icon: GoalIcon,
       },
       {
-        key: "strategiesMultiply",
-        to: LINKS.strategiesMultiply,
+        key: "strategiesLooper",
+        to: LINKS.strategiesLooper,
         icon: Blend,
       },
       { key: "strategiesBil", to: LINKS.strategiesBil, icon: GoalIcon },
@@ -405,9 +405,9 @@ export const getMenuTranslations = (t: TFunction) =>
       title: t("navigation.strategiesHollarBonds.title"),
       description: t("navigation.strategiesHollarBonds.description"),
     },
-    strategiesMultiply: {
-      title: t("navigation.strategiesMultiply.title"),
-      description: t("navigation.strategiesMultiply.description"),
+    strategiesLooper: {
+      title: t("navigation.strategiesLooper.title"),
+      description: t("navigation.strategiesLooper.description"),
     },
     deposit: {
       title: t("navigation.deposit.title"),

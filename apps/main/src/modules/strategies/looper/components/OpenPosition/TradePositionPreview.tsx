@@ -1,0 +1,111 @@
+import {
+  Amount,
+  Flex,
+  Stack,
+  SummaryRowLabel,
+  type SummaryRowProps,
+  Text,
+} from "@galacticcouncil/ui/components"
+import { getToken } from "@galacticcouncil/ui/utils"
+import { useTranslation } from "react-i18next"
+
+import { AssetLogo } from "@/components/AssetLogo"
+import { LooperPositionPreview } from "@/modules/strategies/looper/components/OpenPosition/LooperPositionPreview"
+import { type TradeSide } from "@/modules/strategies/looper/config/pairs"
+import { getLiquidationPrice } from "@/modules/strategies/looper/utils/trade"
+
+type TradePositionPreviewProps = Omit<
+  React.ComponentProps<typeof LooperPositionPreview>,
+  "eModeLabel" | "rows"
+> & {
+  side: TradeSide
+  /** in the collateral */
+  deposit: number
+  /** oracle price, which liquidation goes by */
+  entryPriceUsd: number
+}
+
+export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
+  side,
+  deposit,
+  entryPriceUsd,
+  ...props
+}) => {
+  const { t } = useTranslation(["strategies", "common"])
+  const { collateral, debt, projection, isLoading } = props
+
+  const [asset, size, sizeUsd] =
+    side === "long"
+      ? [collateral, projection.collateral, projection.collateralUsd]
+      : [debt, projection.debt, projection.debtUsd]
+  const [against, againstAmount] =
+    side === "long"
+      ? [debt, projection.debt]
+      : [collateral, projection.collateral]
+
+  const rows: SummaryRowProps[] = [
+    {
+      label: (
+        <Stack gap="s" py="s">
+          <SummaryRowLabel>{t("looper.trade.size")}</SummaryRowLabel>
+          <Flex align="center" gap="s">
+            <AssetLogo id={asset.logoId} size="small" />
+            <Text fs="p4" fw={500} color={getToken("text.high")}>
+              {asset.symbol}
+            </Text>
+          </Flex>
+        </Stack>
+      ),
+      loading: isLoading,
+      content: (
+        <Amount
+          value={t("common:currency", {
+            prefix: t("common:approx.short"),
+            value: size,
+            symbol: asset.symbol,
+          })}
+          displayValue={t("common:currency", {
+            prefix: t("common:approx.short"),
+            value: sizeUsd,
+          })}
+          sx={{ textAlign: "end" }}
+        />
+      ),
+    },
+    {
+      label: t("looper.trade.against"),
+      tooltip:
+        side === "short" && againstAmount > 0
+          ? t("looper.trade.short.against.tooltip", {
+              margin: deposit,
+              proceeds: projection.collateral - deposit,
+              symbol: collateral.symbol,
+              asset: debt.symbol,
+            })
+          : undefined,
+      loading: isLoading,
+      content: t("common:currency", {
+        value: againstAmount,
+        symbol: against.symbol,
+      }),
+    },
+    {
+      label: t("looper.trade.entryPrice"),
+      loading: isLoading,
+      content: t("common:currency", { value: entryPriceUsd }),
+    },
+    {
+      label: t("looper.trade.liquidationPrice"),
+      loading: isLoading,
+      content: t("common:currency", {
+        value: getLiquidationPrice(
+          side,
+          entryPriceUsd,
+          projection.healthFactor,
+        ),
+      }),
+    },
+  ]
+
+  return <LooperPositionPreview {...props} eModeLabel={null} rows={rows} />
+}

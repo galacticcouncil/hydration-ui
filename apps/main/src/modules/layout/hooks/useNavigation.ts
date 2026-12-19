@@ -22,7 +22,7 @@ export const useNavigation = (): NavigationItem[] => {
               if (child.key === "strategiesHollarBonds") {
                 return featureFlags.hollarBondsEnabled
               }
-              if (child.key === "strategiesMultiply") {
+              if (child.key === "strategiesLooper") {
                 return featureFlags.looperEnabled
               }
               return true
