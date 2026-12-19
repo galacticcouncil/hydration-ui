@@ -72,6 +72,13 @@ export const LOOPER_FACTORY_ABI = [
   },
   {
     type: "function",
+    name: "balanceOf",
+    inputs: [{ name: "owner", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
     name: "maxLeverage",
     inputs: [
       { name: "collateral", type: "address" },

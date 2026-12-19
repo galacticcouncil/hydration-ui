@@ -7,7 +7,7 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { Navigate, useNavigate, useSearch } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { TwoColumnGrid } from "@/modules/layout/components/TwoColumnGrid/TwoColumnGrid"
@@ -36,7 +36,10 @@ import {
   useLooperPositions,
   useSavedLooperAccount,
 } from "@/modules/strategies/looper/hooks/useLooperPositions"
-import { useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
+import {
+  LooperRewardsProvider,
+  useLooperRewards,
+} from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { LoopOptionsProvider } from "@/modules/strategies/looper/hooks/useLoopOptions"
 import { useLoopSelection } from "@/modules/strategies/looper/hooks/useLoopSelection"
 import { getLoopsToRestore } from "@/modules/strategies/looper/utils/loops"
@@ -57,6 +60,11 @@ const LooperPageContent: React.FC = () => {
   const [isWizardOpen, setIsWizardOpen] = useState(false)
   const [depositPair, setDepositPair] = useState<LooperPair | null>(null)
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null)
+  // a new identity rebuilds the table's columns, which remounts every cell
+  const openDetails = useCallback(
+    (next: LooperPair) => setDetailsSlug(next.slug),
+    [],
+  )
   const addLoop = useCustomLoopsStore((s) => s.add)
 
   const { side } = search
@@ -133,7 +141,7 @@ const LooperPageContent: React.FC = () => {
 
       <TwoColumnGrid template="sidebar">
         <Stack gap="xl" minWidth={0} sx={{ order: [1, null, 0] }}>
-          {stacked && !positions?.length && (
+          {stacked && isLoaded && !positions.length && (
             <LooperRewardsClaim variant="section" />
           )}
           {showPositions && <LooperPositionsCard />}
@@ -144,7 +152,7 @@ const LooperPageContent: React.FC = () => {
                 pairs={pairs}
                 onCustomLoop={() => setIsWizardOpen(true)}
                 onDeposit={setDepositPair}
-                onDetails={(next) => setDetailsSlug(next.slug)}
+                onDetails={openDetails}
               />
 
               <LooperAboutCard />
@@ -214,7 +222,9 @@ export const LooperPage: React.FC = () => {
   return (
     <ReserveApyProvider>
       <LoopOptionsProvider>
-        <LooperPageContent />
+        <LooperRewardsProvider>
+          <LooperPageContent />
+        </LooperRewardsProvider>
       </LoopOptionsProvider>
     </ReserveApyProvider>
   )

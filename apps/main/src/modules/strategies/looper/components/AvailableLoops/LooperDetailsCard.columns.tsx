@@ -16,6 +16,7 @@ import {
   Tooltip,
 } from "@galacticcouncil/ui/components"
 import { pxToRem } from "@galacticcouncil/ui/utils"
+import { useStableArray } from "@galacticcouncil/utils"
 import { type ColumnDef, createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -76,10 +77,7 @@ export const useLooperPairColumns = (
   const display = useResolveAssetDisplay()
   const remove = useCustomLoopsStore((st) => st.remove)
   const { data: positions } = useLooperPositions()
-  const positionSlugs = useMemo(
-    () => positions?.map((p) => p.pair.slug) ?? [],
-    [positions],
-  )
+  const positionSlugs = useStableArray(positions.map((p) => p.pair.slug))
 
   return useMemo(
     () =>

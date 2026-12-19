@@ -4,7 +4,6 @@ import { USDT_ASSET_ID } from "@galacticcouncil/utils"
 import {
   persistQueryClientRestore,
   persistQueryClientSave,
-  persistQueryClientSubscribe,
 } from "@tanstack/query-persist-client-core"
 import {
   type Query,
@@ -26,7 +25,7 @@ import { createIndexedDbPersister } from "@/utils/indexedDbPersister"
 
 const WINDOW_MS = 30 * 24 * 60 * 60_000
 const RISK_SERIES_MAX_AGE = 4 * 60 * 60_000
-const RISK_SERIES_BUSTER = "risk-series-v1"
+const RISK_SERIES_BUSTER = "risk-series-v2"
 const RISK_SERIES_KEY = ["looper", "riskSeries"] as const
 
 export const riskSeriesQuery = (assetId: string) => {
@@ -57,8 +56,7 @@ const riskSeriesPersister = createIndexedDbPersister({
   key: "closes",
 })
 
-const shouldDehydrateRiskSeriesQuery = (query: Query): boolean =>
-  query.state.status === "success" &&
+const isRiskSeriesQuery = (query: Query): boolean =>
   RISK_SERIES_KEY.every((part, i) => query.queryKey[i] === part)
 
 export const setupRiskSeriesPersistence = (queryClient: QueryClient) => {
@@ -77,10 +75,20 @@ export const setupRiskSeriesPersistence = (queryClient: QueryClient) => {
         persister: riskSeriesPersister,
         buster: RISK_SERIES_BUSTER,
         dehydrateOptions: {
-          shouldDehydrateQuery: shouldDehydrateRiskSeriesQuery,
+          shouldDehydrateQuery: (query: Query) =>
+            query.state.status === "success" && isRiskSeriesQuery(query),
         },
       }
-      persistQueryClientSubscribe(persistOptions)
+      // persistQueryClientSubscribe would rewrite every series on each event of
+      // any query in the app
+      queryClient.getQueryCache().subscribe((event) => {
+        if (
+          event.type === "updated" &&
+          event.action.type === "success" &&
+          isRiskSeriesQuery(event.query)
+        )
+          persistQueryClientSave(persistOptions)
+      })
       persistQueryClientSave(persistOptions)
     })
 }

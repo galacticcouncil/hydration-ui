@@ -13,7 +13,12 @@ import { getAssetIdFromAddress } from "@galacticcouncil/utils"
 import { useEvmAddress } from "@galacticcouncil/web3-connect"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import Big from "big.js"
-import { useMemo } from "react"
+import {
+  createContext,
+  type PropsWithChildren,
+  useContext,
+  useMemo,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { chunk } from "remeda"
 import { type Hex } from "viem"
@@ -72,7 +77,7 @@ export type PositionPrime = PositionRewardsProgram & {
 }
 
 /** Closed positions are included: a close pays out no rewards. */
-export const useLooperRewards = () => {
+const useLooperRewardsValue = () => {
   const rpc = useRpcProvider()
   const { isReady } = rpc
   const evmAddress = useEvmAddress()
@@ -282,26 +287,50 @@ export const useLooperRewards = () => {
     [rewarded],
   )
 
-  return {
-    positions,
-    earning,
-    primePriceUsd,
-    byAddress,
-    prime,
-    primeClaim: useMemo(
-      (): PrimeClaimContext | undefined =>
-        prime && distributor.distributor && reward
-          ? {
-              distributor: distributor.distributor,
-              reward,
-              ownerPrimeBalance: ownerState?.accountBalance ?? 0n,
-              existentialDeposit: BigInt(prime.existentialDeposit),
-            }
-          : undefined,
-      [distributor.distributor, ownerState?.accountBalance, prime, reward],
-    ),
-    isLoaded: !!data && !!reserves,
-  }
+  const primeClaim = useMemo(
+    (): PrimeClaimContext | undefined =>
+      prime && distributor.distributor && reward
+        ? {
+            distributor: distributor.distributor,
+            reward,
+            ownerPrimeBalance: ownerState?.accountBalance ?? 0n,
+            existentialDeposit: BigInt(prime.existentialDeposit),
+          }
+        : undefined,
+    [distributor.distributor, ownerState?.accountBalance, prime, reward],
+  )
+  const isLoaded = !!data && !!reserves
+
+  return useMemo(
+    () => ({
+      positions,
+      earning,
+      primePriceUsd,
+      byAddress,
+      prime,
+      primeClaim,
+      isLoaded,
+    }),
+    [positions, earning, primePriceUsd, byAddress, prime, primeClaim, isLoaded],
+  )
+}
+
+const LooperRewardsContext = createContext<ReturnType<
+  typeof useLooperRewardsValue
+> | null>(null)
+
+export const LooperRewardsProvider: React.FC<PropsWithChildren> = ({
+  children,
+}) => (
+  <LooperRewardsContext.Provider value={useLooperRewardsValue()}>
+    {children}
+  </LooperRewardsContext.Provider>
+)
+
+export const useLooperRewards = () => {
+  const value = useContext(LooperRewardsContext)
+  if (!value) throw new Error("useLooperRewards needs a LooperRewardsProvider")
+  return value
 }
 
 type RewardedPosition = ReturnType<typeof useLooperRewards>["positions"][number]

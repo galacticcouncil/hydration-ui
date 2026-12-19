@@ -6,10 +6,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  isLoopEnabled,
-  isYieldLoopEnabled,
-} from "@/modules/strategies/looper/config/pairs"
+import { isYieldLoopEnabled } from "@/modules/strategies/looper/config/pairs"
 import {
   type LooperPairRow,
   useLoopCandidates,
@@ -72,8 +69,6 @@ const useLoopOptionsValue = () => {
         if (!data || !collateralReserve || !debtReserve) return []
         const reason = data.unavailableReason
         if (reason && isHidden(reason)) return []
-        if (!isLoopEnabled(row.pair.collateralAssetId, row.pair.debtAssetId))
-          return []
         return [
           {
             ...row,

@@ -73,7 +73,11 @@ export const useOwnedLooperPositions = () => {
     queryKey: [LOOPER_QUERY_KEY_PREFIX, "owned", LOOPER_FACTORY, evmAddress],
     enabled: isReady && !!evmAddress,
     queryFn: async (): Promise<OwnedPosition[]> => {
-      const ids = await readOwnedPositionIds(evm, LOOPER_FACTORY, evmAddress!)
+      const ids = await readOwnedPositionIds(
+        evm,
+        LOOPER_FACTORY,
+        evmAddress as Hex,
+      )
       return Promise.all(
         ids.map(async (id) => ({
           id,

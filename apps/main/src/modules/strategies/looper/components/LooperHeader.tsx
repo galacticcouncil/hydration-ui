@@ -14,8 +14,8 @@ import { useLooperPositions } from "@/modules/strategies/looper/hooks/useLooperP
 export const LooperHeader: React.FC = () => {
   const { t } = useTranslation("strategies")
   const { gte } = useBreakpoints()
-  const { data: positions } = useLooperPositions()
-  const hasOpenPositions = !!positions?.length
+  const { data: positions, isLoaded } = useLooperPositions()
+  const hasNoPositions = isLoaded && !positions.length
 
   return (
     <Flex justify="space-between" align="center" gap="s" wrap>
@@ -37,7 +37,7 @@ export const LooperHeader: React.FC = () => {
         </Flex>
       </Flex>
       <Flex align="center" gap="l">
-        {gte("md") && !hasOpenPositions && <LooperRewardsClaim />}
+        {gte("md") && hasNoPositions && <LooperRewardsClaim />}
         <StrategyBadge type={StrategyBadgeType.Leverage} />
       </Flex>
     </Flex>

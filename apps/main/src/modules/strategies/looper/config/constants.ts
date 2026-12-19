@@ -20,7 +20,10 @@ export const LOOPER_MAX_CLAIMS_GAS = 12_000_000n
 
 export const LOOPER_QUERY_KEY_PREFIX = "looper"
 
-export const CUSTOM_LOOPS_ENABLED: boolean = false
+// ponytail: read once per page load, use the route's search if it must toggle live
+export const CUSTOM_LOOPS_ENABLED =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("custom") === "true"
 
 // the contract's leverage and health factor are 1e18 fixed-point
 export const WAD_DECIMALS = 18

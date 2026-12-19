@@ -12,12 +12,17 @@ const looperSchema = z.object({
   positionsExpanded: z.boolean(),
   // by `factory:evmAddress`
   accounts: z.record(z.string(), savedAccountSchema),
+  creationBlocks: z.record(z.string(), z.number()),
 })
 
 type LooperState = z.infer<typeof looperSchema>
 export type SavedLooperAccount = z.infer<typeof savedAccountSchema>
 
-const defaultState: LooperState = { positionsExpanded: true, accounts: {} }
+const defaultState: LooperState = {
+  positionsExpanded: true,
+  accounts: {},
+  creationBlocks: {},
+}
 
 export const EMPTY_SAVED_ACCOUNT: SavedLooperAccount = {
   count: 0,
@@ -28,6 +33,7 @@ export const useLooperStore = create<
   LooperState & {
     setPositionsExpanded: (expanded: boolean) => void
     saveAccount: (key: string, saved: Partial<SavedLooperAccount>) => void
+    saveCreationBlock: (address: string, block: number) => void
   }
 >()(
   persist(
@@ -42,13 +48,16 @@ export const useLooperStore = create<
             return s
           return { accounts: { ...s.accounts, [key]: next } }
         }),
+      saveCreationBlock: (address, block) =>
+        set((s) => ({
+          creationBlocks: { ...s.creationBlocks, [address]: block },
+        })),
     }),
     createZustandStorage({
       name: "looper",
-      version: 2,
+      version: 3,
       schema: looperSchema,
       defaultState,
-      // v1 had only positionsExpanded
       migrate: (persisted) => ({
         ...defaultState,
         ...(persisted as Partial<LooperState>),

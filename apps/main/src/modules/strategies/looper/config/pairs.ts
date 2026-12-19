@@ -183,6 +183,14 @@ export const isNamedGroup = (
 export const isLoopEnabled = (collateralAssetId: string, debtAssetId: string) =>
   findLoopGroup(collateralAssetId, debtAssetId)?.enabled ?? CUSTOM_LOOPS_ENABLED
 
+export const getLoopAssetIds = (assetIds: string[]) =>
+  assetIds.filter((id) =>
+    assetIds.some(
+      (other) =>
+        other !== id && (isLoopEnabled(id, other) || isLoopEnabled(other, id)),
+    ),
+  )
+
 export const isYieldLoopEnabled = (
   collateralAssetId: string,
   debtAssetId: string,

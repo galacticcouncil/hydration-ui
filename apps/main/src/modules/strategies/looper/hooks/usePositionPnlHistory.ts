@@ -25,6 +25,7 @@ import {
   toCostSteps,
 } from "@/modules/strategies/looper/utils/pnlHistory"
 import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
+import { useLooperStore } from "@/states/looper"
 
 type Evm = TProviderContext["evm"]
 
@@ -103,8 +104,13 @@ const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
   const { creationBlocks } = cacheOf(evm)
   const cached = creationBlocks.get(address)
   if (cached !== undefined) return cached
-  // a fork such as lark starts its blocks over, with the factory already there
-  let lo = head < LOOPER_FACTORY_DEPLOY_BLOCK ? 0n : LOOPER_FACTORY_DEPLOY_BLOCK
+  // a fork such as lark starts its blocks over, with the factory already there;
+  // it can reuse a mainnet position's address, so its blocks are not saved
+  const isFork = head < LOOPER_FACTORY_DEPLOY_BLOCK
+  const store = useLooperStore.getState()
+  const saved = isFork ? undefined : store.creationBlocks[address]
+  if (saved !== undefined) return BigInt(saved)
+  let lo = isFork ? 0n : LOOPER_FACTORY_DEPLOY_BLOCK
   let hi = head
   while (lo < hi) {
     const mid = (lo + hi) / 2n
@@ -113,6 +119,7 @@ const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
     else lo = mid + 1n
   }
   creationBlocks.set(address, lo)
+  if (!isFork) store.saveCreationBlock(address, Number(lo))
   return lo
 }
 

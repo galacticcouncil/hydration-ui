@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   findLoopGroup,
+  getLoopAssetIds,
   getLoopSlug,
   isCustomLoop,
   isLoopEnabled,
@@ -60,5 +61,15 @@ describe("enabled loops", () => {
     expect(isLoopEnabled("34", "222")).toBe(true)
     expect(isYieldLoopEnabled("34", "222")).toBe(false)
     expect(isYieldLoopEnabled("23", "34")).toBe(false)
+  })
+
+  it("lists only assets with an enabled loop among the given ones", () => {
+    // vDOT, DOT, PRIME, HOLLAR, Asset Hub USDT
+    expect(getLoopAssetIds(["15", "5", "43", "222", "10"])).toEqual([
+      "15",
+      "5",
+      "222",
+    ])
+    expect(getLoopAssetIds(["15", "43"])).toEqual([])
   })
 })

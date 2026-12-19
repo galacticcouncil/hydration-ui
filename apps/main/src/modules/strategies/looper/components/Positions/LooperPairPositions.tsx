@@ -409,7 +409,8 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                             </SPnlToggle>
                             {isDirectional && (
                               <Button
-                                variant="ghost"
+                                variant="muted"
+                                outline
                                 size="micro"
                                 icon={ChartLine}
                                 aria-label={t("looper.pnlHistory.show")}

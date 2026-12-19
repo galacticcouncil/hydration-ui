@@ -9,6 +9,13 @@ import {
 } from "./usePositionPnlHistory"
 
 vi.mock("@/providers/rpcProvider", () => ({}))
+vi.stubGlobal("window", {
+  localStorage: {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  },
+})
 
 const D = LOOPER_FACTORY_DEPLOY_BLOCK
 const HOUR = 3600
@@ -133,6 +140,23 @@ describe("Creation block", () => {
   it("is found on a fork whose block numbers start over", async () => {
     const evm = fakeChain({ times, created: 400n, first: 0n })
     expect((await history(evm, 22n)).creationBlock).toBe(400n)
+  })
+
+  it("is not searched for again after a reload", async () => {
+    const created = D + 637n
+    await history(fakeChain({ times, created }), 23n)
+    const reloaded = fakeChain({ times, created })
+    const getCode = vi.spyOn(reloaded, "getCode")
+    expect((await history(reloaded, 23n)).creationBlock).toBe(created)
+    expect(getCode).not.toHaveBeenCalled()
+  })
+
+  it("on a fork is not taken from, or saved over, the main chain's", async () => {
+    const main = fakeChain({ times, created: D + 637n })
+    const fork = () => fakeChain({ times, created: 400n, first: 0n })
+    expect((await history(fork(), 24n)).creationBlock).toBe(400n)
+    expect((await history(main, 24n)).creationBlock).toBe(D + 637n)
+    expect((await history(fork(), 24n)).creationBlock).toBe(400n)
   })
 
   it("is found for a clone created at head", async () => {

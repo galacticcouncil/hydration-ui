@@ -9,7 +9,7 @@ import { useLooperPairsMetrics } from "@/modules/strategies/looper/hooks/useLoop
 
 const LooperStrategyCardContent: React.FC = () => {
   const { t } = useTranslation(["strategies", "common"])
-  const pairs = useLooperPairsMetrics()
+  const pairs = useLooperPairsMetrics(undefined, { withRisk: false })
 
   const isLoading = pairs.some((p) => p.isLoading)
   const maxApy = best(pairs.map((p) => p.data?.maxNetApy))
