@@ -65,13 +65,13 @@ export type LooperPosition = {
 type OwnedPosition = { id: bigint; address: Hex }
 
 export const useOwnedLooperPositions = () => {
-  const { evm, isReady } = useRpcProvider()
+  const { evm, isReady, featureFlags } = useRpcProvider()
   const evmAddress = useEvmAddress()
   const queryClient = useQueryClient()
 
   return useQuery({
     queryKey: [LOOPER_QUERY_KEY_PREFIX, "owned", LOOPER_FACTORY, evmAddress],
-    enabled: isReady && !!evmAddress,
+    enabled: isReady && featureFlags.looperEnabled && !!evmAddress,
     queryFn: async (): Promise<OwnedPosition[]> => {
       const ids = await readOwnedPositionIds(
         evm,

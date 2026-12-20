@@ -210,7 +210,7 @@ export const SPortfolioOverviewStats = styled(Stack)<{
 
     ${mq("lg")} {
       display: grid;
-      grid-template-columns: repeat(${statCount}, minmax(0, 1fr));
+      grid-template-columns: repeat(${statCount}, minmax(max-content, 1fr));
       width: 100%;
       align-items: start;
       column-gap: ${theme.space.xxl};

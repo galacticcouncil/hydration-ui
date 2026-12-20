@@ -24,12 +24,13 @@ import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { toShownPnl } from "@/modules/strategies/looper/utils/pnl"
+import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 
 type LooperCloseModalProps = {
   pair: LooperPair
   position: LooperPosition
-  directionalPnl?: { usd: number; percent: number } | null
+  directionalPnl?: LooperPositionRow["pnl"]
   collateralPriceUsd: number
   debtPriceUsd: number
   isPending: boolean
@@ -124,7 +125,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
             : stat(
                 t("looper.positions.pnl"),
                 directionalPnl
-                  ? t("common:currency", toShownPnl(directionalPnl.usd))
+                  ? t("common:currency", toShownPnl(directionalPnl.usd ?? 0))
                   : t("common:notAvailable"),
                 directionalPnl
                   ? t("common:percent", toShownPnl(directionalPnl.percent))

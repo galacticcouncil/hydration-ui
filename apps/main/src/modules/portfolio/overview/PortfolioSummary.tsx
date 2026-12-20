@@ -1,24 +1,26 @@
+import { ChevronRight } from "@galacticcouncil/ui/assets/icons"
 import {
-  Box,
   Flex,
-  ScrollArea,
+  Icon,
   Stack,
   Tooltip,
   ValueStats,
+  ValueStatsLabel,
 } from "@galacticcouncil/ui/components"
-import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { isMobileDevice } from "@galacticcouncil/utils"
+import { Link } from "@tanstack/react-router"
 import Big from "big.js"
 import { FC, memo, ReactNode, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
+import { LINKS } from "@/config/navigation"
 import { useWalletBalancesSectionData } from "@/modules/portfolio/overview/Balances/WalletBalances.data"
 import {
   SPortfolioClaimButton,
   SPortfolioOverviewStat,
-  SPortfolioOverviewStats,
 } from "@/modules/portfolio/overview/PortfolioOverview.styled"
+import { PortfolioStats } from "@/modules/portfolio/overview/PortfolioStats"
 import {
   BreakdownRow,
   WalletRewardsBreakdownTooltipContent,
@@ -55,10 +57,11 @@ const getMarketBreakdownTooltip = (values: MarketValues) =>
 
 export const PortfolioSummary: FC = memo(() => {
   const { t } = useTranslation(["wallet", "common"])
-  const { gte } = useBreakpoints()
-  const isLg = gte("lg")
 
   const {
+    netWorth,
+    isNetWorthLoading,
+    looper,
     assets,
     isAssetsLoading,
     liquidity,
@@ -76,15 +79,6 @@ export const PortfolioSummary: FC = memo(() => {
   const [, { price: referralUsd, isLoading: referralPriceLoading }] =
     useDisplayAssetPrice(rewards.referral.assetId, rewards.referral.value)
 
-  const netWorth = useMemo(
-    () =>
-      Big(assets || 0)
-        .plus(liquidity || 0)
-        .minus(borrow || 0)
-        .toString(),
-    [assets, borrow, liquidity],
-  )
-
   const claimableRewards = useMemo(
     () =>
       Big(rewards.incentives.value || 0)
@@ -98,8 +92,12 @@ export const PortfolioSummary: FC = memo(() => {
   const showBorrow = isBorrowLoading || (!!borrow && !Big(borrow).eq(0))
   const showSupply = isBorrowLoading || (!!supply && !Big(supply).eq(0))
 
+  const showLooper =
+    !looper.isLoading && (looper.hasPositions || looper.netValueUsd === null)
+
   const stats: Array<{
     label: string
+    customLabel?: ReactNode
     value: string
     isLoading: boolean
     cta?: ReactNode
@@ -108,7 +106,7 @@ export const PortfolioSummary: FC = memo(() => {
     {
       label: t("balances.header.netWorth"),
       value: t("common:currency", { value: netWorth }),
-      isLoading: isAssetsLoading || isLiquidityLoading || isBorrowLoading,
+      isLoading: isNetWorthLoading,
     },
     {
       label: t("balances.header.assets"),
@@ -140,6 +138,34 @@ export const PortfolioSummary: FC = memo(() => {
       value: t("common:currency", { value: liquidity }),
       isLoading: isLiquidityLoading,
     },
+    ...(showLooper
+      ? [
+          {
+            label: t("balances.header.looper"),
+            customLabel: (
+              <ValueStatsLabel>
+                <Flex
+                  asChild
+                  inline
+                  align="center"
+                  gap="xs"
+                  sx={{ textDecoration: "none" }}
+                >
+                  <Link to={LINKS.portfolioLooper}>
+                    {t("balances.header.looper")}
+                    <Icon size="xs" component={ChevronRight} />
+                  </Link>
+                </Flex>
+              </ValueStatsLabel>
+            ),
+            value:
+              looper.netValueUsd === null
+                ? t("common:notAvailable")
+                : t("common:currency", { value: looper.netValueUsd }),
+            isLoading: false,
+          },
+        ]
+      : []),
     {
       label: t("myAssets.claimableRewards"),
       value: t("common:currency", { value: claimableRewards }),
@@ -164,15 +190,8 @@ export const PortfolioSummary: FC = memo(() => {
     },
   ]
 
-  const statsContent = (
-    <SPortfolioOverviewStats
-      statCount={stats.length}
-      separated={!isLg}
-      gap="xxl"
-      direction="row"
-      justify="flex-start"
-      py="m"
-    >
+  return (
+    <PortfolioStats count={stats.length}>
       {stats.map(({ cta, tooltip, ...stat }, index) => {
         const isLast = index === stats.length - 1
 
@@ -208,6 +227,7 @@ export const PortfolioSummary: FC = memo(() => {
                   size="small"
                   align={isLast ? "right" : "left"}
                   label={stat.label}
+                  customLabel={stat.customLabel}
                   value={stat.value}
                   isLoading={stat.isLoading}
                 />
@@ -216,19 +236,7 @@ export const PortfolioSummary: FC = memo(() => {
           </Tooltip>
         )
       })}
-    </SPortfolioOverviewStats>
-  )
-
-  return (
-    <Box px="m">
-      {isLg ? (
-        statsContent
-      ) : (
-        <ScrollArea orientation="horizontal" horizontalEdgeOffset="m">
-          {statsContent}
-        </ScrollArea>
-      )}
-    </Box>
+    </PortfolioStats>
   )
 })
 

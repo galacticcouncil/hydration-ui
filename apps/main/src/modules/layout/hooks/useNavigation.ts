@@ -30,6 +30,16 @@ export const useNavigation = (): NavigationItem[] => {
           }
         }
 
+        if (item.key === "portfolio") {
+          return {
+            ...item,
+            children: item.children?.filter(
+              (child) =>
+                child.key !== "portfolioLooper" || featureFlags.looperEnabled,
+            ),
+          }
+        }
+
         return item
       }),
     [

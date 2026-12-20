@@ -47,6 +47,7 @@ import {
   usePositionPnlHistory,
 } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import {
+  flattenDustPnl,
   pnlColor,
   type PnlUnit,
   toShownPnl,
@@ -260,7 +261,8 @@ export const LooperPnlHistoryModal: React.FC<LooperPnlHistoryModalProps> = ({
   const formatAmount = (value: number) =>
     t("common:currency", { value, symbol: collateral.symbol })
 
-  const shown = series.find(({ time }) => time === focusedTime) ?? series.at(-1)
+  const point = series.find(({ time }) => time === focusedTime) ?? series.at(-1)
+  const shown = point && flattenDustPnl(point)
   const formatPnl = (value: number, inUnit: PnlUnit) =>
     t(
       inUnit === "usd" ? "common:currency" : "common:percent",

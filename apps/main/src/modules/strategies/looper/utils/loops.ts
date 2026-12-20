@@ -209,6 +209,9 @@ export const getGroupRisk = <P>(loops: GroupRiskLoop<P>[]) => {
   }
 }
 
+export const LOOP_KINDS = ["yield", "directional"] as const
+export type LoopKind = (typeof LOOP_KINDS)[number]
+
 const STABLECOINS_EMODE = 1
 
 type LoopSide = { assetId: string; eMode: number }
@@ -220,7 +223,7 @@ export const getLoopKind = (
   collateral: LoopSide,
   debt: LoopSide,
   usdPegged: string[],
-): "yield" | "directional" => {
+): LoopKind => {
   const c = eModeOf(collateral, usdPegged)
   return c !== 0 && c === eModeOf(debt, usdPegged) ? "yield" : "directional"
 }

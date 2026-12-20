@@ -16,6 +16,15 @@ export const toShownPnl = (pnl: number) => {
   return { prefix: value > 0 ? "+" : "", value }
 }
 
+export const flattenDustPnl = <
+  T extends { usd: number | null; percent: number },
+>(
+  pnl: T,
+): T =>
+  pnl.usd !== null && toShownPnl(pnl.usd).value === 0
+    ? { ...pnl, percent: 0 }
+    : pnl
+
 export const pnlColor = (pnl: number) => {
   const { value } = toShownPnl(pnl)
   return value > 0

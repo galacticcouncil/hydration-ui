@@ -19,32 +19,21 @@ import {
   Separator,
   Stack,
   Text,
-  Tooltip,
   ValueStats,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import {
-  ArrowUpFromLine,
-  ChartLine,
-  ChevronDown,
-  SlidersHorizontal,
-  X,
-} from "lucide-react"
+import { ArrowUpFromLine, ChartLine, ChevronDown, X } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
 import { AssetLogo } from "@/components/AssetLogo"
-import {
-  HealthFactorNumber,
-  HF_UNBOUNDED,
-} from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
-import { LooperAmountModal } from "@/modules/strategies/looper/components/ManagePosition/LooperAmountModal"
-import { LooperCloseModal } from "@/modules/strategies/looper/components/ManagePosition/LooperCloseModal"
-import { LooperPositionDepositModal } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionDepositModal"
+import {
+  type LooperPositionAction,
+  LooperPositionModals,
+} from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
 import { LooperTradeLimitModal } from "@/modules/strategies/looper/components/ManagePosition/LooperTradeLimitModal"
-import { LooperWithdrawSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawSummary"
 import {
   POSITION_ROW_BREAKPOINT,
   POSITION_ROW_COLUMNS,
@@ -54,79 +43,44 @@ import {
   SPositionValue,
   SStats,
 } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
-import { stallKey } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.utils"
-import { statusVariant } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.utils"
-import { LooperPnlHistoryModal } from "@/modules/strategies/looper/components/Positions/LooperPnlHistoryModal"
 import { SChevron } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.styled"
-import { LOOP_KINDS } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.utils"
 import { LooperProgress } from "@/modules/strategies/looper/components/Positions/LooperProgress"
+import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
+import { LooperStatusChip } from "@/modules/strategies/looper/components/Shared/LooperStatusChip"
 import { SMenuLabelText } from "@/modules/strategies/looper/components/Shared/MenuLabelText.styled"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
-import { Ladder } from "@/modules/strategies/looper/config/abi"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
-import {
-  findLoopGroup,
-  isNamedGroup,
-  type LooperPair,
-} from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
 import {
   type PositionPrime,
   useLooperRewards,
 } from "@/modules/strategies/looper/hooks/useLooperRewards"
-import { usePositionCostBases } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
-import { getPositionSupplyApy } from "@/modules/strategies/looper/utils/apy"
 import { type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
+import { pnlColor, toShownPnl } from "@/modules/strategies/looper/utils/pnl"
+import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 import {
-  getDirectionalPnl,
-  pnlColor,
-  pnlPercent,
-  toShownPnl,
-} from "@/modules/strategies/looper/utils/pnl"
-import {
-  type CostStep,
-  toCostUsd,
-} from "@/modules/strategies/looper/utils/pnlHistory"
-import { getNetApy } from "@/modules/strategies/looper/utils/projection"
-import {
-  getLooperPositionStatus,
   getLooperProgress,
   holdPeakProgress,
-  isRungExpired,
 } from "@/modules/strategies/looper/utils/status"
 import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 import { scaleHuman } from "@/utils/formatting"
 
-type ModalKind = "deposit" | "withdraw" | "close" | "tradeLimit" | "pnlHistory"
+type ModalKind = LooperPositionAction | "tradeLimit"
 
 type LooperPairPositionsProps = {
-  kind: (typeof LOOP_KINDS)[number]
+  rows: [LooperPositionRow, ...LooperPositionRow[]]
   pnlUnit: PnlUnit
   onPnlUnitToggle: () => void
-  pair: LooperPair
-  positions: LooperPosition[]
-  collateralPriceUsd: number
-  debtPriceUsd: number
-  supplyApy: number | null
-  supplyApyWithoutProgram: number | null
-  borrowApy: number | null
 }
 
 export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
-  pair,
-  positions,
-  collateralPriceUsd,
-  debtPriceUsd,
-  supplyApy,
-  supplyApyWithoutProgram,
-  borrowApy,
+  rows,
   pnlUnit,
-  kind,
   onPnlUnitToggle,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const writes = useLooperPositionWrites(pair)
+  const writes = useLooperPositionWrites()
   const display = useResolveAssetDisplay()
   const { byAddress, prime } = useLooperRewards()
   const [openIds, setOpenIds] = useState<Set<bigint>>(new Set())
@@ -135,36 +89,14 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
     position: LooperPosition
   } | null>(null)
 
-  const collateral = display(pair.collateralAssetId)
-  const debt = display(pair.debtAssetId)
+  const [{ pair, side, kind, collateral, debt }] = rows
   const feeAsset = display(pair.feeAssetId)
-  const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
-  const isShort = isNamedGroup(group) && group.name === "short"
+  const isShort = side === "short"
   const isDirectional = kind === "directional"
-  const hasDepositPrice = isDirectional && !isShort
-  const costBases = usePositionCostBases(positions, hasDepositPrice)
-  const pairLabel = isNamedGroup(group)
-    ? `${t(`looper.group.${group.name}`)} · ${collateral.symbol}/${debt.symbol}`
-    : `${collateral.symbol}/${debt.symbol}`
   const isExiting = writes.withdraw.isPending || writes.close.isPending
-
-  const amount = (value: bigint) => formatUnits(value, collateral.decimals)
-  const leverage = (wad: bigint) => Number(formatUnits(wad, WAD_DECIMALS))
-
-  const getPnl = (position: LooperPosition, costs?: CostStep[]) => {
-    if (!hasDepositPrice) {
-      const pnl = Number(amount(position.pnl))
-      return {
-        usd: pnl * collateralPriceUsd,
-        percent: pnlPercent(pnl, Number(amount(position.principal))),
-      }
-    }
-    if (!costs || !collateralPriceUsd) return null
-    return getDirectionalPnl(
-      Number(amount(position.nav)) * collateralPriceUsd,
-      toCostUsd(costs.at(-1), collateral.decimals),
-    )
-  }
+  const modalRow = rows.find(
+    ({ position }) => position.id === modal?.position.id,
+  )
 
   const stat = (label: string, value: React.ReactNode, bottom?: string) => (
     <ValueStats
@@ -219,48 +151,36 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
 
   return (
     <>
-      {positions.map((position, i) => {
-        const now = Date.now()
-        const status = getLooperPositionStatus(position, now)
-        const current = leverage(position.leverage)
-        const target = leverage(position.targetLeverage)
+      {rows.map((row) => {
+        const {
+          position,
+          status,
+          pnl,
+          netApy,
+          supplyApy,
+          borrowApy,
+          nav,
+          size,
+          shownSize,
+          collateralPriceUsd,
+          debtPriceUsd,
+        } = row
+        const current = row.leverage
+        const target = Number(
+          formatUnits(position.targetLeverage, WAD_DECIMALS),
+        )
         const rawProgress = getLooperProgress(status, current, target)
         const progress = holdPeakProgress(
           position.address,
           position.ladder,
           rawProgress,
         )
-        const nav = Number(amount(position.nav))
-        const size = nav * current
-        const debtAmount =
-          debtPriceUsd > 0
-            ? ((size - nav) * collateralPriceUsd) / debtPriceUsd
-            : 0
-        const principal = Number(amount(position.principal))
-        const pnl = getPnl(position, costBases[i]?.data)
-        const positionPrime = byAddress.get(position.address)?.prime
-        const positionSupplyApy = getPositionSupplyApy(
-          { supplyApy, supplyApyWithoutProgram },
-          positionPrime?.status,
+        const debtAmount = row.debtAmount ?? 0
+        const principal = Number(
+          formatUnits(position.principal, collateral.decimals),
         )
-        const netApy =
-          positionSupplyApy !== null && borrowApy !== null
-            ? getNetApy(current, positionSupplyApy, borrowApy)
-            : null
-        const reason =
-          status !== "paused"
-            ? null
-            : isRungExpired(position, now)
-              ? t("looper.stall.expired")
-              : t(`looper.stall.${stallKey(position.stalled)}`)
-
+        const positionPrime = byAddress.get(position.address)?.prime
         const isBusy = status !== "active" && status !== "paused"
-        const canDeposit = position.ladder === Ladder.None
-        // Aave reports uint256.max when there is no debt
-        const hf =
-          position.healthFactor >= 2n ** 255n
-            ? HF_UNBOUNDED
-            : formatUnits(position.healthFactor, WAD_DECIMALS)
 
         const statusChip =
           progress !== null ? (
@@ -268,19 +188,10 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
               key={status}
               label={t(`looper.status.${status}`)}
               progress={progress}
-              leverage={getShownLeverage(pair, current)}
+              leverage={row.shownLeverage}
             />
           ) : (
-            <Chip variant={statusVariant[status]} rounded size="small">
-              {t(`looper.status.${status}`)}
-              {reason && (
-                <Tooltip
-                  text={reason}
-                  preventDefault
-                  iconColor="currentColor"
-                />
-              )}
-            </Chip>
+            <LooperStatusChip status={status} position={position} />
           )
 
         const cur = (value: number, symbol: string, signed = false) =>
@@ -337,24 +248,20 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                             lh={1}
                             color={getToken("text.high")}
                           >
-                            {isShort
-                              ? cur(debtAmount, debt.symbol)
-                              : cur(size, collateral.symbol)}
+                            {cur(shownSize.amount ?? 0, shownSize.symbol)}
                           </Text>
-                          {isNamedGroup(group) && (
+                          {side && (
                             <Chip
-                              variant={group.name === "long" ? "green" : "red"}
+                              variant={isShort ? "red" : "green"}
                               rounded
                               size="extra-small"
                             >
-                              {t(`looper.group.${group.name}`)}
+                              {t(`looper.group.${side}`)}
                             </Chip>
                           )}
                           <Text fs="p6" lh={1} color={getToken("text.low")}>
                             {t("common:currency", {
-                              value: isShort
-                                ? debtAmount * debtPriceUsd
-                                : size * collateralPriceUsd,
+                              value: shownSize.usd ?? 0,
                             })}
                           </Text>
                         </SPositionValue>
@@ -372,7 +279,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                         size="small"
                         font="secondary"
                         label={t("looper.positions.pnl")}
-                        isLoading={hasDepositPrice && costBases[i]?.isPending}
+                        isLoading={row.isPnlLoading}
                         customValue={
                           <Flex align="center" gap="xs">
                             <SPnlToggle
@@ -394,7 +301,10 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                                 </Text>
                               ) : pnlUnit === "usd" ? (
                                 <Text fs="p3" fw={500} lh={1}>
-                                  {t("common:currency", toShownPnl(pnl.usd))}
+                                  {t(
+                                    "common:currency",
+                                    toShownPnl(pnl.usd ?? 0),
+                                  )}
                                 </Text>
                               ) : (
                                 <Text
@@ -427,13 +337,13 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                       {stat(
                         t("looper.open.netApy"),
                         netApy !== null &&
-                          positionSupplyApy !== null &&
+                          supplyApy !== null &&
                           borrowApy !== null ? (
                           <NetApyValue
                             leverage={current}
                             collateral={collateral}
                             debt={debt}
-                            supplyApy={positionSupplyApy}
+                            supplyApy={supplyApy}
                             borrowApy={borrowApy}
                             netApy={netApy}
                           />
@@ -463,7 +373,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                                 {t("looper.action.resume")}
                               </LoadingButton>
                             )}
-                            {canDeposit && (
+                            {row.canDeposit && (
                               <Button
                                 variant="secondary"
                                 size="small"
@@ -474,8 +384,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                                 {t("common:add")}
                               </Button>
                             )}
-                            {/* a paused rung still in flight must be resumed first */}
-                            {position.pendingKind === 0 && (
+                            {row.canExit && (
                               <DropdownMenu modal={false}>
                                 <DropdownMenuTrigger asChild>
                                   <Button
@@ -501,26 +410,6 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                                       <MenuItemLabel>
                                         <SMenuLabelText>
                                           {t("common:withdraw")}
-                                        </SMenuLabelText>
-                                      </MenuItemLabel>
-                                    </MenuSelectionItem>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <MenuSelectionItem
-                                      variant="filterLink"
-                                      onClick={() =>
-                                        setModal({
-                                          kind: "tradeLimit",
-                                          position,
-                                        })
-                                      }
-                                    >
-                                      <MenuItemIcon
-                                        component={SlidersHorizontal}
-                                      />
-                                      <MenuItemLabel>
-                                        <SMenuLabelText>
-                                          {t("looper.tradeLimit.title")}
                                         </SMenuLabelText>
                                       </MenuItemLabel>
                                     </MenuSelectionItem>
@@ -573,12 +462,12 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                     )}
                     {stat(
                       t("common:healthFactor"),
-                      <HealthFactorNumber value={hf} />,
+                      <LooperHealthFactor value={row.healthFactor} />,
                     )}
                     {stat(
                       t("looper.positions.leverage"),
                       t("cards.looper.leverage", {
-                        value: getShownLeverage(pair, current),
+                        value: row.shownLeverage,
                       }),
                       t("looper.positions.target", {
                         value: t("cards.looper.leverage", {
@@ -640,55 +529,13 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
         )
       })}
 
-      {modal?.kind === "deposit" && (
-        <LooperPositionDepositModal
-          pair={pair}
-          position={modal.position}
-          title={t("looper.deposit.title", { pair: pairLabel })}
-          collateralPriceUsd={collateralPriceUsd}
-          debtPriceUsd={debtPriceUsd}
-          isPending={writes.deposit.isPending}
-          onSubmit={(input) => {
-            writes.deposit.mutate({ position: modal.position, ...input })
-            setModal(null)
-          }}
-          onClose={() => setModal(null)}
-        />
-      )}
-
-      {modal?.kind === "withdraw" && (
-        <LooperAmountModal
-          title={t("looper.withdraw.title", { pair: pairLabel })}
-          cta={t("common:withdraw")}
-          maxCta={t("looper.withdraw.maxCta")}
-          note={t("looper.withdraw.note", { symbol: collateral.symbol })}
-          maxNote={t("looper.withdraw.maxNote", { debt: debt.symbol })}
-          summary={(value, isMax) => (
-            <LooperWithdrawSummary
-              pair={pair}
-              position={modal.position}
-              amount={value}
-              isMax={isMax}
-              collateralPriceUsd={collateralPriceUsd}
-              debtPriceUsd={debtPriceUsd}
-            />
-          )}
-          asset={collateral}
-          max={amount(modal.position.nav)}
-          maxLabel={t("looper.positions.netValue")}
-          priceUsd={collateralPriceUsd}
-          isPending={isExiting}
-          onSubmit={(value, isMax) => {
-            // max is the net value as last read; once interest accrues, a withdraw of it
-            // could leave dust
-            if (isMax) writes.close.mutate(modal.position)
-            else
-              writes.withdraw.mutate({
-                position: modal.position,
-                amount: value,
-              })
-            setModal(null)
-          }}
+      {modal && modalRow && modal.kind !== "tradeLimit" && (
+        <LooperPositionModals
+          action={modal.kind}
+          positionAtOpen={modal.position}
+          row={modalRow}
+          writes={writes}
+          pnlUnit={pnlUnit}
           onClose={() => setModal(null)}
         />
       )}
@@ -698,45 +545,6 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
           isPending={writes.setTradeLimit.isPending}
           onSubmit={(slippage) => {
             writes.setTradeLimit.mutate({ position: modal.position, slippage })
-            setModal(null)
-          }}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal?.kind === "pnlHistory" && (
-        <LooperPnlHistoryModal
-          title={pairLabel}
-          pair={pair}
-          position={
-            positions.find(({ id }) => id === modal.position.id) ??
-            modal.position
-          }
-          collateral={collateral}
-          debt={debt}
-          collateralPriceUsd={collateralPriceUsd}
-          unit={pnlUnit}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal?.kind === "close" && (
-        <LooperCloseModal
-          pair={pair}
-          position={modal.position}
-          directionalPnl={
-            isDirectional
-              ? getPnl(
-                  modal.position,
-                  costBases[
-                    positions.findIndex(({ id }) => id === modal.position.id)
-                  ]?.data,
-                )
-              : undefined
-          }
-          collateralPriceUsd={collateralPriceUsd}
-          debtPriceUsd={debtPriceUsd}
-          isPending={writes.close.isPending}
-          onSubmit={() => {
-            writes.close.mutate(modal.position)
             setModal(null)
           }}
           onClose={() => setModal(null)}

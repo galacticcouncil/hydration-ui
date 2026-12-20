@@ -20,8 +20,7 @@ import {
 } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useSearch } from "@tanstack/react-router"
-import Big from "big.js"
-import { FC, Fragment, ReactNode, useMemo, useState } from "react"
+import { FC, Fragment, ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useMultichainPortfolio } from "@/api/portfolio"
@@ -70,23 +69,7 @@ export const PortfolioOverview: FC<Props> = ({
 
   const { data, hasSmallBalances, isEmpty, isLoading } =
     useMyAssetsTableData(showAllAssets)
-  const {
-    assets,
-    isAssetsLoading,
-    liquidity,
-    isLiquidityLoading,
-    borrow,
-    isBorrowLoading,
-  } = useWalletBalancesSectionData()
-
-  const netWorth = useMemo(
-    () =>
-      Big(assets || 0)
-        .plus(liquidity || 0)
-        .minus(borrow || 0)
-        .toString(),
-    [assets, borrow, liquidity],
-  )
+  const { netWorth, isNetWorthLoading } = useWalletBalancesSectionData()
 
   const { account } = useAccount()
   const isHydrationValid = account
@@ -166,9 +149,7 @@ export const PortfolioOverview: FC<Props> = ({
                 chainId={HYDRATION_PARACHAIN_ID}
                 totalDisplay={t("common:currency", { value: netWorth })}
                 replaceLogoWhenLoading={false}
-                isLoading={
-                  isAssetsLoading || isLiquidityLoading || isBorrowLoading
-                }
+                isLoading={isNetWorthLoading}
               />
             </CollapsibleTrigger>
             <CollapsibleContent

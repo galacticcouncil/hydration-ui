@@ -23,10 +23,7 @@ import {
   LOOPER_QUERY_KEY_PREFIX,
   LOOPER_SLIPPAGE_GAS,
 } from "@/modules/strategies/looper/config/constants"
-import {
-  LOOPER_FACTORY,
-  type LooperPair,
-} from "@/modules/strategies/looper/config/pairs"
+import { LOOPER_FACTORY } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useAssertDryRun } from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
 import { getGiftATokens } from "@/modules/strategies/looper/utils/gifts"
@@ -62,7 +59,7 @@ const setSlippageCall = (position: Hex, bps: number): BatchEvmCall => ({
   gas: LOOPER_SLIPPAGE_GAS,
 })
 
-export const useLooperPositionWrites = (pair: LooperPair) => {
+export const useLooperPositionWrites = () => {
   const { t } = useTranslation("strategies")
   const { evm, papi } = useRpcProvider()
   const display = useResolveAssetDisplay()
@@ -71,7 +68,6 @@ export const useLooperPositionWrites = (pair: LooperPair) => {
   const createTransaction = useTransactionsStore((s) => s.createTransaction)
   const assertDryRun = useAssertDryRun()
 
-  const collateral = display(pair.collateralAssetId)
   const submit = (
     calls: BatchEvmCall[],
     toasts: { submitted: string; success: string },
@@ -88,6 +84,8 @@ export const useLooperPositionWrites = (pair: LooperPair) => {
       // percent; set before the deposit, whose first step runs with it
       slippage: number
     }) => {
+      const { pair } = position
+      const collateral = display(pair.collateralAssetId)
       const amountBig = parseUnits(amount, collateral.decimals)
       const calls: BatchEvmCall[] = []
 
@@ -152,6 +150,7 @@ export const useLooperPositionWrites = (pair: LooperPair) => {
       position: LooperPosition
       amount: string
     }) => {
+      const collateral = display(position.pair.collateralAssetId)
       const values = {
         amount,
         symbol: collateral.symbol,
@@ -173,7 +172,10 @@ export const useLooperPositionWrites = (pair: LooperPair) => {
 
   // A gift stays claimable through `execute` after the close.
   // Read one by one: lark3 caps a JSON-RPC batch.
-  const getGiftCalls = async (position: Hex): Promise<BatchEvmCall[]> => {
+  const getGiftCalls = async ({
+    address: position,
+    pair,
+  }: LooperPosition): Promise<BatchEvmCall[]> => {
     const [{ reserves }, { positions }] = await Promise.all([
       readReserves(config, market),
       readPositions(config, market, position),
@@ -226,7 +228,7 @@ export const useLooperPositionWrites = (pair: LooperPair) => {
   const close = useMutation({
     mutationFn: async (position: LooperPosition) => {
       const values = { id: position.id.toString() }
-      const giftCalls = await getGiftCalls(position.address).catch((error) => {
+      const giftCalls = await getGiftCalls(position).catch((error) => {
         console.error("Failed to read gifts", error)
         return []
       })
@@ -287,3 +289,5 @@ export const useLooperPositionWrites = (pair: LooperPair) => {
 
   return { deposit, withdraw, close, resume, setTradeLimit }
 }
+
+export type LooperPositionWrites = ReturnType<typeof useLooperPositionWrites>

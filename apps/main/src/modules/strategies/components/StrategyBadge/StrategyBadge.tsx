@@ -17,7 +17,7 @@ const variantConfig: Record<StrategyBadgeType, ChipProps["variant"]> = {
   [StrategyBadgeType.RWA]: "purple",
   [StrategyBadgeType.AutoCompound]: "cyan",
   [StrategyBadgeType.LowRisk]: "lime",
-  [StrategyBadgeType.Leverage]: "violet",
+  [StrategyBadgeType.Leverage]: "pink",
   [StrategyBadgeType.Unavailable]: "tertiary",
 }
 

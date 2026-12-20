@@ -11,6 +11,7 @@ import { useEvmAddress } from "@galacticcouncil/web3-connect"
 import { ChevronDown } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { groupBy, values } from "remeda"
 
 import { LooperPairPositions } from "@/modules/strategies/looper/components/Positions/LooperPairPositions"
 import {
@@ -19,36 +20,25 @@ import {
   SCountBadge,
   SFoldArea,
 } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.styled"
-import { LOOP_KINDS } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.utils"
 import { isFromControl } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.utils"
 import { LooperPositionsSummary } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummary"
 import { LooperPositionsSummarySkeleton } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummarySkeleton"
-import { USD_PEGGED } from "@/modules/strategies/looper/config/pairs"
-import { useLooperPairsMetrics } from "@/modules/strategies/looper/hooks/useLooperPairMetrics"
-import {
-  useLooperPositions,
-  useSavedLooperAccount,
-} from "@/modules/strategies/looper/hooks/useLooperPositions"
-import { useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
-import { getLoopKind } from "@/modules/strategies/looper/utils/loops"
+import { useSavedLooperAccount } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { useLooperPositionSections } from "@/modules/strategies/looper/hooks/useLooperPositionSections"
 import { type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
 import { useLooperStore } from "@/states/looper"
 
 export const LooperPositionsCard: React.FC = () => {
   const { t } = useTranslation(["strategies", "common"])
   const evmAddress = useEvmAddress()
-  const { data: positions = [], isLoaded } = useLooperPositions()
-  const { isLoaded: isRewardsLoaded } = useLooperRewards()
   const { saved } = useSavedLooperAccount()
-  const pairs = useLooperPairsMetrics([
-    ...new Map(positions.map((p) => [p.pair.slug, p.pair])).values(),
-  ])
-
   const isOpen = useLooperStore((s) => s.positionsExpanded)
+  const { sections, summary, count, isLoaded } = useLooperPositionSections({
+    readCostBases: isOpen,
+  })
   const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
   const [loadedFor, setLoadedFor] = useState<string>()
-  if (isLoaded && isRewardsLoaded && loadedFor !== evmAddress)
-    setLoadedFor(evmAddress)
+  if (isLoaded && loadedFor !== evmAddress) setLoadedFor(evmAddress)
   const [pnlUnit, setPnlUnit] = useState<PnlUnit>("usd")
   const togglePnlUnit = () =>
     setPnlUnit((unit) => (unit === "usd" ? "percent" : "usd"))
@@ -56,33 +46,10 @@ export const LooperPositionsCard: React.FC = () => {
   if (!evmAddress) return null
 
   const isLoading = loadedFor !== evmAddress
-  const hasPositions = !isLoading && positions.length > 0
+  const hasPositions = !isLoading && count > 0
   const isShown = isLoading ? saved.count > 0 : hasPositions
 
   if (!isShown) return null
-
-  const groups = LOOP_KINDS.map((kind) => {
-    const rows = pairs.flatMap((row) => {
-      const { pair, collateralReserve, debtReserve } = row
-      const pairPositions = positions
-        .filter((p) => p.pair.slug === pair.slug)
-        .reverse()
-      if (!pairPositions.length) return []
-      const rowKind = getLoopKind(
-        {
-          assetId: pair.collateralAssetId,
-          eMode: collateralReserve?.eModeCategoryId ?? 0,
-        },
-        {
-          assetId: pair.debtAssetId,
-          eMode: debtReserve?.eModeCategoryId ?? 0,
-        },
-        USD_PEGGED,
-      )
-      return rowKind === kind ? [{ ...row, pairPositions }] : []
-    })
-    return { kind, rows }
-  }).filter(({ rows }) => rows.length)
 
   return (
     <Paper>
@@ -99,7 +66,7 @@ export const LooperPositionsCard: React.FC = () => {
             <Text as="h2" font="primary" fs="base" fw={500}>
               {t("common:myPositions")}
             </Text>
-            {hasPositions && <SCountBadge>{positions.length}</SCountBadge>}
+            {hasPositions && <SCountBadge>{count}</SCountBadge>}
           </Flex>
           {hasPositions && (
             <SCollapseTrigger
@@ -126,42 +93,28 @@ export const LooperPositionsCard: React.FC = () => {
         {isLoading ? (
           <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
         ) : (
-          <LooperPositionsSummary positions={positions} pairs={pairs} />
+          <LooperPositionsSummary
+            netValueUsd={summary.netValueUsd}
+            exposureUsd={summary.exposureUsd}
+          />
         )}
       </SFoldArea>
       <CollapsibleRoot open={hasPositions && isOpen}>
         <CollapsibleContent>
           <Separator />
           <Flex direction="column" gap="xl" pt="m" px="l" pb="l">
-            {groups.map(({ kind, rows }) => (
+            {sections.map(({ kind, rows }) => (
               <Flex key={kind} direction="column" gap="base">
-                {groups.length > 1 && (
+                {sections.length > 1 && (
                   <Text as="h3" font="primary" fs="p2" fw={500}>
                     {t(`looper.positions.${kind}`)}
                   </Text>
                 )}
-                {rows.map(
-                  ({
-                    pair,
-                    data,
-                    collateralReserve,
-                    debtReserve,
-                    pairPositions,
-                  }) => (
+                {values(groupBy(rows, ({ pair }) => pair.slug)).map(
+                  (pairRows) => (
                     <LooperPairPositions
-                      key={pair.slug}
-                      pair={pair}
-                      kind={kind}
-                      positions={pairPositions}
-                      collateralPriceUsd={Number(
-                        collateralReserve?.priceInUsd ?? 0,
-                      )}
-                      debtPriceUsd={Number(debtReserve?.priceInUsd ?? 0)}
-                      supplyApy={data?.supplyApy ?? null}
-                      supplyApyWithoutProgram={
-                        data?.supplyApyWithoutProgram ?? null
-                      }
-                      borrowApy={data?.borrowApy ?? null}
+                      key={pairRows[0].pair.slug}
+                      rows={pairRows}
                       pnlUnit={pnlUnit}
                       onPnlUnitToggle={togglePnlUnit}
                     />
