@@ -1,16 +1,14 @@
-import { Box, Text } from "@galacticcouncil/ui/components"
-import { pxToRem } from "@galacticcouncil/ui/utils"
+import { Text } from "@galacticcouncil/ui/components"
+import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { PickerModal } from "@/modules/strategies/looper/components/LoopPicker/PickerModal"
 import { sortAvailableFirst } from "@/modules/strategies/looper/components/LoopPicker/PickerModal.utils"
-import { PairRiskIndicator } from "@/modules/strategies/looper/components/Shared/PairRiskIndicator"
+import { PriceChange } from "@/modules/strategies/looper/components/LoopPicker/PriceChange"
+import { PriceSparkline } from "@/modules/strategies/looper/components/LoopPicker/PriceSparkline"
 import { type LoopOption } from "@/modules/strategies/looper/hooks/useLoopOptions"
 import { useSearchedOptions } from "@/modules/strategies/looper/hooks/useSearchedOptions"
-import { apyColor } from "@/modules/strategies/looper/utils/apy"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 
 type DebtPickerModalProps = {
   title?: string
@@ -28,7 +26,6 @@ export const DebtPickerModal: React.FC<DebtPickerModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const display = useResolveAssetDisplay()
   const [search, setSearch] = useState("")
   const shown = useSearchedOptions(debts, (c) => c.pair.debtAssetId, search)
 
@@ -37,11 +34,11 @@ export const DebtPickerModal: React.FC<DebtPickerModalProps> = ({
       title={title ?? t("looper.select.debt.title")}
       columns={[
         { label: t("common:asset") },
-        { label: t("looper.risk.column") },
-        { label: t("cards.looper.maxApy"), numeric: true },
-        { label: t("cards.looper.maxLeverageShort"), numeric: true },
+        { label: t("common:price"), numeric: true },
+        { label: t("common:chart.priceChange.7d"), numeric: true },
+        { label: t("looper.select.debt.last7Days"), numeric: true },
       ]}
-      grid={`minmax(0, 1fr) ${pxToRem(56)} ${pxToRem(80)} ${pxToRem(80)}`}
+      grid={`minmax(0, 1fr) ${pxToRem(80)} ${pxToRem(56)} ${pxToRem(92)}`}
       items={sortAvailableFirst(
         shown.map((c) => ({
           key: c.pair.slug,
@@ -50,32 +47,17 @@ export const DebtPickerModal: React.FC<DebtPickerModalProps> = ({
             ? (c.reason ?? t("looper.custom.cantLoop"))
             : null,
           cells: [
-            <Box key="risk">
-              {c.risk && (
-                <PairRiskIndicator
-                  risk={c.risk}
-                  collateral={display(c.pair.collateralAssetId).symbol}
-                  debt={display(c.pair.debtAssetId).symbol}
-                  hf={c.data.maxLeverageHf}
-                />
-              )}
-            </Box>,
             <Text
-              key="apy"
-              fs="p4"
-              fw={600}
+              key="price"
+              fs="p5"
+              fw={500}
               align="right"
-              color={apyColor(c.maxNetApy)}
+              color={getToken("text.high")}
             >
-              {c.maxNetApy === null
-                ? t("common:notAvailable")
-                : t("common:percent", { value: c.maxNetApy * 100 })}
+              {t("common:currency", { value: c.debtReserve.priceInUsd })}
             </Text>,
-            <Text key="leverage" fs="p4" fw={600} align="right">
-              {t("cards.looper.leverage", {
-                value: getShownLeverage(c.pair, c.data.maxLeverage),
-              })}
-            </Text>,
+            <PriceChange key="change" assetId={c.pair.debtAssetId} />,
+            <PriceSparkline key="sparkline" assetId={c.pair.debtAssetId} />,
           ],
         })),
       )}

@@ -105,17 +105,18 @@ export const StrategiesPage = () => {
                       })
                     : "-",
               },
-              {
-                label: t("strategies:bonds.details.maturityPeriod"),
-                value:
-                  timeLeft > 0
-                    ? t("common:interval", {
+              ...(timeLeft > 0
+                ? [
+                    {
+                      label: t("strategies:bonds.details.maturityPeriod"),
+                      value: t("common:interval", {
                         value: timeLeft,
                         largest: 1,
                         ...(timeLeft > millisecondsInDay && { unit: "d" }),
-                      })
-                    : "—",
-              },
+                      }),
+                    },
+                  ]
+                : []),
             ]}
             badges={[StrategyBadgeType.FixedYield]}
             description={t("strategies:cards.hollarBonds.description")}

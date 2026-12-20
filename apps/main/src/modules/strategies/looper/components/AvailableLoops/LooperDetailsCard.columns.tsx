@@ -116,7 +116,7 @@ export const useLooperPairColumns = (
             return (
               <AssetLogoStack
                 assets={debts.map(display)}
-                max={4}
+                max={5}
                 size={debts.length >= 4 ? "small" : "medium"}
               />
             )

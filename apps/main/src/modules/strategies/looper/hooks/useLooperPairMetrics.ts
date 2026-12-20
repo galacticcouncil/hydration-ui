@@ -24,7 +24,6 @@ import {
   findLoopGroup,
   getLoopAssetIds,
   isLoopEnabled,
-  LOOPER_PAIRS,
   type LooperPair,
 } from "@/modules/strategies/looper/config/pairs"
 import { usePairRiskLevels } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
@@ -58,13 +57,7 @@ export const isCorrelated = (
   collateral.eModeCategoryId !== 0 &&
   collateral.eModeCategoryId === debt.eModeCategoryId
 
-type PairMetricsOptions = {
-  withRisk?: boolean
-}
-
-const usePairMetricsResolver = ({
-  withRisk = true,
-}: PairMetricsOptions = {}) => {
+const usePairMetricsResolver = () => {
   const { data: reserves, isPending } = useReserveSummaries()
   const resolveApy = useResolveReserveApy({ withoutProgram: true })
   const { market } = useMoneyMarket()
@@ -77,7 +70,7 @@ const usePairMetricsResolver = ({
       : undefined
   const facilitator = useHollarFacilitator()
   const riskOf = usePairRiskLevels(
-    withRisk && reserves
+    reserves
       ? getLoopAssetIds(
           reserves.map((r) => reserveAssetId(r.underlyingAsset, market)),
         )
@@ -179,13 +172,8 @@ const usePairMetricsResolver = ({
   )
 }
 
-export const useLooperPairsMetrics = (
-  pairs: LooperPair[] = LOOPER_PAIRS.filter((p) =>
-    isLoopEnabled(p.collateralAssetId, p.debtAssetId),
-  ),
-  options?: PairMetricsOptions,
-) => {
-  const resolve = usePairMetricsResolver(options)
+export const useLooperPairsMetrics = (pairs: LooperPair[]) => {
+  const resolve = usePairMetricsResolver()
   return pairs.map(resolve)
 }
 

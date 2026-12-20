@@ -259,8 +259,8 @@ const variants = createVariants<ButtonVariant>((theme) => ({
   ),
   danger: variantStyles(
     theme.buttons.primary.high.onButton,
-    theme.buttons.secondary.danger.onRest,
-    hoverFill(theme.buttons.secondary.danger.onRest),
+    theme.colors.utility.red[400],
+    hoverFill(theme.colors.utility.red[400]),
   ),
   emphasis: variantStyles(
     theme.buttons.primary.high.onButton,
@@ -274,8 +274,8 @@ const variants = createVariants<ButtonVariant>((theme) => ({
   ),
   success: variantStyles(
     theme.buttons.primary.high.onButton,
-    theme.accents.success.emphasis,
-    hoverFill(theme.accents.success.emphasis),
+    theme.colors.successGreen[600],
+    hoverFill(theme.colors.successGreen[600]),
   ),
   warning: variantStyles(
     theme.buttons.primary.high.onButton,
@@ -326,10 +326,10 @@ const outlineVariants = createVariants<ButtonVariant>((theme) => ({
     theme.buttons.secondary.low.hover,
     quietRing(theme),
   ),
-  danger: tintedOutlineStyles(theme.buttons.secondary.danger.onRest),
+  danger: tintedOutlineStyles(theme.colors.utility.red[400]),
   emphasis: tintedOutlineStyles(theme.buttons.secondary.emphasis.onRest),
   accent: tintedOutlineStyles(theme.buttons.secondary.accent.onRest),
-  success: tintedOutlineStyles(theme.accents.success.emphasis),
+  success: tintedOutlineStyles(theme.colors.successGreen[600]),
   warning: tintedOutlineStyles(theme.accents.alertAlt.primary),
   transparent: outlineVariantStyles(
     theme.text.high,
@@ -364,10 +364,10 @@ const glowVariants = createVariants<ButtonVariant>((theme) => ({
     theme.buttons.secondary.low.borderRest,
     theme.text.medium,
   ),
-  danger: glowVariantStyles(theme.buttons.secondary.danger.onRest),
+  danger: glowVariantStyles(theme.colors.utility.red[400]),
   emphasis: glowVariantStyles(theme.buttons.secondary.emphasis.onRest),
   accent: glowVariantStyles(theme.buttons.secondary.accent.onRest),
-  success: glowVariantStyles(theme.accents.success.emphasis),
+  success: glowVariantStyles(theme.colors.successGreen[600]),
   warning: glowVariantStyles(theme.accents.alertAlt.primary),
   muted: glowVariantStyles(
     theme.buttons.secondary.low.borderRest,

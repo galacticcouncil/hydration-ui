@@ -1,19 +1,13 @@
 import { useTranslation } from "react-i18next"
 
-import { ReserveApyProvider } from "@/modules/money-market/apy/ReserveApyProvider"
 import { StrategyBadgeType } from "@/modules/strategies/components/StrategyBadge/StrategyBadge"
 import { StrategyCard } from "@/modules/strategies/components/StrategyCard/StrategyCard"
 import { LooperLogo } from "@/modules/strategies/looper/components/LooperLogo"
-import { best } from "@/modules/strategies/looper/components/LooperStrategyCard.utils"
-import { useLooperPairsMetrics } from "@/modules/strategies/looper/hooks/useLooperPairMetrics"
+import { useLooperTvl } from "@/modules/strategies/looper/hooks/useLooperTvl"
 
-const LooperStrategyCardContent: React.FC = () => {
+export const LooperStrategyCard: React.FC = () => {
   const { t } = useTranslation(["strategies", "common"])
-  const pairs = useLooperPairsMetrics(undefined, { withRisk: false })
-
-  const isLoading = pairs.some((p) => p.isLoading)
-  const maxApy = best(pairs.map((p) => p.data?.maxNetApy))
-  const maxLeverage = best(pairs.map((p) => p.data?.maxLeverage))
+  const { tvl, isLoading } = useLooperTvl()
 
   return (
     <StrategyCard
@@ -21,20 +15,12 @@ const LooperStrategyCardContent: React.FC = () => {
       title={t("looper.name")}
       stats={[
         {
-          label: t("cards.looper.upToApy"),
+          label: t("bil.strategy.tvl"),
           value:
-            maxApy !== null
-              ? t("common:percent", { value: maxApy * 100 })
+            tvl !== null
+              ? t("common:currency.compact", { value: tvl })
               : t("common:notAvailable"),
-          isLoading: maxApy === null && isLoading,
-        },
-        {
-          label: t("cards.looper.upToLeverage"),
-          value:
-            maxLeverage !== null
-              ? t("cards.looper.leverage", { value: maxLeverage })
-              : t("common:notAvailable"),
-          isLoading: maxLeverage === null && isLoading,
+          isLoading,
         },
       ]}
       badges={[StrategyBadgeType.Leverage]}
@@ -43,9 +29,3 @@ const LooperStrategyCardContent: React.FC = () => {
     />
   )
 }
-
-export const LooperStrategyCard: React.FC = () => (
-  <ReserveApyProvider>
-    <LooperStrategyCardContent />
-  </ReserveApyProvider>
-)
