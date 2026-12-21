@@ -143,6 +143,7 @@ export const useWalletBalancesSectionData = () => {
       .minus(borrow)
       .plus(looper.netValueUsd ?? 0)
       .toString(),
+    isNetWorthMissingLooper: !looper.isLoading && looper.netValueUsd === null,
     isNetWorthLoading:
       isAssetsLoading ||
       isLiquidityLoading ||

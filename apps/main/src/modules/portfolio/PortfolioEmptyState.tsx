@@ -6,18 +6,12 @@ import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/EmptyState"
 
-type PortfolioEmptyStateProps = {
-  readonly title?: string
-}
-
-export const PortfolioEmptyState: FC<PortfolioEmptyStateProps> = ({
-  title,
-}) => {
+export const PortfolioEmptyState: FC = () => {
   const { t } = useTranslation(["wallet"])
 
   return (
     <Box>
-      <SectionHeader noTopPadding title={title ?? t("wallet:myAssets.title")} />
+      <SectionHeader noTopPadding title={t("wallet:myAssets.title")} />
       <Paper py="5.75rem">
         <EmptyState
           image={NoFunds}

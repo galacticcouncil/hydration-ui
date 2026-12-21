@@ -17,9 +17,18 @@ type LooperPositionSectionsOptions = {
 export const useLooperPositionSections = ({
   readCostBases = true,
 }: LooperPositionSectionsOptions = {}) => {
-  const { data: positions, isLoaded: isPositionsLoaded } = useLooperPositions()
-  const { byAddress, isLoaded: isRewardsLoaded } = useLooperRewards()
+  const {
+    data: positions,
+    isLoaded: isPositionsLoaded,
+    isPending: isPositionsPending,
+  } = useLooperPositions()
+  const {
+    byAddress,
+    isLoaded: isRewardsLoaded,
+    isSettled: isRewardsSettled,
+  } = useLooperRewards()
   const isLoaded = isPositionsLoaded && isRewardsLoaded
+  const isSettled = !isPositionsPending && isRewardsSettled
   const display = useResolveAssetDisplay()
   const markets = useLooperPairsMetrics(
     uniqueBy(
@@ -36,7 +45,7 @@ export const useLooperPositionSections = ({
   )
   const costBases = usePositionCostBases(
     withCostBasis,
-    readCostBases && isLoaded,
+    readCostBases && isSettled,
   )
 
   return {
@@ -52,5 +61,6 @@ export const useLooperPositionSections = ({
     }),
     count: positions.length,
     isLoaded,
+    isSettled,
   }
 }

@@ -17,20 +17,27 @@ import { HYDRATION_PARACHAIN_ID } from "@galacticcouncil/utils"
 import { useSearch } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
+import { usePortfolioLooperColumns } from "@/modules/portfolio/looper/PortfolioLooper.columns"
 import { useMyAssetsColumns } from "@/modules/portfolio/overview/MyAssets/MyAssetsTable.columns"
 import { useMyBondsColumns } from "@/modules/portfolio/overview/MyBonds/MyBondsTable.columns"
 import { useMyLiquidityColumns } from "@/modules/portfolio/overview/MyLiquidity/MyLiquidityTable.columns"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
-import { portfolioOverviewTabs } from "@/modules/portfolio/overview/PortfolioOverview"
+import {
+  getVisiblePortfolioOverviewTab,
+  usePortfolioOverviewTabs,
+} from "@/modules/portfolio/overview/PortfolioOverview"
 import { SPortfolioTableWrapper } from "@/modules/portfolio/overview/PortfolioOverview.styled"
 
 export const PortfolioOverviewSkeleton = () => {
   const { themeProps } = useTheme()
   const { t } = useTranslation("wallet")
-  const { category } = useSearch({ from: "/portfolio/" })
+  const search = useSearch({ from: "/portfolio/" })
   const assetsColumns = useMyAssetsColumns(false)
   const liquidityColumns = useMyLiquidityColumns()
+  const looperColumns = usePortfolioLooperColumns()
   const bondsColumns = useMyBondsColumns()
+  const tabs = usePortfolioOverviewTabs()
+  const category = getVisiblePortfolioOverviewTab(search.category, tabs)
   const sections = [
     {
       category: "assets",
@@ -53,6 +60,12 @@ export const PortfolioOverviewSkeleton = () => {
           columns={liquidityColumns}
           size="small"
         />
+      ),
+    },
+    {
+      category: "looper",
+      content: (
+        <DataTable isLoading data={[]} columns={looperColumns} size="small" />
       ),
     },
   ] as const
@@ -97,7 +110,7 @@ export const PortfolioOverviewSkeleton = () => {
         </Box>
         <Separator />
         <Flex gap="base" p="m" sx={{ overflow: "hidden" }}>
-          {portfolioOverviewTabs.map((tab) => (
+          {tabs.map((tab) => (
             <Skeleton
               key={tab}
               width={pxToRem(72)}
@@ -110,7 +123,9 @@ export const PortfolioOverviewSkeleton = () => {
         <SPortfolioTableWrapper>
           {sections
             .filter(
-              (section) => category === "all" || category === section.category,
+              (section) =>
+                tabs.includes(section.category) &&
+                (category === "all" || category === section.category),
             )
             .map((section, index) => (
               <Box key={section.category}>

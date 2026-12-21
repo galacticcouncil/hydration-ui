@@ -17,18 +17,12 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { RewardsModalAccrued } from "@/modules/money-market/rewards/RewardsModalAccrued"
 import { RewardsModalRow } from "@/modules/money-market/rewards/RewardsModalRow"
 import { type useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
+import { type ClaimableRow } from "@/modules/strategies/looper/utils/rewards"
 import { scaleHuman } from "@/utils/formatting"
 
 export type EarningPosition = ReturnType<
   typeof useLooperRewards
 >["earning"][number]
-
-export type ClaimableRow = {
-  assetId: string
-  symbol: string
-  amount: string
-  amountUsd: string
-}
 
 export type LooperRewardsModalContentProps = {
   claimable: ClaimableRow[]

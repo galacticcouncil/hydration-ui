@@ -51,6 +51,7 @@ import {
   buildPositionClaimCalls,
   buildPositionPrimeClaimCalls,
   fitsClaimBatch,
+  getLooperClaimSummary,
   getPositionRewardsListing,
   getPrimeForwardAmount,
   sumRewardsUsd,
@@ -83,10 +84,14 @@ const useLooperRewardsValue = () => {
   const evmAddress = useEvmAddress()
   const queryClient = useQueryClient()
   const { config, market } = useMoneyMarket()
-  const { data: owned } = useOwnedLooperPositions()
-  const { data: reserves } = useMarketReserves()
+  const { data: owned, isError: isOwnedError } = useOwnedLooperPositions()
+  const { data: reserves, isError: isReservesError } = useMarketReserves()
 
-  const { data, dataUpdatedAt } = useQuery({
+  const {
+    data,
+    dataUpdatedAt,
+    isError: isRewardsError,
+  } = useQuery({
     queryKey: [
       LOOPER_QUERY_KEY_PREFIX,
       "rewards",
@@ -300,6 +305,8 @@ const useLooperRewardsValue = () => {
     [distributor.distributor, ownerState?.accountBalance, prime, reward],
   )
   const isLoaded = !!data && !!reserves
+  const isSettled =
+    isLoaded || isOwnedError || isReservesError || isRewardsError
 
   return useMemo(
     () => ({
@@ -310,8 +317,18 @@ const useLooperRewardsValue = () => {
       prime,
       primeClaim,
       isLoaded,
+      isSettled,
     }),
-    [positions, earning, primePriceUsd, byAddress, prime, primeClaim, isLoaded],
+    [
+      positions,
+      earning,
+      primePriceUsd,
+      byAddress,
+      prime,
+      primeClaim,
+      isLoaded,
+      isSettled,
+    ],
   )
 }
 
@@ -426,4 +443,28 @@ export const useClaimLooperRewards = () => {
       )
     },
   })
+}
+
+export const useLooperRewardsClaim = () => {
+  const { positions, earning, prime, primePriceUsd, primeClaim } =
+    useLooperRewards()
+  const { market } = useMoneyMarket()
+  const { mutate, isPending, error } = useClaimLooperRewards()
+
+  const summary = useMemo(
+    () => getLooperClaimSummary({ positions, prime, market }),
+    [market, positions, prime],
+  )
+
+  return {
+    ...summary,
+    positions,
+    earning,
+    prime,
+    primePriceUsd,
+    isClaiming: isPending,
+    isNothingClaimable: error instanceof NothingClaimableError,
+    claim: (options?: Parameters<typeof mutate>[1]) =>
+      mutate({ positions: summary.claimable, primeClaim }, options),
+  }
 }

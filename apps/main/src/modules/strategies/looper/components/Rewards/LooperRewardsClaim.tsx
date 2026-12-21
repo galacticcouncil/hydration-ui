@@ -1,4 +1,3 @@
-import { useMoneyMarket } from "@galacticcouncil/money-market/react"
 import {
   Button,
   Flex,
@@ -8,24 +7,16 @@ import {
   ValueStats,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import Big from "big.js"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
 import { LooperRewardsEarning } from "@/modules/strategies/looper/components/Rewards/LooperRewardsEarning"
 import {
   LooperRewardsFrame,
   type LooperRewardsVariant,
 } from "@/modules/strategies/looper/components/Rewards/LooperRewardsFrame"
 import { LooperRewardsModal } from "@/modules/strategies/looper/components/Rewards/LooperRewardsModal"
-import { type ClaimableRow } from "@/modules/strategies/looper/components/Rewards/LooperRewardsModalContent"
-import {
-  NothingClaimableError,
-  useClaimLooperRewards,
-  useLooperRewards,
-} from "@/modules/strategies/looper/hooks/useLooperRewards"
-import { mergeRewards } from "@/modules/strategies/looper/utils/rewards"
+import { useLooperRewardsClaim } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { scaleHuman } from "@/utils/formatting"
 
 type LooperRewardsClaimProps = {
@@ -36,63 +27,37 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
   variant = "inline",
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const { positions, earning, prime, primePriceUsd, primeClaim } =
-    useLooperRewards()
-  const { market } = useMoneyMarket()
-  const claim = useClaimLooperRewards()
+  const {
+    positions,
+    earning,
+    prime,
+    primePriceUsd,
+    claimable,
+    rows,
+    claimableUsd,
+    primePending,
+    isClaiming,
+    isNothingClaimable,
+    claim,
+  } = useLooperRewardsClaim()
   const [isOpen, setIsOpen] = useState(false)
 
-  const claimable = positions.filter(({ isClaimable }) => isClaimable)
-
-  const rewards = mergeRewards(claimable.flatMap((p) => p.rewards))
   const isSection = variant === "section"
   const isStat = variant === "stat"
-  const totalUsd = claimable.reduce((sum, { usd }) => sum + usd, 0)
 
-  const primeHuman = (amount: bigint) =>
-    prime ? scaleHuman(amount, prime.decimals) : "0"
-  const primeForward = claimable.reduce(
-    (sum, p) => sum + (p.prime?.forward ?? 0n),
-    0n,
-  )
-  const primeForwardUsd = claimable
-    .reduce((sum, p) => sum.plus(p.prime?.forwardUsd ?? 0), Big(0))
-    .toFixed()
-  const primePending = positions.reduce(
-    (sum, p) => sum + (p.prime?.pending ?? 0n),
-    0n,
-  )
   const pendingText =
     prime && primePending > 0n
       ? t("common:distributorRewards.accrued.pendingAmount", {
-          value: primeHuman(primePending),
+          value: scaleHuman(primePending, prime.decimals),
           symbol: prime.symbol,
         })
       : undefined
-  const claimableRows: ClaimableRow[] = [
-    ...rewards.map((reward) => ({
-      assetId: reserveAssetId(reward.rewardTokenAddress, market),
-      symbol: reward.rewardTokenSymbol,
-      amount: reward.amount,
-      amountUsd: reward.amountUsd,
-    })),
-    ...(prime && primeForward > 0n
-      ? [
-          {
-            assetId: prime.id,
-            symbol: prime.symbol,
-            amount: primeHuman(primeForward),
-            amountUsd: primeForwardUsd,
-          },
-        ]
-      : []),
-  ]
 
   const action = claimable.length ? (
     <LoadingButton
       size="small"
-      isLoading={claim.isPending}
-      disabled={claim.isPending}
+      isLoading={isClaiming}
+      disabled={isClaiming}
       onClick={() => setIsOpen(true)}
     >
       {t("common:claim")}
@@ -106,19 +71,19 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
     <LooperRewardsModal
       open={isOpen}
       onOpenChange={setIsOpen}
-      claimable={claimableRows}
-      claimableUsd={totalUsd}
-      isClaiming={claim.isPending}
+      claimable={rows}
+      claimableUsd={claimableUsd}
+      isClaiming={isClaiming}
       onClaim={() => {
         setIsOpen(false)
-        claim.mutate({ positions: claimable, primeClaim })
+        claim()
       }}
       positions={earning}
       prime={prime}
       priceUsd={primePriceUsd}
     />
   )
-  const claimError = claim.error instanceof NothingClaimableError && (
+  const claimError = isNothingClaimable && (
     <Text
       role="alert"
       fs="p6"
@@ -158,7 +123,7 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
               wrap
               size="small"
               label={t("looper.rewards.title")}
-              value={t("common:currency", { value: totalUsd })}
+              value={t("common:currency", { value: claimableUsd })}
               bottomLabel={pendingText}
             />
           ) : (
@@ -167,7 +132,7 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
                 {t("looper.rewards.title")}
               </Text>
               <Text fs="p4" lh={1} fw={500}>
-                {t("common:currency", { value: totalUsd })}
+                {t("common:currency", { value: claimableUsd })}
               </Text>
               {pendingText && (
                 <Text fs="p6" lh={1} color={getToken("text.low")}>

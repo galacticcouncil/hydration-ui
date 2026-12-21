@@ -1,5 +1,6 @@
 import type {
   ClaimableReward,
+  MarketDescriptor,
   UserReserveIncentives,
 } from "@galacticcouncil/money-market/types"
 import { decodeFunctionData, erc20Abi, type Hex, parseAbi } from "viem"
@@ -10,6 +11,7 @@ import {
   buildPositionClaimCalls,
   buildPositionPrimeClaimCalls,
   fitsClaimBatch,
+  getLooperClaimSummary,
   getPositionRewardsListing,
   mergeRewards,
   sumRewardsUsd,
@@ -251,5 +253,142 @@ describe("getPositionRewardsListing", () => {
         hasPendingPrime: true,
       }),
     ).toEqual({ usd: 0, isClaimable: false, isListed: true })
+  })
+})
+
+describe("getLooperClaimSummary", () => {
+  const MARKET = {
+    market: "hydration_v3",
+    marketTitle: "Hydration",
+    addresses: { HOLLAR_TOKEN: address(99) },
+  } as unknown as MarketDescriptor
+
+  const position = ({
+    rewards = [],
+    usd,
+    isClaimable = true,
+    prime,
+  }: {
+    rewards?: ClaimableReward[]
+    usd: number
+    isClaimable?: boolean
+    prime?: { forward: bigint; forwardUsd: string; pending: bigint }
+  }) => ({ rewards, usd, isClaimable, prime })
+
+  it("merges GDOT of the same token across claimable positions", () => {
+    const first = position({
+      rewards: [reward(20, "0.1", "1.5"), reward(21, "3", "3")],
+      usd: 4.5,
+    })
+    const second = position({ rewards: [reward(20, "0.2", "3")], usd: 3 })
+
+    const summary = getLooperClaimSummary({
+      positions: [first, second],
+      prime: undefined,
+      market: MARKET,
+    })
+
+    expect(summary.claimable).toEqual([first, second])
+    expect(summary.rows).toEqual([
+      { assetId: "20", symbol: "T20", amount: "0.3", amountUsd: "4.5" },
+      { assetId: "21", symbol: "T21", amount: "3", amountUsd: "3" },
+    ])
+    expect(summary.claimableUsd).toBe(7.5)
+    expect(summary.primePending).toBe(0n)
+  })
+
+  const PRIME = { id: "1000", symbol: "PRIME", decimals: 12 }
+  const primeOf = (forward: bigint, forwardUsd: string, pending = 0n) => ({
+    forward,
+    forwardUsd,
+    pending,
+  })
+
+  it("adds forwarded PRIME as its own row", () => {
+    const summary = getLooperClaimSummary({
+      positions: [
+        position({
+          rewards: [reward(20, "0.1", "1.5")],
+          usd: 1.53,
+          prime: primeOf(1_500_000_000_000n, "0.03"),
+        }),
+        position({ usd: 0.02, prime: primeOf(500_000_000_000n, "0.02") }),
+      ],
+      prime: PRIME,
+      market: MARKET,
+    })
+
+    expect(summary.rows).toEqual([
+      { assetId: "20", symbol: "T20", amount: "0.1", amountUsd: "1.5" },
+      { assetId: "1000", symbol: "PRIME", amount: "2", amountUsd: "0.05" },
+    ])
+    expect(summary.claimableUsd).toBe(1.55)
+  })
+
+  it("leaves out the PRIME row when nothing is forwarded", () => {
+    const summary = getLooperClaimSummary({
+      positions: [
+        position({
+          rewards: [reward(20, "0.1", "1.5")],
+          usd: 1.5,
+          prime: primeOf(0n, "0"),
+        }),
+      ],
+      prime: PRIME,
+      market: MARKET,
+    })
+
+    expect(summary.rows).toEqual([
+      { assetId: "20", symbol: "T20", amount: "0.1", amountUsd: "1.5" },
+    ])
+  })
+
+  it("counts a position that can't be claimed only in pending PRIME", () => {
+    const claimable = position({
+      rewards: [reward(20, "0.1", "1.5")],
+      usd: 1.5,
+      prime: primeOf(0n, "0", 2_000_000_000_000n),
+    })
+    const accruing = position({
+      rewards: [reward(20, "0.0001", "0.004")],
+      usd: 0.004,
+      isClaimable: false,
+      prime: primeOf(0n, "0", 3_000_000_000_000n),
+    })
+
+    const summary = getLooperClaimSummary({
+      positions: [claimable, accruing],
+      prime: PRIME,
+      market: MARKET,
+    })
+
+    expect(summary.claimable).toEqual([claimable])
+    expect(summary.rows).toEqual([
+      { assetId: "20", symbol: "T20", amount: "0.1", amountUsd: "1.5" },
+    ])
+    expect(summary.claimableUsd).toBe(1.5)
+    expect(summary.primePending).toBe(5_000_000_000_000n)
+  })
+
+  it("has no rows and a zero total when nothing can be claimed", () => {
+    const summary = getLooperClaimSummary({
+      positions: [
+        position({
+          rewards: [reward(20, "0.0001", "0.004")],
+          usd: 0.004,
+          isClaimable: false,
+          prime: primeOf(0n, "0", 1_000_000_000_000n),
+        }),
+      ],
+      prime: PRIME,
+      market: MARKET,
+    })
+
+    expect(summary).toEqual({
+      claimable: [],
+      rows: [],
+      claimableUsd: 0,
+      primePending: 1_000_000_000_000n,
+    })
   })
 })

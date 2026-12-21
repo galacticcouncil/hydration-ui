@@ -250,8 +250,6 @@
   "navigation.portfolio.title": "Portfolio",
   "navigation.portfolioOverview.title": "Overview",
   "navigation.portfolioOverview.description": "Your multichain portfolio, liquidity positions and more",
-  "navigation.portfolioLooper.title": "Looper",
-  "navigation.portfolioLooper.description": "Track and manage your Looper positions",
   "navigation.portfolioTracked.title": "Tracked Wallets",
   "navigation.portfolioTracked.description": "Track balances of other wallets",
   "navigation.statsOverview.title": "Overview",

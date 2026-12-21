@@ -44,7 +44,6 @@ export const LINKS = {
   swapTwap: "/trade/swap/$tab",
   portfolio: "/portfolio",
   portfolioOverview: "/portfolio",
-  portfolioLooper: "/portfolio/looper",
   portfolioTracked: "/portfolio/tracked",
   crossChain: "/cross-chain",
   crossChainHistory: "/cross-chain/history",
@@ -213,11 +212,6 @@ export const NAVIGATION: NavigationItem[] = [
         icon: WalletIcon,
       },
       {
-        key: "portfolioLooper",
-        to: LINKS.portfolioLooper,
-        icon: Blend,
-      },
-      {
         key: "portfolioTracked",
         to: LINKS.portfolioTracked,
         icon: GlassesIcon,
@@ -294,10 +288,6 @@ export const getMenuTranslations = (t: TFunction) =>
     portfolioOverview: {
       title: t("navigation.portfolioOverview.title"),
       description: t("navigation.portfolioOverview.description"),
-    },
-    portfolioLooper: {
-      title: t("navigation.portfolioLooper.title"),
-      description: t("navigation.portfolioLooper.description"),
     },
     portfolioTracked: {
       title: t("navigation.portfolioTracked.title"),

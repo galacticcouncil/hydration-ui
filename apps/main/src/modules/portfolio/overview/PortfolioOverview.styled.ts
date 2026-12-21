@@ -1,4 +1,10 @@
-import { Box, Button, Paper, Stack } from "@galacticcouncil/ui/components"
+import {
+  Box,
+  Button,
+  LoadingButton,
+  Paper,
+  Stack,
+} from "@galacticcouncil/ui/components"
 import { mq } from "@galacticcouncil/ui/theme"
 import { css, styled } from "@galacticcouncil/ui/utils"
 
@@ -240,7 +246,7 @@ export const SPortfolioOverviewStat = styled(Box)(
   `,
 )
 
-export const SPortfolioClaimButton = styled(Button)(
+export const SPortfolioClaimButton = styled(LoadingButton)(
   ({ theme }) => css`
     padding: 0 ${theme.buttons.paddings.primary};
     border-radius: ${theme.containers.cornerRadius.buttonsPrimary};

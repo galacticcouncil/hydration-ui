@@ -1,12 +1,14 @@
 import { buildClaimAllRewards } from "@galacticcouncil/money-market/core"
 import type {
   ClaimableReward,
+  MarketDescriptor,
   UserReserveIncentives,
 } from "@galacticcouncil/money-market/types"
 import Big from "big.js"
 import { encodeFunctionData, erc20Abi, type Hex, parseAbi } from "viem"
 
 import { MIN_CLAIMABLE_INCENTIVES_USDT } from "@/modules/money-market/constants"
+import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
 import { EVM_CALL_GAS } from "@/modules/strategies/bil/config/constants"
 import { type BatchEvmCall } from "@/modules/strategies/bil/hooks/useVaultWrites"
 import { LOOPER_POSITION_ABI } from "@/modules/strategies/looper/config/abi"
@@ -17,6 +19,7 @@ import {
   LOOPER_PRIME_CLAIM_GAS,
   LOOPER_PRIME_FORWARD_GAS,
 } from "@/modules/strategies/looper/config/constants"
+import { scaleHuman } from "@/utils/formatting"
 
 /** The position is the account that earns, so it has to claim itself, via `execute`. */
 export const buildPositionClaimCalls = (
@@ -170,4 +173,72 @@ export const mergeRewards = (rewards: ClaimableReward[]): ClaimableReward[] => {
   }
 
   return [...merged.values()]
+}
+
+export type ClaimableRow = {
+  assetId: string
+  symbol: string
+  amount: string
+  amountUsd: string
+}
+
+type LooperClaimPosition = {
+  isClaimable: boolean
+  rewards: ClaimableReward[]
+  usd: number
+  /** Raw PRIME amounts. */
+  prime?: { forward: bigint; forwardUsd: string; pending: bigint }
+}
+
+type LooperClaimPrime = { id: string; symbol: string; decimals: number }
+
+export const getLooperClaimSummary = <P extends LooperClaimPosition>({
+  positions,
+  prime,
+  market,
+}: {
+  positions: P[]
+  prime: LooperClaimPrime | undefined
+  market: MarketDescriptor
+}) => {
+  const claimable = positions.filter(({ isClaimable }) => isClaimable)
+
+  const gdotRows: ClaimableRow[] = mergeRewards(
+    claimable.flatMap((p) => p.rewards),
+  ).map((reward) => ({
+    assetId: reserveAssetId(reward.rewardTokenAddress, market),
+    symbol: reward.rewardTokenSymbol,
+    amount: reward.amount,
+    amountUsd: reward.amountUsd,
+  }))
+
+  const primeForward = claimable.reduce(
+    (sum, p) => sum + (p.prime?.forward ?? 0n),
+    0n,
+  )
+  const primeRows: ClaimableRow[] =
+    prime && primeForward > 0n
+      ? [
+          {
+            assetId: prime.id,
+            symbol: prime.symbol,
+            amount: scaleHuman(primeForward, prime.decimals),
+            amountUsd: claimable
+              .reduce((sum, p) => sum.plus(p.prime?.forwardUsd ?? 0), Big(0))
+              .toFixed(),
+          },
+        ]
+      : []
+  const rows = [...gdotRows, ...primeRows]
+
+  return {
+    claimable,
+    rows,
+    claimableUsd: claimable.reduce((sum, { usd }) => sum + usd, 0),
+    /** Raw PRIME. */
+    primePending: positions.reduce(
+      (sum, p) => sum + (p.prime?.pending ?? 0n),
+      0n,
+    ),
+  }
 }

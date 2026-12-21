@@ -38,19 +38,37 @@ import {
   SPortfolioTableWrapper,
 } from "@/modules/portfolio/overview/PortfolioOverview.styled"
 import { PortfolioSummary } from "@/modules/portfolio/overview/PortfolioSummary"
+import { useRpcProvider } from "@/providers/rpcProvider"
 
 export const portfolioOverviewTabs = [
   "all",
   "assets",
   "liquidity",
+  "looper",
   "bonds",
 ] as const
+
+type PortfolioOverviewTab = (typeof portfolioOverviewTabs)[number]
+
+export const usePortfolioOverviewTabs = () => {
+  const { featureFlags } = useRpcProvider()
+
+  return portfolioOverviewTabs.filter(
+    (category) => category !== "looper" || featureFlags.looperEnabled,
+  )
+}
+
+export const getVisiblePortfolioOverviewTab = (
+  category: PortfolioOverviewTab,
+  tabs: ReadonlyArray<PortfolioOverviewTab>,
+): PortfolioOverviewTab => (tabs.includes(category) ? category : "assets")
 
 type Props = {
   readonly searchPhrase: string
   readonly onSearchPhraseChange: (searchPhrase: string) => void
   readonly sortingProps: SortingProps
   readonly liquidityContent: ReactNode
+  readonly looperContent: ReactNode
   readonly bondsContent: ReactNode
 }
 
@@ -59,13 +77,16 @@ export const PortfolioOverview: FC<Props> = ({
   onSearchPhraseChange,
   sortingProps,
   liquidityContent,
+  looperContent,
   bondsContent,
 }) => {
   const { t } = useTranslation(["wallet", "common"])
 
   const [showAllAssets, setShowAllAssets] = useState(false)
 
-  const { category: activeTab } = useSearch({ from: "/portfolio/" })
+  const { category } = useSearch({ from: "/portfolio/" })
+  const tabs = usePortfolioOverviewTabs()
+  const activeTab = getVisiblePortfolioOverviewTab(category, tabs)
 
   const { data, hasSmallBalances, isEmpty, isLoading } =
     useMyAssetsTableData(showAllAssets)
@@ -95,6 +116,7 @@ export const PortfolioOverview: FC<Props> = ({
       ),
     },
     { category: "liquidity", content: liquidityContent },
+    { category: "looper", content: looperContent },
     { category: "bonds", content: bondsContent },
   ] as const
 
@@ -164,7 +186,7 @@ export const PortfolioOverview: FC<Props> = ({
                   gap="base"
                   p="m"
                   horizontalEdgeOffset="xl"
-                  items={portfolioOverviewTabs.map<TabItem>((category) => ({
+                  items={tabs.map<TabItem>((category) => ({
                     to: "/portfolio/",
                     title:
                       category === "all"
@@ -174,7 +196,12 @@ export const PortfolioOverview: FC<Props> = ({
                     resetScroll: false,
                   }))}
                   renderItem={(item) => (
-                    <TabMenuItem size="small" item={item} variant="muted" />
+                    <TabMenuItem
+                      size="small"
+                      item={item}
+                      variant="muted"
+                      isActive={item.search?.category === activeTab}
+                    />
                   )}
                 />
                 <Separator />
@@ -184,7 +211,8 @@ export const PortfolioOverview: FC<Props> = ({
                   {sections
                     .filter(
                       ({ category }) =>
-                        activeTab === "all" || activeTab === category,
+                        tabs.includes(category) &&
+                        (activeTab === "all" || activeTab === category),
                     )
                     .map(({ category, content }, index) => (
                       <Fragment key={category}>
