@@ -16,7 +16,10 @@ import {
   type LooperRewardsVariant,
 } from "@/modules/strategies/looper/components/Rewards/LooperRewardsFrame"
 import { LooperRewardsModal } from "@/modules/strategies/looper/components/Rewards/LooperRewardsModal"
-import { useLooperRewardsClaim } from "@/modules/strategies/looper/hooks/useLooperRewards"
+import {
+  NothingClaimableError,
+  useLooperRewardsClaim,
+} from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { scaleHuman } from "@/utils/formatting"
 
 type LooperRewardsClaimProps = {
@@ -74,10 +77,14 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
       claimable={rows}
       claimableUsd={claimableUsd}
       isClaiming={isClaiming}
-      onClaim={() => {
-        setIsOpen(false)
-        claim()
-      }}
+      onClaim={() =>
+        claim({
+          onSuccess: () => setIsOpen(false),
+          onError: (error) => {
+            if (error instanceof NothingClaimableError) setIsOpen(false)
+          },
+        })
+      }
       positions={earning}
       prime={prime}
       priceUsd={primePriceUsd}

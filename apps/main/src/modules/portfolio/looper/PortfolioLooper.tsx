@@ -18,6 +18,7 @@ import { SortingProps } from "@/hooks/useDataTableUrlSorting"
 import { PortfolioLooperSkeleton } from "@/modules/portfolio/looper/PortfolioLooperSkeleton"
 import { PortfolioLooperTable } from "@/modules/portfolio/looper/PortfolioLooperTable"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
+import { SPortfolioChainsList } from "@/modules/portfolio/overview/PortfolioOverview.styled"
 import {
   type LooperPositionAction,
   LooperPositionModals,
@@ -52,40 +53,42 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = ({ sortingProps }) => {
   return (
     <>
       {sections.length ? (
-        sections.map(({ kind, rows, netValueUsd }) => (
-          <CollapsibleRoot key={kind} defaultOpen>
-            <CollapsibleTrigger asChild>
-              <PortfolioChainHeader
-                isExpandable
-                isLoading={false}
-                name={t(`strategies:looper.positions.${kind}`)}
-                badge={
-                  <Chip size="extra-small" rounded>
-                    {rows.length}
-                  </Chip>
-                }
-                totalDisplay={t("common:currency", { value: netValueUsd })}
-              />
-            </CollapsibleTrigger>
-            <CollapsibleContent
-              forceMount
-              animationDurationMs={400}
-              sx={{ overflow: "hidden" }}
-            >
-              <Box sx={{ minHeight: 0 }}>
-                <PortfolioLooperTable
-                  kind={kind}
-                  rows={rows}
-                  sortingProps={sortingProps}
-                  isExiting={
-                    writes.withdraw.isPending || writes.close.isPending
+        <SPortfolioChainsList>
+          {sections.map(({ kind, rows, netValueUsd }) => (
+            <CollapsibleRoot key={kind} defaultOpen>
+              <CollapsibleTrigger asChild>
+                <PortfolioChainHeader
+                  isExpandable
+                  isLoading={false}
+                  name={t(`strategies:looper.positions.${kind}`)}
+                  badge={
+                    <Chip size="extra-small" rounded>
+                      {rows.length}
+                    </Chip>
                   }
-                  onAction={setModal}
+                  totalDisplay={t("common:currency", { value: netValueUsd })}
                 />
-              </Box>
-            </CollapsibleContent>
-          </CollapsibleRoot>
-        ))
+              </CollapsibleTrigger>
+              <CollapsibleContent
+                forceMount
+                animationDurationMs={400}
+                sx={{ overflow: "hidden" }}
+              >
+                <Box sx={{ minHeight: 0 }}>
+                  <PortfolioLooperTable
+                    kind={kind}
+                    rows={rows}
+                    sortingProps={sortingProps}
+                    isExiting={
+                      writes.withdraw.isPending || writes.close.isPending
+                    }
+                    onAction={setModal}
+                  />
+                </Box>
+              </CollapsibleContent>
+            </CollapsibleRoot>
+          ))}
+        </SPortfolioChainsList>
       ) : (
         <EmptyState
           sx={{ py: "xxxl" }}

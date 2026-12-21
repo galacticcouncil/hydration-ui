@@ -1,5 +1,4 @@
 import {
-  LoadingButton,
   Modal,
   ModalBody,
   ModalContentDivider,
@@ -13,16 +12,9 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
-import { AuthorizedAction } from "@/components/AuthorizedAction/AuthorizedAction"
-import {
-  BreakdownRow,
-  WalletRewardsBreakdown,
-} from "@/modules/portfolio/overview/Rewards/WalletRewardsBreakdown"
+import { PortfolioRewardsOverview } from "@/modules/portfolio/overview/Rewards/PortfolioRewardsOverview"
 import { LooperRewardsModalContent } from "@/modules/strategies/looper/components/Rewards/LooperRewardsModalContent"
-import {
-  NothingClaimableError,
-  type useLooperRewardsClaim,
-} from "@/modules/strategies/looper/hooks/useLooperRewards"
+import { type useLooperRewardsClaim } from "@/modules/strategies/looper/hooks/useLooperRewards"
 
 export type PortfolioRewardsTab = "overview" | "looper"
 
@@ -30,8 +22,6 @@ type PortfolioRewardsModalProps = {
   tab: PortfolioRewardsTab | null
   onTabChange: (tab: PortfolioRewardsTab | null) => void
   claimAll: {
-    isEmpty: boolean
-    isLoading: boolean
     isClaiming: boolean
     claim: () => void
   }
@@ -48,16 +38,8 @@ export const PortfolioRewardsModal: FC<PortfolioRewardsModalProps> = ({
 
   const activeTab = looper ? tab : "overview"
 
-  const claimLooper = () => {
-    if (!looper) return
-
-    onTabChange(null)
-    looper.claim({
-      onError: (error) => {
-        if (error instanceof NothingClaimableError) onTabChange("looper")
-      },
-    })
-  }
+  const claimLooper = () =>
+    looper?.claim({ onSuccess: () => onTabChange(null) })
 
   return (
     <Modal
@@ -104,41 +86,10 @@ export const PortfolioRewardsModal: FC<PortfolioRewardsModalProps> = ({
               )}
             </Stack>
           ) : (
-            <Stack gap="l">
-              <Stack gap="s">
-                <WalletRewardsBreakdown />
-                {looper && (
-                  <BreakdownRow
-                    label={t("rewards.looper")}
-                    value={t("common:currency", {
-                      value: looper.claimableUsd,
-                    })}
-                    onClick={() => onTabChange("looper")}
-                  />
-                )}
-              </Stack>
-              <AuthorizedAction size="large" width="100%">
-                <LoadingButton
-                  width="100%"
-                  size="large"
-                  isLoading={claimAll.isClaiming}
-                  disabled={claimAll.isEmpty || claimAll.isClaiming}
-                  onClick={() => {
-                    onTabChange(null)
-                    claimAll.claim()
-                  }}
-                >
-                  {claimAll.isEmpty && !claimAll.isLoading
-                    ? t("rewards.claim.empty")
-                    : t("rewards.claim")}
-                </LoadingButton>
-              </AuthorizedAction>
-              {looper && (
-                <Text fs="p6" color={getToken("text.medium")}>
-                  {t("rewards.claim.looperSeparately")}
-                </Text>
-              )}
-            </Stack>
+            <PortfolioRewardsOverview
+              isClaiming={claimAll.isClaiming}
+              onClaim={claimAll.claim}
+            />
           )}
         </Stack>
       </ModalBody>

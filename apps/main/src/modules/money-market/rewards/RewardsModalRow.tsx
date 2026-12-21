@@ -9,9 +9,10 @@ import { AssetLogo } from "@/components/AssetLogo"
 type RewardsModalRowProps = {
   assetId: string | string[]
   label: string
-  symbol: string
+  /** Without one, `amount` is already a value in the display currency. */
+  symbol?: string
   amount: string
-  amountUsd: string
+  amountUsd?: string
 }
 
 /** One reward in the rewards window: the token on the left, the amount on the right. */
@@ -37,7 +38,7 @@ export const RewardsModalRow: FC<RewardsModalRowProps> = ({
           {t("currency", { value: amount, symbol })}
         </Text>
         {/* no price: the amount alone, not a value of zero */}
-        {Big(amountUsd).gt(0) && (
+        {!!amountUsd && Big(amountUsd).gt(0) && (
           <Text fs="p5" lh={1} color={getToken("text.low")}>
             {t("currency", { value: amountUsd, maximumFractionDigits: 2 })}
           </Text>

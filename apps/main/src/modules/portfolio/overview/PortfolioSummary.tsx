@@ -20,7 +20,10 @@ import {
   PortfolioRewardsModal,
   type PortfolioRewardsTab,
 } from "@/modules/portfolio/overview/Rewards/PortfolioRewardsModal"
-import { BreakdownRow } from "@/modules/portfolio/overview/Rewards/WalletRewardsBreakdown"
+import {
+  BreakdownRow,
+  WalletRewardsBreakdown,
+} from "@/modules/portfolio/overview/Rewards/WalletRewardsBreakdown"
 import { useClaimAllWalletRewards } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.claim"
 import { useWalletRewardsSectionData } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.data"
 import { useLooperRewardsClaim } from "@/modules/strategies/looper/hooks/useLooperRewards"
@@ -176,6 +179,17 @@ export const PortfolioSummary: FC = memo(() => {
       label: t("myAssets.claimableRewards"),
       value: t("common:currency", { value: claimableRewards }),
       isLoading: isClaimableRewardsLoading,
+      tooltip: (
+        <Stack gap="s">
+          <WalletRewardsBreakdown />
+          {featureFlags.looperEnabled && (
+            <BreakdownRow
+              label={t("rewards.looper")}
+              value={t("common:currency", { value: looperClaimableUsd })}
+            />
+          )}
+        </Stack>
+      ),
       cta: (
         <SPortfolioClaimButton
           isLoading={claimAll.isPending || looperRewards.isClaiming}
@@ -249,10 +263,11 @@ export const PortfolioSummary: FC = memo(() => {
         tab={rewardsTab}
         onTabChange={setRewardsTab}
         claimAll={{
-          isEmpty: rewards.isEmpty,
-          isLoading: rewards.isLoading,
           isClaiming: claimAll.isPending,
-          claim: () => claimAll.mutate(),
+          claim: () =>
+            claimAll.mutate(undefined, {
+              onSuccess: () => setRewardsTab(null),
+            }),
         }}
         looper={hasLooperRewards ? looperRewards : undefined}
       />

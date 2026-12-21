@@ -107,6 +107,23 @@ const useGetClaimStakingTx = () => {
   }, [papi, positionId, newProcessedVotesIds])
 }
 
+/**
+ * What the claim collects, as a list for its button and toasts
+ * ("incentives and farming"); empty when there is nothing.
+ */
+export const useWalletRewardsClaimSources = () => {
+  const { t, i18n } = useTranslation("wallet")
+  const { incentives, farming, referral } = useWalletRewardsSectionData()
+
+  const sources = [
+    ...(incentives.isEmpty ? [] : [t("rewards.claim.source.incentives")]),
+    ...(farming.isEmpty ? [] : [t("rewards.claim.source.farming")]),
+    ...(referral.isEmpty ? [] : [t("rewards.claim.source.referrals")]),
+  ]
+
+  return new Intl.ListFormat(i18n.language).format(sources)
+}
+
 export const useClaimAllWalletRewards = () => {
   const { t } = useTranslation("wallet")
   const rpc = useRpcProvider()
@@ -123,6 +140,7 @@ export const useClaimAllWalletRewards = () => {
   const getClaimDistributorTx = useGetClaimDistributorTx()
   const walletRewards = useWalletRewardsSectionData()
   const invalidateStakeData = useInvalidateStakeData()
+  const sources = useWalletRewardsClaimSources()
 
   return useMutation({
     mutationFn: async () => {
@@ -141,8 +159,8 @@ export const useClaimAllWalletRewards = () => {
       ]
 
       const toasts = {
-        submitted: t("rewards.claim.toasts.submitted"),
-        success: t("rewards.claim.toasts.success"),
+        submitted: t("rewards.claim.toasts.submitted", { sources }),
+        success: t("rewards.claim.toasts.success", { sources }),
       }
 
       const result = await createBatch({

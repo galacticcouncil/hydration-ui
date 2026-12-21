@@ -13,7 +13,10 @@ import { useRewardsDistributorAccrued } from "@/api/rewardsDistributor"
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
 import { DistributorAccruedRewards } from "@/components/DistributorAccruedRewards/DistributorAccruedRewards"
 import { LINKS } from "@/config/navigation"
-import { useClaimAllWalletRewards } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.claim"
+import {
+  useClaimAllWalletRewards,
+  useWalletRewardsClaimSources,
+} from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.claim"
 import { useWalletRewardsSectionData } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.data"
 import { SWalletRewardsSection } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.styled"
 import { WalletRewardsSectionEmpty } from "@/modules/portfolio/overview/Rewards/WalletRewardsSectionEmpty"
@@ -27,6 +30,7 @@ export const WalletRewardsSection: FC = () => {
     useWalletRewardsSectionData()
 
   const claimAll = useClaimAllWalletRewards()
+  const sources = useWalletRewardsClaimSources()
   const distributorAccrued = useRewardsDistributorAccrued()
 
   const [incentivesDisplay] = useDisplayAssetPrice(
@@ -112,9 +116,11 @@ export const WalletRewardsSection: FC = () => {
           disabled={isEmpty}
           onClick={() => claimAll.mutate()}
         >
-          {isEmpty && !isLoading
-            ? t("rewards.claim.empty")
-            : t("rewards.claim")}
+          {sources
+            ? t("rewards.claim", { sources })
+            : isLoading
+              ? t("common:claim")
+              : t("rewards.claim.empty")}
         </LoadingButton>
         <Text fs={pxToRem(9)} lh={1} color={getToken("text.low")}>
           {t("rewards.claim.description")}
