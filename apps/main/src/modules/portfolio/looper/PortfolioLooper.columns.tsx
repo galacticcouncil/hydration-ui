@@ -13,6 +13,7 @@ import { PortfolioLooperNetValue } from "@/modules/portfolio/looper/PortfolioLoo
 import { PortfolioLooperPnl } from "@/modules/portfolio/looper/PortfolioLooperPnl"
 import { PortfolioLooperPosition } from "@/modules/portfolio/looper/PortfolioLooperPosition"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
+import { LooperPnlLabel } from "@/modules/strategies/looper/components/Shared/LooperPnlLabel"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
 export enum PortfolioLooperColumnId {
@@ -82,7 +83,7 @@ export const usePortfolioLooperColumns = ({
       ...sortable,
       id: PortfolioLooperColumnId.Pnl,
       size: 120,
-      header: t("looper.positions.pnl"),
+      header: () => <LooperPnlLabel />,
       cell: ({ row }) => <PortfolioLooperPnl row={row.original} />,
     })
 

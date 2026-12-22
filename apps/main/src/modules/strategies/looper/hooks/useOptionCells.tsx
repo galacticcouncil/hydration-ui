@@ -32,13 +32,19 @@ export const useOptionCells = () => {
         </AssetLabelFullContainer>
       </TableCell>
     ),
-    apy: (value: number | null) => (
+    /** `leverage` is the shown leverage the APY applies to. */
+    apy: (value: number | null, leverage?: number) => (
       <TableCell sx={{ textAlign: "end" }}>
         <Text fs="p4" fw={600} color={apyColor(value)}>
           {value === null
             ? t("common:notAvailable")
             : t("common:percent", { value: value * 100 })}
         </Text>
+        {value !== null && leverage !== undefined && (
+          <Text fs="p6" color={getToken("text.low")}>
+            {t("cards.looper.atLeverage", { value: leverage })}
+          </Text>
+        )}
       </TableCell>
     ),
     leverage: (value: number) => (

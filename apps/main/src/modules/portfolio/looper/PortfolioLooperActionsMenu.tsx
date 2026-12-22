@@ -10,14 +10,17 @@ import {
 import { ComponentProps, FC, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { type PortfolioLooperActionsProps } from "@/modules/portfolio/looper/PortfolioLooperActions"
 import { type PortfolioLooperMenuAction } from "@/modules/portfolio/looper/PortfolioLooperActions.utils"
 import { SMenuLabelText } from "@/modules/strategies/looper/components/Shared/MenuLabelText.styled"
+import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
-type PortfolioLooperActionsMenuProps = Pick<
-  PortfolioLooperActionsProps,
-  "row" | "onAction"
-> & {
+type PortfolioLooperActionsMenuProps = {
+  readonly row: LooperPositionRow
+  readonly onAction: (modal: {
+    action: PortfolioLooperMenuAction["action"]
+    position: LooperPosition
+  }) => void
   readonly actions: ReadonlyArray<PortfolioLooperMenuAction>
   readonly size?: ComponentProps<typeof DropdownMenuContent>["size"]
   readonly children: ReactNode

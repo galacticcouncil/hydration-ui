@@ -26,15 +26,19 @@ import {
   isLoopEnabled,
   type LooperPair,
 } from "@/modules/strategies/looper/config/pairs"
-import { usePairRiskLevels } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
+import {
+  type PairRisk,
+  usePairRiskLevels,
+} from "@/modules/strategies/looper/hooks/usePairRiskLevels"
 import { withLoopProgramIncentive } from "@/modules/strategies/looper/utils/apy"
 import { getLooperUnavailableReason } from "@/modules/strategies/looper/utils/availability"
 import {
+  getBestNetApy,
   getDeployHealthFactor,
   getMaxLeverage,
   getSliderMaxLeverage,
-  projectLooperPosition,
 } from "@/modules/strategies/looper/utils/projection"
+import { getMinLeverage } from "@/modules/strategies/looper/utils/trade"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
@@ -134,22 +138,27 @@ const usePairMetricsResolver = () => {
             })
           : null
 
-      const risk =
-        data && collateralReserve && debtReserve
-          ? riskOf(pair.collateralAssetId, pair.debtAssetId, {
-              correlated: isCorrelated(collateralReserve, debtReserve),
-              hf: data.maxLeverageHf,
-            })
-          : null
       const isLowRisk = !!findLoopGroup(
         pair.collateralAssetId,
         pair.debtAssetId,
       )?.lowRisk
+      const riskAt = (hf: number): PairRisk | null => {
+        const risk =
+          data && collateralReserve && debtReserve
+            ? riskOf(pair.collateralAssetId, pair.debtAssetId, {
+                correlated: isCorrelated(collateralReserve, debtReserve),
+                hf,
+              })
+            : null
+        return risk && isLowRisk ? { ...risk, level: "low" } : risk
+      }
 
       return {
         pair,
         data,
-        risk: risk && isLowRisk ? { ...risk, level: "low" as const } : risk,
+        // at max leverage: the worst case a picker shows
+        risk: data ? riskAt(data.maxLeverageHf) : null,
+        riskAt,
         collateralReserve,
         debtReserve,
         supplyRate,
@@ -325,18 +334,15 @@ const getPairMetrics = ({
     },
   )
 
-  const maxNetApy =
+  // the best net APY on the slider, and the leverage it applies to
+  const best =
     supplyApy !== null && borrowApy !== null && maxLeverage > 1
-      ? projectLooperPosition({
-          amount: 1,
-          collateralPriceUsd: Number(collateralReserve.priceInUsd),
-          debtPriceUsd: Number(debtReserve.priceInUsd),
-          leverage: maxLeverage,
-          lt,
-          minHf,
+      ? getBestNetApy({
+          minLeverage: getMinLeverage(pair),
+          maxLeverage,
           supplyApy,
           borrowApy,
-        }).netApy
+        })
       : null
 
   return {
@@ -348,7 +354,8 @@ const getPairMetrics = ({
     supplyApy,
     supplyApyWithoutProgram,
     borrowApy,
-    maxNetApy,
+    maxNetApy: best?.netApy ?? null,
+    maxNetApyLeverage: best?.leverage ?? maxLeverage,
     availableLiquidity:
       hollarRoom !== undefined ? hollarRoom : debtReserve.availableLiquidity,
     unavailableReason,

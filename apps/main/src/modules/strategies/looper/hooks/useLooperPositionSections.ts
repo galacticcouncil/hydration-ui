@@ -1,21 +1,23 @@
 import { uniqueBy } from "remeda"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { useCloseValues } from "@/modules/strategies/looper/hooks/useExitQuotes"
 import { useLooperPairsMetrics } from "@/modules/strategies/looper/hooks/useLooperPairMetrics"
 import { useLooperPositions } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { usePositionCostBases } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import {
   getLooperPositionSections,
-  needsCostBasis,
+  getRealizedUnit,
 } from "@/modules/strategies/looper/utils/positions"
 
 type LooperPositionSectionsOptions = {
-  readCostBases?: boolean
+  // principal histories and exit quotes, which only PnL needs
+  readPnl?: boolean
 }
 
 export const useLooperPositionSections = ({
-  readCostBases = true,
+  readPnl = true,
 }: LooperPositionSectionsOptions = {}) => {
   const {
     data: positions,
@@ -37,16 +39,17 @@ export const useLooperPositionSections = ({
     ),
   )
 
-  const costBasisSlugs = markets
-    .filter(needsCostBasis)
-    .map(({ pair }) => pair.slug)
-  const withCostBasis = positions.filter(({ pair }) =>
-    costBasisSlugs.includes(pair.slug),
+  // every position reads its principal history for realized PnL; a cost basis
+  // in it drives PnL where the contract's misses the price move or the yield
+  const costUnits = new Map(
+    markets.map((market) => [market.pair.slug, getRealizedUnit(market)]),
   )
-  const costBases = usePositionCostBases(
-    withCostBasis,
-    readCostBases && isSettled,
-  )
+  const withCostBasis = positions.flatMap((position) => {
+    const unit = costUnits.get(position.pair.slug)
+    return unit ? [{ position, unit }] : []
+  })
+  const costBases = usePositionCostBases(withCostBasis, readPnl && isSettled)
+  const closeValues = useCloseValues(positions, markets, readPnl)
 
   return {
     ...getLooperPositionSections({
@@ -54,8 +57,12 @@ export const useLooperPositionSections = ({
       markets,
       display,
       costBases: new Map(
-        withCostBasis.map(({ address }, i) => [address, costBases[i]!]),
+        withCostBasis.map(({ position }, i) => [
+          position.address,
+          costBases[i]!,
+        ]),
       ),
+      closeValues,
       rewards: byAddress,
       now: Date.now(),
     }),

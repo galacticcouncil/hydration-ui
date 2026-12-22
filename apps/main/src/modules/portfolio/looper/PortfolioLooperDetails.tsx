@@ -21,6 +21,7 @@ import {
   SAssetDetailModalBody,
 } from "@/modules/portfolio/overview/MyAssets/AssetDetailNativeMobileModal.styled"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
+import { LooperPnlLabel } from "@/modules/strategies/looper/components/Shared/LooperPnlLabel"
 
 export const PortfolioLooperDetails: FC<PortfolioLooperActionsProps> = ({
   row,
@@ -44,7 +45,7 @@ export const PortfolioLooperDetails: FC<PortfolioLooperActionsProps> = ({
         <SAssetDetailMobileSeparator />
         <Amount
           variant="horizontalLabel"
-          label={t("strategies:looper.positions.pnl")}
+          label={<LooperPnlLabel isApprox={row.pnl?.isApprox} />}
           value={<PortfolioLooperPnl row={row} align="flex-end" />}
         />
         <Amount
@@ -87,7 +88,7 @@ export const PortfolioLooperDetails: FC<PortfolioLooperActionsProps> = ({
               icon={ChartLine}
               aria-label={t("strategies:looper.pnlHistory.show")}
               onClick={() =>
-                onAction({ action: "pnlHistory", position: row.position })
+                onAction({ action: "detail", position: row.position })
               }
             />
           )}

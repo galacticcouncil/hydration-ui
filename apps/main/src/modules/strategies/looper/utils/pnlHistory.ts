@@ -18,32 +18,75 @@ export type PnlRange = keyof typeof PNL_RANGE_MS
 // the Aave oracle's USD prices
 const ORACLE_DECIMALS = 8
 
-export type CostStep = { block: bigint; costUsd: bigint }
+/**
+ * A directional long counts its cost in USD, a yield-bearing loop in its debt
+ * asset, any other loop in its collateral as the contract does.
+ */
+export type CostUnit = "usd" | "debt" | "collateral"
 
 /**
- * In collateral base units times oracle price. A withdrawal scales the cost as the
- * contract scales `principal`.
+ * Collateral base units times the price at ORACLE_DECIMALS, in the cost unit.
+ * `realized` sums what partial withdrawals paid above the cost they removed.
+ */
+export type CostStep = { block: bigint; cost: bigint; realized: bigint }
+
+const ORACLE_ONE = 10n ** BigInt(ORACLE_DECIMALS)
+
+const toStepPrice = (
+  { price, debtPrice }: Pick<PnlHistoryPoint, "price" | "debtPrice">,
+  unit: CostUnit,
+) => {
+  if (unit === "usd") return price
+  if (unit === "debt") return (price * ORACLE_ONE) / debtPrice
+  return ORACLE_ONE
+}
+
+/**
+ * Each deposit counts at its own block's price. A withdrawal scales the cost as
+ * the contract scales `principal`, by (equity - payout) / equity. The nav right
+ * after it is equity - payout, so the payout is nav x principal removed / principal
+ * left, after the unwind's exit cost. A close leaves nothing to tell its payout,
+ * so it realizes nothing.
  */
 export const toCostSteps = (
-  changes: Pick<PnlHistoryPoint, "block" | "principal" | "price">[],
+  changes: Pick<
+    PnlHistoryPoint,
+    "block" | "nav" | "principal" | "price" | "debtPrice"
+  >[],
+  unit: CostUnit = "usd",
 ): CostStep[] => {
   let held = 0n
-  let costUsd = 0n
-  return changes.map(({ block, principal, price }) => {
-    costUsd =
-      principal >= held
-        ? costUsd + (principal - held) * price
-        : (costUsd * principal) / held
+  let cost = 0n
+  let realized = 0n
+  return changes.map((change) => {
+    const { block, nav, principal } = change
+    if (principal >= held) {
+      cost += (principal - held) * toStepPrice(change, unit)
+    } else {
+      const kept = (cost * principal) / held
+      if (principal > 0n) {
+        const payout = (nav * (held - principal)) / principal
+        realized += payout * toStepPrice(change, unit) - (cost - kept)
+      }
+      cost = kept
+    }
     held = principal
-    return { block, costUsd }
+    return { block, cost, realized }
   })
 }
 
-export const toCostUsd = (
+const fromStep = (value: bigint, decimals: number) =>
+  Number(formatUnits(value, decimals + ORACLE_DECIMALS))
+
+/** In the cost unit's own units. */
+export const toCost = (step: CostStep | undefined, decimals: number): number =>
+  fromStep(step?.cost ?? 0n, decimals)
+
+/** In the cost unit's own units. */
+export const toRealized = (
   step: CostStep | undefined,
   decimals: number,
-): number =>
-  Number(formatUnits(step?.costUsd ?? 0n, decimals + ORACLE_DECIMALS))
+): number => fromStep(step?.realized ?? 0n, decimals)
 
 export type PnlChartPoint = {
   // ms
@@ -60,7 +103,13 @@ type Params = {
   points: PnlHistoryPoint[]
   costs: CostStep[] | null
   decimals: number
-  live: { nav: bigint; principal: bigint; priceUsd: number }
+  live: {
+    nav: bigint
+    principal: bigint
+    priceUsd: number
+    // collateral; what closing now pays, which the live PnL counts instead of nav
+    closeValue?: number | null
+  }
   // ms
   now: number
 }
@@ -77,16 +126,17 @@ export const toPnlChartSeries = ({
     { nav, principal }: Pick<PnlHistoryPoint, "nav" | "principal">,
     priceUsd: number,
     cost: CostStep | undefined,
+    closeValue?: number | null,
   ): PnlChartPoint => {
     const navAmount = Number(formatUnits(nav, decimals))
     const navUsd = navAmount * priceUsd
     const principalAmount = Number(formatUnits(principal, decimals))
     const principalUsd = costs
-      ? toCostUsd(cost, decimals)
+      ? toCost(cost, decimals)
       : principalAmount * priceUsd
     return {
       time,
-      ...getDirectionalPnl(navUsd, principalUsd),
+      ...getDirectionalPnl((closeValue ?? navAmount) * priceUsd, principalUsd),
       nav: navAmount,
       navUsd,
       principal: principalAmount,
@@ -103,7 +153,10 @@ export const toPnlChartSeries = ({
     ),
   )
 
-  return [...past, toPoint(now, live, live.priceUsd, costs?.at(-1))]
+  return [
+    ...past,
+    toPoint(now, live, live.priceUsd, costs?.at(-1), live.closeValue),
+  ]
 }
 
 export const selectPnlRange = (series: PnlChartPoint[], range: PnlRange) => {

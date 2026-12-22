@@ -43,11 +43,7 @@ import { useLooperOpenForm } from "@/modules/strategies/looper/components/OpenPo
 import { LooperPositionPreview } from "@/modules/strategies/looper/components/OpenPosition/LooperPositionPreview"
 import { TradePositionPreview } from "@/modules/strategies/looper/components/OpenPosition/TradePositionPreview"
 import { LooperSwapResult } from "@/modules/strategies/looper/components/Shared/LooperSwapResult"
-import {
-  LOOPER_LEVERAGE_STEP,
-  LOOPER_MIN_LEVERAGE,
-  LOOPER_MIN_SHORT_LEVERAGE,
-} from "@/modules/strategies/looper/config/constants"
+import { LOOPER_LEVERAGE_STEP } from "@/modules/strategies/looper/config/constants"
 import {
   findLoopGroup,
   isOfferedInGroup,
@@ -80,11 +76,11 @@ import {
   projectLooperPosition,
 } from "@/modules/strategies/looper/utils/projection"
 import {
+  getMinLeverage,
   getShortDeposit,
   getShortSize,
   getShownLeverage,
   getTradeGroup,
-  getTradeSide,
 } from "@/modules/strategies/looper/utils/trade"
 import {
   InlineSwap,
@@ -102,7 +98,8 @@ import { percentageOf } from "@/utils/formatting"
 type LooperOpenFormProps = {
   pair: LooperPair
   metrics?: LooperPairMetrics | null
-  risk: PairRisk | null
+  /** The pair's risk at a health factor; null while it loads. */
+  riskAt?: (hf: number) => PairRisk | null
   collateralReserve?: ReserveSummary | null
   debtReserve?: ReserveSummary | null
   onPairChange: (collateralAssetId: string, debtAssetId: string) => void
@@ -121,7 +118,7 @@ const CTA_VARIANT = { long: "success", short: "danger" } as const
 export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   pair,
   metrics,
-  risk,
+  riskAt,
   collateralReserve,
   debtReserve,
   onPairChange,
@@ -196,10 +193,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   const setSwapOpen = onSwapStepChange ?? setIsSwapModalOpen
   const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
 
-  const minLeverage =
-    getTradeSide(pair) === "short"
-      ? LOOPER_MIN_SHORT_LEVERAGE
-      : LOOPER_MIN_LEVERAGE
+  const minLeverage = getMinLeverage(pair)
   const metricsMaxLeverage = metrics?.maxLeverage ?? minLeverage
   const maxLeverage = factoryMaxLeverage
     ? Math.min(metricsMaxLeverage, factoryMaxLeverage)
@@ -295,7 +289,8 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     collateralPriceUsd,
     debtPriceUsd,
   })
-  const cantFill = fillCheck.data ? !fillCheck.data.fills : false
+  const fillBlock = fillCheck.data?.block ?? null
+  const cantFill = !!fillBlock
 
   const debtRooms = isLoading
     ? []
@@ -376,10 +371,13 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
               symbol: collateral.symbol,
             }),
     },
-    cantFill && {
+    fillBlock && {
       blocks: true,
       variant: "error",
-      description: t("looper.open.cantFill", { slippage }),
+      description:
+        fillBlock.cause === "priceGap"
+          ? t("looper.open.cantFillPriceGap", { gap: fillBlock.gapPercent })
+          : t("looper.open.cantFill", { slippage }),
     },
   ])
 
@@ -423,7 +421,14 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
         leverage,
         collateralPriceInDebt: collateralPriceUsd / debtPriceUsd,
       },
-      { onSuccess },
+      {
+        onSuccess: () => {
+          // the spent amount would otherwise read "Insufficient balance"
+          setTypedSize(null)
+          form.resetField("amount")
+          onSuccess?.()
+        },
+      },
     )
   })
 
@@ -435,7 +440,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     debt,
     supplyApy: metrics?.supplyApy ?? 0,
     borrowApy: metrics?.borrowApy ?? 0,
-    risk,
+    risk: riskAt?.(projection.healthFactor) ?? null,
     projection,
     isLoading,
   }

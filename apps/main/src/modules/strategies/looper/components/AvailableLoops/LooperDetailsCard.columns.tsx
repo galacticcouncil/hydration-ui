@@ -12,10 +12,11 @@ import {
   MenuItemLabel,
   MenuSelectionItem,
   Skeleton,
+  Stack,
   Text,
   Tooltip,
 } from "@galacticcouncil/ui/components"
-import { pxToRem } from "@galacticcouncil/ui/utils"
+import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 import { useStableArray } from "@galacticcouncil/utils"
 import { type ColumnDef, createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
@@ -50,6 +51,8 @@ import {
 
 export type LoopTableRow = LooperPairRow & {
   groupRisk?: ReturnType<typeof getGroupRisk<LooperPair>> | null
+  /** A group row's best-APY loop, whose rates its APY shows. */
+  apyPair?: LooperPair | null
 }
 
 const columnHelper = createColumnHelper<LoopTableRow>()
@@ -149,7 +152,7 @@ export const useLooperPairColumns = (
           {
             id: "risk",
             sortUndefined: "last",
-            header: t("looper.risk.column"),
+            header: t("looper.risk.columnAtMax"),
             cell: ({ row }) => {
               const { pair, risk, data, groupRisk } = row.original
               if (!data)
@@ -194,7 +197,8 @@ export const useLooperPairColumns = (
           meta: { sx: { textAlign: "right" } },
           header: t("cards.looper.maxApy"),
           cell: ({ row }) => {
-            const { pair, data } = row.original
+            const { data } = row.original
+            const pair = row.original.apyPair ?? row.original.pair
             const apy = data?.maxNetApy ?? null
             if (apy === null && row.original.isLoading)
               return <Skeleton width={pxToRem(48)} />
@@ -210,16 +214,23 @@ export const useLooperPairColumns = (
                 </Text>
               )
             return (
-              <NetApyValue
-                fs="p4"
-                fw={600}
-                leverage={data.maxLeverage}
-                collateral={display(pair.collateralAssetId)}
-                debt={display(pair.debtAssetId)}
-                supplyApy={data.supplyApy}
-                borrowApy={data.borrowApy}
-                netApy={apy}
-              />
+              <Stack align="flex-end">
+                <NetApyValue
+                  fs="p4"
+                  fw={600}
+                  leverage={data.maxNetApyLeverage}
+                  collateral={display(pair.collateralAssetId)}
+                  debt={display(pair.debtAssetId)}
+                  supplyApy={data.supplyApy}
+                  borrowApy={data.borrowApy}
+                  netApy={apy}
+                />
+                <Text fs="p6" color={getToken("text.low")}>
+                  {t("cards.looper.atLeverage", {
+                    value: getShownLeverage(pair, data.maxNetApyLeverage),
+                  })}
+                </Text>
+              </Stack>
             )
           },
         }),

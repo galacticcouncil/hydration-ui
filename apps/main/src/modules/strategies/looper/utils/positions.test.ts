@@ -1,6 +1,8 @@
 import {
   DOT_ASSET_ID,
   HOLLAR_ASSET_ID,
+  HUSDT_WH_ASSET_ID,
+  PRIME_ASSET_ID,
   VDOT_ASSET_ID,
 } from "@galacticcouncil/utils"
 import { parseUnits } from "viem"
@@ -9,10 +11,15 @@ import { describe, expect, it } from "vitest"
 import { type PositionRewardsStatus } from "@/api/rewardsDistributor.utils"
 import { type AssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { Ladder, Stall } from "@/modules/strategies/looper/config/abi"
-import { buildLoop, USDC_WH } from "@/modules/strategies/looper/config/pairs"
+import {
+  buildLoop,
+  USDC_WH,
+  USDT_WH,
+} from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import {
   getLooperPositionSections,
+  getShownSize,
   type LooperPairMarket,
 } from "@/modules/strategies/looper/utils/positions"
 
@@ -40,16 +47,23 @@ const YIELD = loop(VDOT_ASSET_ID, DOT_ASSET_ID)
 const LONG = loop(DOT_ASSET_ID, HOLLAR_ASSET_ID)
 const SHORT = loop(USDC_WH, DOT_ASSET_ID)
 const CUSTOM = loop(VDOT_ASSET_ID, HOLLAR_ASSET_ID)
+const STABLE = loop(HUSDT_WH_ASSET_ID, USDT_WH)
+const PRIME = loop(PRIME_ASSET_ID, HOLLAR_ASSET_ID)
 
 const PRICES: Record<string, number> = {
   [VDOT_ASSET_ID]: 10,
   [DOT_ASSET_ID]: 5,
   [HOLLAR_ASSET_ID]: 1,
   [USDC_WH]: 1,
+  [HUSDT_WH_ASSET_ID]: 1,
+  [USDT_WH]: 1,
+  [PRIME_ASSET_ID]: 1.25,
 }
 const E_MODES: Record<string, number> = {
   [VDOT_ASSET_ID]: 2,
   [DOT_ASSET_ID]: 2,
+  [HUSDT_WH_ASSET_ID]: 1,
+  [USDT_WH]: 1,
 }
 
 const reserve = (assetId: string) => ({
@@ -68,7 +82,9 @@ const market = (
   ...overrides,
 })
 
-const MARKETS = [YIELD, LONG, SHORT, CUSTOM].map((pair) => market(pair))
+const MARKETS = [YIELD, LONG, SHORT, CUSTOM, STABLE, PRIME].map((pair) =>
+  market(pair),
+)
 
 const position = (
   id: number,
@@ -104,6 +120,7 @@ const build = (positions: LooperPosition[], overrides: Partial<Input> = {}) =>
     display: (assetId) =>
       ({ symbol: assetId, decimals: DECIMALS }) as AssetDisplay,
     costBases: new Map(),
+    closeValues: new Map(),
     rewards: new Map(),
     now: NOW,
     ...overrides,
@@ -175,10 +192,13 @@ describe("size and leverage", () => {
   })
 
   it("has no value, size or PnL in USD without a price", () => {
-    const row = onlyRow([position(1, YIELD)], {
+    const row = onlyRow([position(1, STABLE)], {
       markets: [
-        market(YIELD, {
-          collateralReserve: { ...reserve(VDOT_ASSET_ID), priceInUsd: "0" },
+        market(STABLE, {
+          collateralReserve: {
+            ...reserve(HUSDT_WH_ASSET_ID),
+            priceInUsd: "0",
+          },
         }),
       ],
     })
@@ -189,6 +209,35 @@ describe("size and leverage", () => {
       debtAmount: null,
       shownSize: { amount: 300, usd: null },
       pnl: { usd: null, percent: 12.5 },
+    })
+  })
+})
+
+describe("shown size of a resized position", () => {
+  // what the Add modal shows after adding 100 to a net value of 50 at 3×
+  const resized = (pair: LooperPosition["pair"]) =>
+    getShownSize(pair, {
+      nav: 150,
+      leverage: 3,
+      collateral: { symbol: pair.collateralAssetId },
+      debt: { symbol: pair.debtAssetId },
+      collateralPriceUsd: PRICES[pair.collateralAssetId]!,
+      debtPriceUsd: PRICES[pair.debtAssetId]!,
+    })
+
+  it("is a short's debt in the shorted asset, perps-style", () => {
+    expect(resized(SHORT)).toEqual({
+      amount: 60,
+      usd: 300,
+      symbol: DOT_ASSET_ID,
+    })
+  })
+
+  it("is a long's collateral", () => {
+    expect(resized(LONG)).toEqual({
+      amount: 450,
+      usd: 2250,
+      symbol: DOT_ASSET_ID,
     })
   })
 })
@@ -213,38 +262,132 @@ describe("lowest health factor", () => {
   })
 })
 
+const toStep = (value: string) => parseUnits(value, DECIMALS + ORACLE_DECIMALS)
+
+const costBases = (cost: string, realized = "0"): Input["costBases"] =>
+  new Map([
+    [
+      "0x1",
+      {
+        data: [{ block: 1n, cost: toStep(cost), realized: toStep(realized) }],
+        isPending: false,
+      },
+    ],
+  ])
+
 describe("PnL", () => {
-  it("comes from the contract for yield loops and shorts", () => {
-    expect(onlyRow([position(1, YIELD)]).pnl).toEqual({
-      usd: 100,
-      percent: 12.5,
+  const closeValues = (value: number): Input["closeValues"] =>
+    new Map([["0x1", value]])
+
+  it("is what closing pays minus the deposit, for shorts and stable loops", () => {
+    // 3.lark short tBTC: deposit 100, nav 102.83, exit cost 2.88
+    const short = onlyRow(
+      [
+        position(1, SHORT, {
+          nav: units("102.83"),
+          pnl: units("2.83"),
+          principal: units("100"),
+          leverage: wad("2"),
+        }),
+      ],
+      { closeValues: closeValues(99.95) },
+    )
+    expect(short.pnl?.usd).toBeCloseTo(-0.05, 6)
+    expect(short.pnl?.percent).toBeCloseTo(-0.05, 6)
+    expect(short.pnl?.isApprox).toBe(false)
+    expect(short.pnl?.unit).toBe("usd")
+
+    // HUSDT at $1: 78 back on 80 deposited
+    expect(
+      onlyRow([position(1, STABLE)], { closeValues: closeValues(78) }).pnl,
+    ).toEqual({ unit: "usd", usd: -2, percent: -2.5, isApprox: false })
+  })
+
+  it("is in the debt asset, with its USD value, for a yield-bearing loop", () => {
+    // 98 vDOT back at 2 DOT each, on 160 DOT deposited; DOT at $5
+    expect(
+      onlyRow([position(1, YIELD)], {
+        costBases: costBases("160"),
+        closeValues: closeValues(98),
+      }).pnl,
+    ).toEqual({
+      unit: "asset",
+      amount: 36,
+      symbol: DOT_ASSET_ID,
+      usd: 180,
+      percent: 22.5,
+      isApprox: false,
     })
-    expect(onlyRow([position(1, SHORT)]).pnl).toEqual({
-      usd: 10,
-      percent: 12.5,
+    // 98 PRIME back at 1.25 HOLLAR each, on 100 HOLLAR deposited
+    expect(
+      onlyRow([position(1, PRIME)], {
+        costBases: costBases("100"),
+        closeValues: closeValues(98),
+      }).pnl,
+    ).toMatchObject({ unit: "asset", amount: 22.5, symbol: HOLLAR_ASSET_ID })
+  })
+
+  it("falls back to the net value in the debt asset, marked approximate, for a yield-bearing loop", () => {
+    expect(
+      onlyRow([position(1, YIELD)], { costBases: costBases("160") }).pnl,
+    ).toEqual({
+      unit: "asset",
+      amount: 40,
+      symbol: DOT_ASSET_ID,
+      usd: 200,
+      percent: 25,
+      isApprox: true,
     })
   })
 
-  it("comes from the cost basis for longs, named or not", () => {
-    const costUsd = parseUnits("400", DECIMALS + ORACLE_DECIMALS)
-    const costBases: Input["costBases"] = new Map([
-      ["0x1", { data: [{ block: 1n, costUsd }], isPending: false }],
-    ])
+  it("is missing while a yield-bearing loop's cost basis is loading", () => {
+    expect(
+      onlyRow([position(1, YIELD)], {
+        costBases: new Map([["0x1", { data: undefined, isPending: true }]]),
+        closeValues: closeValues(98),
+      }),
+    ).toMatchObject({ pnl: null, isPnlLoading: true })
+  })
 
-    expect(onlyRow([position(1, LONG)], { costBases }).pnl).toEqual({
-      usd: 100,
-      percent: 25,
+  it("is what closing pays in USD minus the USD cost basis, for longs", () => {
+    // 98 DOT at $5 on $400 deposited
+    expect(
+      onlyRow([position(1, LONG)], {
+        costBases: costBases("400"),
+        closeValues: closeValues(98),
+      }).pnl,
+    ).toMatchObject({ usd: 90, percent: 22.5, isApprox: false })
+  })
+
+  it("falls back to the contract's PnL, marked approximate, without a close value", () => {
+    expect(onlyRow([position(1, STABLE)]).pnl).toEqual({
+      unit: "usd",
+      usd: 10,
+      percent: 12.5,
+      isApprox: true,
     })
-    expect(onlyRow([position(1, CUSTOM)], { costBases }).pnl).toEqual({
-      usd: 600,
-      percent: 150,
+    expect(onlyRow([position(1, SHORT)]).pnl).toEqual({
+      unit: "usd",
+      usd: 10,
+      percent: 12.5,
+      isApprox: true,
     })
+  })
+
+  it("falls back to the net value against the cost basis, marked approximate, for longs", () => {
+    expect(
+      onlyRow([position(1, LONG)], { costBases: costBases("400") }).pnl,
+    ).toEqual({ unit: "usd", usd: 100, percent: 25, isApprox: true })
+    expect(
+      onlyRow([position(1, CUSTOM)], { costBases: costBases("400") }).pnl,
+    ).toEqual({ unit: "usd", usd: 600, percent: 150, isApprox: true })
   })
 
   it("is missing while the cost basis is loading", () => {
     expect(
       onlyRow([position(1, LONG)], {
         costBases: new Map([["0x1", { data: undefined, isPending: true }]]),
+        closeValues: closeValues(98),
       }),
     ).toMatchObject({ pnl: null, isPnlLoading: true })
   })
@@ -253,8 +396,50 @@ describe("PnL", () => {
     expect(
       onlyRow([position(1, LONG)], {
         costBases: new Map([["0x1", { data: undefined, isPending: false }]]),
+        closeValues: closeValues(98),
       }),
     ).toMatchObject({ pnl: null, isPnlLoading: false })
+  })
+})
+
+describe("Realized PnL", () => {
+  it("is in the collateral, with its USD value, where the contract's PnL holds", () => {
+    // a short on 0.5 USDC taken home above the principal it removed
+    const short = onlyRow([position(1, SHORT)], {
+      costBases: costBases("80", "0.5"),
+    })
+    expect(short.realizedPnl).toEqual({
+      unit: "asset",
+      amount: 0.5,
+      symbol: USDC_WH,
+      usd: 0.5,
+    })
+    // the headline stays the contract's
+    expect(short.pnl).toMatchObject({ unit: "usd", usd: 10, isApprox: true })
+  })
+
+  it("is in USD for a long", () => {
+    expect(
+      onlyRow([position(1, LONG)], { costBases: costBases("400", "275") })
+        .realizedPnl,
+    ).toEqual({ unit: "usd", usd: 275 })
+  })
+
+  it("is in the debt asset, with its USD value, for a yield-bearing loop", () => {
+    // 6.6 DOT at $5
+    expect(
+      onlyRow([position(1, YIELD)], { costBases: costBases("160", "6.6") })
+        .realizedPnl,
+    ).toEqual({ unit: "asset", amount: 6.6, symbol: DOT_ASSET_ID, usd: 33 })
+  })
+
+  it("is missing until the principal history is read", () => {
+    expect(onlyRow([position(1, STABLE)]).realizedPnl).toBeNull()
+    expect(
+      onlyRow([position(1, LONG)], {
+        costBases: new Map([["0x1", { data: undefined, isPending: true }]]),
+      }).realizedPnl,
+    ).toBeNull()
   })
 })
 

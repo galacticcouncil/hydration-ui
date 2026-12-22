@@ -73,10 +73,13 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
       ),
     },
     {
-      label: t("looper.trade.against"),
+      label:
+        side === "long"
+          ? t("looper.trade.against")
+          : t("looper.open.collateral"),
       tooltip:
         side === "short" && againstAmount > 0
-          ? t("looper.trade.short.against.tooltip", {
+          ? t("looper.trade.short.collateral.tooltip", {
               margin: deposit,
               proceeds: projection.collateral - deposit,
               symbol: collateral.symbol,

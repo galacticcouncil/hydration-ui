@@ -220,18 +220,50 @@ describe("loop selection", () => {
 })
 
 describe("getGroupBest", () => {
-  it("takes the best APY and leverage separately, skipping unavailable", () => {
+  const l = (
+    pair: string,
+    maxNetApy: number | null,
+    maxNetApyLeverage: number,
+    maxLeverage: number,
+    unavailable = false,
+  ) => ({
+    pair,
+    maxNetApy,
+    maxNetApyLeverage,
+    maxLeverage,
+    supplyApy: maxNetApy,
+    borrowApy: 0.01,
+    unavailable,
+  })
+
+  it("takes the best APY with its loop's pair, leverage and rates, and the highest max leverage, skipping unavailable", () => {
     expect(
       getGroupBest([
-        { maxNetApy: 0.2, maxLeverage: 3, unavailable: false },
-        { maxNetApy: 0.1, maxLeverage: 5, unavailable: false },
-        { maxNetApy: 0.9, maxLeverage: 9, unavailable: true },
-        { maxNetApy: null, maxLeverage: 4, unavailable: false },
+        l("A/B", 0.2, 1.1, 3),
+        l("A/C", 0.1, 5, 5),
+        l("A/D", 0.9, 9, 9, true),
+        l("A/E", null, 4, 4),
       ]),
-    ).toEqual({ maxNetApy: 0.2, maxLeverage: 5 })
-    expect(
-      getGroupBest([{ maxNetApy: 1, maxLeverage: 2, unavailable: true }]),
-    ).toBeNull()
+    ).toEqual({
+      pair: "A/B",
+      maxNetApy: 0.2,
+      maxNetApyLeverage: 1.1,
+      supplyApy: 0.2,
+      borrowApy: 0.01,
+      maxLeverage: 5,
+    })
+    expect(getGroupBest([l("A/B", 1, 2, 2, true)])).toBeNull()
+  })
+
+  it("clears the APY and rates when no open loop has an APY, keeping the highest max leverage", () => {
+    expect(getGroupBest([l("A/B", null, 2, 2), l("A/C", null, 3, 3)])).toEqual({
+      pair: null,
+      maxNetApy: null,
+      maxNetApyLeverage: 3,
+      supplyApy: null,
+      borrowApy: null,
+      maxLeverage: 3,
+    })
   })
 })
 

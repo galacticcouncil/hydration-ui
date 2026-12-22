@@ -21,6 +21,7 @@ import { LOOPER_FACTORY_DEPLOY_BLOCK } from "@/modules/strategies/looper/config/
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import {
   type CostStep,
+  type CostUnit,
   PNL_RANGE_MS,
   toCostSteps,
 } from "@/modules/strategies/looper/utils/pnlHistory"
@@ -32,6 +33,7 @@ type Evm = TProviderContext["evm"]
 type PositionRef = {
   address: Hex
   collateral: Hex
+  debt: Hex
   // the market's PoolAddressesProvider, which names its price oracle
   addressesProvider: Hex
 }
@@ -43,8 +45,9 @@ export type PnlHistoryPoint = {
   // collateral base units
   nav: bigint
   principal: bigint
-  // USD at the Aave oracle
+  // the collateral's and the debt's USD prices at the Aave oracle
   price: bigint
+  debtPrice: bigint
 }
 
 export type PnlHistory = {
@@ -166,7 +169,7 @@ const readOracle = async (evm: Evm, addressesProvider: Hex) => {
 /** Read in one tick so multicall makes them a single call. */
 const readPoint = async (
   evm: Evm,
-  { address, collateral }: PositionRef,
+  { address, collateral, debt }: PositionRef,
   oracle: Hex,
   block: bigint,
 ): Promise<PnlHistoryPoint> => {
@@ -181,7 +184,15 @@ const readPoint = async (
       functionName,
       blockNumber: block,
     })
-  const [time, nav, principal, price] = await Promise.all([
+  const readPrice = (asset: Hex) =>
+    evm.readContract({
+      address: oracle,
+      abi: AAVE_ORACLE_ABI,
+      functionName: "getAssetPrice",
+      args: [asset],
+      blockNumber: block,
+    })
+  const [time, nav, principal, price, debtPrice] = await Promise.all([
     evm.readContract({
       // the SDK's client always sets it
       address: evm.chain!.contracts!.multicall3!.address,
@@ -191,15 +202,10 @@ const readPoint = async (
     }),
     read("nav"),
     read("principal"),
-    evm.readContract({
-      address: oracle,
-      abi: AAVE_ORACLE_ABI,
-      functionName: "getAssetPrice",
-      args: [collateral],
-      blockNumber: block,
-    }),
+    readPrice(collateral),
+    readPrice(debt),
   ])
-  const point = { time: Number(time), block, nav, principal, price }
+  const point = { time: Number(time), block, nav, principal, price, debtPrice }
   pastPoints.set(key, point)
   return point
 }
@@ -224,12 +230,14 @@ export const positionCostBasisQuery = (
   evm: Evm,
   position: PositionRef,
   principal: bigint,
+  unit: CostUnit,
 ) =>
   queryOptions({
     queryKey: [
       LOOPER_QUERY_KEY_PREFIX,
       "costBasis",
       position.address,
+      unit,
       principal.toString(),
     ],
     queryFn: async (): Promise<CostStep[]> => {
@@ -245,10 +253,10 @@ export const positionCostBasisQuery = (
       if (latest.principal !== principal)
         throw new Error("The position's principal has changed")
 
-      return toCostSteps([
-        creation,
-        ...(await findPrincipalChanges(creation, latest, read)),
-      ])
+      return toCostSteps(
+        [creation, ...(await findPrincipalChanges(creation, latest, read))],
+        unit,
+      )
     },
     staleTime: Infinity,
   })
@@ -315,7 +323,12 @@ export const positionPnlHistoryQuery = (evm: Evm, position: PositionRef) =>
 const toRef = (
   { address, pair }: Pick<LooperPosition, "address" | "pair">,
   addressesProvider: Hex,
-): PositionRef => ({ address, collateral: pair.collateral, addressesProvider })
+): PositionRef => ({
+  address,
+  collateral: pair.collateral,
+  debt: pair.debt,
+  addressesProvider,
+})
 
 export const usePositionPnlHistory = (position: LooperPosition) => {
   const { evm, isReady } = useRpcProvider()
@@ -331,17 +344,18 @@ export const usePositionPnlHistory = (position: LooperPosition) => {
 }
 
 export const usePositionCostBases = (
-  positions: LooperPosition[],
+  positions: { position: LooperPosition; unit: CostUnit }[],
   enabled = true,
 ) => {
   const { evm, isReady } = useRpcProvider()
   const { market } = useMoneyMarket()
   return useQueries({
-    queries: positions.map((position) => ({
+    queries: positions.map(({ position, unit }) => ({
       ...positionCostBasisQuery(
         evm,
         toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
         position.principal,
+        unit,
       ),
       enabled: isReady && enabled,
     })),

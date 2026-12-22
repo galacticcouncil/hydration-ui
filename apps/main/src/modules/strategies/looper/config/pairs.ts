@@ -97,6 +97,10 @@ export const USD_PEGGED = [
   "146",
 ]
 
+// Collateral that earns its own yield, which shows as its price rising against
+// the debt asset, so a yield loop on it counts PnL in the debt asset.
+export const YIELD_BEARING = [VDOT_ASSET_ID, PRIME_ASSET_ID]
+
 const CRYPTO = [TBTC, ETH_ASSET_ID, SOL, PAXG, DOT_ASSET_ID]
 const STABLES = [USDT_WH, USDC_WH, EURC]
 

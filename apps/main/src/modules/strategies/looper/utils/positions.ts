@@ -8,6 +8,7 @@ import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
   type LooperPair,
   USD_PEGGED,
+  YIELD_BEARING,
 } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { getPositionSupplyApy } from "@/modules/strategies/looper/utils/apy"
@@ -23,7 +24,9 @@ import {
 } from "@/modules/strategies/looper/utils/pnl"
 import {
   type CostStep,
-  toCostUsd,
+  type CostUnit,
+  toCost,
+  toRealized,
 } from "@/modules/strategies/looper/utils/pnlHistory"
 import { getNetApy } from "@/modules/strategies/looper/utils/projection"
 import { getLooperPositionStatus } from "@/modules/strategies/looper/utils/status"
@@ -52,6 +55,8 @@ type LooperPositionsInput = {
   markets: LooperPairMarket[]
   display: (assetId: string) => AssetDisplay
   costBases: ReadonlyMap<Hex, CostBasis>
+  // collateral; what closing now would pay, missing while its quote loads or fails
+  closeValues: ReadonlyMap<Hex, number>
   rewards: ReadonlyMap<Hex, { prime?: { status?: PositionRewardsStatus } }>
   // ms
   now: number
@@ -71,10 +76,20 @@ const getMarketKind = ({
     USD_PEGGED,
   )
 
-/** The contract counts PnL in collateral, which misses a long's price move. */
-export const needsCostBasis = (market: LooperPairMarket) =>
-  getMarketKind(market) === "directional" &&
-  getTradeSide(market.pair) !== "short"
+/**
+ * The contract counts PnL in collateral, which misses a long's price move and a
+ * yield-bearing collateral's yield. Null where the contract's PnL holds.
+ */
+export const getCostUnit = (market: LooperPairMarket): CostUnit | null => {
+  const kind = getMarketKind(market)
+  if (kind === "directional")
+    return getTradeSide(market.pair) === "short" ? null : "usd"
+  return YIELD_BEARING.includes(market.pair.collateralAssetId) ? "debt" : null
+}
+
+/** Realized PnL counts where PnL does, and in collateral where the contract's PnL holds. */
+export const getRealizedUnit = (market: LooperPairMarket): CostUnit =>
+  getCostUnit(market) ?? "collateral"
 
 // Aave reports uint256.max when there is no debt
 const toHealthFactor = (wad: bigint) =>
@@ -83,10 +98,63 @@ const toHealthFactor = (wad: bigint) =>
 const toPriceUsd = (reserve: MarketReserve | undefined) =>
   Number(reserve?.priceInUsd ?? 0)
 
+type SizeInput = {
+  /** in the collateral */
+  nav: number
+  /** the contract's loop leverage */
+  leverage: number
+  collateral: Pick<AssetDisplay, "symbol">
+  debt: Pick<AssetDisplay, "symbol">
+  collateralPriceUsd: number
+  debtPriceUsd: number
+}
+
+/** What the position owes, in the debt asset. */
+const getDebtAmount = ({
+  nav,
+  leverage,
+  collateralPriceUsd,
+  debtPriceUsd,
+}: SizeInput) =>
+  collateralPriceUsd > 0 && debtPriceUsd > 0
+    ? ((nav * leverage - nav) * collateralPriceUsd) / debtPriceUsd
+    : null
+
+/**
+ * A short is sized perps-style, as the shorted asset it owes (margin × shown
+ * leverage); any other loop as the collateral it holds.
+ */
+export const getShownSize = (pair: LooperPair, input: SizeInput) => {
+  const { nav, leverage, collateral, debt, collateralPriceUsd, debtPriceUsd } =
+    input
+  if (getTradeSide(pair) === "short") {
+    const amount = getDebtAmount(input)
+    return {
+      amount,
+      usd: amount === null ? null : amount * debtPriceUsd,
+      symbol: debt.symbol,
+    }
+  }
+  const size = nav * leverage
+  return {
+    amount: size,
+    usd: collateralPriceUsd > 0 ? size * collateralPriceUsd : null,
+    symbol: collateral.symbol,
+  }
+}
+
+/** In USD, or in an asset with its USD value next to it. */
+export type PnlAmount =
+  | { unit: "usd"; usd: number | null }
+  | { unit: "asset"; amount: number; symbol: string; usd: number | null }
+
+/** In USD, or in the debt asset for a yield loop on yield-bearing collateral. */
+export type LooperPnl = PnlAmount & { percent: number; isApprox: boolean }
+
 const getPositionRow = (
   position: LooperPosition,
   market: LooperPairMarket,
-  { display, costBases, rewards, now }: LooperPositionsInput,
+  { display, costBases, closeValues, rewards, now }: LooperPositionsInput,
 ) => {
   const { pair } = position
   const collateral = display(pair.collateralAssetId)
@@ -104,30 +172,79 @@ const getPositionRow = (
   const nav = toCollateral(position.nav)
   const navUsd = toUsd(nav, collateralPriceUsd)
   const size = nav * leverage
-  const debtAmount =
-    collateralPriceUsd > 0 && debtPriceUsd > 0
-      ? ((size - nav) * collateralPriceUsd) / debtPriceUsd
-      : null
+  const sizeInput = {
+    nav,
+    leverage,
+    collateral,
+    debt,
+    collateralPriceUsd,
+    debtPriceUsd,
+  }
 
-  const costBasis = needsCostBasis(market)
-    ? (costBases.get(position.address) ?? { isPending: false })
-    : null
-  const getPnl = () => {
+  const costUnit = getCostUnit(market)
+  const history = costBases.get(position.address)
+  const costBasis = costUnit ? (history ?? { isPending: false }) : null
+  // without a quote, PnL stays at the oracle, before the exit cost
+  const closeValue = closeValues.get(position.address) ?? null
+  const isApprox = closeValue === null
+  const getPnl = (): LooperPnl | null => {
     if (!costBasis) {
-      const pnl = toCollateral(position.pnl)
+      const principal = toCollateral(position.principal)
+      const pnl =
+        closeValue === null
+          ? toCollateral(position.pnl)
+          : closeValue - principal
       return {
+        unit: "usd",
         usd: toUsd(pnl, collateralPriceUsd),
-        percent: pnlPercent(pnl, toCollateral(position.principal)),
+        percent: pnlPercent(pnl, principal),
+        isApprox,
       }
     }
-    if (!costBasis.data || navUsd === null) return null
-    return getDirectionalPnl(
-      navUsd,
-      toCostUsd(costBasis.data.at(-1), collateral.decimals),
-    )
+    if (!costBasis.data) return null
+    const cost = toCost(costBasis.data.at(-1), collateral.decimals)
+    if (costUnit === "debt") {
+      if (!(collateralPriceUsd > 0 && debtPriceUsd > 0)) return null
+      const value = ((closeValue ?? nav) * collateralPriceUsd) / debtPriceUsd
+      const { usd: amount, percent } = getDirectionalPnl(value, cost)
+      return {
+        unit: "asset",
+        amount,
+        symbol: debt.symbol,
+        usd: amount * debtPriceUsd,
+        percent,
+        isApprox,
+      }
+    }
+    const valueUsd = toUsd(closeValue ?? nav, collateralPriceUsd)
+    if (valueUsd === null) return null
+    return { unit: "usd", ...getDirectionalPnl(valueUsd, cost), isApprox }
   }
 
   const pnl = getPnl()
+
+  const getRealizedPnl = (): PnlAmount | null => {
+    if (!history?.data) return null
+    const amount = toRealized(history.data.at(-1), collateral.decimals)
+    switch (getRealizedUnit(market)) {
+      case "usd":
+        return { unit: "usd", usd: amount }
+      case "debt":
+        return {
+          unit: "asset",
+          amount,
+          symbol: debt.symbol,
+          usd: toUsd(amount, debtPriceUsd),
+        }
+      case "collateral":
+        return {
+          unit: "asset",
+          amount,
+          symbol: collateral.symbol,
+          usd: toUsd(amount, collateralPriceUsd),
+        }
+    }
+  }
 
   const supplyApy = market.data
     ? getPositionSupplyApy(
@@ -155,21 +272,14 @@ const getPositionRow = (
     nav,
     navUsd,
     size,
-    debtAmount,
-    shownSize:
-      side === "short"
-        ? {
-            amount: debtAmount,
-            usd: debtAmount === null ? null : debtAmount * debtPriceUsd,
-            symbol: debt.symbol,
-          }
-        : {
-            amount: size,
-            usd: toUsd(size, collateralPriceUsd),
-            symbol: collateral.symbol,
-          },
+    closeValue,
+    debtAmount: getDebtAmount(sizeInput),
+    shownSize: getShownSize(pair, sizeInput),
     pnl: pnl && flattenDustPnl(pnl),
     isPnlLoading: !!costBasis?.isPending,
+    // what partial withdrawals took home above the principal they removed
+    realizedPnl: getRealizedPnl(),
+    isRealizedPnlLoading: !!history?.isPending,
     supplyApy,
     borrowApy,
     netApy:

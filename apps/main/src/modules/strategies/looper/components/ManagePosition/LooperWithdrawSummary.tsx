@@ -3,22 +3,24 @@ import {
   Summary,
   SummaryRow,
 } from "@galacticcouncil/ui/components"
-import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
-import { bestSellQuery } from "@/api/trade"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LooperSwapResult } from "@/modules/strategies/looper/components/Shared/LooperSwapResult"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
+import {
+  toTradeLimit,
+  useExitQuote,
+} from "@/modules/strategies/looper/hooks/useExitQuotes"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import {
+  getCloseSplit,
   getExitCost,
-  getWithdrawDebtRepay,
+  getWithdrawSale,
 } from "@/modules/strategies/looper/utils/projection"
-import { useRpcProvider } from "@/providers/rpcProvider"
 
 type LooperWithdrawSummaryProps = {
   pair: LooperPair
@@ -39,7 +41,6 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   debtPriceUsd,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const rpc = useRpcProvider()
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
   const debt = display(pair.debtAssetId)
@@ -48,32 +49,20 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   const nav = Number(formatUnits(position.nav, collateral.decimals))
   const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
   const priceInDebt = debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
-  const debtTotal = (nav * leverage - nav) * priceInDebt
 
   const withdrawn = isMax ? nav : Math.min(Number(amount || 0), nav)
-  const repay = getWithdrawDebtRepay({
-    amount: withdrawn,
+  const [debouncedWithdrawn] = useDebouncedValue(withdrawn)
+  const tradeLimit = toTradeLimit(position)
+  // what the contract's unwind sells, beyond the debt, partial or close
+  const sale = getWithdrawSale({
+    amount: isMax ? nav : debouncedWithdrawn,
     nav,
-    debt: debtTotal,
+    leverage,
+    tradeLimit,
   })
-  const sold = priceInDebt > 0 ? repay / priceInDebt : 0
-
-  const [debouncedSold] = useDebouncedValue(
-    sold > 0 ? sold.toFixed(collateral.decimals) : "",
-  )
-  const { data: quote, isLoading } = useQuery(
-    bestSellQuery(rpc, {
-      assetIn: pair.collateralAssetId,
-      assetOut: pair.debtAssetId,
-      amountIn: debouncedSold,
-    }),
-  )
+  const { data: quote, isLoading } = useExitQuote(pair, sale)
   const exitCost = quote
-    ? getExitCost({
-        sold: Number(debouncedSold),
-        quotedOut: Number(formatUnits(quote.amountOut, debt.decimals)),
-        collateralPriceInDebt: priceInDebt,
-      })
+    ? getExitCost({ sale, quote, collateralPriceInDebt: priceInDebt })
     : 0
 
   if (!(withdrawn > 0)) return null
@@ -87,9 +76,21 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
       symbol,
     })
 
-  // a partial withdraw pays the request and the position absorbs the cost;
-  // a close pays out whatever equity is left after it
-  const receive = isMax ? nav - exitCost : withdrawn
+  // a partial withdraw pays the request; the position absorbs the cost, and
+  // keeps what its sale bought beyond the debt as repaid debt, so the remaining
+  // net value is nav − request − the exit cost of the whole sale. A close pays
+  // out whatever equity is left after it, in both assets
+  const split =
+    isMax && quote
+      ? getCloseSplit({
+          nav,
+          leverage,
+          tradeLimit,
+          quote,
+          collateralPriceInDebt: priceInDebt,
+        })
+      : { collateral: withdrawn, debt: 0 }
+  const hasLeftover = split.debt > 0
   const remainingNav = Math.max(0, nav - withdrawn - exitCost)
   const impact = -exitCost
 
@@ -99,10 +100,20 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
       <Summary separator={<ModalContentDivider />}>
         <SummaryRow
           label={t("looper.withdraw.receive")}
+          tooltip={
+            hasLeftover
+              ? t("looper.withdraw.leftoverTooltip", { debt: debt.symbol })
+              : undefined
+          }
           content={
-            isMax
-              ? approx(receive, collateral.symbol)
-              : cur(receive, collateral.symbol)
+            !isMax
+              ? cur(split.collateral, collateral.symbol)
+              : hasLeftover
+                ? t("looper.withdraw.receiveBoth", {
+                    collateral: approx(split.collateral, collateral.symbol),
+                    debt: approx(split.debt, debt.symbol),
+                  })
+                : approx(split.collateral, collateral.symbol)
           }
           loading={isMax && isLoading}
         />

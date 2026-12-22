@@ -9,6 +9,7 @@ import {
   ModalHeader,
   Text,
   ValueStats,
+  ValueStatsLabel,
 } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
@@ -19,18 +20,23 @@ import {
 } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LooperWithdrawSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawSummary"
+import { LooperPnlLabel } from "@/modules/strategies/looper/components/Shared/LooperPnlLabel"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
+import {
+  useFormatPnl,
+  useFormatRowPnl,
+} from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
-import { toShownPnl } from "@/modules/strategies/looper/utils/pnl"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 
 type LooperCloseModalProps = {
   pair: LooperPair
   position: LooperPosition
-  directionalPnl?: LooperPositionRow["pnl"]
+  // the row's, so the modal shows the PnL the card does
+  pnl: LooperPositionRow["pnl"]
   collateralPriceUsd: number
   debtPriceUsd: number
   isPending: boolean
@@ -41,7 +47,7 @@ type LooperCloseModalProps = {
 export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   pair,
   position,
-  directionalPnl,
+  pnl,
   collateralPriceUsd,
   debtPriceUsd,
   isPending,
@@ -49,6 +55,8 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
+  const formatPnl = useFormatPnl()
+  const formatRowPnl = useFormatRowPnl()
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
   const debt = display(pair.debtAssetId)
@@ -60,7 +68,6 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
     !!prime && (primeStatus === "earning" || primeStatus === "pendingSnapshot")
 
   const nav = Number(formatUnits(position.nav, collateral.decimals))
-  const pnl = Number(formatUnits(position.pnl, collateral.decimals))
   const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
   const size = nav * leverage
   const debtAmount =
@@ -70,19 +77,19 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
       ? HF_UNBOUNDED
       : formatUnits(position.healthFactor, WAD_DECIMALS)
 
-  const cur = (value: number, symbol: string, signed = false) =>
-    t("common:currency", {
-      prefix: signed && value > 0 ? "+" : "",
-      value,
-      symbol,
-    })
+  const cur = (value: number, symbol: string) =>
+    t("common:currency", { value, symbol })
   const usd = (value: number) => t("common:currency", { value })
-  const stat = (label: string, value: React.ReactNode, bottom?: string) => (
+  const stat = (
+    label: React.ReactNode,
+    value: React.ReactNode,
+    bottom?: string,
+  ) => (
     <ValueStats
       wrap
       size="small"
       font="secondary"
-      label={label}
+      customLabel={<ValueStatsLabel>{label}</ValueStatsLabel>}
       customValue={
         <Text fs="p3" fw={500} lh={1}>
           {value}
@@ -116,21 +123,11 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
             cur(nav, collateral.symbol),
             usd(nav * collateralPriceUsd),
           )}
-          {directionalPnl === undefined
-            ? stat(
-                t("looper.positions.pnl"),
-                cur(pnl, collateral.symbol, true),
-                usd(toShownPnl(pnl * collateralPriceUsd).value),
-              )
-            : stat(
-                t("looper.positions.pnl"),
-                directionalPnl
-                  ? t("common:currency", toShownPnl(directionalPnl.usd ?? 0))
-                  : t("common:notAvailable"),
-                directionalPnl
-                  ? t("common:percent", toShownPnl(directionalPnl.percent))
-                  : undefined,
-              )}
+          {stat(
+            <LooperPnlLabel isApprox={pnl?.isApprox} />,
+            (pnl && formatRowPnl(pnl)) ?? t("common:notAvailable"),
+            pnl ? formatPnl(pnl.percent, "percent") : undefined,
+          )}
           {stat(
             t("looper.positions.leverage"),
             t("cards.looper.leverage", {

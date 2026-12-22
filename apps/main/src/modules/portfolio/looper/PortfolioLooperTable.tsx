@@ -44,7 +44,7 @@ export const PortfolioLooperTable: FC<PortfolioLooperTableProps> = ({
   const openPnlHistory =
     kind === "directional"
       ? ({ position }: LooperPositionRow) =>
-          onAction({ action: "pnlHistory", position })
+          onAction({ action: "detail", position })
       : undefined
   const details = rows.find((row) => getRowId(row) === detailsId)
 
@@ -71,7 +71,7 @@ export const PortfolioLooperTable: FC<PortfolioLooperTableProps> = ({
             row={details}
             isExiting={isExiting}
             onAction={(modal) => {
-              if (modal.action !== "pnlHistory") setIsDetailsOpen(false)
+              if (modal.action !== "detail") setIsDetailsOpen(false)
               onAction(modal)
             }}
           />

@@ -98,7 +98,7 @@ const LooperDepositContent: React.FC<LooperDepositContentProps> = ({
               key={loop.collateralAssetId}
               pair={loop}
               metrics={selected.data}
-              risk={selected.risk}
+              riskAt={selected.riskAt}
               collateralReserve={selected.collateralReserve}
               debtReserve={selected.debtReserve}
               restrictToGroup

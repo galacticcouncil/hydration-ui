@@ -28,7 +28,7 @@ export const TradeOpenForm: React.FC<TradeOpenFormProps> = ({
       side={side}
       pair={pair}
       metrics={row?.data}
-      risk={row?.risk ?? null}
+      riskAt={row?.riskAt}
       collateralReserve={row?.collateralReserve}
       debtReserve={row?.debtReserve}
       {...props}

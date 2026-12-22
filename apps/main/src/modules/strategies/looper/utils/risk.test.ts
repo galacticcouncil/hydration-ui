@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { getDeployHealthFactor } from "@/modules/strategies/looper/utils/projection"
 import {
   getLargestFall,
   getLiquidationBuffer,
@@ -55,6 +56,17 @@ describe("getRiskLevel", () => {
         hf: 1.1,
       }),
     ).toBe("high")
+  })
+
+  it("follows the slider: a 5% fall is High at max leverage, Medium at 1.2×", () => {
+    const at = (leverage: number) =>
+      getRiskLevel({
+        correlated: false,
+        largestFall: full(0.05),
+        hf: getDeployHealthFactor(0.8, 1.1, leverage),
+      })
+    expect(at(3.6)).toBe("high")
+    expect(at(1.2)).toBe("medium")
   })
 
   it("is High without a full 30-day window", () => {

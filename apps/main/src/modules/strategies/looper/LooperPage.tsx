@@ -179,7 +179,7 @@ const LooperPageContent: React.FC = () => {
                   key={pair.collateralAssetId}
                   pair={pair}
                   metrics={selected.data}
-                  risk={selected.risk}
+                  riskAt={selected.riskAt}
                   collateralReserve={selected.collateralReserve}
                   debtReserve={selected.debtReserve}
                   onPairChange={selectPair}

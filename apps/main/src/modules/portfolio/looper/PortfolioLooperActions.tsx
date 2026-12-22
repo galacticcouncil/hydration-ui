@@ -11,11 +11,13 @@ import { type LooperPositionAction } from "@/modules/strategies/looper/component
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
+export type PortfolioLooperAction = LooperPositionAction | "detail"
+
 export type PortfolioLooperActionsProps = {
   readonly row: LooperPositionRow
   readonly isExiting: boolean
   readonly onAction: (modal: {
-    action: LooperPositionAction
+    action: PortfolioLooperAction
     position: LooperPosition
   }) => void
 }

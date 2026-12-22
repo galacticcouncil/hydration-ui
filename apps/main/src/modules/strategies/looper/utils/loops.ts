@@ -163,19 +163,37 @@ export const resolveLoopSelection = ({
   }
 }
 
-export const getGroupBest = (
-  loops: {
-    maxNetApy: number | null
-    maxLeverage: number
-    unavailable: boolean
-  }[],
-) => {
+type GroupLoop<P> = {
+  pair: P
+  maxNetApy: number | null
+  maxNetApyLeverage: number
+  maxLeverage: number
+  supplyApy: number | null
+  borrowApy: number | null
+  unavailable: boolean
+}
+
+/**
+ * The best APY comes with its own loop's pair, leverage and rates. With no APY
+ * known, they're cleared, so a row never keeps its own unavailable loop's.
+ */
+export const getGroupBest = <P>(loops: GroupLoop<P>[]) => {
   const open = loops.filter((l) => !l.unavailable)
   if (!open.length) return null
-  const apys = open.flatMap((l) => (l.maxNetApy === null ? [] : [l.maxNetApy]))
+  const best = open.reduce<GroupLoop<P> | null>(
+    (a, l) =>
+      l.maxNetApy !== null && l.maxNetApy > (a?.maxNetApy ?? -Infinity) ? l : a,
+    null,
+  )
+  const maxLeverage = Math.max(...open.map((l) => l.maxLeverage))
   return {
-    maxNetApy: apys.length ? Math.max(...apys) : null,
-    maxLeverage: Math.max(...open.map((l) => l.maxLeverage)),
+    pair: best?.pair ?? null,
+    maxNetApy: best?.maxNetApy ?? null,
+    // as a loop without an APY shows it: at its max
+    maxNetApyLeverage: best?.maxNetApyLeverage ?? maxLeverage,
+    supplyApy: best?.supplyApy ?? null,
+    borrowApy: best?.borrowApy ?? null,
+    maxLeverage,
   }
 }
 

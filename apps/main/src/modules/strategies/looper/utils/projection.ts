@@ -43,6 +43,24 @@ export const getNetApy = (
   borrowApy: number,
 ) => leverage * supplyApy - (leverage - 1) * borrowApy
 
+// Net APY is linear in leverage, so the best value sits at one end of the
+// slider. Equal carry picks the lower leverage.
+export const getBestNetApy = ({
+  minLeverage,
+  maxLeverage,
+  supplyApy,
+  borrowApy,
+}: {
+  minLeverage: number
+  maxLeverage: number
+  supplyApy: number
+  borrowApy: number
+}) => {
+  const leverage =
+    supplyApy > borrowApy ? maxLeverage : Math.min(minLeverage, maxLeverage)
+  return { netApy: getNetApy(leverage, supplyApy, borrowApy), leverage }
+}
+
 export const projectLooperPosition = ({
   amount,
   collateralPriceUsd,
@@ -126,30 +144,135 @@ export const getEntryCost = ({
   return { cost, percent: (cost / amount) * 100 }
 }
 
-// A withdraw keeps the leverage, so it repays debt in proportion.
-export const getWithdrawDebtRepay = ({
+// In collateral. A withdraw keeps the leverage, so it repays debt in proportion
+// and sells the collateral backing that share; a close sells size − nav.
+export const getExitSale = ({
   amount,
   nav,
-  debt,
+  leverage,
 }: {
   amount: number
   nav: number
-  debt: number
-}) => (nav > 0 ? debt * Math.min(1, amount / nav) : 0)
+  leverage: number
+}) => (nav > 0 ? (nav * leverage - nav) * Math.min(1, amount / nav) : 0)
 
-// In collateral; negative when the swap beats the oracle.
+export type ExitQuote = {
+  // collateral
+  sold: number
+  // debt
+  out: number
+}
+
+/**
+ * In collateral; negative when the swap beats the oracle. A quote for a
+ * slightly different sale, such as an earlier block's, scales to this one.
+ */
 export const getExitCost = ({
-  sold,
-  quotedOut,
+  sale,
+  quote,
   collateralPriceInDebt,
 }: {
-  sold: number
-  quotedOut: number
+  // collateral
+  sale: number
+  quote: ExitQuote
   collateralPriceInDebt: number
 }) =>
-  sold > 0 && collateralPriceInDebt > 0
-    ? sold - quotedOut / collateralPriceInDebt
+  sale > 0 && quote.sold > 0 && collateralPriceInDebt > 0
+    ? ((quote.sold - quote.out / collateralPriceInDebt) * sale) / quote.sold
     : 0
+
+/**
+ * In collateral. Each unwind rung, partial or close, sells owed ÷ (1 − trade
+ * limit) at the oracle (LooperLogic._grossColl). On a partial withdraw the
+ * proceeds beyond the debt target repay more debt and stay in the position.
+ */
+export const getWithdrawSale = ({
+  amount,
+  nav,
+  leverage,
+  tradeLimit,
+}: {
+  amount: number
+  nav: number
+  leverage: number
+  // fraction: 0.05 is 5%
+  tradeLimit: number
+}) =>
+  tradeLimit < 1 ? getExitSale({ amount, nav, leverage }) / (1 - tradeLimit) : 0
+
+/** In collateral: a close sells more than size − nav. */
+export const getCloseSale = ({
+  nav,
+  leverage,
+  tradeLimit,
+}: {
+  nav: number
+  leverage: number
+  // fraction: 0.05 is 5%
+  tradeLimit: number
+}) => getWithdrawSale({ amount: nav, nav, leverage, tradeLimit })
+
+/**
+ * What a close pays: the collateral the contract doesn't sell, and the debt
+ * asset its sale bought beyond the debt. A quote for a slightly different sale
+ * scales to this one.
+ */
+export const getCloseSplit = ({
+  nav,
+  leverage,
+  tradeLimit,
+  quote,
+  collateralPriceInDebt,
+}: {
+  nav: number
+  leverage: number
+  // fraction: 0.05 is 5%
+  tradeLimit: number
+  quote: ExitQuote
+  collateralPriceInDebt: number
+}) => {
+  const sale = getCloseSale({ nav, leverage, tradeLimit })
+  const repay =
+    getExitSale({ amount: nav, nav, leverage }) * collateralPriceInDebt
+  const out = quote.sold > 0 ? (quote.out * sale) / quote.sold : 0
+  const collateral = nav * leverage - sale
+  const leftover = out - repay
+  if (leftover >= 0) return { collateral, debt: leftover }
+  // the contract sells more to cover it; at the oracle, so the total stays the
+  // close value
+  return {
+    collateral:
+      collateralPriceInDebt > 0
+        ? collateral + leftover / collateralPriceInDebt
+        : collateral,
+    debt: 0,
+  }
+}
+
+/**
+ * What closing now pays, in collateral: the net value less the exit cost of
+ * what the contract sells. The split's two amounts add up to it.
+ */
+export const getCloseValue = ({
+  nav,
+  leverage,
+  tradeLimit,
+  quote,
+  collateralPriceInDebt,
+}: {
+  nav: number
+  leverage: number
+  // fraction: 0.05 is 5%
+  tradeLimit: number
+  quote: ExitQuote
+  collateralPriceInDebt: number
+}) =>
+  nav -
+  getExitCost({
+    sale: getCloseSale({ nav, leverage, tradeLimit }),
+    quote,
+    collateralPriceInDebt,
+  })
 
 /** Aave treats a cap of 0 as uncapped. */
 export const getCapRoom = (cap: string, used: string) =>

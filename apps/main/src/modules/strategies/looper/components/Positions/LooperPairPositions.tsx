@@ -1,9 +1,6 @@
 import { Ellipsis } from "@galacticcouncil/ui/assets/icons"
 import {
   Button,
-  Chip,
-  CollapsibleContent,
-  CollapsibleRoot,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -16,57 +13,43 @@ import {
   MenuSelectionItem,
   Paper,
   PositionCard,
-  Separator,
   Stack,
   Text,
   ValueStats,
+  ValueStatsLabel,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { ArrowUpFromLine, ChartLine, ChevronDown, X } from "lucide-react"
+import { ArrowUpFromLine, ChevronRight, X } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { formatUnits } from "viem"
 
 import { AssetLogo } from "@/components/AssetLogo"
-import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import {
   type LooperPositionAction,
   LooperPositionModals,
 } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
-import { LooperTradeLimitModal } from "@/modules/strategies/looper/components/ManagePosition/LooperTradeLimitModal"
 import {
   POSITION_ROW_BREAKPOINT,
   POSITION_ROW_COLUMNS,
-  SDetails,
   SPnlToggle,
   SPositionHeader,
   SPositionValue,
   SStats,
 } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
-import { SChevron } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.styled"
-import { LooperProgress } from "@/modules/strategies/looper/components/Positions/LooperProgress"
-import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
-import { LooperStatusChip } from "@/modules/strategies/looper/components/Shared/LooperStatusChip"
+import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
+import { LooperLeverageChip } from "@/modules/strategies/looper/components/Shared/LooperLeverageChip"
+import { LooperPnlLabel } from "@/modules/strategies/looper/components/Shared/LooperPnlLabel"
+import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
 import { SMenuLabelText } from "@/modules/strategies/looper/components/Shared/MenuLabelText.styled"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
-import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
+import {
+  useFormatPnl,
+  useFormatRowPnl,
+} from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
-import {
-  type PositionPrime,
-  useLooperRewards,
-} from "@/modules/strategies/looper/hooks/useLooperRewards"
-import { type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
-import { pnlColor, toShownPnl } from "@/modules/strategies/looper/utils/pnl"
+import { pnlColor, type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
-import {
-  getLooperProgress,
-  holdPeakProgress,
-} from "@/modules/strategies/looper/utils/status"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
-import { scaleHuman } from "@/utils/formatting"
-
-type ModalKind = LooperPositionAction | "tradeLimit"
 
 type LooperPairPositionsProps = {
   rows: [LooperPositionRow, ...LooperPositionRow[]]
@@ -80,74 +63,21 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
   onPnlUnitToggle,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
+  const formatPnl = useFormatPnl()
+  const formatRowPnl = useFormatRowPnl()
   const writes = useLooperPositionWrites()
-  const display = useResolveAssetDisplay()
-  const { byAddress, prime } = useLooperRewards()
-  const [openIds, setOpenIds] = useState<Set<bigint>>(new Set())
+  const [detailId, setDetailId] = useState<bigint | null>(null)
   const [modal, setModal] = useState<{
-    kind: ModalKind
+    kind: LooperPositionAction
     position: LooperPosition
   } | null>(null)
 
-  const [{ pair, side, kind, collateral, debt }] = rows
-  const feeAsset = display(pair.feeAssetId)
-  const isShort = side === "short"
-  const isDirectional = kind === "directional"
+  const [{ collateral, debt }] = rows
   const isExiting = writes.withdraw.isPending || writes.close.isPending
   const modalRow = rows.find(
     ({ position }) => position.id === modal?.position.id,
   )
-
-  const stat = (label: string, value: React.ReactNode, bottom?: string) => (
-    <ValueStats
-      wrap
-      size="small"
-      font="secondary"
-      label={label}
-      customValue={
-        <Text fs="p3" fw={500} lh={1}>
-          {value}
-        </Text>
-      }
-      bottomLabel={bottom}
-    />
-  )
-
-  const getPrimeStat = (
-    { status, accruingToday, forward }: PositionPrime,
-    { symbol, decimals }: { symbol: string; decimals: number },
-  ) => {
-    const amount = (raw: bigint) => ({
-      value: scaleHuman(raw, decimals),
-      symbol,
-    })
-    const claimable =
-      forward > 0n
-        ? t("looper.rewards.prime.claimable", amount(forward))
-        : undefined
-
-    switch (status?.kind) {
-      case "earning":
-      case "pendingSnapshot":
-        return {
-          value: t("looper.rewards.prime.perDay", amount(accruingToday)),
-          bottom:
-            status.kind === "pendingSnapshot"
-              ? t("looper.rewards.prime.pendingSnapshot")
-              : claimable,
-        }
-      case "notEarning":
-        return {
-          value: t("looper.rewards.prime.notEarning"),
-          bottom:
-            status.reason === "hollar_debt"
-              ? t("looper.rewards.prime.reason.hollarDebt")
-              : t("looper.rewards.prime.reason.excluded"),
-        }
-      default:
-        return claimable ? { value: claimable, bottom: undefined } : undefined
-    }
-  }
+  const detailRow = rows.find(({ position }) => position.id === detailId)
 
   return (
     <>
@@ -159,40 +89,11 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
           netApy,
           supplyApy,
           borrowApy,
-          nav,
-          size,
           shownSize,
-          collateralPriceUsd,
-          debtPriceUsd,
         } = row
-        const current = row.leverage
-        const target = Number(
-          formatUnits(position.targetLeverage, WAD_DECIMALS),
-        )
-        const rawProgress = getLooperProgress(status, current, target)
-        const progress = holdPeakProgress(
-          position.address,
-          position.ladder,
-          rawProgress,
-        )
-        const debtAmount = row.debtAmount ?? 0
-        const principal = Number(
-          formatUnits(position.principal, collateral.decimals),
-        )
-        const positionPrime = byAddress.get(position.address)?.prime
         const isBusy = status !== "active" && status !== "paused"
 
-        const statusChip =
-          progress !== null ? (
-            <LooperProgress
-              key={status}
-              label={t(`looper.status.${status}`)}
-              progress={progress}
-              leverage={row.shownLeverage}
-            />
-          ) : (
-            <LooperStatusChip status={status} position={position} />
-          )
+        const statusChip = <LooperPositionStatus row={row} />
 
         const cur = (value: number, symbol: string, signed = false) =>
           t("common:currency", {
@@ -200,353 +101,248 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
             value,
             symbol,
           })
-        const primeStat =
-          prime && positionPrime
-            ? getPrimeStat(positionPrime, prime)
-            : undefined
-        const isOpen = openIds.has(position.id)
-        const toggle = () =>
-          setOpenIds((ids) => {
-            const next = new Set(ids)
-            if (!next.delete(position.id)) next.add(position.id)
-            return next
-          })
+        const openDetail = () => setDetailId(position.id)
 
         return (
-          <CollapsibleRoot
+          <Paper
             key={position.id.toString()}
-            open={isOpen}
-            onOpenChange={toggle}
+            bg="dim"
+            shadow={false}
+            borderRadius="m"
+            hoverable
           >
-            <Paper bg="dim" shadow={false} borderRadius="m">
-              <SPositionHeader
-                role="button"
-                tabIndex={0}
-                aria-expanded={isOpen}
-                onClick={toggle}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" && e.key !== " ") return
-                  e.preventDefault()
-                  toggle()
-                }}
-              >
-                <PositionCard
-                  logo={
-                    <AssetLogo
-                      id={[collateral.logoId, debt.logoId]}
-                      size="medium"
-                      collapsed
-                    />
-                  }
-                  symbol={
-                    <Stack gap="xs">
-                      <Flex align="center" gap="xl">
-                        <SPositionValue>
-                          <Text
-                            fs="p4"
-                            fw={500}
-                            lh={1}
-                            color={getToken("text.high")}
+            <SPositionHeader
+              role="button"
+              tabIndex={0}
+              aria-haspopup="dialog"
+              onClick={openDetail}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return
+                e.preventDefault()
+                openDetail()
+              }}
+            >
+              <PositionCard
+                logo={
+                  <AssetLogo
+                    id={[collateral.logoId, debt.logoId]}
+                    size="medium"
+                    collapsed
+                  />
+                }
+                symbol={
+                  <Stack gap="xs">
+                    <Flex align="center" gap="xl">
+                      <SPositionValue>
+                        <Text
+                          fs="p4"
+                          fw={500}
+                          lh={1}
+                          color={getToken("text.high")}
+                        >
+                          {cur(shownSize.amount ?? 0, shownSize.symbol)}
+                        </Text>
+                        <LooperLeverageChip row={row} />
+                        <Text fs="p6" lh={1} color={getToken("text.low")}>
+                          {t("common:currency", {
+                            value: shownSize.usd ?? 0,
+                          })}
+                        </Text>
+                      </SPositionValue>
+                      {status === "paused" && statusChip}
+                    </Flex>
+                  </Stack>
+                }
+                columns={1}
+                breakpoint={POSITION_ROW_BREAKPOINT}
+                rowColumns={POSITION_ROW_COLUMNS}
+                stats={
+                  <SStats>
+                    <ValueStats
+                      wrap
+                      size="small"
+                      font="secondary"
+                      customLabel={
+                        <ValueStatsLabel>
+                          <LooperPnlLabel isApprox={pnl?.isApprox} />
+                        </ValueStatsLabel>
+                      }
+                      isLoading={row.isPnlLoading}
+                      customValue={
+                        <Flex align="center" gap="xs">
+                          <SPnlToggle
+                            type="button"
+                            title={
+                              pnlUnit === "usd"
+                                ? t("looper.positions.pnlShowPercent")
+                                : t("looper.positions.pnlShowUsd")
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onPnlUnitToggle()
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
                           >
-                            {cur(shownSize.amount ?? 0, shownSize.symbol)}
-                          </Text>
-                          {side && (
-                            <Chip
-                              variant={isShort ? "red" : "green"}
-                              rounded
-                              size="extra-small"
-                            >
-                              {t(`looper.group.${side}`)}
-                            </Chip>
-                          )}
-                          <Text fs="p6" lh={1} color={getToken("text.low")}>
-                            {t("common:currency", {
-                              value: shownSize.usd ?? 0,
-                            })}
-                          </Text>
-                        </SPositionValue>
-                        {status === "paused" && statusChip}
-                      </Flex>
-                    </Stack>
-                  }
-                  columns={1}
-                  breakpoint={POSITION_ROW_BREAKPOINT}
-                  rowColumns={POSITION_ROW_COLUMNS}
-                  stats={
-                    <SStats>
-                      <ValueStats
-                        wrap
-                        size="small"
-                        font="secondary"
-                        label={t("looper.positions.pnl")}
-                        isLoading={row.isPnlLoading}
-                        customValue={
-                          <Flex align="center" gap="xs">
-                            <SPnlToggle
-                              type="button"
-                              title={
-                                pnlUnit === "usd"
-                                  ? t("looper.positions.pnlShowPercent")
-                                  : t("looper.positions.pnlShowUsd")
-                              }
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                onPnlUnitToggle()
-                              }}
-                              onKeyDown={(e) => e.stopPropagation()}
-                            >
-                              {!pnl ? (
-                                <Text fs="p3" fw={500} lh={1}>
-                                  {t("common:notAvailable")}
-                                </Text>
-                              ) : pnlUnit === "usd" ? (
-                                <Text fs="p3" fw={500} lh={1}>
-                                  {t(
-                                    "common:currency",
-                                    toShownPnl(pnl.usd ?? 0),
-                                  )}
-                                </Text>
-                              ) : (
-                                <Text
-                                  fs="p3"
-                                  fw={500}
-                                  lh={1}
-                                  color={pnlColor(pnl.percent)}
-                                >
-                                  {t("common:percent", toShownPnl(pnl.percent))}
-                                </Text>
-                              )}
-                            </SPnlToggle>
-                            {isDirectional && (
-                              <Button
-                                variant="muted"
-                                outline
-                                size="micro"
-                                icon={ChartLine}
-                                aria-label={t("looper.pnlHistory.show")}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setModal({ kind: "pnlHistory", position })
-                                }}
-                                onKeyDown={(e) => e.stopPropagation()}
-                              />
+                            {!pnl ? (
+                              <Text fs="p3" fw={500} lh={1}>
+                                {t("common:notAvailable")}
+                              </Text>
+                            ) : pnlUnit === "usd" ? (
+                              <Text fs="p3" fw={500} lh={1}>
+                                {formatRowPnl(pnl) ?? t("common:notAvailable")}
+                              </Text>
+                            ) : (
+                              <Text
+                                fs="p3"
+                                fw={500}
+                                lh={1}
+                                color={pnlColor(pnl.percent)}
+                              >
+                                {formatPnl(
+                                  pnl.percent,
+                                  "percent",
+                                  pnl.isApprox,
+                                )}
+                              </Text>
                             )}
-                          </Flex>
-                        }
-                      />
-                      {stat(
-                        t("looper.open.netApy"),
-                        netApy !== null &&
+                          </SPnlToggle>
+                        </Flex>
+                      }
+                    />
+                    <ValueStats
+                      wrap
+                      size="small"
+                      font="secondary"
+                      label={t("looper.open.netApy")}
+                      customValue={
+                        <Text fs="p3" fw={500} lh={1}>
+                          {netApy !== null &&
                           supplyApy !== null &&
                           borrowApy !== null ? (
-                          <NetApyValue
-                            leverage={current}
-                            collateral={collateral}
-                            debt={debt}
-                            supplyApy={supplyApy}
-                            borrowApy={borrowApy}
-                            netApy={netApy}
-                          />
-                        ) : (
-                          t("common:notAvailable")
-                        ),
+                            <NetApyValue
+                              leverage={row.leverage}
+                              collateral={collateral}
+                              debt={debt}
+                              supplyApy={supplyApy}
+                              borrowApy={borrowApy}
+                              netApy={netApy}
+                            />
+                          ) : (
+                            t("common:notAvailable")
+                          )}
+                        </Text>
+                      }
+                    />
+                  </SStats>
+                }
+                cta={
+                  <Flex align="center" gap="m">
+                    <Flex
+                      align="center"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      {isBusy ? (
+                        statusChip
+                      ) : (
+                        <Flex gap="s" align="center">
+                          {status === "paused" && (
+                            <LoadingButton
+                              size="small"
+                              isLoading={writes.resume.isPending}
+                              onClick={() => writes.resume.mutate(position)}
+                            >
+                              {t("looper.action.resume")}
+                            </LoadingButton>
+                          )}
+                          {row.canDeposit && (
+                            <Button
+                              variant="secondary"
+                              size="small"
+                              onClick={() =>
+                                setModal({ kind: "deposit", position })
+                              }
+                            >
+                              {t("common:add")}
+                            </Button>
+                          )}
+                          {row.canExit && (
+                            <DropdownMenu modal={false}>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="tertiary"
+                                  outline
+                                  size="small"
+                                  icon={Ellipsis}
+                                  aria-label={t("common:actions")}
+                                  disabled={isExiting}
+                                />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" size="small">
+                                <DropdownMenuItem asChild>
+                                  <MenuSelectionItem
+                                    variant="filterLink"
+                                    onClick={() =>
+                                      setModal({ kind: "withdraw", position })
+                                    }
+                                  >
+                                    <MenuItemIcon component={ArrowUpFromLine} />
+                                    <MenuItemLabel>
+                                      <SMenuLabelText>
+                                        {t("common:withdraw")}
+                                      </SMenuLabelText>
+                                    </MenuItemLabel>
+                                  </MenuSelectionItem>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem asChild>
+                                  <MenuSelectionItem
+                                    variant="filterLink"
+                                    onClick={() =>
+                                      setModal({ kind: "close", position })
+                                    }
+                                  >
+                                    <MenuItemIcon component={X} />
+                                    <MenuItemLabel>
+                                      <SMenuLabelText>
+                                        {t("common:close")}
+                                      </SMenuLabelText>
+                                    </MenuItemLabel>
+                                  </MenuSelectionItem>
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                        </Flex>
                       )}
-                    </SStats>
-                  }
-                  cta={
-                    <Flex align="center" gap="m">
-                      <Flex
-                        align="center"
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={(e) => e.stopPropagation()}
-                      >
-                        {isBusy ? (
-                          statusChip
-                        ) : (
-                          <Flex gap="s" align="center">
-                            {status === "paused" && (
-                              <LoadingButton
-                                size="small"
-                                isLoading={writes.resume.isPending}
-                                onClick={() => writes.resume.mutate(position)}
-                              >
-                                {t("looper.action.resume")}
-                              </LoadingButton>
-                            )}
-                            {row.canDeposit && (
-                              <Button
-                                variant="secondary"
-                                size="small"
-                                onClick={() =>
-                                  setModal({ kind: "deposit", position })
-                                }
-                              >
-                                {t("common:add")}
-                              </Button>
-                            )}
-                            {row.canExit && (
-                              <DropdownMenu modal={false}>
-                                <DropdownMenuTrigger asChild>
-                                  <Button
-                                    variant="tertiary"
-                                    outline
-                                    size="small"
-                                    icon={Ellipsis}
-                                    aria-label={t("common:actions")}
-                                    disabled={isExiting}
-                                  />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" size="small">
-                                  <DropdownMenuItem asChild>
-                                    <MenuSelectionItem
-                                      variant="filterLink"
-                                      onClick={() =>
-                                        setModal({ kind: "withdraw", position })
-                                      }
-                                    >
-                                      <MenuItemIcon
-                                        component={ArrowUpFromLine}
-                                      />
-                                      <MenuItemLabel>
-                                        <SMenuLabelText>
-                                          {t("common:withdraw")}
-                                        </SMenuLabelText>
-                                      </MenuItemLabel>
-                                    </MenuSelectionItem>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <MenuSelectionItem
-                                      variant="filterLink"
-                                      onClick={() =>
-                                        setModal({ kind: "close", position })
-                                      }
-                                    >
-                                      <MenuItemIcon component={X} />
-                                      <MenuItemLabel>
-                                        <SMenuLabelText>
-                                          {t("common:close")}
-                                        </SMenuLabelText>
-                                      </MenuItemLabel>
-                                    </MenuSelectionItem>
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            )}
-                          </Flex>
-                        )}
-                      </Flex>
-                      <SChevron isOpen={isOpen} aria-hidden>
-                        <Icon component={ChevronDown} size="m" />
-                      </SChevron>
                     </Flex>
-                  }
-                />
-              </SPositionHeader>
-              <CollapsibleContent>
-                <Separator />
-                <SDetails>
-                  <div>
-                    {stat(
-                      t("looper.details.collateral"),
-                      cur(size, collateral.symbol),
-                      t("common:currency", {
-                        value: size * collateralPriceUsd,
-                      }),
-                    )}
-                    {stat(
-                      t("looper.details.debt"),
-                      cur(debtAmount, debt.symbol),
-                      t("common:currency", {
-                        value: debtAmount * debtPriceUsd,
-                      }),
-                    )}
-                    {stat(
-                      t("common:healthFactor"),
-                      <LooperHealthFactor value={row.healthFactor} />,
-                    )}
-                    {stat(
-                      t("looper.positions.leverage"),
-                      t("cards.looper.leverage", {
-                        value: row.shownLeverage,
-                      }),
-                      t("looper.positions.target", {
-                        value: t("cards.looper.leverage", {
-                          value: getShownLeverage(pair, target),
-                        }),
-                      }),
-                    )}
-                    {stat(
-                      t("looper.positions.netValue"),
-                      cur(nav, collateral.symbol),
-                      t("common:currency", { value: nav * collateralPriceUsd }),
-                    )}
-                    {stat(
-                      t("looper.positions.deposited"),
-                      cur(principal, collateral.symbol),
-                    )}
-                    {stat(
-                      t("common:tradeLimit"),
-                      <Flex as="span" align="center" gap="s">
-                        {t("common:percent", {
-                          value: position.slippageBps / 100,
-                        })}
-                        <Button
-                          size="micro"
-                          uppercase
-                          outline
-                          variant="accent"
-                          onClick={() =>
-                            setModal({ kind: "tradeLimit", position })
-                          }
-                        >
-                          {t("common:edit")}
-                        </Button>
-                      </Flex>,
-                    )}
-                    {stat(
-                      t("looper.open.feeBudget"),
-                      cur(
-                        Number(
-                          formatUnits(position.feeBudget, feeAsset.decimals),
-                        ),
-                        feeAsset.symbol,
-                      ),
-                    )}
-                    {prime &&
-                      primeStat &&
-                      stat(
-                        t("looper.rewards.prime.title", {
-                          symbol: prime.symbol,
-                        }),
-                        primeStat.value,
-                        primeStat.bottom,
-                      )}
-                  </div>
-                </SDetails>
-              </CollapsibleContent>
-            </Paper>
-          </CollapsibleRoot>
+                    <Icon
+                      component={ChevronRight}
+                      size="m"
+                      color={getToken("text.low")}
+                      aria-hidden
+                    />
+                  </Flex>
+                }
+              />
+            </SPositionHeader>
+          </Paper>
         )
       })}
 
-      {modal && modalRow && modal.kind !== "tradeLimit" && (
+      {detailRow && (
+        <LooperPositionDetailModal
+          row={detailRow}
+          writes={writes}
+          pnlUnit={pnlUnit}
+          onClose={() => setDetailId(null)}
+        />
+      )}
+      {modal && modalRow && (
         <LooperPositionModals
           action={modal.kind}
           positionAtOpen={modal.position}
           row={modalRow}
           writes={writes}
-          pnlUnit={pnlUnit}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal?.kind === "tradeLimit" && (
-        <LooperTradeLimitModal
-          position={modal.position}
-          isPending={writes.setTradeLimit.isPending}
-          onSubmit={(slippage) => {
-            writes.setTradeLimit.mutate({ position: modal.position, slippage })
-            setModal(null)
-          }}
           onClose={() => setModal(null)}
         />
       )}

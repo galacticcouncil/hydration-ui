@@ -4,25 +4,23 @@ import { formatUnits } from "viem"
 import { LooperAmountModal } from "@/modules/strategies/looper/components/ManagePosition/LooperAmountModal"
 import { LooperCloseModal } from "@/modules/strategies/looper/components/ManagePosition/LooperCloseModal"
 import { LooperPositionDepositModal } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionDepositModal"
+import { LooperTradeLimitModal } from "@/modules/strategies/looper/components/ManagePosition/LooperTradeLimitModal"
 import { LooperWithdrawSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawSummary"
-import { LooperPnlHistoryModal } from "@/modules/strategies/looper/components/Positions/LooperPnlHistoryModal"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { type LooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
-import { type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
 export type LooperPositionAction =
   | "deposit"
   | "withdraw"
   | "close"
-  | "pnlHistory"
+  | "tradeLimit"
 
 type LooperPositionModalsProps = {
   action: LooperPositionAction
   positionAtOpen: LooperPosition
   row: LooperPositionRow
   writes: LooperPositionWrites
-  pnlUnit?: PnlUnit
   onClose: () => void
 }
 
@@ -31,7 +29,6 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
   positionAtOpen,
   row,
   writes,
-  pnlUnit = "usd",
   onClose,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
@@ -94,7 +91,7 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
         <LooperCloseModal
           pair={pair}
           position={positionAtOpen}
-          directionalPnl={row.kind === "directional" ? row.pnl : undefined}
+          pnl={row.pnl}
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
           isPending={writes.close.isPending}
@@ -105,16 +102,15 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
           onClose={onClose}
         />
       )
-    case "pnlHistory":
+    case "tradeLimit":
       return (
-        <LooperPnlHistoryModal
-          title={pairLabel}
-          pair={pair}
-          position={row.position}
-          collateral={collateral}
-          debt={debt}
-          collateralPriceUsd={collateralPriceUsd}
-          unit={pnlUnit}
+        <LooperTradeLimitModal
+          position={positionAtOpen}
+          isPending={writes.setTradeLimit.isPending}
+          onSubmit={(slippage) => {
+            writes.setTradeLimit.mutate({ position: positionAtOpen, slippage })
+            onClose()
+          }}
           onClose={onClose}
         />
       )

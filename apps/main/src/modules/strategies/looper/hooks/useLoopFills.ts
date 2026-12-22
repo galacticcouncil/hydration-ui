@@ -5,6 +5,7 @@ import { formatUnits } from "viem"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { LOOPER_QUERY_KEY_PREFIX } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
+import { getFillBlock } from "@/modules/strategies/looper/utils/fills"
 import {
   FILL_MARGIN_BPS,
   type FillProbe,
@@ -16,6 +17,8 @@ import { useRpcProvider } from "@/providers/rpcProvider"
 import { useLooperSlippageBps } from "@/states/looperSettings"
 
 const PROBE_USD = [100]
+// small enough that only a pool price off the oracle makes it lose much
+const GAP_PROBE_USD = 100
 const FILL_STALE_MS = 60_000
 // the solver does not simulate these by default, so a route through them won't fill
 const UNFILLABLE_POOLS: string[] = [PoolType.XYK, PoolType.LBP, PoolType.HSM]
@@ -134,16 +137,25 @@ export const useLoopFillCheck = (
     staleTime: FILL_STALE_MS,
     queryFn: async () => {
       const { ramp, unwind } = legsOf(pair, prices)
-      const [rampLossBps, unwindLossBps] = await Promise.all([
-        quoteLoss(ramp, usd),
-        quoteLoss(unwind, usd),
-      ])
-      return { rampLossBps, unwindLossBps }
+      const probeUsd = Math.min(usd, GAP_PROBE_USD)
+      const [rampLossBps, unwindLossBps, probeRampLossBps, probeUnwindLossBps] =
+        await Promise.all([
+          quoteLoss(ramp, usd),
+          quoteLoss(unwind, usd),
+          quoteLoss(ramp, probeUsd),
+          quoteLoss(unwind, probeUsd),
+        ])
+      return {
+        full: { rampLossBps, unwindLossBps },
+        probe: {
+          rampLossBps: probeRampLossBps,
+          unwindLossBps: probeUnwindLossBps,
+        },
+      }
     },
-    select: ({ rampLossBps, unwindLossBps }) => ({
-      rampLossBps,
-      unwindLossBps,
-      fills: rampLossBps <= margin && unwindLossBps <= margin,
+    select: ({ full, probe }) => ({
+      ...full,
+      block: getFillBlock(full, probe, margin),
     }),
   })
 }

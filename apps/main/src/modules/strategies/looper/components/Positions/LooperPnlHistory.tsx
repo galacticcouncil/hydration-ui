@@ -1,22 +1,17 @@
 import {
   AnimatedValue,
   Chart,
-  ChartTimeRange,
   ChartTimeTooltipBody,
   chartTimeTooltipPlacement,
-  Chip,
   Flex,
   Grid,
-  Modal,
-  ModalBody,
-  ModalHeader,
   Stack,
   Text,
   ValueStats,
   ValueStatsValue,
 } from "@galacticcouncil/ui/components"
 import { useTheme } from "@galacticcouncil/ui/theme"
-import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
+import { getToken } from "@galacticcouncil/ui/utils"
 import {
   areaY,
   defineChart,
@@ -29,13 +24,11 @@ import { crosshair } from "@tanstack/charts/crosshair"
 import { decorative } from "@tanstack/charts/mark/decorative"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
 import { tooltip } from "@tanstack/charts/tooltip"
-import { useCallback, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { formatUnits } from "viem"
 
-import { AssetLogo } from "@/components/AssetLogo"
 import { ChartState } from "@/components/ChartState"
-import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
+import { ChartTimeRange } from "@/components/ChartTimeRange/ChartTimeRange"
 import {
   findLoopGroup,
   isNamedGroup,
@@ -59,60 +52,50 @@ import {
   selectPnlRange,
   toPnlChartSeries,
 } from "@/modules/strategies/looper/utils/pnlHistory"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 
 const CHART_HEIGHT = [200, 260]
 const STROKE_WIDTH = 2
 const DOT_RADIUS = 5
 const CHART_MARGIN = { top: 40, right: 8, bottom: 8, left: 8 }
-const STAT_COLUMNS = [
-  "repeat(2, auto)",
-  `minmax(${pxToRem(150)}, auto) minmax(${pxToRem(200)}, auto) auto`,
-]
 const VALUE_ANIMATION_MS = 250
 
 const RANGES = Object.keys(PNL_RANGE_MS) as PnlRange[]
 
-export type LooperPnlHistoryModalProps = {
-  title: string
+export type LooperPnlHistoryProps = {
   pair: LooperPair
   position: LooperPosition
-  collateral: { symbol: string; decimals: number; logoId: string }
-  debt: { symbol: string; logoId: string }
+  // collateral; what closing now pays, for the live point
+  closeValue: number | null
+  collateral: { symbol: string; decimals: number }
   collateralPriceUsd: number
   unit: PnlUnit
-  onClose: () => void
+  // the chart measures itself once, so it waits until its modal has scaled in
+  isReady: boolean
 }
 
-export const LooperPnlHistoryModal: React.FC<LooperPnlHistoryModalProps> = ({
-  title,
+export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   pair,
   position,
+  closeValue,
   collateral,
-  debt,
   collateralPriceUsd,
   unit,
-  onClose,
+  isReady,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const { themeProps } = useTheme()
   const [range, setRange] = useState<PnlRange>("week")
   // ms
   const [focusedTime, setFocusedTime] = useState<number | null>(null)
-
-  // the chart measures itself once, so wait until the modal has scaled in
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const modalRef = useCallback((modal: HTMLDivElement | null) => {
-    if (!modal) return
-    Promise.allSettled(
-      modal.getAnimations().map(({ finished }) => finished),
-    ).then(() => setIsModalOpen(true))
-  }, [])
   const history = usePositionPnlHistory(position)
 
   const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
   const isShort = isNamedGroup(group) && group.name === "short"
-  const [costBasis] = usePositionCostBases([position], !isShort)
+  // offered only on directional trades, whose cost counts in USD
+  const [costBasis] = usePositionCostBases(
+    [{ position, unit: "usd" }],
+    !isShort,
+  )
   const costs = isShort ? null : costBasis?.data
   const isCostPending = !isShort && !!costBasis?.isPending
 
@@ -135,6 +118,7 @@ export const LooperPnlHistoryModal: React.FC<LooperPnlHistoryModalProps> = ({
               nav: position.nav,
               principal: position.principal,
               priceUsd: collateralPriceUsd,
+              closeValue,
             },
           })
         : [],
@@ -145,6 +129,7 @@ export const LooperPnlHistoryModal: React.FC<LooperPnlHistoryModalProps> = ({
       position.nav,
       position.principal,
       collateralPriceUsd,
+      closeValue,
     ],
   )
 
@@ -283,135 +268,93 @@ export const LooperPnlHistoryModal: React.FC<LooperPnlHistoryModalProps> = ({
   ]
 
   return (
-    <Modal
-      ref={modalRef}
-      open
-      onOpenChange={onClose}
-      centered
-      contentWidth={pxToRem(800)}
-    >
-      <ModalHeader
-        title={title}
-        customTitle={
-          <Flex align="center" gap="base" pr={pxToRem(40)}>
-            <AssetLogo
-              id={[collateral.logoId, debt.logoId]}
-              size="medium"
-              collapsed
-            />
-            <Text fs="h7" fw={500} font="primary" color={getToken("text.high")}>
-              {collateral.symbol}/{debt.symbol}
-            </Text>
-            {isNamedGroup(group) && (
-              <Chip
-                variant={group.name === "long" ? "green" : "red"}
-                rounded
-                size="extra-small"
-              >
-                {t(`looper.group.${group.name}`)}
-              </Chip>
-            )}
-            <Chip variant="slate" rounded size="extra-small">
-              {t("cards.looper.leverage", {
-                value: getShownLeverage(
-                  pair,
-                  Number(formatUnits(position.leverage, WAD_DECIMALS)),
-                ),
-              })}
-            </Chip>
-          </Flex>
-        }
-      />
-      <ModalBody>
-        <Stack gap="xl">
-          <Flex gap="base" wrap justify="space-between" align="flex-start">
-            <Grid columnTemplate={STAT_COLUMNS} columnGap="xl" rowGap="base">
-              <ValueStats
-                wrap
+    <Stack gap="xl">
+      <Grid columnTemplate="repeat(3, 1fr)" columnGap="xl" rowGap="base">
+        <ValueStats
+          wrap
+          size="medium"
+          label={t("looper.positions.pnl")}
+          isLoading={isCostPending}
+          value={t("common:notAvailable")}
+          customValue={
+            shown && (
+              <ValueStatsValue
                 size="medium"
-                label={t("looper.positions.pnl")}
-                isLoading={isCostPending}
-                value={t("common:notAvailable")}
-                customValue={
-                  shown && (
-                    <ValueStatsValue
-                      size="medium"
-                      sx={{ color: pnlColor(shown[unit]) }}
-                    >
-                      <AnimatedValue
-                        value={shown[unit]}
-                        format={(value) => formatPnl(value, unit)}
-                        duration={VALUE_ANIMATION_MS}
-                      />
-                    </ValueStatsValue>
-                  )
-                }
-                bottomLabel={shown && formatPnl(shown[otherUnit], otherUnit)}
-              />
-              {amounts.map(({ label, value, usd }) => (
-                <ValueStats
-                  key={label}
-                  wrap
-                  size="medium"
-                  label={label}
-                  isLoading={isCostPending}
-                  value={t("common:notAvailable")}
-                  customValue={
-                    usd === undefined ? undefined : (
-                      <ValueStatsValue size="medium">
-                        <AnimatedValue
-                          value={usd}
-                          format={formatUsd}
-                          duration={VALUE_ANIMATION_MS}
-                        />
-                      </ValueStatsValue>
-                    )
-                  }
-                  bottomLabel={
-                    value === undefined ? undefined : formatAmount(value)
-                  }
+                sx={{ color: pnlColor(shown[unit]) }}
+              >
+                <AnimatedValue
+                  value={shown[unit]}
+                  format={(value) => formatPnl(value, unit)}
+                  duration={VALUE_ANIMATION_MS}
                 />
-              ))}
-            </Grid>
-            {ranges.length > 1 && (
-              <ChartTimeRange
-                options={ranges.map((key) => ({
-                  key,
-                  label: t(`looper.pnlHistory.range.${key}`),
-                }))}
-                selectedOption={range}
-                onSelect={({ key }) => setRange(key)}
-              />
-            )}
-          </Flex>
-          <ChartState
-            sx={{ height: CHART_HEIGHT }}
-            isLoading={isLoading || !isModalOpen}
-            isError={isError}
-            errorMessage={t("looper.pnlHistory.error")}
-            isEmpty={!series.length}
-          >
-            <Chart
-              definition={definition}
-              ariaLabel={t("looper.pnlHistory.chartLabel")}
-              height={CHART_HEIGHT}
-              onFocusChange={(point) =>
-                setFocusedTime(point ? Number(point.xValue) : null)
-              }
-              renderTooltipBody={({ points }) => (
-                <ChartTimeTooltipBody points={points} />
-              )}
+              </ValueStatsValue>
+            )
+          }
+          bottomLabel={shown && formatPnl(shown[otherUnit], otherUnit)}
+        />
+        {amounts.map(({ label, value, usd }) => (
+          <ValueStats
+            key={label}
+            wrap
+            size="medium"
+            label={label}
+            isLoading={isCostPending}
+            value={t("common:notAvailable")}
+            customValue={
+              usd === undefined ? undefined : (
+                <ValueStatsValue size="medium">
+                  <AnimatedValue
+                    value={usd}
+                    format={formatUsd}
+                    duration={VALUE_ANIMATION_MS}
+                  />
+                </ValueStatsValue>
+              )
+            }
+            bottomLabel={value === undefined ? undefined : formatAmount(value)}
+          />
+        ))}
+      </Grid>
+      <Stack>
+        {ranges.length > 1 && (
+          <Flex justify="flex-end">
+            <ChartTimeRange
+              options={ranges.map((key) => ({
+                key,
+                label: t(`looper.pnlHistory.range.${key}`),
+              }))}
+              selectedOption={range}
+              onSelect={({ key }) => setRange(key)}
             />
-          </ChartState>
-          <Text fs="p6" color={getToken("text.low")}>
-            {t(
-              isShort
-                ? "looper.pnlHistory.definitionShort"
-                : "looper.pnlHistory.definition",
+          </Flex>
+        )}
+        <ChartState
+          sx={{ height: CHART_HEIGHT }}
+          isLoading={isLoading || !isReady}
+          isError={isError}
+          errorMessage={t("looper.pnlHistory.error")}
+          isEmpty={!series.length}
+        >
+          <Chart
+            definition={definition}
+            ariaLabel={t("looper.pnlHistory.chartLabel")}
+            height={CHART_HEIGHT}
+            onFocusChange={(point) =>
+              setFocusedTime(point ? Number(point.xValue) : null)
+            }
+            renderTooltipBody={({ points }) => (
+              <ChartTimeTooltipBody points={points} />
             )}
-          </Text>
-        </Stack>
-      </ModalBody>
-    </Modal>
+          />
+        </ChartState>
+      </Stack>
+      <Text fs="p6" color={getToken("text.low")}>
+        {t(
+          isShort
+            ? "looper.pnlHistory.definitionShort"
+            : "looper.pnlHistory.definition",
+        )}
+      </Text>
+    </Stack>
   )
 }

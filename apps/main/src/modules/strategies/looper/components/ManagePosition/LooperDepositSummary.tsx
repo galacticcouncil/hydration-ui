@@ -15,6 +15,7 @@ import { LooperSwapResult } from "@/modules/strategies/looper/components/Shared/
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { getShownSize } from "@/modules/strategies/looper/utils/positions"
 import { getEntryCost } from "@/modules/strategies/looper/utils/projection"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { toLooperBps } from "@/states/looperSettings"
@@ -71,14 +72,22 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
 
   if (!(deposited > 0)) return null
 
-  const approx = (value: number) =>
+  const approx = (value: number, symbol = collateral.symbol) =>
     t("common:currency", {
       prefix: t("common:approx.short"),
       value,
-      symbol: collateral.symbol,
+      symbol,
     })
 
   const newNav = nav + deposited - entryCost
+  const newSize = getShownSize(pair, {
+    nav: newNav,
+    leverage,
+    collateral,
+    debt,
+    collateralPriceUsd,
+    debtPriceUsd,
+  })
 
   return (
     <>
@@ -107,8 +116,8 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
         />
         <SummaryRow
           label={t("looper.deposit.newSize")}
-          content={approx(newNav * leverage)}
-          loading={isLoading}
+          content={approx(newSize.amount ?? 0, newSize.symbol)}
+          loading={isLoading || newSize.amount === null}
         />
         {toLooperBps(slippage) !== position.slippageBps && (
           <LooperTradeLimitRow position={position} slippage={slippage} />

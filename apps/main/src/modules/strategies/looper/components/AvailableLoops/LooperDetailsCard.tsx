@@ -72,8 +72,12 @@ export const LooperDetailsCard: React.FC<LooperDetailsCardProps> = ({
     )
     const best = getGroupBest(
       loops.map((o) => ({
+        pair: o.pair,
         maxNetApy: o.maxNetApy,
+        maxNetApyLeverage: o.data.maxNetApyLeverage,
         maxLeverage: o.data.maxLeverage,
+        supplyApy: o.data.supplyApy,
+        borrowApy: o.data.borrowApy,
         unavailable: o.unavailable,
       })),
     )
@@ -87,9 +91,12 @@ export const LooperDetailsCard: React.FC<LooperDetailsCardProps> = ({
           })),
         )
       : undefined
+    if (!best) return { ...row, ...(groupRisk !== undefined && { groupRisk }) }
+    const { pair: apyPair, ...figures } = best
     return {
       ...row,
-      data: best ? { ...row.data, ...best } : row.data,
+      data: { ...row.data, ...figures },
+      apyPair,
       ...(groupRisk !== undefined && { groupRisk }),
     }
   })

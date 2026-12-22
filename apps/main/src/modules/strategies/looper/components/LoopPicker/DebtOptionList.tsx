@@ -47,7 +47,7 @@ export const DebtOptionList = <T extends LoopOption>({
         <TableHeader>
           <TableRow>
             <TableHead>{t("common:asset")}</TableHead>
-            <TableHead>{t("looper.risk.column")}</TableHead>
+            <TableHead>{t("looper.risk.columnAtMax")}</TableHead>
             <TableHead sx={{ textAlign: "end" }}>
               {t("cards.looper.maxApy")}
             </TableHead>
@@ -83,7 +83,10 @@ export const DebtOptionList = <T extends LoopOption>({
                       />
                     )}
                   </TableCell>
-                  {cells.apy(c.maxNetApy)}
+                  {cells.apy(
+                    c.maxNetApy,
+                    getShownLeverage(c.pair, c.data.maxNetApyLeverage),
+                  )}
                   {cells.leverage(getShownLeverage(c.pair, c.data.maxLeverage))}
                 </>
               )}

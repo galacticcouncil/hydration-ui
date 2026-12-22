@@ -66,7 +66,10 @@ export const CollateralOptionList: React.FC<CollateralOptionListProps> = ({
               )}
               {best ? (
                 <>
-                  {cells.apy(best.maxNetApy)}
+                  {cells.apy(
+                    best.maxNetApy,
+                    getShownLeverage(best.pair, best.data.maxNetApyLeverage),
+                  )}
                   {cells.leverage(
                     Math.max(
                       ...valid.map((c) =>

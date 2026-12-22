@@ -27,11 +27,20 @@ export const SPaper = styled(Box, {
     variants(variant),
     hoverable &&
       css`
-        transition: ${theme.transitions.transform};
-        transition-timing-function: ${theme.easings.outExpo};
-        transition-duration: 0.5s;
-        &:hover {
-          transform: translateY(-0.25rem);
+        transition: ${theme.transitions.colors};
+        transition-duration: 300ms;
+        transition-timing-function: ease-in-out;
+
+        /* && outranks the light-mode dim background below */
+        &&:hover,
+        &&:has(:focus-visible) {
+          background-color: ${bg === "dim"
+            ? theme.controls.dim.hover
+            : theme.surfaces.containers.high.hover};
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          transition: none;
         }
       `,
     shadow &&

@@ -34,7 +34,7 @@ export const LooperPositionsCard: React.FC = () => {
   const { saved } = useSavedLooperAccount()
   const isOpen = useLooperStore((s) => s.positionsExpanded)
   const { sections, summary, count, isLoaded } = useLooperPositionSections({
-    readCostBases: isOpen,
+    readPnl: isOpen,
   })
   const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
   const [loadedFor, setLoadedFor] = useState<string>()

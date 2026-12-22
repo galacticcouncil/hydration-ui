@@ -155,7 +155,13 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
           value:
             pick.maxNetApy === null
               ? t("common:notAvailable")
-              : t("common:percent.compact", { value: pick.maxNetApy * 100 }),
+              : t("cards.looper.apyAtLeverage", {
+                  apy: pick.maxNetApy * 100,
+                  leverage: getShownLeverage(
+                    pick.pair,
+                    pick.data.maxNetApyLeverage,
+                  ),
+                }),
           color: apyColor(pick.maxNetApy),
         },
         {
@@ -295,13 +301,18 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                     />
                   </AssetLabelFullContainer>
                   {pick.risk && (
-                    <PairRiskIndicator
-                      withLabel
-                      risk={pick.risk}
-                      collateral={symbol(pick.pair.collateralAssetId)}
-                      debt={symbol(pick.pair.debtAssetId)}
-                      hf={pick.data.maxLeverageHf}
-                    />
+                    <Flex align="center" gap="s">
+                      <Text fs="p6" color={getToken("text.low")}>
+                        {t("looper.risk.atMaxLeverage")}
+                      </Text>
+                      <PairRiskIndicator
+                        withLabel
+                        risk={pick.risk}
+                        collateral={symbol(pick.pair.collateralAssetId)}
+                        debt={symbol(pick.pair.debtAssetId)}
+                        hf={pick.data.maxLeverageHf}
+                      />
+                    </Flex>
                   )}
                 </Flex>
                 <Separator />
