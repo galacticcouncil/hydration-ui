@@ -3,6 +3,7 @@ import {
   millisecondsInHour,
   millisecondsInWeek,
 } from "date-fns/constants"
+import { pipe, sortBy, uniqueBy } from "remeda"
 import { formatUnits } from "viem"
 
 import {
@@ -178,6 +179,15 @@ export const toDeposited = (step: CostStep, decimals: number) => ({
   usd: fromStep(step.depositedCost, decimals),
 })
 
+/** What a deposit added or a withdrawal paid, at its own block's price. */
+export type CostChange = {
+  // ms
+  time: number
+  kind: "deposit" | "withdrawal"
+  amount: number
+  usd: number
+}
+
 export type PnlChartPoint = {
   // ms
   time: number
@@ -188,10 +198,40 @@ export type PnlChartPoint = {
   principal: number
   principalUsd: number
   isLive: boolean
+  // set on the point where the cost basis changed
+  change?: CostChange
+}
+
+/** The deposit that opened the position is where the chart starts, not a change. */
+const toCostChange = (
+  costs: CostStep[],
+  { block, time }: Pick<PnlHistoryPoint, "block" | "time">,
+  decimals: number,
+  priceUsd: number,
+): CostChange | undefined => {
+  const index = costs.findIndex((step) => step.block === block)
+  const step = costs[index]
+  const previous = costs[index - 1]
+  if (!step || !previous?.deposited) return undefined
+
+  const added = step.deposited - previous.deposited
+  const raw = added || step.returned - previous.returned
+  // what a close paid can be unread
+  if (!raw) return undefined
+
+  const amount = Number(formatUnits(raw, decimals))
+  return {
+    time: time * 1000,
+    kind: added ? "deposit" : "withdrawal",
+    amount,
+    usd: amount * priceUsd,
+  }
 }
 
 type Params = {
   points: PnlHistoryPoint[]
+  // the principal's changes, which fall between the hourly points
+  changes?: PnlHistoryPoint[]
   costs: CostStep[]
   decimals: number
   live: { nav: bigint; principal: bigint; priceUsd: number }
@@ -206,6 +246,7 @@ type Params = {
  */
 export const toPnlChartSeries = ({
   points,
+  changes = [],
   costs,
   decimals,
   live,
@@ -235,16 +276,22 @@ export const toPnlChartSeries = ({
     ]
   }
 
-  const past = points
+  const past = pipe(
+    [...points, ...changes],
+    uniqueBy(({ block }) => block),
+    sortBy(({ block }) => block),
+  )
     .filter(({ price }) => price > 0n)
-    .flatMap((point) =>
-      toPoint(
+    .flatMap((point) => {
+      const priceUsd = Number(formatUnits(point.price, ORACLE_DECIMALS))
+      const change = toCostChange(costs, point, decimals, priceUsd)
+      return toPoint(
         point.time * 1000,
         point,
-        Number(formatUnits(point.price, ORACLE_DECIMALS)),
+        priceUsd,
         costs.findLast(({ block }) => block <= point.block),
-      ),
-    )
+      ).map((shown) => (change ? { ...shown, change } : shown))
+    })
   if (!(live.priceUsd > 0)) return past
 
   return [...past, ...toPoint(now, live, live.priceUsd, costs.at(-1), true)]
@@ -301,11 +348,47 @@ export const selectPnlRange = (series: PnlChartPoint[], range: PnlRange) => {
   const shown = series.filter(({ time }) => time >= from)
   if (range !== "month") return shown
   return shown.filter(
-    ({ time }, i) =>
+    ({ time, change }, i) =>
       i === 0 ||
       i === shown.length - 1 ||
+      !!change ||
       // a point can be minutes off its hour
       Math.round(time / millisecondsInHour) % 24 === 0,
+  )
+}
+
+// of the time shown: about a marker's width on the chart
+const MARKER_SHARE = 0.03
+
+/**
+ * Changes whose markers would overlap share the last one's. The others' points are
+ * left out, so that no hover under the marker tells only a part. So are the points a
+ * marker hides: one from just before the change would bend the line off its centre.
+ */
+export const mergeCloseChanges = (points: PnlChartPoint[]) => {
+  const reach =
+    ((points.at(-1)?.time ?? 0) - (points[0]?.time ?? 0)) * MARKER_SHARE
+  const merged: (PnlChartPoint & { changes: CostChange[] })[] = []
+  let marker: (typeof merged)[number] | undefined
+  // from the end, so that each marker is more than its width from the next
+  for (const point of points.toReversed()) {
+    const { change } = point
+    if (change && marker && marker.time - point.time <= reach) {
+      marker.changes.unshift(change)
+      continue
+    }
+    const shown = { ...point, changes: change ? [change] : [] }
+    if (change) marker = shown
+    merged.unshift(shown)
+  }
+  const markers = merged.filter(({ changes }) => changes.length)
+  return merged.filter(
+    ({ time, changes }, i) =>
+      changes.length ||
+      // the chart's ends stay where they are
+      i === 0 ||
+      i === merged.length - 1 ||
+      markers.every((marker) => Math.abs(marker.time - time) > reach / 2),
   )
 }
 

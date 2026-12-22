@@ -138,6 +138,8 @@
   "looper.pnlHistory.range.week": "7D",
   "looper.pnlHistory.range.month": "30D",
   "looper.pnlHistory.costBasis": "Cost basis",
+  "looper.pnlHistory.deposit": "Added {{ amount, number }} {{ asset }} <0>({{ usd, currency }})</0>",
+  "looper.pnlHistory.withdrawal": "Withdrawn {{ amount, number }} {{ asset }} <0>({{ usd, currency }})</0>",
   "looper.pnlHistory.chartLabel": "The position's PnL over time",
   "looper.pnlHistory.error": "PnL history couldn't be loaded.",
   "looper.pnlHistory.definition": "The chart is net value minus cost basis, in USD, and leaves out the exit cost. Cost basis counts each deposit at its price when it was made, and shrinks pro rata on a withdrawal.",

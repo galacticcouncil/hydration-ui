@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   getPnlChartPaint,
   getPnlFigures,
+  mergeCloseChanges,
   selectPnlRange,
   toCost,
   toCostSteps,
@@ -264,6 +265,43 @@ describe("toPnlChartSeries", () => {
     ])
     expect(series.every(({ usd }) => usd === 0)).toBe(true)
   })
+
+  it("marks each deposit and withdrawal after the opening one, between the hours", () => {
+    const at = (block: bigint, nav: bigint, principal = nav, price = USD) => ({
+      time: Number(block),
+      block,
+      nav,
+      principal,
+      price,
+      debtPrice: USD,
+      nonce: 0n,
+    })
+    const changes = [
+      // created empty, opened a block later
+      at(1n, 0n),
+      at(2n, 100n),
+      at(5n, 300n, 300n, 2n * USD),
+      // equity 400, 100 out
+      at(7n, 300n, 225n, 3n * USD),
+    ]
+    const series = toPnlChartSeries({
+      points: [at(1n, 0n), at(4n, 100n), at(8n, 300n, 225n)],
+      changes,
+      costs: toCostSteps(changes),
+      decimals: 0,
+      live: { nav: 300n, principal: 225n, priceUsd: 1 },
+      now: NOW,
+    })
+    expect(series.map(({ time, change }) => [time, change])).toEqual([
+      [1000, undefined],
+      [2000, undefined],
+      [4000, undefined],
+      [5000, { time: 5000, kind: "deposit", amount: 200, usd: 400 }],
+      [7000, { time: 7000, kind: "withdrawal", amount: 100, usd: 300 }],
+      [8000, undefined],
+      [NOW, undefined],
+    ])
+  })
 })
 
 describe("getPnlFigures", () => {
@@ -353,6 +391,81 @@ describe("selectPnlRange", () => {
         (day) => `2026-12-${day}T23:57:00.000Z`,
       ),
     )
+  })
+
+  it("keeps a month's cost changes, whatever their hour", () => {
+    const change = { time: 0, kind: "deposit", amount: 1, usd: 1 } as const
+    const changed = { ...at(NOW - 30.5 * HOUR), change }
+    const shown = selectPnlRange(
+      [...series, changed].sort((a, b) => a.time - b.time),
+      "month",
+    )
+    expect(shown).toContain(changed)
+  })
+})
+
+describe("mergeCloseChanges", () => {
+  const at = (time: number, isChange = false) => ({
+    time,
+    usd: 1,
+    percent: 1,
+    nav: 1,
+    navUsd: 1,
+    principal: 1,
+    principalUsd: 1,
+    isLive: false,
+    ...(isChange && {
+      change: { time, kind: "deposit", amount: 1, usd: 1 } as const,
+    }),
+  })
+  const merge = (...points: ReturnType<typeof at>[]) =>
+    mergeCloseChanges(points).map(({ time, changes }) => [
+      time,
+      changes.map((change) => change.time),
+    ])
+
+  it("puts changes within a marker's width on the last one, in order", () => {
+    expect(
+      merge(
+        at(0),
+        at(500, true),
+        at(510),
+        at(520, true),
+        at(560, true),
+        at(1000),
+      ),
+    ).toEqual([
+      [0, []],
+      [520, [500, 520]],
+      [560, [560]],
+      [1000, []],
+    ])
+  })
+
+  it("leaves out the points a marker hides, but not the chart's ends", () => {
+    expect(
+      merge(
+        at(0),
+        at(10, true),
+        at(480),
+        at(499),
+        at(500, true),
+        at(510),
+        at(520),
+        at(1000),
+      ).map(([time]) => time),
+    ).toEqual([0, 10, 480, 500, 520, 1000])
+  })
+
+  it("keeps markers apart along a run of close changes", () => {
+    // 20 apart, with a marker 30 wide
+    const run = [400, 420, 440, 460].map((time) => at(time, true))
+    expect(merge(at(0), ...run, at(1000))).toEqual([
+      [0, []],
+      [420, [400, 420]],
+      [460, [440, 460]],
+      [1000, []],
+    ])
   })
 })
 

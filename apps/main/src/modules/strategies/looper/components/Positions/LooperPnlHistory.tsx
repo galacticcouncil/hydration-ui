@@ -1,8 +1,6 @@
 import {
   AnimatedValue,
   Chart,
-  ChartTimeTooltipBody,
-  chartTimeTooltipPlacement,
   Flex,
   Grid,
   Stack,
@@ -18,9 +16,9 @@ import {
   dot,
   lineY,
   ruleY,
+  text,
   whenFocused,
 } from "@tanstack/charts"
-import { crosshair } from "@tanstack/charts/crosshair"
 import { decorative } from "@tanstack/charts/mark/decorative"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
 import { tooltip } from "@tanstack/charts/tooltip"
@@ -30,6 +28,7 @@ import { formatUnits } from "viem"
 
 import { ChartState } from "@/components/ChartState"
 import { ChartTimeRange } from "@/components/ChartTimeRange/ChartTimeRange"
+import { LooperPnlHistoryTooltip } from "@/modules/strategies/looper/components/Positions/LooperPnlHistoryTooltip"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
@@ -41,6 +40,7 @@ import { pnlColor, type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
 import {
   getPnlChartPaint,
   getPnlFigures,
+  mergeCloseChanges,
   PNL_RANGE_MS,
   type PnlRange,
   selectPnlRange,
@@ -53,7 +53,11 @@ import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positi
 const CHART_HEIGHT = [200, 260]
 const STROKE_WIDTH = 2
 const DOT_RADIUS = 5
-const CHART_MARGIN = { top: 40, right: 8, bottom: 8, left: 8 }
+const MARKER_RADIUS = 8
+// room for a marker at the very edge
+const CHART_MARGIN = { top: 10, right: 10, bottom: 10, left: 10 }
+// clear of the marker it points at
+const TOOLTIP_OFFSET = 16
 const VALUE_ANIMATION_MS = 250
 
 const RANGES = Object.keys(PNL_RANGE_MS) as PnlRange[]
@@ -99,6 +103,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
       costs
         ? toPnlChartSeries({
             points: history.data?.points ?? [],
+            changes: principalChanges,
             costs,
             decimals: collateral.decimals,
             now: Date.now(),
@@ -111,6 +116,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
         : [],
     [
       history.data,
+      principalChanges,
       costs,
       collateral.decimals,
       position.nav,
@@ -121,9 +127,10 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
 
   const points = useMemo(
     () =>
-      selectPnlRange(series, range).map((point) => ({
+      mergeCloseChanges(selectPnlRange(series, range)).map((point) => ({
         time: point.time,
         value: point[unit],
+        changes: point.changes,
       })),
     [series, range, unit],
   )
@@ -132,10 +139,13 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   const lossColor = themeProps.accents.danger.emphasis
   const guideColor = themeProps.text.low
   const dotStroke = themeProps.surfaces.themeBasePalette.surfaceHigh
+  // green and red tell gain from loss, which a deposit or a withdrawal isn't
+  const markerColor = themeProps.text.high
 
   const definition = useMemo(() => {
     const colorOf = (value: number) => (value < 0 ? lossColor : gainColor)
     const paint = getPnlChartPaint(points.map(({ value }) => value))
+    const markers = points.filter(({ changes }) => changes.length)
     const dotOptions = {
       x: "time",
       y: "value",
@@ -196,7 +206,6 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
                 : "url(#pnl-line)",
           strokeWidth: STROKE_WIDTH,
         }),
-        crosshair({ x: { stroke: guideColor }, y: false }),
         decorative(
           dot(points.slice(-1), {
             ...dotOptions,
@@ -207,12 +216,41 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
         ...[gainColor, lossColor].map((fill) =>
           whenFocused(
             dot(
-              points.filter(({ value }) => colorOf(value) === fill),
+              points.filter(
+                ({ value, changes }) =>
+                  !changes.length && colorOf(value) === fill,
+              ),
               { ...dotOptions, fill },
             ),
             { match: "x" },
           ),
         ),
+        // last, so that hovering anywhere on a marker focuses it over the line; one
+        // by one, so that a marker covers the sign of another under it
+        ...markers.flatMap((point) => [
+          dot([point], {
+            ...dotOptions,
+            r: MARKER_RADIUS,
+            fill: markerColor,
+          }),
+          decorative(
+            text([point], {
+              x: "time",
+              y: "value",
+              text: ({ changes: [first, ...others] }) =>
+                others.length
+                  ? others.length + 1
+                  : first?.kind === "deposit"
+                    ? "+"
+                    : "−",
+              fill: dotStroke,
+              // a digit is taller than a sign, and sits higher
+              fontSize: point.changes.length > 1 ? 11 : 14,
+              dy: point.changes.length > 1 ? 1 : 0,
+              fontWeight: 600,
+            }),
+          ),
+        ]),
       ],
       x: { scale: scaleLinear, axis: false },
       y: { scale: scaleLinear, axis: false },
@@ -220,11 +258,12 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
       maxFocusDistance: Infinity,
       tooltip: {
         use: tooltip,
-        ...chartTimeTooltipPlacement("top"),
-        anchor: { x: "value", y: "plot-top" },
+        sticky: false,
+        placement: ["right", "left", "top", "bottom"],
+        offset: TOOLTIP_OFFSET,
       },
     })
-  }, [points, gainColor, lossColor, guideColor, dotStroke])
+  }, [points, gainColor, lossColor, guideColor, dotStroke, markerColor])
 
   const isLoading = history.isPending || isCostPending
   const isError = history.isError || (!isCostPending && !principalChanges)
@@ -338,9 +377,15 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
             onFocusChange={(point) =>
               setFocusedTime(point ? Number(point.xValue) : null)
             }
-            renderTooltipBody={({ points }) => (
-              <ChartTimeTooltipBody points={points} />
-            )}
+            renderTooltipBody={({ points: [point] }) =>
+              point && (
+                <LooperPnlHistoryTooltip
+                  time={point.datum.time}
+                  changes={point.datum.changes}
+                  collateral={collateral}
+                />
+              )
+            }
           />
         </ChartState>
       </Stack>
