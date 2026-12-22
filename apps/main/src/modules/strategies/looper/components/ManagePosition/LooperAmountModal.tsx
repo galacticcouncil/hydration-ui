@@ -22,6 +22,7 @@ import { useLooperAmountForm } from "@/modules/strategies/looper/components/Mana
 
 type LooperAmountModalProps = {
   title: string
+  customTitle?: React.ReactNode
   cta: string
   maxCta?: string
   note?: string
@@ -46,6 +47,7 @@ type LooperAmountModalProps = {
 
 export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
   title,
+  customTitle,
   cta,
   maxCta,
   note,
@@ -82,7 +84,7 @@ export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
     <Modal variant="popup" open onOpenChange={onClose} disableInteractOutside>
       {step ?? (
         <>
-          <ModalHeader title={title} />
+          <ModalHeader title={title} customTitle={customTitle} />
           <form
             onSubmit={handleSubmit(({ amount }) =>
               onSubmit(amount, amount === max),

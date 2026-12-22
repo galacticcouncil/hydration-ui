@@ -6,6 +6,7 @@ import { LooperCloseModal } from "@/modules/strategies/looper/components/ManageP
 import { LooperPositionDepositModal } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionDepositModal"
 import { LooperTradeLimitModal } from "@/modules/strategies/looper/components/ManagePosition/LooperTradeLimitModal"
 import { LooperWithdrawSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawSummary"
+import { LooperPositionTitle } from "@/modules/strategies/looper/components/Shared/LooperPositionTitle"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { type LooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
@@ -57,6 +58,13 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
       return (
         <LooperAmountModal
           title={t("looper.withdraw.title", { pair: pairLabel })}
+          customTitle={
+            <LooperPositionTitle
+              row={row}
+              // the chip carries the side
+              title={t("looper.withdraw.title", { pair: symbols })}
+            />
+          }
           cta={t("common:withdraw")}
           maxCta={t("looper.withdraw.maxCta")}
           note={t("looper.withdraw.note", { symbol: collateral.symbol })}

@@ -54,25 +54,32 @@ export const SPositionValue = styled.div(
   `,
 )
 
-const STAT_ROW_WIDTH = pxToRem(96)
+/** Shown in the one-row layout only; the compact one leaves them to the modal. */
+export const SPositionActions = styled.div(
+  ({ theme }) => css`
+    display: none;
 
-export const STAT_COLUMN_WIDTH = 150
+    ${containerSize(
+      POSITION_ROW_BREAKPOINT,
+      css`
+        display: flex;
+        align-items: center;
+        gap: ${theme.space.s};
+      `,
+    )}
+  `,
+)
 
 export const SStats = styled.div(
   ({ theme }) => css`
     display: grid;
-    grid-template-columns: repeat(
-      auto-fill,
-      minmax(${pxToRem(STAT_COLUMN_WIDTH)}, 1fr)
-    );
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(${pxToRem(96)}, 1fr);
     gap: ${theme.space.l};
 
     ${containerSize(
       POSITION_ROW_BREAKPOINT,
       css`
-        grid-template-columns: none;
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(${STAT_ROW_WIDTH}, 1fr);
         gap: ${theme.space.xxl};
       `,
     )}

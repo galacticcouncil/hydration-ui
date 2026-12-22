@@ -33,6 +33,7 @@ import {
   POSITION_ROW_BREAKPOINT,
   POSITION_ROW_COLUMNS,
   SPnlToggle,
+  SPositionActions,
   SPositionHeader,
   SPositionValue,
   SStats,
@@ -259,7 +260,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                       {isBusy ? (
                         statusChip
                       ) : (
-                        <Flex gap="s" align="center">
+                        <SPositionActions>
                           {status === "paused" && (
                             <LoadingButton
                               size="small"
@@ -326,7 +327,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                               </DropdownMenuContent>
                             </DropdownMenu>
                           )}
-                        </Flex>
+                        </SPositionActions>
                       )}
                     </Flex>
                     <Icon

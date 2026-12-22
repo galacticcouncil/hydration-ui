@@ -22,6 +22,7 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { LooperWithdrawSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawSummary"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
+import { LooperPositionTitle } from "@/modules/strategies/looper/components/Shared/LooperPositionTitle"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import {
@@ -101,12 +102,15 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
     />
   )
 
+  const title = t("looper.close.title", {
+    pair: `${collateral.symbol}/${debt.symbol}`,
+  })
+
   return (
     <Modal variant="popup" open onOpenChange={onClose} disableInteractOutside>
       <ModalHeader
-        title={t("looper.close.title", {
-          pair: `${collateral.symbol}/${debt.symbol}`,
-        })}
+        title={title}
+        customTitle={<LooperPositionTitle row={row} title={title} />}
       />
       <ModalBody>
         <Grid columns={2} gap="l" pb="l">

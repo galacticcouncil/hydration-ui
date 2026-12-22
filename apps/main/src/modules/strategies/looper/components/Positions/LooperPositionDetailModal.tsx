@@ -16,7 +16,6 @@ import {
   ValueStatsLabel,
   ValueStatsValue,
 } from "@galacticcouncil/ui/components"
-import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 import { Plus } from "lucide-react"
 import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -34,9 +33,9 @@ import { SDetails } from "@/modules/strategies/looper/components/Positions/Loope
 import { LooperPnlHistory } from "@/modules/strategies/looper/components/Positions/LooperPnlHistory"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
-import { LooperLeverageChip } from "@/modules/strategies/looper/components/Shared/LooperLeverageChip"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
+import { LooperPositionTitle } from "@/modules/strategies/looper/components/Shared/LooperPositionTitle"
 import { LooperRealizedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperRealizedPnlBreakdown"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
@@ -223,23 +222,12 @@ export const LooperPositionDetailModal: React.FC<
         <ModalHeader
           title={`${collateral.symbol}/${debt.symbol}`}
           customTitle={
-            <Flex align="center" gap="base" wrap pr={pxToRem(40)}>
-              <AssetLogo
-                id={[collateral.logoId, debt.logoId]}
-                size="medium"
-                collapsed
-              />
-              <Text
-                fs="h7"
-                fw={500}
-                font="primary"
-                color={getToken("text.high")}
-              >
-                {collateral.symbol}/{debt.symbol}
-              </Text>
-              <LooperLeverageChip row={row} />
+            <LooperPositionTitle
+              row={row}
+              title={`${collateral.symbol}/${debt.symbol}`}
+            >
               {status !== "active" && <LooperPositionStatus row={row} />}
-            </Flex>
+            </LooperPositionTitle>
           }
         />
         <ModalBody noPadding>
