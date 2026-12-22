@@ -20,7 +20,8 @@ import {
 } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LooperWithdrawSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawSummary"
-import { LooperPnlLabel } from "@/modules/strategies/looper/components/Shared/LooperPnlLabel"
+import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
+import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import {
@@ -35,8 +36,8 @@ import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 type LooperCloseModalProps = {
   pair: LooperPair
   position: LooperPosition
-  // the row's, so the modal shows the PnL the card does
-  pnl: LooperPositionRow["pnl"]
+  // the live row, so the modal shows the PnL the card does
+  row: LooperPositionRow
   collateralPriceUsd: number
   debtPriceUsd: number
   isPending: boolean
@@ -47,7 +48,7 @@ type LooperCloseModalProps = {
 export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   pair,
   position,
-  pnl,
+  row,
   collateralPriceUsd,
   debtPriceUsd,
   isPending,
@@ -55,6 +56,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
+  const { pnl } = row
   const formatPnl = useFormatPnl()
   const formatRowPnl = useFormatRowPnl()
   const display = useResolveAssetDisplay()
@@ -124,8 +126,12 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
             usd(nav * collateralPriceUsd),
           )}
           {stat(
-            <LooperPnlLabel isApprox={pnl?.isApprox} />,
-            (pnl && formatRowPnl(pnl)) ?? t("common:notAvailable"),
+            t("looper.positions.pnl"),
+            <BreakdownValue
+              breakdown={pnl && <LooperPnlBreakdown row={row} pnl={pnl} />}
+            >
+              {(pnl && formatRowPnl(pnl)) ?? t("common:notAvailable")}
+            </BreakdownValue>,
             pnl ? formatPnl(pnl.percent, "percent") : undefined,
           )}
           {stat(

@@ -1,4 +1,3 @@
-import { Tooltip } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -20,25 +19,19 @@ export const useFormatPnl = () => {
   }
 }
 
-/** A row's PnL, or realized PnL, in its own unit, with an asset amount's USD value in a tooltip. */
+/** A row's PnL, or realized PnL, in its own unit. */
 export const useFormatRowPnl = () => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation("common")
   const formatPnl = useFormatPnl()
-  return function formatRowPnl(pnl: PnlAmount & { isApprox?: boolean }) {
+  return (pnl: PnlAmount & { isApprox?: boolean }) => {
     if (pnl.unit === "usd")
       return pnl.usd === null ? null : formatPnl(pnl.usd, "usd", pnl.isApprox)
     // by the amount's size, not to the cent
     const shown = toShownPnlAmount(pnl)
-    const amount = t("common:currency", {
+    return t("currency", {
       ...shown,
-      prefix: `${pnl.isApprox ? t("common:approx.short") : ""}${shown.prefix}`,
+      prefix: `${pnl.isApprox ? t("approx.short") : ""}${shown.prefix}`,
       symbol: pnl.symbol,
     })
-    if (pnl.usd === null) return amount
-    return (
-      <Tooltip size="small" text={formatPnl(pnl.usd, "usd")} asChild>
-        <span>{amount}</span>
-      </Tooltip>
-    )
   }
 }

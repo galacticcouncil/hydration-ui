@@ -32,11 +32,12 @@ import {
 } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
 import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
 import { LooperPnlHistory } from "@/modules/strategies/looper/components/Positions/LooperPnlHistory"
+import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
 import { LooperLeverageChip } from "@/modules/strategies/looper/components/Shared/LooperLeverageChip"
-import { LooperPnlLabel } from "@/modules/strategies/looper/components/Shared/LooperPnlLabel"
+import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
-import { LooperRealizedPnlLabel } from "@/modules/strategies/looper/components/Shared/LooperRealizedPnl"
+import { LooperRealizedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperRealizedPnlBreakdown"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
@@ -49,6 +50,7 @@ import {
   type PositionPrime,
   useLooperRewards,
 } from "@/modules/strategies/looper/hooks/useLooperRewards"
+import { usePositionEntryPrice } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import {
   pnlAmountColor,
   pnlColor,
@@ -56,7 +58,10 @@ import {
   toShownPnlAmount,
 } from "@/modules/strategies/looper/utils/pnl"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
+import {
+  getLiquidationPrice,
+  getShownLeverage,
+} from "@/modules/strategies/looper/utils/trade"
 import { scaleHuman } from "@/utils/formatting"
 
 type LooperPositionDetailModalProps = {
@@ -92,6 +97,7 @@ export const LooperPositionDetailModal: React.FC<
   const {
     position,
     pair,
+    side,
     status,
     pnl,
     collateral,
@@ -100,11 +106,15 @@ export const LooperPositionDetailModal: React.FC<
     debtPriceUsd,
     nav,
     size,
-    realizedPnl,
+    realized,
   } = row
   const feeAsset = display(pair.feeAssetId)
   const debtAmount = row.debtAmount ?? 0
   const target = Number(formatUnits(position.targetLeverage, WAD_DECIMALS))
+  const entryPrice = usePositionEntryPrice(position, side)
+  const tradedPriceUsd = side === "short" ? debtPriceUsd : collateralPriceUsd
+  const isLiquidatable =
+    tradedPriceUsd > 0 && row.healthFactor > 0 && isFinite(row.healthFactor)
   const isPaused = status === "paused"
   const isBusy = status !== "active" && !isPaused
   const isExiting = writes.withdraw.isPending || writes.close.isPending
@@ -123,7 +133,11 @@ export const LooperPositionDetailModal: React.FC<
   const stat = (
     label: React.ReactNode,
     value: React.ReactNode,
-    { bottom, logoId }: { bottom?: string; logoId?: string } = {},
+    {
+      bottom,
+      logoId,
+      isLoading,
+    }: { bottom?: string; logoId?: string; isLoading?: boolean } = {},
   ) => {
     const text = (
       <Text fs="p3" fw={500} lh={1}>
@@ -135,6 +149,7 @@ export const LooperPositionDetailModal: React.FC<
         wrap
         size="small"
         font="secondary"
+        isLoading={isLoading}
         customLabel={<ValueStatsLabel>{label}</ValueStatsLabel>}
         customValue={
           logoId ? (
@@ -231,11 +246,7 @@ export const LooperPositionDetailModal: React.FC<
           <Box p="var(--modal-content-padding)">
             {row.kind === "directional" ? (
               <LooperPnlHistory
-                pair={pair}
-                position={position}
-                closeValue={row.closeValue}
-                collateral={collateral}
-                collateralPriceUsd={collateralPriceUsd}
+                row={row}
                 unit={pnlUnit}
                 isReady={isModalOpen}
               />
@@ -244,11 +255,7 @@ export const LooperPositionDetailModal: React.FC<
                 <ValueStats
                   wrap
                   size="medium"
-                  customLabel={
-                    <ValueStatsLabel>
-                      <LooperPnlLabel isApprox={pnl?.isApprox} />
-                    </ValueStatsLabel>
-                  }
+                  label={t("looper.positions.pnl")}
                   isLoading={row.isPnlLoading}
                   customValue={
                     <ValueStatsValue
@@ -261,7 +268,14 @@ export const LooperPositionDetailModal: React.FC<
                             : pnlColor(pnl.percent)),
                       }}
                     >
-                      {pnlIn(pnlUnit) ?? t("common:notAvailable")}
+                      <BreakdownValue
+                        font="primary"
+                        breakdown={
+                          pnl && <LooperPnlBreakdown row={row} pnl={pnl} />
+                        }
+                      >
+                        {pnlIn(pnlUnit) ?? t("common:notAvailable")}
+                      </BreakdownValue>
                     </ValueStatsValue>
                   }
                   customBottomLabel={
@@ -297,6 +311,27 @@ export const LooperPositionDetailModal: React.FC<
                 bottom: usd(debtAmount * debtPriceUsd),
                 logoId: debt.logoId,
               })}
+              {side &&
+                stat(
+                  t("looper.trade.entryPrice"),
+                  entryPrice.data
+                    ? usd(entryPrice.data)
+                    : t("common:notAvailable"),
+                  { isLoading: entryPrice.isLoading },
+                )}
+              {side &&
+                stat(
+                  t("looper.trade.liquidationPrice"),
+                  isLiquidatable
+                    ? usd(
+                        getLiquidationPrice(
+                          side,
+                          tradedPriceUsd,
+                          row.healthFactor,
+                        ),
+                      )
+                    : t("common:notAvailable"),
+                )}
               {stat(
                 t("common:healthFactor"),
                 <LooperHealthFactor value={row.healthFactor} />,
@@ -360,16 +395,12 @@ export const LooperPositionDetailModal: React.FC<
                 ),
                 { logoId: feeAsset.logoId },
               )}
-              {!(realizedPnl && toShownPnlAmount(realizedPnl).value === 0) && (
+              {!(realized && toShownPnlAmount(realized.pnl).value === 0) && (
                 <ValueStats
                   wrap
                   size="small"
                   font="secondary"
-                  customLabel={
-                    <ValueStatsLabel>
-                      <LooperRealizedPnlLabel />
-                    </ValueStatsLabel>
-                  }
+                  label={t("looper.positions.realizedPnl")}
                   isLoading={row.isRealizedPnlLoading}
                   customValue={
                     <Text
@@ -377,11 +408,19 @@ export const LooperPositionDetailModal: React.FC<
                       fw={500}
                       lh={1}
                       color={
-                        realizedPnl ? pnlAmountColor(realizedPnl) : undefined
+                        realized ? pnlAmountColor(realized.pnl) : undefined
                       }
                     >
-                      {(realizedPnl && formatRowPnl(realizedPnl)) ??
-                        t("common:notAvailable")}
+                      <BreakdownValue
+                        breakdown={
+                          realized && (
+                            <LooperRealizedPnlBreakdown realized={realized} />
+                          )
+                        }
+                      >
+                        {(realized && formatRowPnl(realized.pnl)) ??
+                          t("common:notAvailable")}
+                      </BreakdownValue>
                     </Text>
                   }
                 />

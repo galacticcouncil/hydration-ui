@@ -27,6 +27,7 @@ import {
   type CostUnit,
   toCost,
   toRealized,
+  toWithdrawn,
 } from "@/modules/strategies/looper/utils/pnlHistory"
 import { getNetApy } from "@/modules/strategies/looper/utils/projection"
 import { getLooperPositionStatus } from "@/modules/strategies/looper/utils/status"
@@ -223,9 +224,8 @@ const getPositionRow = (
 
   const pnl = getPnl()
 
-  const getRealizedPnl = (): PnlAmount | null => {
-    if (!history?.data) return null
-    const amount = toRealized(history.data.at(-1), collateral.decimals)
+  const costStep = history?.data?.at(-1)
+  const toRealizedAmount = (amount: number): PnlAmount => {
     switch (getRealizedUnit(market)) {
       case "usd":
         return { unit: "usd", usd: amount }
@@ -243,6 +243,16 @@ const getPositionRow = (
           symbol: collateral.symbol,
           usd: toUsd(amount, collateralPriceUsd),
         }
+    }
+  }
+  const getRealized = () => {
+    if (!history?.data) return null
+    const pnl = toRealized(costStep, collateral.decimals)
+    const withdrawn = toWithdrawn(costStep, collateral.decimals)
+    return {
+      pnl: toRealizedAmount(pnl),
+      withdrawn: toRealizedAmount(withdrawn),
+      cost: toRealizedAmount(withdrawn - pnl),
     }
   }
 
@@ -277,8 +287,10 @@ const getPositionRow = (
     shownSize: getShownSize(pair, sizeInput),
     pnl: pnl && flattenDustPnl(pnl),
     isPnlLoading: !!costBasis?.isPending,
-    // what partial withdrawals took home above the principal they removed
-    realizedPnl: getRealizedPnl(),
+    // the unit PnL counts its cost in
+    costUnit: getRealizedUnit(market),
+    // what partial withdrawals paid, the cost they removed and the difference
+    realized: getRealized(),
     isRealizedPnlLoading: !!history?.isPending,
     supplyApy,
     borrowApy,

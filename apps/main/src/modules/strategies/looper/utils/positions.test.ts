@@ -264,12 +264,23 @@ describe("lowest health factor", () => {
 
 const toStep = (value: string) => parseUnits(value, DECIMALS + ORACLE_DECIMALS)
 
-const costBases = (cost: string, realized = "0"): Input["costBases"] =>
+const costBases = (
+  cost: string,
+  realized = "0",
+  withdrawn = "0",
+): Input["costBases"] =>
   new Map([
     [
       "0x1",
       {
-        data: [{ block: 1n, cost: toStep(cost), realized: toStep(realized) }],
+        data: [
+          {
+            block: 1n,
+            cost: toStep(cost),
+            realized: toStep(realized),
+            withdrawn: toStep(withdrawn),
+          },
+        ],
         isPending: false,
       },
     ],
@@ -408,7 +419,7 @@ describe("Realized PnL", () => {
     const short = onlyRow([position(1, SHORT)], {
       costBases: costBases("80", "0.5"),
     })
-    expect(short.realizedPnl).toEqual({
+    expect(short.realized?.pnl).toEqual({
       unit: "asset",
       amount: 0.5,
       symbol: USDC_WH,
@@ -418,10 +429,23 @@ describe("Realized PnL", () => {
     expect(short.pnl).toMatchObject({ unit: "usd", usd: 10, isApprox: true })
   })
 
+  it("comes with what was withdrawn and the cost that removed", () => {
+    // 0.5 x $3300 paid out, $1375 of it cost
+    expect(
+      onlyRow([position(1, LONG)], {
+        costBases: costBases("400", "275", "1650"),
+      }).realized,
+    ).toEqual({
+      pnl: { unit: "usd", usd: 275 },
+      withdrawn: { unit: "usd", usd: 1650 },
+      cost: { unit: "usd", usd: 1375 },
+    })
+  })
+
   it("is in USD for a long", () => {
     expect(
       onlyRow([position(1, LONG)], { costBases: costBases("400", "275") })
-        .realizedPnl,
+        .realized?.pnl,
     ).toEqual({ unit: "usd", usd: 275 })
   })
 
@@ -429,16 +453,16 @@ describe("Realized PnL", () => {
     // 6.6 DOT at $5
     expect(
       onlyRow([position(1, YIELD)], { costBases: costBases("160", "6.6") })
-        .realizedPnl,
+        .realized?.pnl,
     ).toEqual({ unit: "asset", amount: 6.6, symbol: DOT_ASSET_ID, usd: 33 })
   })
 
   it("is missing until the principal history is read", () => {
-    expect(onlyRow([position(1, STABLE)]).realizedPnl).toBeNull()
+    expect(onlyRow([position(1, STABLE)]).realized).toBeNull()
     expect(
       onlyRow([position(1, LONG)], {
         costBases: new Map([["0x1", { data: undefined, isPending: true }]]),
-      }).realizedPnl,
+      }).realized,
     ).toBeNull()
   })
 })

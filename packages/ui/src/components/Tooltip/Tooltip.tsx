@@ -73,12 +73,16 @@ export const Tooltip = ({
   )
 
   if (isMobile && size !== "small") {
-    const openDrawer = (e: React.MouseEvent | React.PointerEvent) => {
+    const swallow = (e: React.MouseEvent | React.PointerEvent) => {
       if (preventDefault) {
         e.preventDefault()
         e.stopPropagation()
       }
-
+    }
+    // not on pointer down: the same tap's click would land on the overlay and
+    // close the drawer again
+    const openDrawer = (e: React.MouseEvent) => {
+      swallow(e)
       setOpen(true)
     }
 
@@ -101,7 +105,7 @@ export const Tooltip = ({
             gap="xs"
             asChild
             onClick={openDrawer}
-            onPointerDown={openDrawer}
+            onPointerDown={swallow}
           >
             {children || <TooltipIcon color={iconColor} />}
           </Flex>
@@ -114,7 +118,7 @@ export const Tooltip = ({
       <>
         <ButtonTransparent
           onClick={openDrawer}
-          onPointerDown={openDrawer}
+          onPointerDown={swallow}
           sx={{ justifyContent: "start", color: iconColor }}
         >
           {children || <TooltipIcon color={iconColor} />}

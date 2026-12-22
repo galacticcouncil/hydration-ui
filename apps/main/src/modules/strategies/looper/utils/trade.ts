@@ -109,9 +109,9 @@ export const getShortSize = (
       )
     : ""
 
+/** From the health factor at the given price. */
 export const getLiquidationPrice = (
   side: TradeSide,
-  entryPriceUsd: number,
+  priceUsd: number,
   healthFactor: number,
-) =>
-  side === "long" ? entryPriceUsd / healthFactor : entryPriceUsd * healthFactor
+) => (side === "long" ? priceUsd / healthFactor : priceUsd * healthFactor)

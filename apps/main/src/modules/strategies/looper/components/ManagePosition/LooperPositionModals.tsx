@@ -91,7 +91,7 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
         <LooperCloseModal
           pair={pair}
           position={positionAtOpen}
-          pnl={row.pnl}
+          row={row}
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
           isPending={writes.close.isPending}

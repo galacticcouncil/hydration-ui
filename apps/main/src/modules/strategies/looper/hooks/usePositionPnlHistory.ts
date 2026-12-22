@@ -14,11 +14,17 @@ import { type Hex, multicall3Abi } from "viem"
 
 import {
   AAVE_ORACLE_ABI,
+  Ladder,
   LOOPER_POSITION_ABI,
 } from "@/modules/strategies/looper/config/abi"
 import { LOOPER_QUERY_KEY_PREFIX } from "@/modules/strategies/looper/config/constants"
-import { LOOPER_FACTORY_DEPLOY_BLOCK } from "@/modules/strategies/looper/config/pairs"
+import {
+  LOOPER_FACTORY_DEPLOY_BLOCK,
+  type TradeSide,
+} from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { getEntryPrice } from "@/modules/strategies/looper/utils/entryPrice"
+import { type PrincipalChange } from "@/modules/strategies/looper/utils/pnlBreakdown"
 import {
   type CostStep,
   type CostUnit,
@@ -65,6 +71,9 @@ const MONTH_SECONDS = PNL_RANGE_MS.month / 1000
 // assumes blocks at least 2 s apart (2.4 s now); faster ones would cut the start
 // off the month
 const MONTH_MAX_BLOCKS = BigInt(MONTH_SECONDS / 2)
+
+// mainnet ramps took 22 to 62 blocks
+const RAMP_BLOCKS = 64n
 
 type ChainCache = {
   anchorTimes: Map<bigint, number>
@@ -226,6 +235,103 @@ const findPrincipalChanges = async (
   return halves.flat()
 }
 
+/** Creation and every change of the principal since, oldest first. */
+const readPrincipalHistory = async (
+  evm: Evm,
+  position: PositionRef,
+  principal: bigint,
+) => {
+  const [{ number: head }, oracle] = await Promise.all([
+    evm.getBlock(),
+    readOracle(evm, position.addressesProvider),
+  ])
+  const read = (block: bigint) => readPoint(evm, position, oracle, block)
+  const [creation, latest] = await Promise.all([
+    findCreationBlock(evm, position.address, head).then(read),
+    read(head),
+  ])
+  if (latest.principal !== principal)
+    throw new Error("The position's principal has changed")
+
+  const changes = await findPrincipalChanges(creation, latest, read)
+  return { changes: [creation, ...changes], head, read }
+}
+
+/** Every change of the principal, with the position settled before and after its swaps. */
+const readPrincipalChanges = async (
+  evm: Evm,
+  position: PositionRef,
+  principal: bigint,
+): Promise<PrincipalChange[]> => {
+  const { changes, head, read } = await readPrincipalHistory(
+    evm,
+    position,
+    principal,
+  )
+  const readState = async (block: bigint) => {
+    const readView = <F extends "leverage" | "ladder">(functionName: F) =>
+      evm.readContract({
+        address: position.address,
+        abi: LOOPER_POSITION_ABI,
+        functionName,
+        blockNumber: block,
+      })
+    const [point, leverage, ladder] = await Promise.all([
+      read(block),
+      readView("leverage"),
+      readView("ladder"),
+    ])
+    return { ...point, leverage, ladder }
+  }
+  type State = Awaited<ReturnType<typeof readState>>
+
+  // looks ever further ahead: a paused ramp can end long after its deposit
+  const readRamped = async (deposit: bigint, last: bigint) => {
+    for (let wait = RAMP_BLOCKS; deposit + wait < last; wait *= 2n) {
+      const state = await readState(deposit + wait)
+      if (state.ladder !== Ladder.Ramp) return state
+    }
+    return readState(last)
+  }
+  // ever further back: the principal changes only once the unwind is done
+  const readBeforeUnwind = async (withdrawal: bigint, previous: State) => {
+    for (
+      let wait = RAMP_BLOCKS;
+      withdrawal - wait > previous.block;
+      wait *= 2n
+    ) {
+      const state = await readState(withdrawal - wait)
+      if (state.ladder !== Ladder.Unwind) return state
+    }
+    return previous
+  }
+
+  const steps = changes.map((change, i) => {
+    const held = changes[i - 1]?.principal ?? 0n
+    return { ...change, held, isDeposit: change.principal > held }
+  })
+  const after = await Promise.all(
+    steps.map(({ block, isDeposit }, i) => {
+      const next = changes[i + 1]
+      return isDeposit
+        ? readRamped(block, next ? next.block - 1n : head)
+        : readState(block)
+    }),
+  )
+  return Promise.all(
+    steps.map(async ({ block, isDeposit, ...step }, i) => {
+      const previous = after[i - 1]
+      const readBefore = () => {
+        if (!previous) return null
+        return isDeposit
+          ? readState(block - 1n)
+          : readBeforeUnwind(block, previous)
+      }
+      return { ...step, before: await readBefore(), after: after[i]! }
+    }),
+  )
+}
+
 export const positionCostBasisQuery = (
   evm: Evm,
   position: PositionRef,
@@ -241,23 +347,59 @@ export const positionCostBasisQuery = (
       principal.toString(),
     ],
     queryFn: async (): Promise<CostStep[]> => {
-      const [{ number: head }, oracle] = await Promise.all([
-        evm.getBlock(),
-        readOracle(evm, position.addressesProvider),
-      ])
-      const read = (block: bigint) => readPoint(evm, position, oracle, block)
-      const [creation, latest] = await Promise.all([
-        findCreationBlock(evm, position.address, head).then(read),
-        read(head),
-      ])
-      if (latest.principal !== principal)
-        throw new Error("The position's principal has changed")
+      const { changes } = await readPrincipalHistory(evm, position, principal)
+      return toCostSteps(changes, unit)
+    },
+    staleTime: Infinity,
+  })
 
-      return toCostSteps(
-        [creation, ...(await findPrincipalChanges(creation, latest, read))],
-        unit,
+export const positionEntryPriceQuery = (
+  evm: Evm,
+  position: PositionRef,
+  {
+    principal,
+    ladder,
+    leverage,
+  }: Pick<LooperPosition, "principal" | "ladder" | "leverage">,
+  side: TradeSide | null,
+) =>
+  queryOptions({
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "entryPrice",
+      position.address,
+      side,
+      principal.toString(),
+      // a running ramp moves the price with each swap
+      ladder === Ladder.Ramp ? leverage.toString() : null,
+    ],
+    queryFn: async (): Promise<number | null> => {
+      if (!side) return null
+      const changes = await readPrincipalChanges(evm, position, principal)
+      return getEntryPrice(
+        side,
+        changes.flatMap(({ held, principal, ...change }) =>
+          principal > held ? [{ ...change, amount: principal - held }] : [],
+        ),
       )
     },
+    staleTime: Infinity,
+  })
+
+/** Holds once the position is settled: a running ramp still moves its last state. */
+export const positionPrincipalChangesQuery = (
+  evm: Evm,
+  position: PositionRef,
+  principal: bigint,
+) =>
+  queryOptions({
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "principalChanges",
+      position.address,
+      principal.toString(),
+    ],
+    queryFn: () => readPrincipalChanges(evm, position, principal),
     staleTime: Infinity,
   })
 
@@ -359,5 +501,40 @@ export const usePositionCostBases = (
       ),
       enabled: isReady && enabled,
     })),
+  })
+}
+
+/** Only a long or a short has one. */
+export const usePositionEntryPrice = (
+  position: LooperPosition,
+  side: TradeSide | null,
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  return useQuery({
+    ...positionEntryPriceQuery(
+      evm,
+      toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+      position,
+      side,
+    ),
+    enabled: isReady && !!side,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const usePositionPrincipalChanges = (
+  position: LooperPosition,
+  enabled: boolean,
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  return useQuery({
+    ...positionPrincipalChangesQuery(
+      evm,
+      toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+      position.principal,
+    ),
+    enabled: isReady && enabled,
   })
 }

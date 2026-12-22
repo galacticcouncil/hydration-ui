@@ -88,11 +88,9 @@ export const SPnlToggle = styled.button(
     font: inherit;
     text-align: inherit;
     cursor: pointer;
-
-    &:hover {
-      text-decoration: underline dotted ${theme.text.low};
-      text-underline-offset: 3px;
-    }
+    text-decoration: underline dotted
+      color-mix(in srgb, ${theme.text.low} 75%, transparent) 1px;
+    text-underline-offset: ${pxToRem(3)};
 
     &:focus-visible {
       outline: 2px solid ${theme.controls.outline.active};

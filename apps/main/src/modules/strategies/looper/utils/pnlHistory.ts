@@ -16,7 +16,7 @@ export const PNL_RANGE_MS = {
 export type PnlRange = keyof typeof PNL_RANGE_MS
 
 // the Aave oracle's USD prices
-const ORACLE_DECIMALS = 8
+export const ORACLE_DECIMALS = 8
 
 /**
  * A directional long counts its cost in USD, a yield-bearing loop in its debt
@@ -26,9 +26,15 @@ export type CostUnit = "usd" | "debt" | "collateral"
 
 /**
  * Collateral base units times the price at ORACLE_DECIMALS, in the cost unit.
- * `realized` sums what partial withdrawals paid above the cost they removed.
+ * `withdrawn` sums what partial withdrawals paid, `realized` what of it was above
+ * the cost they removed.
  */
-export type CostStep = { block: bigint; cost: bigint; realized: bigint }
+export type CostStep = {
+  block: bigint
+  cost: bigint
+  realized: bigint
+  withdrawn: bigint
+}
 
 const ORACLE_ONE = 10n ** BigInt(ORACLE_DECIMALS)
 
@@ -58,6 +64,7 @@ export const toCostSteps = (
   let held = 0n
   let cost = 0n
   let realized = 0n
+  let withdrawn = 0n
   return changes.map((change) => {
     const { block, nav, principal } = change
     if (principal >= held) {
@@ -65,13 +72,15 @@ export const toCostSteps = (
     } else {
       const kept = (cost * principal) / held
       if (principal > 0n) {
-        const payout = (nav * (held - principal)) / principal
-        realized += payout * toStepPrice(change, unit) - (cost - kept)
+        const payout =
+          ((nav * (held - principal)) / principal) * toStepPrice(change, unit)
+        withdrawn += payout
+        realized += payout - (cost - kept)
       }
       cost = kept
     }
     held = principal
-    return { block, cost, realized }
+    return { block, cost, realized, withdrawn }
   })
 }
 
@@ -87,6 +96,12 @@ export const toRealized = (
   step: CostStep | undefined,
   decimals: number,
 ): number => fromStep(step?.realized ?? 0n, decimals)
+
+/** In the cost unit's own units. */
+export const toWithdrawn = (
+  step: CostStep | undefined,
+  decimals: number,
+): number => fromStep(step?.withdrawn ?? 0n, decimals)
 
 export type PnlChartPoint = {
   // ms

@@ -1,7 +1,7 @@
-import { Text, type TextProps, Tooltip } from "@galacticcouncil/ui/components"
-import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
+import { type TextProps } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
+import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import {
   NetApyBreakdown,
   type NetApyBreakdownProps,
@@ -19,12 +19,11 @@ export const NetApyValue: React.FC<NetApyValueProps> = ({
   netApy,
   ...props
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation("common")
   return (
-    <Tooltip
-      side="left"
-      maxWidth={pxToRem(288)}
-      text={
+    <BreakdownValue
+      color={apyColor(netApy)}
+      breakdown={
         <NetApyBreakdown
           leverage={leverage}
           collateral={collateral}
@@ -34,19 +33,9 @@ export const NetApyValue: React.FC<NetApyValueProps> = ({
           netApy={netApy}
         />
       }
-      asChild
+      {...props}
     >
-      <Text
-        as="span"
-        color={apyColor(netApy)}
-        decoration={(theme) =>
-          `underline dotted color-mix(in srgb, ${getToken("text.low")(theme)} 75%, transparent) 1px`
-        }
-        sx={{ textUnderlineOffset: pxToRem(3), cursor: "help" }}
-        {...props}
-      >
-        {t("common:percent", { value: netApy * 100 })}
-      </Text>
-    </Tooltip>
+      {t("percent", { value: netApy * 100 })}
+    </BreakdownValue>
   )
 }

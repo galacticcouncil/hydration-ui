@@ -2,6 +2,8 @@ import { Skeleton, Stack, Text } from "@galacticcouncil/ui/components"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
+import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
+import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import {
   useFormatPnl,
   useFormatRowPnl,
@@ -15,9 +17,10 @@ type PortfolioLooperPnlProps = {
 }
 
 export const PortfolioLooperPnl: FC<PortfolioLooperPnlProps> = ({
-  row: { pnl, isPnlLoading },
+  row,
   align = "flex-start",
 }) => {
+  const { pnl, isPnlLoading } = row
   const { t } = useTranslation("common")
   const formatPnl = useFormatPnl()
   const formatRowPnl = useFormatRowPnl()
@@ -33,7 +36,11 @@ export const PortfolioLooperPnl: FC<PortfolioLooperPnlProps> = ({
         {isPnlLoading ? (
           <Skeleton width="4em" height="1em" />
         ) : (
-          ((pnl && formatRowPnl(pnl)) ?? t("notAvailable"))
+          <BreakdownValue
+            breakdown={pnl && <LooperPnlBreakdown row={row} pnl={pnl} />}
+          >
+            {(pnl && formatRowPnl(pnl)) ?? t("notAvailable")}
+          </BreakdownValue>
         )}
       </Text>
       {pnl && (

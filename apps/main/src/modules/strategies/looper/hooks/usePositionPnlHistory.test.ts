@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { Ladder } from "@/modules/strategies/looper/config/abi"
 import { LOOPER_FACTORY_DEPLOY_BLOCK } from "@/modules/strategies/looper/config/pairs"
 import { type CostUnit } from "@/modules/strategies/looper/utils/pnlHistory"
 import { type TProviderContext } from "@/providers/rpcProvider"
 
 import {
   positionCostBasisQuery,
+  positionEntryPriceQuery,
   positionPnlHistoryQuery,
+  positionPrincipalChangesQuery,
 } from "./usePositionPnlHistory"
 
 vi.mock("@/providers/rpcProvider", () => ({}))
@@ -42,6 +45,8 @@ const fakeChain = ({
     debtPrice: bigint
     nav: bigint
     principal: bigint
+    leverage?: bigint
+    ladder?: Ladder
   }
   archive?: boolean
   first?: bigint
@@ -64,6 +69,8 @@ const fakeChain = ({
       functionName:
         | "nav"
         | "principal"
+        | "leverage"
+        | "ladder"
         | "getAssetPrice"
         | "getPriceOracle"
         | "getCurrentBlockTimestamp"
@@ -343,6 +350,148 @@ describe("Cost basis", () => {
 
   it("fails rather than keep the cost of another principal", async () => {
     await expect(costBasis(evm(), 999n, 61n)).rejects.toThrow("has changed")
+  })
+})
+
+describe("Entry price", () => {
+  const times = blockTimes(DEC16, 40_000, [2, 3])
+  const created = D + 1000n
+  const toppedUp = D + 20_000n
+  const ORACLE = 10n ** 8n
+  const WAD = 10n ** 18n
+
+  // 1 in at $40k and 3x; at $60k, where that is 1.8x, 0.1 more re-levers it all
+  const chain = (rampBlocks: bigint, withdrawn = D + 1_000_000n) => {
+    const phase = (
+      from: bigint,
+      price: bigint,
+      nav: bigint,
+      leverage: number,
+      principal: bigint,
+      ladder = Ladder.None,
+    ) => ({
+      from,
+      price: price * ORACLE,
+      debtPrice: ORACLE,
+      nav,
+      leverage: (BigInt(leverage * 1000) * WAD) / 1000n,
+      principal,
+      ladder,
+    })
+    const phases = [
+      phase(created, 40_000n, 1_000_000n, 1, 1_000_000n, Ladder.Ramp),
+      phase(created + rampBlocks, 40_000n, 1_000_000n, 3, 1_000_000n),
+      phase(toppedUp - 1000n, 60_000n, 1_666_667n, 1.8, 1_000_000n),
+      phase(toppedUp, 60_000n, 1_766_667n, 1.755, 1_100_000n, Ladder.Ramp),
+      phase(toppedUp + rampBlocks, 60_000n, 1_766_667n, 3, 1_100_000n),
+      phase(withdrawn, 60_000n, 883_333n, 3, 550_000n),
+    ]
+    return fakeChain({
+      times,
+      created,
+      values: (b) => phases.findLast(({ from }) => from <= b)!,
+    })
+  }
+
+  const entryPrice = async (
+    evm: TProviderContext["evm"],
+    principal: bigint,
+    seed: bigint,
+  ) => {
+    const query = positionEntryPriceQuery(
+      evm,
+      position(seed),
+      { principal, ladder: Ladder.None, leverage: 3n * WAD },
+      "long",
+    )
+    if (typeof query.queryFn !== "function")
+      throw new Error("Expected query function")
+    return query.queryFn({} as never)
+  }
+
+  // 3 bought at $40k and 2.3 at $60k
+  const AVERAGE = 48_679
+
+  it("reads each deposit's ramp once it is done", async () => {
+    expect(await entryPrice(chain(40n), 1_100_000n, 70n)).toBeCloseTo(
+      AVERAGE,
+      -1,
+    )
+  })
+
+  it("waits out a ramp that was paused for hours", async () => {
+    expect(await entryPrice(chain(7000n), 1_100_000n, 71n)).toBeCloseTo(
+      AVERAGE,
+      -1,
+    )
+  })
+
+  it("is not moved by a withdrawal", async () => {
+    expect(
+      await entryPrice(chain(40n, D + 30_000n), 550_000n, 72n),
+    ).toBeCloseTo(AVERAGE, -1)
+  })
+
+  it("fails rather than keep the price of another principal", async () => {
+    await expect(entryPrice(chain(40n), 999n, 73n)).rejects.toThrow(
+      "has changed",
+    )
+  })
+})
+
+describe("Principal changes", () => {
+  const times = blockTimes(DEC16, 40_000, [2, 3])
+  const created = D + 1000n
+  const withdrawn = D + 30_000n
+
+  // the nav tells which block a state was read at
+  const chain = (unwindBlocks: bigint) =>
+    fakeChain({
+      times,
+      created,
+      values: (b) => ({
+        price: 1n,
+        debtPrice: 1n,
+        nav: b - D,
+        principal: b < withdrawn ? 100n : 50n,
+        leverage: 1n,
+        ladder:
+          b < created + 40n
+            ? Ladder.Ramp
+            : b >= withdrawn - unwindBlocks && b < withdrawn
+              ? Ladder.Unwind
+              : Ladder.None,
+      }),
+    })
+
+  const read = async (unwindBlocks: bigint, seed: bigint) => {
+    const query = positionPrincipalChangesQuery(
+      chain(unwindBlocks),
+      position(seed),
+      50n,
+    )
+    if (typeof query.queryFn !== "function")
+      throw new Error("Expected query function")
+    return query.queryFn({} as never)
+  }
+
+  it("reads a withdrawal from before its unwind to the block that paid it", async () => {
+    const [deposit, withdrawal] = await read(40n, 80n)
+    expect(deposit).toMatchObject({ held: 0n, principal: 100n, before: null })
+    expect(deposit!.after.nav).toBe(1064n)
+    expect(withdrawal).toMatchObject({ held: 100n, principal: 50n })
+    expect(withdrawal!.before!.nav).toBe(30_000n - 64n)
+    expect(withdrawal!.after.nav).toBe(30_000n)
+  })
+
+  it("looks past an unwind that was paused for hours", async () => {
+    const [, withdrawal] = await read(7000n, 81n)
+    expect(withdrawal!.before!.nav).toBe(30_000n - 8192n)
+  })
+
+  it("starts from the deposit when the unwind reaches back to it", async () => {
+    const [deposit, withdrawal] = await read(28_900n, 82n)
+    expect(withdrawal!.before!.nav).toBe(deposit!.after.nav)
   })
 })
 

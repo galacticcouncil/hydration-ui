@@ -29,12 +29,12 @@ import { useTranslation } from "react-i18next"
 
 import { ChartState } from "@/components/ChartState"
 import { ChartTimeRange } from "@/components/ChartTimeRange/ChartTimeRange"
+import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
+import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import {
   findLoopGroup,
   isNamedGroup,
-  type LooperPair,
 } from "@/modules/strategies/looper/config/pairs"
-import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import {
   usePositionCostBases,
   usePositionPnlHistory,
@@ -52,6 +52,7 @@ import {
   selectPnlRange,
   toPnlChartSeries,
 } from "@/modules/strategies/looper/utils/pnlHistory"
+import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
 const CHART_HEIGHT = [200, 260]
 const STROKE_WIDTH = 2
@@ -62,26 +63,18 @@ const VALUE_ANIMATION_MS = 250
 const RANGES = Object.keys(PNL_RANGE_MS) as PnlRange[]
 
 export type LooperPnlHistoryProps = {
-  pair: LooperPair
-  position: LooperPosition
-  // collateral; what closing now pays, for the live point
-  closeValue: number | null
-  collateral: { symbol: string; decimals: number }
-  collateralPriceUsd: number
+  row: LooperPositionRow
   unit: PnlUnit
   // the chart measures itself once, so it waits until its modal has scaled in
   isReady: boolean
 }
 
 export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
-  pair,
-  position,
-  closeValue,
-  collateral,
-  collateralPriceUsd,
+  row,
   unit,
   isReady,
 }) => {
+  const { pair, position, closeValue, collateral, collateralPriceUsd } = row
   const { t } = useTranslation(["strategies", "common"])
   const { themeProps } = useTheme()
   const [range, setRange] = useState<PnlRange>("week")
@@ -282,11 +275,18 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
                 size="medium"
                 sx={{ color: pnlColor(shown[unit]) }}
               >
-                <AnimatedValue
-                  value={shown[unit]}
-                  format={(value) => formatPnl(value, unit)}
-                  duration={VALUE_ANIMATION_MS}
-                />
+                <BreakdownValue
+                  font="primary"
+                  breakdown={
+                    row.pnl && <LooperPnlBreakdown row={row} pnl={row.pnl} />
+                  }
+                >
+                  <AnimatedValue
+                    value={shown[unit]}
+                    format={(value) => formatPnl(value, unit)}
+                    duration={VALUE_ANIMATION_MS}
+                  />
+                </BreakdownValue>
               </ValueStatsValue>
             )
           }

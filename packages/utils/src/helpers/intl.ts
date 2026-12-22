@@ -177,16 +177,17 @@ export const getMaxSignificantDigits = (
     return 2
   }
 
-  const numberBig =
+  const numberBig = (
     value instanceof Big
       ? value
       : Big(typeof value === "bigint" ? value.toString() : value)
+  ).abs()
 
   if (numberBig.lte(1)) {
     return 4
   }
 
-  const intPartLen = Math.ceil(Math.log10(Number(value) + 1))
+  const intPartLen = Math.ceil(Math.log10(numberBig.toNumber() + 1))
 
   return Math.min(
     21,
