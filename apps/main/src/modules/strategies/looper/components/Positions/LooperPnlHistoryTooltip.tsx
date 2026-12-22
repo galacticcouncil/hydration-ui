@@ -7,13 +7,11 @@ import { AssetLogo } from "@/components/AssetLogo"
 import { type AssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { type CostChange } from "@/modules/strategies/looper/utils/pnlHistory"
 
-// an extra-small AssetLogo's
 const SIGN_SIZE = 12
 
 type LooperPnlHistoryTooltipProps = {
   // ms
   time: number
-  // each comes with its own time
   changes: CostChange[]
   collateral: Pick<AssetDisplay, "symbol" | "logoId">
 }

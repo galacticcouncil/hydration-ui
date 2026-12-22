@@ -9,7 +9,7 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useEvmAddress } from "@galacticcouncil/web3-connect"
 import { Link } from "@tanstack/react-router"
-import { FC, useState } from "react"
+import { FC, memo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/EmptyState"
@@ -32,117 +32,121 @@ type PortfolioLooperProps = {
   readonly sortingProps: SortingProps
 }
 
-export const PortfolioLooper: FC<PortfolioLooperProps> = ({ sortingProps }) => {
-  const { t } = useTranslation(["wallet", "strategies", "common"])
-  const evmAddress = useEvmAddress()
-  const { sections, closed, summary, isPositionsLoaded, isSettled } =
-    useLooperPositionSections()
-  const writes = useLooperPositionWrites()
-  const [modal, setModal] = useState<{
-    action: PortfolioLooperAction
-    position: LooperPosition
-  } | null>(null)
+export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
+  ({ sortingProps }) => {
+    const { t } = useTranslation(["wallet", "strategies", "common"])
+    const evmAddress = useEvmAddress()
+    const { sections, closed, summary, isPositionsLoaded, isSettled } =
+      useLooperPositionSections()
+    const writes = useLooperPositionWrites()
+    const [modal, setModal] = useState<{
+      action: PortfolioLooperAction
+      position: LooperPosition
+    } | null>(null)
 
-  const [hasSettled, setHasSettled] = useState(isSettled)
-  if (isSettled && !hasSettled) setHasSettled(true)
+    const [hasSettled, setHasSettled] = useState(isSettled)
+    if (isSettled && !hasSettled) setHasSettled(true)
 
-  if (evmAddress && !hasSettled) return <PortfolioLooperSkeleton />
+    if (evmAddress && !hasSettled) return <PortfolioLooperSkeleton />
 
-  const modalRow = sections
-    .flatMap(({ rows }) => rows)
-    .find(({ position }) => position.id === modal?.position.id)
+    const modalRow = sections
+      .flatMap(({ rows }) => rows)
+      .find(({ position }) => position.id === modal?.position.id)
 
-  return (
-    <>
-      {sections.length || closed.length ? (
-        <SPortfolioChainsList>
-          <PortfolioLooperSummary
-            netValueUsd={isPositionsLoaded ? summary.netValueUsd : null}
-            totalPnl={summary.totalPnl}
-          />
-          {sections.map(({ kind, rows, netValueUsd }) => (
-            <CollapsibleRoot key={kind} defaultOpen>
-              <CollapsibleTrigger asChild>
+    return (
+      <>
+        {sections.length || closed.length ? (
+          <SPortfolioChainsList>
+            <PortfolioLooperSummary
+              netValueUsd={isPositionsLoaded ? summary.netValueUsd : null}
+              totalPnl={summary.totalPnl}
+            />
+            {sections.map(({ kind, rows, netValueUsd }) => (
+              <CollapsibleRoot key={kind} defaultOpen>
+                <CollapsibleTrigger asChild>
+                  <PortfolioChainHeader
+                    isExpandable
+                    isLoading={false}
+                    name={t(`strategies:looper.positions.${kind}`)}
+                    badge={
+                      <Chip size="extra-small" rounded>
+                        {rows.length}
+                      </Chip>
+                    }
+                    totalDisplay={t("common:currency", { value: netValueUsd })}
+                  />
+                </CollapsibleTrigger>
+                <CollapsibleContent
+                  forceMount
+                  animationDurationMs={400}
+                  sx={{ overflow: "hidden" }}
+                >
+                  <Box sx={{ minHeight: 0 }}>
+                    <PortfolioLooperTable
+                      kind={kind}
+                      rows={rows}
+                      sortingProps={sortingProps}
+                      isExiting={
+                        writes.withdraw.isPending || writes.close.isPending
+                      }
+                      onAction={setModal}
+                    />
+                  </Box>
+                </CollapsibleContent>
+              </CollapsibleRoot>
+            ))}
+            <LooperClosedPositions
+              rows={closed}
+              trigger={
                 <PortfolioChainHeader
                   isExpandable
                   isLoading={false}
-                  name={t(`strategies:looper.positions.${kind}`)}
+                  name={t("strategies:looper.positions.closed")}
                   badge={
                     <Chip size="extra-small" rounded>
-                      {rows.length}
+                      {closed.length}
                     </Chip>
                   }
-                  totalDisplay={t("common:currency", { value: netValueUsd })}
                 />
-              </CollapsibleTrigger>
-              <CollapsibleContent
-                forceMount
-                animationDurationMs={400}
-                sx={{ overflow: "hidden" }}
-              >
-                <Box sx={{ minHeight: 0 }}>
-                  <PortfolioLooperTable
-                    kind={kind}
-                    rows={rows}
-                    sortingProps={sortingProps}
-                    isExiting={
-                      writes.withdraw.isPending || writes.close.isPending
-                    }
-                    onAction={setModal}
-                  />
-                </Box>
-              </CollapsibleContent>
-            </CollapsibleRoot>
-          ))}
-          <LooperClosedPositions
-            rows={closed}
-            trigger={
-              <PortfolioChainHeader
-                isExpandable
-                isLoading={false}
-                name={t("strategies:looper.positions.closed")}
-                badge={
-                  <Chip size="extra-small" rounded>
-                    {closed.length}
-                  </Chip>
-                }
-              />
+              }
+            />
+          </SPortfolioChainsList>
+        ) : (
+          <EmptyState
+            sx={{ py: "xxxl" }}
+            image={NoPositions}
+            header={t("looper.emptyState.header")}
+            description={t("looper.emptyState.description")}
+            action={
+              <Button variant="secondary" asChild>
+                <Link to={LINKS.strategiesLooper}>
+                  {t("looper.emptyState.cta")}
+                </Link>
+              </Button>
             }
           />
-        </SPortfolioChainsList>
-      ) : (
-        <EmptyState
-          sx={{ py: "xxxl" }}
-          image={NoPositions}
-          header={t("looper.emptyState.header")}
-          description={t("looper.emptyState.description")}
-          action={
-            <Button variant="secondary" asChild>
-              <Link to={LINKS.strategiesLooper}>
-                {t("looper.emptyState.cta")}
-              </Link>
-            </Button>
-          }
-        />
-      )}
+        )}
 
-      {modal?.action === "detail" && modalRow && (
-        <LooperPositionDetailModal
-          row={modalRow}
-          writes={writes}
-          pnlUnit="usd"
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal && modal.action !== "detail" && modalRow && (
-        <LooperPositionModals
-          action={modal.action}
-          positionAtOpen={modal.position}
-          row={modalRow}
-          writes={writes}
-          onClose={() => setModal(null)}
-        />
-      )}
-    </>
-  )
-}
+        {modal?.action === "detail" && modalRow && (
+          <LooperPositionDetailModal
+            row={modalRow}
+            writes={writes}
+            pnlUnit="usd"
+            onClose={() => setModal(null)}
+          />
+        )}
+        {modal && modal.action !== "detail" && modalRow && (
+          <LooperPositionModals
+            action={modal.action}
+            positionAtOpen={modal.position}
+            row={modalRow}
+            writes={writes}
+            onClose={() => setModal(null)}
+          />
+        )}
+      </>
+    )
+  },
+)
+
+PortfolioLooper.displayName = "PortfolioLooper"

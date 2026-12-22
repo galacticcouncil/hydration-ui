@@ -99,7 +99,7 @@ describe("holdPeakProgress", () => {
     const hold = (ladder: Ladder, p: number | null) =>
       holdPeakProgress("0xpos", ladder, p)
     expect(hold(Ladder.Ramp, 0.55)).toBe(0.55)
-    // the log: nonce 11 -> 9 after a lark reorg
+    // nonce 11 -> 9 after a lark reorg
     expect(hold(Ladder.Ramp, 0)).toBe(0.55)
     expect(hold(Ladder.Ramp, null)).toBeNull()
     expect(hold(Ladder.Ramp, 0.7)).toBe(0.7)

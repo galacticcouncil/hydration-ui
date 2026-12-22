@@ -66,7 +66,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
     isLoading: isQuoteLoading,
     isFetched,
   } = useExitQuote(pair, sale)
-  // a failed quote loads again every block, and stays missing until one succeeds
+  // TanStack reports isLoading again on every refetch while the query has no data
   const isLoading = isQuoteLoading && !isFetched
   const exitCost = getExitCost({
     sale,
@@ -85,11 +85,8 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
       symbol,
     })
 
-  // a partial withdraw pays the request; the position absorbs the cost, and
-  // keeps what its sale bought beyond the debt as repaid debt, so the remaining
-  // net value is nav − request − the exit cost of the whole sale. A close pays
-  // out all that is left, the same close value the position's PnL counts. Without
-  // a quote these are before the exit cost
+  // A partial withdraw pays the request: the position absorbs the exit cost and keeps
+  // the sale's surplus as repaid debt. A close pays out all that is left.
   const closeValue = getCloseValue({
     nav,
     leverage,

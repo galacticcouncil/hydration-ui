@@ -41,7 +41,7 @@ const looperSchema = z.object({
   // by `factory:evmAddress`
   accounts: z.record(z.string(), savedAccountSchema),
   creationBlocks: z.record(z.string(), z.number()),
-  // by address; everything a closed position's result is made of
+  // by address
   closedPositions: z.record(z.string(), closedPositionSchema),
 })
 

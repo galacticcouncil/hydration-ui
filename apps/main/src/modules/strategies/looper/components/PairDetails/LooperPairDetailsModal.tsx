@@ -57,6 +57,18 @@ export const LooperPairDetailsModal: React.FC<LooperPairDetailsModalProps> = ({
   )
 }
 
+const assetIcons = new Map<string, React.FC>()
+
+const getAssetIcon = (logoId: string) => {
+  const cached = assetIcons.get(logoId)
+  if (cached) return cached
+  const AssetIcon = () => (
+    <AssetLogo id={logoId} size="small" hideChain collapsed />
+  )
+  assetIcons.set(logoId, AssetIcon)
+  return AssetIcon
+}
+
 type PairDetailsContentProps = {
   initial: LooperPairRow
 }
@@ -81,12 +93,7 @@ const PairDetailsContent: React.FC<PairDetailsContentProps> = ({ initial }) => {
   const { collateralAssetId, debtAssetId } = row.pair
 
   const symbol = (id: string) => display(id).symbol
-  const assetIcon = (id: string) => {
-    const AssetIcon = () => (
-      <AssetLogo id={display(id).logoId} size="small" hideChain collapsed />
-    )
-    return AssetIcon
-  }
+  const assetIcon = (id: string) => getAssetIcon(display(id).logoId)
   const collaterals = [
     ...new Set(groupRows.map((r) => r.pair.collateralAssetId)),
   ]

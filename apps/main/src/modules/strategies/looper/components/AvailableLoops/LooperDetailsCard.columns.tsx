@@ -51,7 +51,6 @@ import {
 
 export type LoopTableRow = LooperPairRow & {
   groupRisk?: ReturnType<typeof getGroupRisk<LooperPair>> | null
-  /** A group row's best-APY loop, whose rates its APY shows. */
   apyPair?: LooperPair | null
 }
 

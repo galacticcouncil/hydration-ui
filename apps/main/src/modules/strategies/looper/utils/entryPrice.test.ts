@@ -25,7 +25,6 @@ const state = (
 }
 
 describe("a long", () => {
-  // 1 BTC at $40k, 3x
   const opened = {
     amount: units(1),
     price: usd(40_000),

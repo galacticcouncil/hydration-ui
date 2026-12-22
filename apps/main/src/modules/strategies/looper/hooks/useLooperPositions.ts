@@ -49,7 +49,6 @@ export type LooperPosition = {
   pendingKind: number
   pendingDeadline: number
   pendingSubmittedAt: number
-  // basis points
   slippageBps: number
   // collateral base units
   nav: bigint
@@ -122,10 +121,7 @@ const isClosedPosition = (
   position: ReadPosition,
 ): position is ClosedLooperPosition => "isClosed" in position
 
-/**
- * With its result saved, only whether the position stayed closed since is read: the
- * contract lets its owner deposit into it again, which raises the nonce.
- */
+/** The owner can deposit into a closed position again, which raises its nonce. */
 const readSavedPosition = async (
   evm: PublicClient,
   { id, address }: OwnedPosition,
@@ -259,7 +255,6 @@ const combinePositions = (
   isLoaded: results.every((r) => r.data !== undefined),
 })
 
-/** `data` has the open positions only. */
 export const useLooperPositions = () => {
   const { evm } = useRpcProvider()
   const { market } = useMoneyMarket()

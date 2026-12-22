@@ -1062,7 +1062,6 @@ export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
     [keys.join(), liveTree, latest, states],
   )
 
-  // each answer with whether it is still on its way, to tell none from unknown
   const reads = useMemo(
     () =>
       IS_CONFIGURED

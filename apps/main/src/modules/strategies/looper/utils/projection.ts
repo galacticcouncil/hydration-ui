@@ -163,11 +163,7 @@ export type ExitQuote = {
   out: number
 }
 
-/**
- * In collateral; negative when the swap beats the oracle, null while there is no
- * quote or price to tell it. A quote for a slightly different sale, such as an
- * earlier block's, scales to this one.
- */
+/** In collateral; negative when the swap beats the oracle. */
 export const getExitCost = ({
   sale,
   quote,
@@ -184,9 +180,8 @@ export const getExitCost = ({
 }
 
 /**
- * In collateral. Each step of a partial withdraw sells owed ÷ (1 − trade limit)
- * at the oracle (LooperLogic._grossColl). The proceeds beyond the debt target
- * repay more debt and stay in the position.
+ * In collateral. Each step of a partial withdraw sells owed ÷ (1 − trade limit) at the
+ * oracle (LooperLogic._grossColl); the surplus repays more debt.
  */
 export const getWithdrawSale = ({
   amount,
@@ -215,9 +210,8 @@ export const getCloseSale = ({
 }) => getExitSale({ amount: nav, nav, leverage })
 
 /**
- * What closing now pays, in collateral: the net value less the exit cost, null
- * while that is unknown. The last step's surplus, a few percent of it, arrives in
- * the debt asset.
+ * In collateral. The last step's surplus, a few percent of it, arrives in the debt
+ * asset.
  */
 export const getCloseValue = ({
   nav,

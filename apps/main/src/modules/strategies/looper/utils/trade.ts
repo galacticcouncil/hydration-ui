@@ -60,7 +60,7 @@ const SHORT_LEVERAGE_OFFSET = 1
 export const getShownLeverage = (pair: AssetPair, leverage: number) =>
   getTradeSide(pair) === "short" ? leverage - SHORT_LEVERAGE_OFFSET : leverage
 
-/** The slider's first stop, in the contract's loop leverage. */
+/** In the contract's loop leverage. */
 export const getMinLeverage = (pair: AssetPair) =>
   getTradeSide(pair) === "short"
     ? LOOPER_MIN_SHORT_LEVERAGE

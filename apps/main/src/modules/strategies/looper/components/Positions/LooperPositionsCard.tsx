@@ -103,7 +103,6 @@ export const LooperPositionsCard: React.FC = () => {
             netValueUsd={summary.netValueUsd}
             exposureUsd={summary.exposureUsd}
             totalPnl={isOpen ? summary.totalPnl : undefined}
-            // without open positions, the page shows them outside the card
             hasRewards={hasOpenPositions}
           />
         )}

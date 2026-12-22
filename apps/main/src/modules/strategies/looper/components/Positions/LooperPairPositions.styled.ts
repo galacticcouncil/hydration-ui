@@ -54,7 +54,6 @@ export const SPositionValue = styled.div(
   `,
 )
 
-/** Shown in the one-row layout only; the compact one leaves them to the modal. */
 export const SPositionActions = styled.div(
   ({ theme }) => css`
     display: none;

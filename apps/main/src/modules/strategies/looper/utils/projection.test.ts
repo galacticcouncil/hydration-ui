@@ -293,7 +293,6 @@ describe("getExitCost", () => {
   })
 
   it("scales a quote for a slightly different sale to this one", () => {
-    // 1 of 100 lost on a quote for 100; the sale is 200
     expect(
       getExitCost({
         sale: 200,

@@ -26,9 +26,7 @@ type PnlBreakdownListProps = {
   rows: PnlBreakdownRow[]
   isLoading?: boolean
   totalLabel: string
-  // null when one of the rows couldn't be read
   total: { usd: number | null; percent?: number; isApprox?: boolean }
-  // the same result measured another way, so not one of the rows adding up to it
   belowTotal?: PnlBreakdownRow
   notes: string[]
 }
@@ -44,7 +42,6 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
   const { t } = useTranslation("common")
   const formatPnl = useFormatPnl()
 
-  // rows that were there from the start come in with the tooltip itself
   const [wasLoading] = useState(isLoading)
 
   const renderRow = ({ key, icon, label, value, color }: PnlBreakdownRow) => (
@@ -84,7 +81,6 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
         )
       )}
       {(isLoading || rows.length > 0) && (
-        // the default separator has the tooltip's own background color
         <Separator bg={getToken("text.low")} sx={{ opacity: 0.3 }} />
       )}
       <Flex justify="space-between" gap="l">

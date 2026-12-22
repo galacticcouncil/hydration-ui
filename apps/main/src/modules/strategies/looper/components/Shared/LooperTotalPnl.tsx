@@ -13,7 +13,6 @@ type LooperTotalPnlProps = {
   total: TotalPnl
 }
 
-/** The wallet's result over all its loops, open and closed. */
 export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({ total }) => {
   const { t } = useTranslation(["strategies", "common"])
   const display = useResolveAssetDisplay()
@@ -30,7 +29,6 @@ export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({ total }) => {
         <ValueStatsValue size="small" sx={{ color: pnlColor(usd ?? 0) }}>
           <BreakdownValue
             font="primary"
-            // to the left, it would cover the net value
             side="bottom"
             breakdown={
               <LooperTotalPnlBreakdown
@@ -38,7 +36,6 @@ export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({ total }) => {
                 pnlLabel={t("looper.totalPnl.open")}
                 notes={[
                   t("looper.totalPnl.note", {
-                    // every pair pays its fees in the same asset
                     symbol: display(LOOPER_PAIRS[0].feeAssetId).symbol,
                   }),
                 ]}

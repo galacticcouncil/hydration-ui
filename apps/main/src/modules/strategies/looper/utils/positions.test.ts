@@ -138,7 +138,6 @@ const usd = (value: number) => parseUnits(String(value), ORACLE_DECIMALS)
 type Change = {
   // collateral
   principal: number
-  // right after the change; without it, nothing was gained by then
   nav?: number
   // USD, at the change's block
   price: number
@@ -274,7 +273,6 @@ describe("size and leverage", () => {
 })
 
 describe("shown size of a resized position", () => {
-  // what the Add modal shows after adding 100 to a net value of 50 at 3×
   const resized = (pair: LooperPosition["pair"]) =>
     getShownSize(pair, {
       nav: 150,
@@ -513,12 +511,10 @@ describe("Realized PnL", () => {
     expect(realized?.withdrawn).toBeCloseTo(4.4035, 4)
     expect(realized?.cost).toBeCloseTo(4.5731, 4)
     expect(realized?.pnl).toBeCloseTo(-0.1696, 4)
-    // at the net value, PnL leaves out exactly the cost still in the position
     expect(navUsd! - pnl!.usd).toBeCloseTo(41.5788, 4)
   })
 
   it("counts each payout in USD at its own block, on every loop", () => {
-    // half of 100 vDOT comes out at $9 after going in at $10; DOT at $5, then $4
     expect(
       onlyRow([position(1, YIELD)], {
         principalHistories: principalHistory(
@@ -538,7 +534,6 @@ describe("Realized PnL", () => {
   })
 })
 
-// 100 deposited at $1 grew to 120, half of it came out, and closing costs nothing
 const withdrawnInPart = (): Partial<Input> => ({
   principalHistories: principalHistory(
     { principal: 100, price: 1 },
@@ -554,7 +549,6 @@ const WITHDRAWN_IN_PART = position(1, STABLE, {
 type Program = NonNullable<Input["program"]>
 type Prime = {
   claimed: number
-  // what can be claimed on top of it
   claimable: number
 }
 
@@ -564,7 +558,6 @@ const read = <T>(data: T) => ({ data, isPending: false })
 const LOADING = { isPending: true }
 const UNREADABLE = { isPending: false }
 
-// the rewards programme with each position's PRIME, at $1.25
 const program = (
   earned: Record<string, Prime>,
   overrides: Partial<Program> = {},
@@ -621,7 +614,6 @@ describe("Total PnL of a position", () => {
   })
 
   describe("closed once and deposited into again", () => {
-    // 100 in at $1, 90 and 5 of a 6-decimal debt asset out; then 40 in at $1.5
     const reopened = (payout?: { collateral: bigint; debt: bigint }) => {
       const step = (block: bigint, principal: string, price: number) => ({
         time: Number(block),
@@ -691,7 +683,6 @@ describe("Total PnL of a position", () => {
     it("of a programme that isn't running, which are zero", () => {
       for (const none of [
         null,
-        // the queries that need the distributor never start
         program(EARNED, {
           deployed: read(false),
           root: LOADING,
@@ -699,7 +690,6 @@ describe("Total PnL of a position", () => {
           latest: LOADING,
           claimed: new Map([["0x1", LOADING]]),
         }),
-        // deployed, with neither a root nor a snapshot published
         program(EARNED, {
           root: read(null),
           tree: LOADING,
@@ -727,7 +717,6 @@ describe("Total PnL of a position", () => {
           { priceUsd: state },
         ])
           expect(withProgram(program(EARNED, reads))).toMatchObject({
-            // the position's own figures still show
             pnl: { usd: 10 },
             realized: { pnl: 10 },
             rewards: null,
@@ -766,7 +755,6 @@ describe("Total PnL of a position", () => {
           ),
         ).total,
       ).toMatchObject({ usd: 20 })
-      // nothing under the root for a position new to it
       expect(
         withProgram(
           program(EARNED, {
@@ -842,7 +830,6 @@ const TOKEN_DECIMALS: Record<string, number> = {
 type Closed = {
   id: number
   pair: LooperPosition["pair"]
-  // the last one, to zero, is the close
   changes: (Omit<Change, "principal"> & {
     principal: string
     payout?: { collateral: string; debt: string }
@@ -1034,7 +1021,6 @@ describe("closed positions", () => {
         changes: [
           { principal: "60", price: 1 },
           { principal: "100", price: 1 },
-          // 100 grew to 120 and half of it came out, at $1
           { principal: "50", nav: 60, price: 1 },
           {
             principal: "0",
@@ -1216,7 +1202,6 @@ describe("closed positions", () => {
 })
 
 describe("Total PnL of a wallet", () => {
-  // 100 deposited at $1, half of it taken out at 120, and no exit cost
   const open = (id = 1) =>
     position(id, EURC_SHORT, { nav: units("60"), principal: units("50") })
   const wallet = (overrides: Partial<Input> = {}) =>
@@ -1326,7 +1311,6 @@ describe("Total PnL of a wallet", () => {
     const { summary } = build([], {
       ...closedInput(REAL_CLOSES),
     })
-    // the four real closes
     expect(summary.totalPnl).toMatchObject({
       usd: -205.16,
       isApprox: false,

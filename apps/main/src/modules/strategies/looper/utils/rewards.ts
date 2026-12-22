@@ -253,17 +253,13 @@ export const getLooperClaimSummary = <P extends LooperClaimPosition>({
   }
 }
 
-/** A query's answer. Without data it is still being read, or else it couldn't be. */
 type Read<T> = { data?: T; isPending: boolean }
 
-/** The rewards programme as it was read; a query it doesn't get to stays pending. */
 export type PrimeProgram = {
   deployed: Read<boolean>
-  /** The live root, null before the first one. */
   root: Read<Hex | null>
   /** The live root's file, null while it isn't served. */
   tree: Read<Pick<RewardsClaimsFile, "claims"> | null>
-  /** The newest snapshot, null before the first one. */
   latest: Read<object | null>
   /** Raw PRIME by lowercase position address. */
   claimed: ReadonlyMap<string, Read<bigint>>
@@ -272,7 +268,7 @@ export type PrimeProgram = {
 }
 
 type EarnedPrime = {
-  /** In PRIME and at its price today; null while it loads or when it couldn't be read. */
+  /** `amount` is in PRIME, `usd` at its price today. */
   rewards: { amount: number; usd: number } | null
   isLoading: boolean
 }
@@ -287,10 +283,6 @@ const missing = ({ isPending }: Read<unknown>): EarnedPrime => ({
   isLoading: isPending,
 })
 
-/**
- * What a position has claimed and can claim. Only a programme that isn't running
- * counts as nothing earned, not one that couldn't be read.
- */
 export const getEarnedPrime = (
   position: Hex,
   program: PrimeProgram | null,

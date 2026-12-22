@@ -54,9 +54,7 @@ const CHART_HEIGHT = [200, 260]
 const STROKE_WIDTH = 2
 const DOT_RADIUS = 5
 const MARKER_RADIUS = 8
-// room for a marker at the very edge
 const CHART_MARGIN = { top: 10, right: 10, bottom: 10, left: 10 }
-// clear of the marker it points at
 const TOOLTIP_OFFSET = 16
 const VALUE_ANIMATION_MS = 250
 
@@ -65,7 +63,6 @@ const RANGES = Object.keys(PNL_RANGE_MS) as PnlRange[]
 export type LooperPnlHistoryProps = {
   row: LooperPositionRow
   unit: PnlUnit
-  // the chart measures itself once, so it waits until its modal has scaled in
   isReady: boolean
 }
 
@@ -139,7 +136,6 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   const lossColor = themeProps.accents.danger.emphasis
   const guideColor = themeProps.text.low
   const dotStroke = themeProps.surfaces.themeBasePalette.surfaceHigh
-  // green and red tell gain from loss, which a deposit or a withdrawal isn't
   const markerColor = themeProps.text.high
 
   const definition = useMemo(() => {
@@ -302,7 +298,6 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
               >
                 <BreakdownValue
                   font="primary"
-                  // it splits today's PnL, not a past point's
                   breakdown={
                     !isPast && <LooperPnlBreakdown row={row} pnl={pnl} />
                   }

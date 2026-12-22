@@ -61,7 +61,6 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
           customTitle={
             <LooperPositionTitle
               row={row}
-              // the chip carries the side
               title={t("looper.withdraw.title", { pair: symbols })}
             />
           }

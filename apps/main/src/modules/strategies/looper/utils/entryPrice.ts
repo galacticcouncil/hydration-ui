@@ -18,9 +18,7 @@ export type EntryDeposit = {
   amount: bigint
   // the collateral's USD price at the deposit
   price: bigint
-  // right before the deposit, null on the first one
   before: EntryState | null
-  // once its ramp is done, or now while it still runs
   after: EntryState
 }
 
@@ -35,9 +33,8 @@ export const toHolding = ({ nav, leverage, price, debtPrice }: EntryState) => {
 }
 
 /**
- * The average USD price of what the position trades: a long's collateral, a
- * short's debt. A deposit re-levers the whole position, so it weighs by what its
- * ramp bought or sold. Selling out of a position leaves its average as it was.
+ * In USD. A deposit re-levers the whole position, so it weighs by what its ramp
+ * bought or sold, not by its own amount.
  */
 export const getEntryPrice = (
   side: TradeSide,

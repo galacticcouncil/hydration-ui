@@ -13,8 +13,8 @@ export const getFillBlock = (
 ): FillBlock | null => {
   if (worstLossBps(full) <= marginBps) return null
   const probeLoss = worstLossBps(probe)
-  // no route at all is not a price gap
-  if (probeLoss > marginBps && Number.isFinite(probeLoss))
+  const hasRoute = Number.isFinite(probeLoss)
+  if (hasRoute && probeLoss > marginBps)
     return { cause: "priceGap", gapPercent: probeLoss / 100 }
   return { cause: "size" }
 }

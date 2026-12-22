@@ -76,7 +76,6 @@ describe("getPnlParts", () => {
       entry: -400,
       exit: -100,
     })
-    // what closing pays, minus the $40k that went in
     const closeUsd = (Number(later.nav) / 1e8 - 0.002) * 50_000
     expect(sum(values(parts))).toBeCloseTo(closeUsd - 40_000, 1)
   })
@@ -127,7 +126,6 @@ describe("getPnlParts", () => {
     expect(sum(values(parts))).toBeCloseTo(kept * 50_000 - 20_000, 1)
   })
 
-  // 100 vDOT at $10 and 3x, with DOT at $5
   const vdot: PrincipalChange = {
     held: 0n,
     principal: units(100),
@@ -165,7 +163,6 @@ describe("getPnlParts", () => {
   })
 
   it("values what is left of each deposit against the debt asset's price then", () => {
-    // 100 more vDOT once DOT is at $4, then half of it all is withdrawn
     const toppedUp: PrincipalChange = {
       held: units(100),
       principal: units(200),

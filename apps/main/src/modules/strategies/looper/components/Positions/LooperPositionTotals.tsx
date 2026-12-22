@@ -19,7 +19,6 @@ type LooperPositionTotalsProps = {
   row: LooperPositionRow
 }
 
-/** What the position paid besides its PnL, and the total once there is any. */
 export const LooperPositionTotals: React.FC<LooperPositionTotalsProps> = ({
   row: { realized, rewards, total },
 }) => {
@@ -28,7 +27,6 @@ export const LooperPositionTotals: React.FC<LooperPositionTotalsProps> = ({
   const formatPnl = useFormatPnl()
 
   const { parts } = total
-  // zero only when it's known to be
   const hasRealized = parts.realized.usd !== 0
   const hasRewards = parts.rewards.usd !== 0
 

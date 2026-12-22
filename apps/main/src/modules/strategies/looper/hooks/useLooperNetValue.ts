@@ -8,7 +8,6 @@ import { useLooperPositions } from "@/modules/strategies/looper/hooks/useLooperP
 import { getLooperNetValueUsd } from "@/modules/strategies/looper/utils/netValue"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
-/** Net value of the open positions, for totals shown outside the looper pages. */
 export const useLooperNetValue = () => {
   const { isReady, featureFlags } = useRpcProvider()
   const evmAddress = useEvmAddress()
@@ -34,7 +33,6 @@ export const useLooperNetValue = () => {
   const isEnabled = !!evmAddress && (!isReady || featureFlags.looperEnabled)
   const hasPositions = positions.data.length > 0
 
-  // null when a position or its price can't be read
   const getNetValueUsd = () => {
     if (!isEnabled) return 0
     if (!positions.isLoaded) return null

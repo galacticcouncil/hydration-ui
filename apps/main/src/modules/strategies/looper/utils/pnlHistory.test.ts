@@ -103,7 +103,6 @@ describe("realized PnL", () => {
   })
 
   it("realizes what a close paid above the cost, the leftover debt asset included", () => {
-    // 100 in at $1; 98 at $1.5 and 2 of an 18-decimal debt asset at $4 come out
     const close = (payout?: { collateral: bigint; debt: bigint }) =>
       toCostSteps(
         [
@@ -124,7 +123,6 @@ describe("realized PnL", () => {
     expect(toCost(closed, DECIMALS)).toBe(0)
     // $147 + $8 - $100
     expect(toRealized(closed, DECIMALS)).toBeCloseTo(55, 6)
-    // the state alone does not tell what a close paid
     expect(toRealized(close(), DECIMALS)).toBe(0)
   })
 })
@@ -233,7 +231,6 @@ describe("toPnlChartSeries", () => {
       }).map(({ time }) => time)
 
     expect(seriesOf(at(1n, 100n), at(5n, 300n, 0n))).toEqual([1000])
-    // known again once everything was taken out in between
     expect(seriesOf(at(1n, 100n, 0n), at(4n, 0n), at(5n, 300n))).toEqual([
       4000,
       5000,
@@ -277,7 +274,6 @@ describe("toPnlChartSeries", () => {
       nonce: 0n,
     })
     const changes = [
-      // created empty, opened a block later
       at(1n, 0n),
       at(2n, 100n),
       at(5n, 300n, 300n, 2n * USD),
@@ -344,7 +340,6 @@ describe("getPnlFigures", () => {
       netValue: { amount: 90, usd: 90 },
       costBasis: { amount: 100, usd: 100 },
     })
-    // the chart's end is now, so the figures stay as they are at rest
     expect(getPnlFigures({ ...now, focused: live })).toEqual(getPnlFigures(now))
   })
 })

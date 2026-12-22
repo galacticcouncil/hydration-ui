@@ -10,7 +10,6 @@ export const SSummary = styled.div(
       grid-template-columns: repeat(2, minmax(0, 1fr));
       margin: 0 0 -1px -1px;
 
-      /* half a row is too narrow for the rewards with their button */
       & > div:nth-child(n + 3) {
         grid-column: 1 / -1;
       }

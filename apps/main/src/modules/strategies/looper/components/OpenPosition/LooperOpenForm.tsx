@@ -98,7 +98,6 @@ import { percentageOf } from "@/utils/formatting"
 type LooperOpenFormProps = {
   pair: LooperPair
   metrics?: LooperPairMetrics | null
-  /** The pair's risk at a health factor; null while it loads. */
   riskAt?: (hf: number) => PairRisk | null
   collateralReserve?: ReserveSummary | null
   debtReserve?: ReserveSummary | null
@@ -423,7 +422,6 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
       },
       {
         onSuccess: () => {
-          // the spent amount would otherwise read "Insufficient balance"
           setTypedSize(null)
           form.resetField("amount")
           onSuccess?.()

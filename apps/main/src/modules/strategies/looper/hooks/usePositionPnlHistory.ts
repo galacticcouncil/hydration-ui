@@ -64,7 +64,6 @@ export type PnlHistoryPoint = {
   nonce: bigint
 }
 
-/** A change of the principal; the one to zero comes with what the close paid. */
 export type PrincipalStep = PnlHistoryPoint & {
   // base units of each asset
   payout?: { collateral: bigint; debt: bigint }
@@ -245,10 +244,8 @@ const readPoint = async (
 }
 
 /**
- * Between two blocks where the position is closed, a different nonce tells that it
- * was opened and closed again; one opened without a swap doesn't raise it. Changes
- * that cancel out to the same principal above zero are missed: every ramp and
- * rebalance raises the nonce too, and following them takes five times the reads.
+ * A reopen between two closed blocks shows only in the nonce, and only if it swapped.
+ * Changes that cancel out above zero are missed: ramps and rebalances raise it too.
  */
 const findPrincipalChanges = async (
   lo: PnlHistoryPoint,
@@ -269,7 +266,6 @@ const findPrincipalChanges = async (
   return halves.flat()
 }
 
-/** Creation and every change of the principal since, oldest first. */
 const readPrincipalHistory = async (
   evm: Evm,
   position: PositionRef,
@@ -307,9 +303,8 @@ const inCloseLane = <T>(read: () => Promise<T>): Promise<T> => {
 }
 
 /**
- * What a close paid, from its block's logs: state doesn't keep it. The contract
- * pays whoever holds the position's NFT. The fee refund and loose collateral sent
- * along are left out: neither is the position's result.
+ * State doesn't keep what a close paid, only its block's logs do. The contract pays
+ * the NFT's holder; the fee refund and loose collateral aren't the position's result.
  */
 const readClosePayout = async (
   evm: Evm,
@@ -337,7 +332,6 @@ const readClosePayout = async (
   }
 }
 
-/** The changes to zero with what each close paid. */
 const addPayouts = (
   changes: PnlHistoryPoint[],
   readPayout: (block: bigint) => Promise<PrincipalStep["payout"]>,
@@ -352,7 +346,6 @@ const addPayouts = (
     ),
   )
 
-/** Every change of the principal, with the position settled before and after its swaps. */
 const readPrincipalChanges = async (
   evm: Evm,
   position: PositionRef,
@@ -380,7 +373,7 @@ const readPrincipalChanges = async (
   }
   type State = Awaited<ReturnType<typeof readState>>
 
-  // looks ever further ahead: a paused ramp can end long after its deposit
+  // a paused ramp can end long after its deposit
   const readRamped = async (deposit: bigint, last: bigint) => {
     for (let wait = RAMP_BLOCKS; deposit + wait < last; wait *= 2n) {
       const state = await readState(deposit + wait)
@@ -388,7 +381,7 @@ const readPrincipalChanges = async (
     }
     return readState(last)
   }
-  // ever further back: the principal changes only once the unwind is done
+  // the contract changes the principal only once the unwind is done
   const readBeforeUnwind = async (withdrawal: bigint, previous: State) => {
     for (
       let wait = RAMP_BLOCKS;
@@ -427,7 +420,6 @@ const readPrincipalChanges = async (
   )
 }
 
-// a failed read, or a payout missing from it, is tried again
 const retryUnread = ({
   state: { data },
 }: {
@@ -450,7 +442,6 @@ export const positionPrincipalHistoryQuery = (
     queryFn: async (): Promise<PrincipalStep[]> => {
       const { changes } = await readPrincipalHistory(evm, position, principal)
       return addPayouts(changes, (block) =>
-        // only what was realized needs it, so the rest of the history stands
         readClosePayout(evm, position, pool, block).catch((error) => {
           console.error(`The payout at ${block} couldn't be read`, error)
           return undefined
@@ -479,10 +470,7 @@ const fromSavedStep = ({
   ...(payout && { payout: mapValues(payout, BigInt) }),
 })
 
-/**
- * The finished result of a closed position, once it was read. It holds while the
- * position's nonce is still the saved one.
- */
+/** Holds only while the position's nonce is still the saved one. */
 export const readSavedClose = async (evm: Evm, address: Hex) => {
   const saved = useLooperStore.getState().closedPositions[address]
   if (!saved || isForkAt(await evm.getBlockNumber())) return undefined
@@ -492,7 +480,6 @@ export const readSavedClose = async (evm: Evm, address: Hex) => {
 
 type CloseMarket = { POOL: Hex; POOL_ADDRESSES_PROVIDER: Hex }
 
-/** Its principal changes, the ones to zero with what the close paid. */
 const readClose = async (
   evm: Evm,
   position: PositionRef,
@@ -698,10 +685,6 @@ export const usePositionPrincipalHistories = (
   })
 }
 
-/**
- * Saved results show at once; the rest are read from the chain only when `canRead`,
- * so that the open positions go first.
- */
 export const useClosedPositionResults = (
   positions: ClosedLooperPosition[],
   { enabled, canRead }: { enabled: boolean; canRead: boolean },
@@ -718,7 +701,6 @@ export const useClosedPositionResults = (
   })
 }
 
-/** Only a long or a short has one. */
 export const usePositionEntryPrice = (
   position: LooperPosition,
   side: TradeSide | null,

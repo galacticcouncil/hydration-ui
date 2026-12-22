@@ -16,7 +16,6 @@ import { LOOPER_QUERY_KEY_PREFIX } from "@/modules/strategies/looper/config/cons
 import { LOOPER_FACTORY } from "@/modules/strategies/looper/config/pairs"
 import { useRpcProvider } from "@/providers/rpcProvider"
 
-/** Net value in USD of every position, including loops no longer offered. */
 export const useLooperTvl = () => {
   const { evm, isReady } = useRpcProvider()
   const { market } = useMoneyMarket()

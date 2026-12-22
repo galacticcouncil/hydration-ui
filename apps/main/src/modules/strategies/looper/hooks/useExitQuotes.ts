@@ -1,4 +1,8 @@
-import { useQueries, useQuery } from "@tanstack/react-query"
+import {
+  useQueries,
+  useQuery,
+  type UseQueryResult,
+} from "@tanstack/react-query"
 import Big from "big.js"
 import { formatUnits, type Hex } from "viem"
 
@@ -17,12 +21,11 @@ import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 
 type Display = ReturnType<typeof useResolveAssetDisplay>
 
-// Interest moves the sale every block; quoting it to a few digits keeps the
-// query, and the value shown, until the next block refreshes it. The exit cost
-// scales the quote back to the exact sale.
+// Interest changes the sale every block; a few digits keep TanStack's query key
+// stable between blocks.
 const QUOTED_DIGITS = 4
+const COMPARED_DIGITS = 8
 
-/** Sells collateral for debt, as the unwind does; refreshed every block. */
 const exitQuoteQuery = (
   rpc: TProviderContext,
   display: Display,
@@ -52,7 +55,11 @@ const exitQuoteQuery = (
       amountOut: bigint
     }): ExitQuote => ({
       sold: Number(formatUnits(amountIn, collateral.decimals)),
-      out: Number(formatUnits(amountOut, debt.decimals)),
+      out: Number(
+        Number(formatUnits(amountOut, debt.decimals)).toPrecision(
+          COMPARED_DIGITS,
+        ),
+      ),
     }),
   }
 }
@@ -63,7 +70,6 @@ export const useExitQuote = (pair: LooperPair, sale: number) => {
   return useQuery(exitQuoteQuery(rpc, display, pair, sale))
 }
 
-/** The position's trade limit as a fraction; the contract keeps basis points. */
 export const toTradeLimit = (position: LooperPosition) =>
   position.slippageBps / 10_000
 
@@ -73,10 +79,12 @@ const toPriceInDebt = (market: LooperPairMarket | undefined) => {
   return debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
 }
 
-/**
- * What closing each position now would pay, in collateral, from one quote per
- * position. A position left out has no quote yet, or its quote failed.
- */
+// module-level so useQueries memoizes it; without a combine it also re-renders
+// when only a quote's fetch status or timestamp changes
+const toQuotes = (results: Pick<UseQueryResult<ExitQuote>, "data">[]) =>
+  results.map(({ data }) => data)
+
+/** In the collateral, by position address. */
 export const useCloseValues = (
   positions: LooperPosition[],
   markets: LooperPairMarket[],
@@ -105,6 +113,7 @@ export const useCloseValues = (
       const query = exitQuoteQuery(rpc, display, position.pair, sale)
       return { ...query, enabled: enabled && query.enabled }
     }),
+    combine: toQuotes,
   })
 
   return new Map(
@@ -112,7 +121,7 @@ export const useCloseValues = (
       const closeValue = getCloseValue({
         nav,
         leverage,
-        quote: quotes[i]?.data,
+        quote: quotes[i],
         collateralPriceInDebt,
       })
       return closeValue === null

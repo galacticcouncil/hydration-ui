@@ -47,7 +47,6 @@ export const LooperClosedPnlBreakdown: React.FC<
             <AssetLogo id={collateral.logoId} size="extra-small" collapsed />
           ),
           label: t("looper.positions.deposited"),
-          // counts against the result, so that the rows add up to it
           value: renderValue(
             -deposited.usd,
             deposited.amount,

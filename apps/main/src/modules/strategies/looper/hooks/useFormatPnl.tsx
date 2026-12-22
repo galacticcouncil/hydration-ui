@@ -7,7 +7,6 @@ import {
 } from "@/modules/strategies/looper/utils/pnl"
 import { type AssetPnl } from "@/modules/strategies/looper/utils/positions"
 
-/** "≈" marks PnL shown before the exit cost. */
 export const useFormatPnl = () => {
   const { t } = useTranslation("common")
   return (value: number, unit: PnlUnit, isApprox = false) => {
@@ -19,7 +18,6 @@ export const useFormatPnl = () => {
   }
 }
 
-/** A result in an asset, by the amount's size rather than to the cent. */
 export const useFormatAssetPnl = () => {
   const { t } = useTranslation("common")
   return (pnl: AssetPnl) => {

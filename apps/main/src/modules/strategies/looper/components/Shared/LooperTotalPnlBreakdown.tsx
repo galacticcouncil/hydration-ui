@@ -10,7 +10,6 @@ import {
 
 type LooperTotalPnlBreakdownProps = {
   total: TotalPnl & { percent?: number }
-  // what the PnL part covers: one position, or all the open ones
   pnlLabel: string
   notes?: string[]
 }

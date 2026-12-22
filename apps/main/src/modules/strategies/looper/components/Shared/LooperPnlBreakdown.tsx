@@ -25,7 +25,6 @@ type LooperPnlBreakdownProps = {
   pnl: LooperPnl
 }
 
-/** Reads the position's history once mounted, so when its tooltip first opens. */
 export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
   row,
   pnl,

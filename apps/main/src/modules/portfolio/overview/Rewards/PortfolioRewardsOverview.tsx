@@ -24,7 +24,6 @@ type PortfolioRewardsOverviewProps = {
   onClaim: () => void
 }
 
-/** What the wallet's claim collects, one row a source, as the money market's rewards window lists them. */
 export const PortfolioRewardsOverview: FC<PortfolioRewardsOverviewProps> = ({
   isClaiming,
   onClaim,

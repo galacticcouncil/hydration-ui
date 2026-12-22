@@ -73,17 +73,13 @@ type LooperPositionsInput = {
   positions: LooperPosition[]
   markets: LooperPairMarket[]
   display: (assetId: string) => AssetDisplay
-  // each position's creation and every change of its principal since
   principalHistories: ReadonlyMap<Hex, PrincipalHistory>
-  // collateral; what closing now would pay, missing while its quote loads or fails
+  // in the collateral
   closeValues: ReadonlyMap<Hex, number>
   closedPositions: ClosedLooperPosition[]
-  // each closed position's principal changes, with what its close paid
   closes: ReadonlyMap<Hex, PrincipalHistory>
   rewards: ReadonlyMap<Hex, { prime?: { status?: PositionRewardsStatus } }>
-  // null where no rewards programme is set up
   program: PrimeProgram | null
-  // when a position is in neither list, as it hasn't been read
   unread: { isLoading: boolean } | null
   // ms
   now: number
@@ -122,7 +118,7 @@ type SizeInput = {
   debtPriceUsd: number
 }
 
-/** What the position owes, in the debt asset. */
+/** In the debt asset. */
 const getDebtAmount = ({
   nav,
   leverage,
@@ -133,10 +129,7 @@ const getDebtAmount = ({
     ? ((nav * leverage - nav) * collateralPriceUsd) / debtPriceUsd
     : null
 
-/**
- * A short is sized perps-style, as the shorted asset it owes (margin × shown
- * leverage); any other loop as the collateral it holds.
- */
+/** A short is sized perps-style, in the asset it owes; other loops in the collateral. */
 export const getShownSize = (pair: LooperPair, input: SizeInput) => {
   const { nav, leverage, collateral, debt, collateralPriceUsd, debtPriceUsd } =
     input
@@ -158,7 +151,6 @@ export const getShownSize = (pair: LooperPair, input: SizeInput) => {
 
 export type LooperPnl = { usd: number; percent: number; isApprox: boolean }
 
-/** A result in an asset, with its USD value next to it. */
 export type AssetPnl = {
   amount: number
   symbol: string
@@ -166,7 +158,6 @@ export type AssetPnl = {
   isApprox: boolean
 }
 
-/** The total with its percentage over everything deposited. */
 const toPositionTotal = (
   parts: TotalPnl["parts"],
   depositedUsd: number | null | undefined,
@@ -221,7 +212,6 @@ const getPositionRow = (
       debt: debt.decimals,
     }).at(-1)
   const costStep = getCostStep("usd")
-  // without a quote, PnL stays at the oracle, before the exit cost
   const closeValue = closeValues.get(position.address) ?? null
   const isApprox = closeValue === null
   const getPnl = (): LooperPnl | null => {
@@ -234,8 +224,7 @@ const getPositionRow = (
 
   const pnl = getPnl()
 
-  // what looping earned beyond keeping the debt asset; against a stablecoin it
-  // would repeat the PnL
+  // against a stablecoin it would repeat the PnL
   const getVsHolding = (): AssetPnl | null => {
     if (kind !== "yield" || isStablecoin(getDebtSide(market), USD_PEGGED))
       return null
@@ -298,8 +287,7 @@ const getPositionRow = (
     pnl: pnl && flattenDustPnl(pnl),
     isPnlLoading: isLoading,
     vsHolding: getVsHolding(),
-    // USD: what withdrawals and an earlier close paid, the cost they removed and
-    // the difference
+    // USD
     realized,
     deposited,
     rewards: earned.rewards,
@@ -385,7 +373,6 @@ const getClosedPositionRow = (
     debt,
     // ms
     closedAt: lastStep ? lastStep.time * 1000 : null,
-    // before rewards; null while it loads and when it couldn't be read
     result,
     isLoading,
     rewards: earned.rewards,
@@ -427,7 +414,6 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
     }
   }).filter((section) => section.rows.length > 0)
 
-  // newest first; those without a date yet, last opened first, at the end
   const closed = sortBy(
     input.closedPositions.map((position) =>
       getClosedPositionRow(position, input),
@@ -450,7 +436,6 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
         : null,
       totalPnl: sumTotals([
         ...[...rows, ...closed].map(({ total }) => total),
-        // which of the parts it belongs to isn't known either
         ...(input.unread ? [toUnknownTotal(input.unread)] : []),
       ]),
     },

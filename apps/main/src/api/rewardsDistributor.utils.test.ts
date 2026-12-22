@@ -1320,7 +1320,6 @@ describe("getPositionRewardsProgram", () => {
   const TREE = claimsFileSchema.parse(TREE_SAMPLE)
   const NEW_POSITION = "0x2be60ffc04c12e078d5df567757dd031b1cda7c2"
   const HOLLAR_DEBTOR = "0x08668d9785b8ab9246b45cbf26998563eac007d2"
-  // seventy minutes into the hour after the sample's snapshot
   const NOW = (LATEST.asOf.hour + 4200) * millisecondsInSecond
 
   const summary = (

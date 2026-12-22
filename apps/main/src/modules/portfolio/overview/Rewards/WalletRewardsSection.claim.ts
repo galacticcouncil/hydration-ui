@@ -107,10 +107,6 @@ const useGetClaimStakingTx = () => {
   }, [papi, positionId, newProcessedVotesIds])
 }
 
-/**
- * What the claim collects, as a list for its button and toasts
- * ("incentives and farming"); empty when there is nothing.
- */
 export const useWalletRewardsClaimSources = () => {
   const { t, i18n } = useTranslation("wallet")
   const { incentives, farming, referral } = useWalletRewardsSectionData()

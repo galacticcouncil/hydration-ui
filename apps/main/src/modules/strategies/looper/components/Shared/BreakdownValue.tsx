@@ -2,7 +2,6 @@ import { Text, type TextProps, Tooltip } from "@galacticcouncil/ui/components"
 import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 
 type BreakdownValueProps = TextProps & {
-  // what the value consists of; without it, the value is plain text
   breakdown: React.ReactNode
   side?: React.ComponentProps<typeof Tooltip>["side"]
   tooltipSize?: React.ComponentProps<typeof Tooltip>["size"]

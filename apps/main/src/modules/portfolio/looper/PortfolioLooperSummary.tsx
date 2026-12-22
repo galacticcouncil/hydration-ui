@@ -6,7 +6,6 @@ import { LooperTotalPnl } from "@/modules/strategies/looper/components/Shared/Lo
 import { type TotalPnl } from "@/modules/strategies/looper/utils/totalPnl"
 
 type PortfolioLooperSummaryProps = {
-  // null when a position couldn't be read
   readonly netValueUsd: number | null
   readonly totalPnl: TotalPnl
 }

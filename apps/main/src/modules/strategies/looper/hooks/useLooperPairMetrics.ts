@@ -156,7 +156,6 @@ const usePairMetricsResolver = () => {
       return {
         pair,
         data,
-        // at max leverage: the worst case a picker shows
         risk: data ? riskAt(data.maxLeverageHf) : null,
         riskAt,
         collateralReserve,
@@ -334,7 +333,6 @@ const getPairMetrics = ({
     },
   )
 
-  // the best net APY on the slider, and the leverage it applies to
   const best =
     supplyApy !== null && borrowApy !== null && maxLeverage > 1
       ? getBestNetApy({

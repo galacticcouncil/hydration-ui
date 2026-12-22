@@ -173,7 +173,6 @@ const useLooperRewardsValue = () => {
   const prime =
     isDeployed && asset && market.market === DEFAULT_MARKET ? asset : undefined
   const primePriceUsd = useRewardPriceUsd(reward)
-  // on its own, so that totals don't depend on the other rewards' reads
   const program = useMemo(
     (): PrimeProgram | null =>
       reads && {

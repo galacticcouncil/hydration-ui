@@ -1,5 +1,5 @@
 // An under-gassed rung does not revert: LooperLogic records an AaveRefused stall.
-// These stay generous until ticket #101 records the real gas per action.
+// Not measured yet, so these stay generous.
 export const LOOPER_OPEN_GAS = 5_000_000n
 export const LOOPER_ACTION_GAS = 3_500_000n
 // approve measured on lark3: 26k (asset precompiles), 47k (HOLLAR)

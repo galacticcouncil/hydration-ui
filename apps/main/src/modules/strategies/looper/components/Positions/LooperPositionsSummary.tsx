@@ -11,7 +11,6 @@ type LooperPositionsSummaryProps = Pick<
   LooperPositionsSummaryFigures,
   "netValueUsd" | "exposureUsd"
 > & {
-  // left out while the card is folded, which reads no PnL
   totalPnl?: TotalPnl
   hasRewards: boolean
 }

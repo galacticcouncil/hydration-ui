@@ -29,22 +29,16 @@ export type PnlRange = keyof typeof PNL_RANGE_MS
 // the Aave oracle's USD prices
 export const ORACLE_DECIMALS = 8
 
-/** USD for the PnL, the debt asset for a yield loop's result against holding it. */
 export type CostUnit = "usd" | "debt"
 
-/**
- * Collateral base units times the price at ORACLE_DECIMALS, in the cost unit.
- * `withdrawn` sums what withdrawals and a close paid, `realized` what of it was
- * above the cost they removed, `depositedCost` what every deposit cost. Each is null
- * when a price it needs is missing.
- */
+/** Collateral base units times the price at ORACLE_DECIMALS, in the cost unit. */
 export type CostStep = {
   block: bigint
   cost: bigint | null
   realized: bigint | null
   withdrawn: bigint | null
   depositedCost: bigint | null
-  // collateral base units; every deposit, and what came back in the collateral
+  // collateral base units
   deposited: bigint
   returned: bigint
 }
@@ -69,7 +63,6 @@ const toStepDebtPrice = (
   return debtPrice === 0n ? null : debtPrice
 }
 
-/** An amount of zero is worth nothing, whatever its price. */
 const toWorth = (amount: bigint, price: bigint | null) =>
   amount === 0n ? 0n : price && amount * price
 
@@ -82,11 +75,8 @@ const add = (...values: (bigint | null)[]) =>
 type StepDecimals = { collateral: number; debt: number }
 
 /**
- * Each deposit counts at its own block's price. A withdrawal scales the cost as
- * the contract scales `principal`, by (equity - payout) / equity. The nav right
- * after it is equity - payout, so the payout is nav x principal removed / principal
- * left, after the unwind's exit cost. A close leaves no nav to tell its payout, so
- * it realizes nothing unless the change comes with it.
+ * A withdrawal scales `principal` by (equity - payout) / equity and leaves a nav of
+ * equity - payout, which tells the payout. A close leaves no nav to tell it.
  */
 export const toCostSteps = (
   changes: Pick<
@@ -147,7 +137,6 @@ export const toCostSteps = (
   })
 }
 
-/** Without the payout of every close, what was realized isn't known. */
 export const hasUnreadClose = (
   steps: Pick<PrincipalStep, "principal" | "payout">[],
 ) => steps.some(({ principal, payout }) => principal === 0n && !payout)
@@ -173,13 +162,13 @@ export const toWithdrawn = (
   decimals: number,
 ): number | null => fromStep(step ? step.withdrawn : 0n, decimals)
 
-/** Everything deposited, whatever came back since; `usd` at each deposit's price. */
+/** `usd` is at each deposit's price. */
 export const toDeposited = (step: CostStep, decimals: number) => ({
   amount: Number(formatUnits(step.deposited, decimals)),
   usd: fromStep(step.depositedCost, decimals),
 })
 
-/** What a deposit added or a withdrawal paid, at its own block's price. */
+/** `usd` is at the price of the change's own block. */
 export type CostChange = {
   // ms
   time: number
@@ -198,11 +187,9 @@ export type PnlChartPoint = {
   principal: number
   principalUsd: number
   isLive: boolean
-  // set on the point where the cost basis changed
   change?: CostChange
 }
 
-/** The deposit that opened the position is where the chart starts, not a change. */
 const toCostChange = (
   costs: CostStep[],
   { block, time }: Pick<PnlHistoryPoint, "block" | "time">,
@@ -216,7 +203,6 @@ const toCostChange = (
 
   const added = step.deposited - previous.deposited
   const raw = added || step.returned - previous.returned
-  // what a close paid can be unread
   if (!raw) return undefined
 
   const amount = Number(formatUnits(raw, decimals))
@@ -230,7 +216,6 @@ const toCostChange = (
 
 type Params = {
   points: PnlHistoryPoint[]
-  // the principal's changes, which fall between the hourly points
   changes?: PnlHistoryPoint[]
   costs: CostStep[]
   decimals: number
@@ -240,9 +225,8 @@ type Params = {
 }
 
 /**
- * Net value at the oracle minus cost basis at every point, as no quote exists for a
- * past exit. A point without a price is left out: it would show a total loss. So is
- * one whose cost isn't known.
+ * No quote exists for a past exit, so every point is at the oracle, before the exit
+ * cost. One without a price is left out: it would show a total loss.
  */
 export const toPnlChartSeries = ({
   points,
@@ -299,7 +283,6 @@ export const toPnlChartSeries = ({
 
 type PnlFigure = { amount: number; usd: number }
 
-/** What stands above the chart; a figure that can't be told is null. */
 export type PnlFigures = {
   isPast: boolean
   pnl: LooperPnl | null
@@ -309,13 +292,12 @@ export type PnlFigures = {
 
 type PnlFiguresInput = {
   row: Pick<LooperPositionRow, "pnl" | "nav" | "navUsd">
-  // collateral still in the position, and what it cost
+  // in the collateral
   principal: number
   costUsd: number | null
   focused?: PnlChartPoint
 }
 
-/** Net value − cost basis is a past point's PnL; today's is also less the exit cost. */
 export const getPnlFigures = ({
   row,
   principal,
@@ -360,11 +342,6 @@ export const selectPnlRange = (series: PnlChartPoint[], range: PnlRange) => {
 // of the time shown: about a marker's width on the chart
 const MARKER_SHARE = 0.03
 
-/**
- * Changes whose markers would overlap share the last one's. The others' points are
- * left out, so that no hover under the marker tells only a part. So are the points a
- * marker hides: one from just before the change would bend the line off its centre.
- */
 export const mergeCloseChanges = (points: PnlChartPoint[]) => {
   const reach =
     ((points.at(-1)?.time ?? 0) - (points[0]?.time ?? 0)) * MARKER_SHARE
@@ -385,7 +362,6 @@ export const mergeCloseChanges = (points: PnlChartPoint[]) => {
   return merged.filter(
     ({ time, changes }, i) =>
       changes.length ||
-      // the chart's ends stay where they are
       i === 0 ||
       i === merged.length - 1 ||
       markers.every((marker) => Math.abs(marker.time - time) > reach / 2),

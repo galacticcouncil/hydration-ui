@@ -239,7 +239,6 @@ describe("Creation block", () => {
 })
 
 describe("Hourly points", () => {
-  // created 2026-12-16T22:00Z, head 2026-12-19, block gaps of 1-13 s
   const times = blockTimes(DEC16 + 22 * HOUR, 45_000, [1, 7, 2, 13, 3])
 
   it("has a point at creation and near every full hour since, in order", async () => {
@@ -485,7 +484,6 @@ describe("Principal changes", () => {
   const created = D + 1000n
   const withdrawn = D + 30_000n
 
-  // the nav tells which block a state was read at
   const chain = (unwindBlocks: bigint) =>
     fakeChain({
       times,
@@ -619,7 +617,6 @@ describe("A closed position", () => {
     const read = (logs: Log[]) =>
       readClose(fakeChain({ times, created, values, logs }), 101n)
     await expect(read(Object.values(rest))).rejects.toThrow("wasn't found")
-    // someone else's, in the same block
     const other = { ...withdraw, args: { ...withdraw.args, user: "0xe15e" } }
     await expect(read([other])).rejects.toThrow("wasn't found")
   })
@@ -741,7 +738,6 @@ describe("A closed position", () => {
       [firstClose, 0n, payout],
       [reopened, 40n, undefined],
     ]
-    // an unreadable payout costs only itself, and the next read finds it
     expect(await payouts([])).toEqual(steps())
     expect(await payouts(Object.values(closeLogs(108n, firstClose)))).toEqual(
       steps({ collateral: 97n, debt: 5n }),
@@ -799,7 +795,6 @@ describe("A closed position", () => {
       return steps.flatMap(({ block, payout }) => (payout ? [block] : []))
     }
     expect(await closes(chain(20_000), 2n)).toEqual([firstClose])
-    // the query still holds the first result, and so does the store
     expect(await closes(chain(40_000), 4n)).toEqual([firstClose, lastClose])
     client.clear()
     expect(await closes(chain(40_000), 4n)).toEqual([firstClose, lastClose])
@@ -844,7 +839,6 @@ describe("A closed position", () => {
     let reading = 0
     let most = 0
     const { getCode } = evm
-    // each history looks for its creation one read at a time
     evm.getCode = async (args) => {
       most = Math.max(most, ++reading)
       const code = await getCode(args)

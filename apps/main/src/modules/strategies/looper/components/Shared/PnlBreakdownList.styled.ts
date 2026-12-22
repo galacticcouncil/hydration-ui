@@ -1,6 +1,5 @@
 import { css, styled } from "@galacticcouncil/ui/utils"
 
-/** Loaded rows open up from the middle of the skeleton line they replace. */
 export const SRows = styled.div<{ isExpanding: boolean }>(
   ({ theme, isExpanding }) =>
     isExpanding &&

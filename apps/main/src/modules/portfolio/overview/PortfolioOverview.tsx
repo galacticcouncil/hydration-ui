@@ -37,31 +37,11 @@ import {
   SPortfolioSubsectionHeaderButton,
   SPortfolioTableWrapper,
 } from "@/modules/portfolio/overview/PortfolioOverview.styled"
+import {
+  getVisiblePortfolioOverviewTab,
+  usePortfolioOverviewTabs,
+} from "@/modules/portfolio/overview/PortfolioOverview.utils"
 import { PortfolioSummary } from "@/modules/portfolio/overview/PortfolioSummary"
-import { useRpcProvider } from "@/providers/rpcProvider"
-
-export const portfolioOverviewTabs = [
-  "all",
-  "assets",
-  "liquidity",
-  "looper",
-  "bonds",
-] as const
-
-type PortfolioOverviewTab = (typeof portfolioOverviewTabs)[number]
-
-export const usePortfolioOverviewTabs = () => {
-  const { featureFlags } = useRpcProvider()
-
-  return portfolioOverviewTabs.filter(
-    (category) => category !== "looper" || featureFlags.looperEnabled,
-  )
-}
-
-export const getVisiblePortfolioOverviewTab = (
-  category: PortfolioOverviewTab,
-  tabs: ReadonlyArray<PortfolioOverviewTab>,
-): PortfolioOverviewTab => (tabs.includes(category) ? category : "assets")
 
 type Props = {
   readonly searchPhrase: string

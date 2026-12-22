@@ -7,7 +7,6 @@ import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/
 
 type LooperClosedPositionsProps = {
   rows: ClosedLooperPositionRow[]
-  // a page's own list header, instead of the positions card's
   trigger?: React.ReactNode
 }
 
@@ -30,7 +29,6 @@ export const LooperClosedPositions: React.FC<LooperClosedPositionsProps> = ({
   if (trigger) return <Collapsible trigger={trigger}>{list}</Collapsible>
 
   return (
-    // takes the trigger's own padding out of the card's spacing
     <Box my="-base">
       <Collapsible
         label={t("looper.positions.closedCount", { count: rows.length })}

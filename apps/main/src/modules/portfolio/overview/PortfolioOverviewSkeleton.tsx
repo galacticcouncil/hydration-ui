@@ -22,11 +22,11 @@ import { useMyAssetsColumns } from "@/modules/portfolio/overview/MyAssets/MyAsse
 import { useMyBondsColumns } from "@/modules/portfolio/overview/MyBonds/MyBondsTable.columns"
 import { useMyLiquidityColumns } from "@/modules/portfolio/overview/MyLiquidity/MyLiquidityTable.columns"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
+import { SPortfolioTableWrapper } from "@/modules/portfolio/overview/PortfolioOverview.styled"
 import {
   getVisiblePortfolioOverviewTab,
   usePortfolioOverviewTabs,
-} from "@/modules/portfolio/overview/PortfolioOverview"
-import { SPortfolioTableWrapper } from "@/modules/portfolio/overview/PortfolioOverview.styled"
+} from "@/modules/portfolio/overview/PortfolioOverview.utils"
 
 export const PortfolioOverviewSkeleton = () => {
   const { themeProps } = useTheme()

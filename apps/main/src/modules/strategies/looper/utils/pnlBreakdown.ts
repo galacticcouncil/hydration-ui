@@ -13,7 +13,6 @@ import {
 } from "@/modules/strategies/looper/utils/pnlHistory"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
-/** A deposit or a withdrawal, with the position settled on either side of its swaps. */
 export type PrincipalChange = {
   // collateral base units, before and after the change
   held: bigint
@@ -21,12 +20,10 @@ export type PrincipalChange = {
   // USD prices at the change
   price: bigint
   debtPrice: bigint
-  // null on the first deposit
   before: EntryState | null
   after: EntryState
 }
 
-/** What moved the PnL, in the order it is listed. */
 export const PNL_PARTS = [
   "collateralPrice",
   "debtPrice",
@@ -81,10 +78,6 @@ const addHold = (parts: PnlParts, from: Valued, to: Valued): PnlParts => ({
 })
 
 /**
- * Splits the USD PnL by cause; the parts add up to it. Swaps take the rest of what
- * happened between two settled states, price moves included. A withdrawal takes its
- * share of every part along, as it does of the cost.
- *
  * A yield loop is split in its debt asset, where a price move common to both assets
  * cancels out. What that move did to the deposit is the debt asset's price part.
  */
@@ -150,10 +143,6 @@ const toOraclePrice = (priceUsd: number) =>
 
 const hasPrices = ({ price, debtPrice }: Prices) => price > 0n && debtPrice > 0n
 
-/**
- * The parts of a row's PnL, without those that show as zero. There are none when a
- * price is missing: only all of them together add up to the PnL.
- */
 export const getPnlBreakdown = (
   row: Pick<
     LooperPositionRow,

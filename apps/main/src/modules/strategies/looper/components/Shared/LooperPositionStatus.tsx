@@ -10,7 +10,6 @@ import {
   holdPeakProgress,
 } from "@/modules/strategies/looper/utils/status"
 
-/** A building, withdrawing or closing position's progress, or its status chip. */
 export const LooperPositionStatus: React.FC<{ row: LooperPositionRow }> = ({
   row,
 }) => {

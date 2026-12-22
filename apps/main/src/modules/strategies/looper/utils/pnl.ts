@@ -31,10 +31,6 @@ const signColor = (shown: number) =>
 
 export const pnlColor = (pnl: number) => signColor(toShownPnl(pnl).value)
 
-/**
- * In full, for the formatter to round by its size, unless its USD value shows as
- * $0.00: cents would flatten 0.004 tBTC.
- */
 export const toShownAssetPnl = ({ amount, usd }: AssetPnl) =>
   toShownPnl(usd).value === 0
     ? { prefix: "", value: 0 }

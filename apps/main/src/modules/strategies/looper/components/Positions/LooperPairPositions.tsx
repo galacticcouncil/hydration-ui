@@ -169,7 +169,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                             <Skeleton width="4em" height="1em" />
                           </Text>
                         ) : (
-                          // clicks here, the tooltip's too, don't open the position
+                          // the tooltip's clicks bubble through its portal to the clickable position
                           <Flex
                             width="fit-content"
                             onClick={(e) => e.stopPropagation()}
@@ -178,8 +178,6 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                             <Tooltip
                               side="left"
                               maxWidth={pxToRem(288)}
-                              // on mobile a tap switches the unit; the position's
-                              // modal has the breakdown
                               text={
                                 pnl &&
                                 !isMobile && (

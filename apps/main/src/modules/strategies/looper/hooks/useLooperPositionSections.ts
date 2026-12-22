@@ -12,7 +12,6 @@ import {
 import { getLooperPositionSections } from "@/modules/strategies/looper/utils/positions"
 
 type LooperPositionSectionsOptions = {
-  // principal histories and exit quotes, which only PnL needs
   readPnl?: boolean
 }
 

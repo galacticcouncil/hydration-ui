@@ -49,8 +49,8 @@ export type OpenCallArgs = {
 }
 
 /**
- * Throws when the batch would fail. A revert surfaces only as `EvmCallFailed`, and
- * an EVM-wallet permit is still charged its whole gas, so it must not be signed.
+ * A revert surfaces only as `EvmCallFailed`, and an EVM-wallet permit is still
+ * charged its whole gas, so a failing batch must not be signed.
  */
 export const useAssertDryRun = () => {
   const rpc = useRpcProvider()

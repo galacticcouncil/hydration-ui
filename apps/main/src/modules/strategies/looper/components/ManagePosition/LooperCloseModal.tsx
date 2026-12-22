@@ -34,7 +34,6 @@ import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 type LooperCloseModalProps = {
   pair: LooperPair
   position: LooperPosition
-  // the live row, so the modal shows the PnL the card does
   row: LooperPositionRow
   collateralPriceUsd: number
   debtPriceUsd: number

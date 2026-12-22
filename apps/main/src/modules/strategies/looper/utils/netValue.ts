@@ -8,7 +8,6 @@ type ValuedPosition = {
   priceUsd: number | undefined
 }
 
-/** Null when a price is missing: a partial sum would pass for the full value. */
 export const getLooperNetValueUsd = (positions: ValuedPosition[]) =>
   positions.every(({ priceUsd }) => !!priceUsd)
     ? sumBy(

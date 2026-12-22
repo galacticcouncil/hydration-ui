@@ -80,7 +80,6 @@ export const LooperPositionDetailModal: React.FC<
   const { byAddress, prime } = useLooperRewards()
   const formatPnl = useFormatPnl()
   const formatAssetPnl = useFormatAssetPnl()
-  // actions open on top of this modal, which stays for when they close
   const [action, setAction] = useState<{
     kind: LooperPositionAction
     position: LooperPosition
@@ -128,7 +127,6 @@ export const LooperPositionDetailModal: React.FC<
   const isExiting = writes.withdraw.isPending || writes.close.isPending
   const openAction = (kind: LooperPositionAction) =>
     setAction({ kind, position })
-  // Add is the main action, unless a paused position needs resuming first
   const menuActions = getPortfolioLooperActions({
     canDeposit: isPaused && row.canDeposit,
     canExit: row.canExit,
