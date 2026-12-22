@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  assetPnlColor,
   flattenDustPnl,
-  pnlAmountColor,
   pnlColor,
+  toShownAssetPnl,
   toShownPnl,
-  toShownPnlAmount,
 } from "@/modules/strategies/looper/utils/pnl"
 
 describe("toShownPnl", () => {
@@ -31,61 +31,30 @@ describe("flattenDustPnl", () => {
     expect(flattenDustPnl({ usd: 0.004, percent: 12 }).percent).toBe(0)
   })
 
-  it("keeps the percent of a visible or unpriced PnL", () => {
-    for (const usd of [-0.01, 0.01, null]) {
+  it("keeps the percent of a visible PnL", () => {
+    for (const usd of [-0.01, 0.01]) {
       expect(flattenDustPnl({ usd, percent: -0.01 }).percent).toBe(-0.01)
     }
   })
 })
 
-describe("toShownPnlAmount", () => {
-  it("keeps an asset amount worth more than a cent, with its sign and colour", () => {
-    const gain = {
-      unit: "asset",
-      amount: 0.004,
-      symbol: "tBTC",
-      usd: 400,
-    } as const
-    expect(toShownPnlAmount(gain)).toEqual({ prefix: "+", value: 0.004 })
-    expect(pnlAmountColor(gain)).toBeDefined()
-    const loss = { ...gain, amount: -0.004, usd: -400 }
-    expect(toShownPnlAmount(loss)).toEqual({ prefix: "", value: -0.004 })
-    expect(pnlAmountColor(loss)).toBeDefined()
+describe("toShownAssetPnl", () => {
+  const pnl = { symbol: "tBTC", isApprox: false }
+
+  it("keeps an amount worth more than a cent, with its sign and colour", () => {
+    const gain = { ...pnl, amount: 0.004, usd: 400 }
+    expect(toShownAssetPnl(gain)).toEqual({ prefix: "+", value: 0.004 })
+    expect(assetPnlColor(gain)).toBeDefined()
+    const loss = { ...pnl, amount: -0.004, usd: -400 }
+    expect(toShownAssetPnl(loss)).toEqual({ prefix: "", value: -0.004 })
+    expect(assetPnlColor(loss)).toBeDefined()
   })
 
-  it("shows an asset amount worth less than a cent as zero", () => {
+  it("shows an amount worth less than a cent as zero", () => {
     for (const usd of [0.004, -0.004]) {
-      const dust = {
-        unit: "asset",
-        amount: usd / 1e5,
-        symbol: "tBTC",
-        usd,
-      } as const
-      expect(toShownPnlAmount(dust)).toEqual({ prefix: "", value: 0 })
-      expect(pnlAmountColor(dust)).toBeUndefined()
+      const dust = { ...pnl, amount: usd / 1e5, usd }
+      expect(toShownAssetPnl(dust)).toEqual({ prefix: "", value: 0 })
+      expect(assetPnlColor(dust)).toBeUndefined()
     }
-  })
-
-  it("keeps an unpriced asset amount as it is", () => {
-    const unpriced = {
-      unit: "asset",
-      amount: 0.004,
-      symbol: "tBTC",
-      usd: null,
-    } as const
-    expect(toShownPnlAmount(unpriced)).toEqual({ prefix: "+", value: 0.004 })
-    expect(pnlAmountColor(unpriced)).toBeDefined()
-  })
-
-  it("rounds a USD PnL to the cent", () => {
-    expect(toShownPnlAmount({ unit: "usd", usd: 1.239 })).toEqual({
-      prefix: "+",
-      value: 1.24,
-    })
-    expect(pnlAmountColor({ unit: "usd", usd: 0.004 })).toBeUndefined()
-    expect(toShownPnlAmount({ unit: "usd", usd: null })).toEqual({
-      prefix: "",
-      value: 0,
-    })
   })
 })

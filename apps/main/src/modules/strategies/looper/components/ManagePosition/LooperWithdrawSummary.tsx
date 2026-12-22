@@ -17,7 +17,8 @@ import {
 } from "@/modules/strategies/looper/hooks/useExitQuotes"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import {
-  getCloseSplit,
+  getCloseSale,
+  getCloseValue,
   getExitCost,
   getWithdrawSale,
 } from "@/modules/strategies/looper/utils/projection"
@@ -52,18 +53,26 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
 
   const withdrawn = isMax ? nav : Math.min(Number(amount || 0), nav)
   const [debouncedWithdrawn] = useDebouncedValue(withdrawn)
-  const tradeLimit = toTradeLimit(position)
-  // what the contract's unwind sells, beyond the debt, partial or close
-  const sale = getWithdrawSale({
-    amount: isMax ? nav : debouncedWithdrawn,
-    nav,
-    leverage,
-    tradeLimit,
+  const sale = isMax
+    ? getCloseSale({ nav, leverage })
+    : getWithdrawSale({
+        amount: debouncedWithdrawn,
+        nav,
+        leverage,
+        tradeLimit: toTradeLimit(position),
+      })
+  const {
+    data: quote,
+    isLoading: isQuoteLoading,
+    isFetched,
+  } = useExitQuote(pair, sale)
+  // a failed quote loads again every block, and stays missing until one succeeds
+  const isLoading = isQuoteLoading && !isFetched
+  const exitCost = getExitCost({
+    sale,
+    quote,
+    collateralPriceInDebt: priceInDebt,
   })
-  const { data: quote, isLoading } = useExitQuote(pair, sale)
-  const exitCost = quote
-    ? getExitCost({ sale, quote, collateralPriceInDebt: priceInDebt })
-    : 0
 
   if (!(withdrawn > 0)) return null
 
@@ -79,20 +88,17 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   // a partial withdraw pays the request; the position absorbs the cost, and
   // keeps what its sale bought beyond the debt as repaid debt, so the remaining
   // net value is nav − request − the exit cost of the whole sale. A close pays
-  // out whatever equity is left after it, in both assets
-  const split =
-    isMax && quote
-      ? getCloseSplit({
-          nav,
-          leverage,
-          tradeLimit,
-          quote,
-          collateralPriceInDebt: priceInDebt,
-        })
-      : { collateral: withdrawn, debt: 0 }
-  const hasLeftover = split.debt > 0
-  const remainingNav = Math.max(0, nav - withdrawn - exitCost)
-  const impact = -exitCost
+  // out all that is left, the same close value the position's PnL counts. Without
+  // a quote these are before the exit cost
+  const closeValue = getCloseValue({
+    nav,
+    leverage,
+    quote,
+    collateralPriceInDebt: priceInDebt,
+  })
+  const received = isMax ? (closeValue ?? nav) : withdrawn
+  const remainingNav = Math.max(0, nav - withdrawn - (exitCost ?? 0))
+  const isExitCostMissing = exitCost === null && !isLoading
 
   return (
     <>
@@ -101,19 +107,17 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
         <SummaryRow
           label={t("looper.withdraw.receive")}
           tooltip={
-            hasLeftover
-              ? t("looper.withdraw.leftoverTooltip", { debt: debt.symbol })
+            isMax
+              ? t("looper.withdraw.leftoverTooltip", {
+                  collateral: collateral.symbol,
+                  debt: debt.symbol,
+                })
               : undefined
           }
           content={
-            !isMax
-              ? cur(split.collateral, collateral.symbol)
-              : hasLeftover
-                ? t("looper.withdraw.receiveBoth", {
-                    collateral: approx(split.collateral, collateral.symbol),
-                    debt: approx(split.debt, debt.symbol),
-                  })
-                : approx(split.collateral, collateral.symbol)
+            isMax
+              ? approx(received, collateral.symbol)
+              : cur(received, collateral.symbol)
           }
           loading={isMax && isLoading}
         />
@@ -128,17 +132,25 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
         )}
         <SummaryRow
           label={
-            impact > 0
+            exitCost !== null && exitCost < 0
               ? t("looper.withdraw.exitGain")
               : t("looper.withdraw.exitCost")
           }
-          tooltip={t("looper.withdraw.exitTooltip", { debt: debt.symbol })}
+          tooltip={
+            isExitCostMissing
+              ? t("looper.withdraw.exitMissingTooltip")
+              : t("looper.withdraw.exitTooltip", { debt: debt.symbol })
+          }
           content={
-            <LooperSwapResult
-              value={impact}
-              base={withdrawn}
-              symbol={collateral.symbol}
-            />
+            exitCost === null ? (
+              t("common:notAvailable")
+            ) : (
+              <LooperSwapResult
+                value={-exitCost}
+                base={withdrawn}
+                symbol={collateral.symbol}
+              />
+            )
           }
           loading={isLoading}
         />

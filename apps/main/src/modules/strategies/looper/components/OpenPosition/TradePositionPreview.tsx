@@ -4,15 +4,19 @@ import {
   Stack,
   SummaryRowLabel,
   type SummaryRowProps,
+  SummaryRowValue,
   Text,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
 import { LooperPositionPreview } from "@/modules/strategies/looper/components/OpenPosition/LooperPositionPreview"
 import { type TradeSide } from "@/modules/strategies/looper/config/pairs"
-import { getLiquidationPrice } from "@/modules/strategies/looper/utils/trade"
+import {
+  getLiquidationPrice,
+  getPriceChange,
+} from "@/modules/strategies/looper/utils/trade"
 
 type TradePositionPreviewProps = Omit<
   React.ComponentProps<typeof LooperPositionPreview>,
@@ -42,6 +46,12 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     side === "long"
       ? [debt, projection.debt]
       : [collateral, projection.collateral]
+
+  const liquidationPrice = getLiquidationPrice(
+    side,
+    entryPriceUsd,
+    projection.healthFactor,
+  )
 
   const rows: SummaryRowProps[] = [
     {
@@ -100,13 +110,23 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     {
       label: t("looper.trade.liquidationPrice"),
       loading: isLoading,
-      content: t("common:currency", {
-        value: getLiquidationPrice(
-          side,
-          entryPriceUsd,
-          projection.healthFactor,
+      content:
+        entryPriceUsd > 0 ? (
+          <SummaryRowValue>
+            <Trans
+              t={t}
+              i18nKey="strategies:looper.trade.liquidationPriceValue"
+              values={{
+                price: liquidationPrice,
+                change: getPriceChange(entryPriceUsd, liquidationPrice),
+              }}
+            >
+              <Text as="span" color={getToken("text.medium")} />
+            </Trans>
+          </SummaryRowValue>
+        ) : (
+          t("common:currency", { value: liquidationPrice })
         ),
-      }),
     },
   ]
 

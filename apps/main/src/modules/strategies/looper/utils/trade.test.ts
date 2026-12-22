@@ -6,6 +6,7 @@ import {
 } from "@/modules/strategies/looper/utils/projection"
 import {
   getLiquidationPrice,
+  getPriceChange,
   getShortDeposit,
   getShortSize,
   getShownLeverage,
@@ -123,5 +124,14 @@ describe("getLiquidationPrice", () => {
     )
     // 3 supplied in stables, 2 worth of the asset owed
     expect((3 * entry * 0.9) / (2 * short)).toBeCloseTo(1)
+  })
+})
+
+describe("getPriceChange", () => {
+  it("falls to a long's liquidation and rises to a short's", () => {
+    const toLiquidation = (side: "long" | "short") =>
+      getPriceChange(100, getLiquidationPrice(side, 100, 1.25))
+    expect(toLiquidation("long")).toBeCloseTo(-20)
+    expect(toLiquidation("short")).toBeCloseTo(25)
   })
 })

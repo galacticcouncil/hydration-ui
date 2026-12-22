@@ -1,15 +1,22 @@
-import { describe, expect, it, vi } from "vitest"
+import {
+  environmentManager,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Ladder } from "@/modules/strategies/looper/config/abi"
 import { LOOPER_FACTORY_DEPLOY_BLOCK } from "@/modules/strategies/looper/config/pairs"
-import { type CostUnit } from "@/modules/strategies/looper/utils/pnlHistory"
 import { type TProviderContext } from "@/providers/rpcProvider"
 
 import {
-  positionCostBasisQuery,
+  positionCloseQuery,
   positionEntryPriceQuery,
   positionPnlHistoryQuery,
   positionPrincipalChangesQuery,
+  positionPrincipalHistoryQuery,
+  readSavedClose,
+  toHistoryReads,
 } from "./usePositionPnlHistory"
 
 vi.mock("@/providers/rpcProvider", () => ({}))
@@ -26,9 +33,17 @@ const HOUR = 3600
 // 2026-12-16T00:00:00Z
 const DEC16 = 1_797_379_200
 
+type Log = {
+  block: bigint
+  address: string
+  event: "Withdraw" | "Transfer"
+  args: Record<string, string | bigint>
+}
+
 const fakeChain = ({
   times,
   created,
+  logs = [],
   values = (b: bigint) => ({
     price: b - D,
     debtPrice: 3n,
@@ -40,6 +55,7 @@ const fakeChain = ({
 }: {
   times: number[]
   created: bigint
+  logs?: Log[]
   values?: (b: bigint) => {
     price: bigint
     debtPrice: bigint
@@ -47,6 +63,7 @@ const fakeChain = ({
     principal: bigint
     leverage?: bigint
     ladder?: Ladder
+    nonce?: bigint
   }
   archive?: boolean
   first?: bigint
@@ -59,6 +76,28 @@ const fakeChain = ({
       number: at(blockNumber),
       timestamp: BigInt(times[Number(at(blockNumber) - first)]!),
     }),
+    getBlockNumber: async () => head(),
+    getLogs: async ({
+      address,
+      event,
+      args,
+      fromBlock,
+      toBlock,
+    }: {
+      address: string
+      event: { name: string }
+      args: Record<string, string>
+      fromBlock: bigint
+      toBlock: bigint
+    }) =>
+      logs.filter(
+        (log) =>
+          log.block >= fromBlock &&
+          log.block <= toBlock &&
+          log.address === address &&
+          log.event === event.name &&
+          Object.entries(args).every(([key, value]) => log.args[key] === value),
+      ),
     getCode: async ({ blockNumber }: { blockNumber?: bigint }) =>
       at(blockNumber) >= created ? "0x6080" : undefined,
     readContract: async ({
@@ -71,6 +110,7 @@ const fakeChain = ({
         | "principal"
         | "leverage"
         | "ladder"
+        | "nonce"
         | "getAssetPrice"
         | "getPriceOracle"
         | "getCurrentBlockTimestamp"
@@ -85,6 +125,7 @@ const fakeChain = ({
       if (!archive && b < head()) throw new Error("missing trie node")
       if (functionName === "getAssetPrice")
         return values(b)[args?.[0] === DEBT ? "debtPrice" : "price"]
+      if (functionName === "nonce") return values(b).nonce ?? 0n
       return values(b)[functionName]
     },
   } as unknown as TProviderContext["evm"]
@@ -97,6 +138,7 @@ const blockTimes = (start: number, n: number, gaps: number[]) => {
 }
 
 const DEBT = "0xd0"
+const POOL = "0xb001"
 
 const position = (seed: bigint) =>
   ({
@@ -106,13 +148,17 @@ const position = (seed: bigint) =>
     addressesProvider: "0xad",
   }) as const
 
-const costBasis = async (
+const principalHistory = async (
   evm: TProviderContext["evm"],
   principal: bigint,
   seed: bigint,
-  unit: CostUnit = "usd",
 ) => {
-  const query = positionCostBasisQuery(evm, position(seed), principal, unit)
+  const query = positionPrincipalHistoryQuery(
+    evm,
+    position(seed),
+    POOL,
+    principal,
+  )
   if (typeof query.queryFn !== "function")
     throw new Error("Expected query function")
   return query.queryFn({} as never)
@@ -140,6 +186,7 @@ describe("Position created this hour", () => {
         principal: 7n,
         price: 400n,
         debtPrice: 3n,
+        nonce: 0n,
       },
     ])
   })
@@ -210,12 +257,13 @@ describe("Hourly points", () => {
     }
   })
 
-  it("reads nav, principal and both prices at each point's own block", async () => {
+  it("reads nav, principal, both prices and the nonce at each point's own block", async () => {
     const values = (b: bigint) => ({
       price: b * 2n,
       debtPrice: b * 4n,
       nav: b * 3n,
       principal: b + 5n,
+      nonce: b * 6n,
     })
     const result = await history(fakeChain({ times, created: D, values }), 31n)
     for (const p of result.points)
@@ -263,7 +311,7 @@ describe("Hourly points", () => {
     )
     expect(getBlock).toBe(1)
     expect(getCode).toBe(0)
-    expect(readContract).toBe(5)
+    expect(readContract).toBe(6)
   })
 })
 
@@ -306,14 +354,13 @@ describe("A position older than a month", () => {
   })
 })
 
-describe("Cost basis", () => {
+describe("Principal history", () => {
   // 40 days of 2.5 s blocks
   const times = blockTimes(DEC16, 1_382_400, [2, 3])
   const created = D + 1000n
   const values = (b: bigint) => ({
     price: b - D,
-    // 1e8 at the oracle's 8 decimals, so a debt cost reads as the USD cost / 2
-    debtPrice: 2n * 10n ** 8n,
+    debtPrice: 2n * (b - D),
     nav: 1n,
     principal:
       b < D + 5000n
@@ -326,30 +373,24 @@ describe("Cost basis", () => {
   })
   const evm = () => fakeChain({ times, created, values })
 
-  it("prices each deposit at its own block, at any age", async () => {
-    const opened = 100n * 1000n
-    const first = opened + 50n * 5000n
-    const second = first + 50n * 5100n
-    expect(await costBasis(evm(), 80n, 60n)).toMatchObject([
-      { block: created, cost: opened },
-      { block: D + 5000n, cost: first },
-      { block: D + 5100n, cost: second },
-      { block: D + 1_200_000n, cost: (second * 80n) / 200n },
+  it("has every deposit and withdrawal at its own block's prices, at any age", async () => {
+    expect(await principalHistory(evm(), 80n, 60n)).toMatchObject([
+      { block: created, principal: 100n, price: 1000n, debtPrice: 2000n },
+      { block: D + 5000n, principal: 150n, price: 5000n, debtPrice: 10_000n },
+      { block: D + 5100n, principal: 200n, price: 5100n, debtPrice: 10_200n },
+      {
+        block: D + 1_200_000n,
+        principal: 80n,
+        price: 1_200_000n,
+        debtPrice: 2_400_000n,
+      },
     ])
   })
 
-  it("prices each deposit in the debt asset for a yield-bearing loop", async () => {
-    const steps = await costBasis(evm(), 80n, 62n, "debt")
-    expect(steps.map(({ cost }) => cost)).toEqual([
-      50_000n,
-      175_000n,
-      302_500n,
-      121_000n,
-    ])
-  })
-
-  it("fails rather than keep the cost of another principal", async () => {
-    await expect(costBasis(evm(), 999n, 61n)).rejects.toThrow("has changed")
+  it("fails rather than keep the history of another principal", async () => {
+    await expect(principalHistory(evm(), 999n, 61n)).rejects.toThrow(
+      "has changed",
+    )
   })
 })
 
@@ -493,6 +534,438 @@ describe("Principal changes", () => {
     const [deposit, withdrawal] = await read(28_900n, 82n)
     expect(withdrawal!.before!.nav).toBe(deposit!.after.nav)
   })
+})
+
+describe("A closed position", () => {
+  const times = blockTimes(DEC16, 40_000, [2, 3])
+  const created = D + 1000n
+  const closed = D + 30_000n
+  const HOLDER = "0x40de"
+  const COLLATERAL = "0xc0"
+  const HDX = "0xfee"
+
+  const values = (b: bigint) => ({
+    price: b - D,
+    debtPrice: 2n * (b - D),
+    nav: b < closed ? 120n : 0n,
+    principal: b < closed ? 100n : 0n,
+  })
+
+  const closedPosition = (seed: bigint, nonce = 0n) => ({
+    address: position(seed).address,
+    nonce,
+    pair: {
+      collateralAssetId: "15",
+      debtAssetId: "5",
+      collateral: COLLATERAL,
+      debt: DEBT,
+    } as const,
+  })
+
+  const closeLogs = (seed: bigint, block = closed) => {
+    const from = position(seed).address
+    const transfer = (address: string, to: string, value: bigint): Log => ({
+      block,
+      address,
+      event: "Transfer",
+      args: { from, to, value },
+    })
+    return {
+      withdraw: {
+        block,
+        address: POOL,
+        event: "Withdraw",
+        args: { reserve: COLLATERAL, user: from, to: HOLDER, amount: 97n },
+      } as Log,
+      leftover: transfer(DEBT, HOLDER, 5n),
+      repayment: transfer(DEBT, "0xa70c", 400n),
+      looseCollateral: transfer(COLLATERAL, HOLDER, 30n),
+      feeRefund: transfer(HDX, HOLDER, 60n),
+    }
+  }
+
+  const readClose = async (evm: TProviderContext["evm"], seed: bigint) => {
+    const query = positionCloseQuery(evm, closedPosition(seed), {
+      POOL,
+      POOL_ADDRESSES_PROVIDER: "0xad",
+    })
+    if (typeof query.queryFn !== "function")
+      throw new Error("Expected query function")
+    return query.queryFn({} as never)
+  }
+
+  it("was paid what the pool withdrew and the leftover its holder got", async () => {
+    const evm = fakeChain({
+      times,
+      created,
+      values,
+      logs: Object.values(closeLogs(100n)),
+    })
+    expect(await readClose(evm, 100n)).toEqual([
+      expect.objectContaining({ block: created, principal: 100n }),
+      expect.objectContaining({
+        block: closed,
+        time: times[30_000],
+        principal: 0n,
+        price: 30_000n,
+        debtPrice: 60_000n,
+        payout: { collateral: 97n, debt: 5n },
+      }),
+    ])
+  })
+
+  it("can't be read, rather than counting as zero, when the pool's withdrawal is missing", async () => {
+    const { withdraw, ...rest } = closeLogs(101n)
+    const read = (logs: Log[]) =>
+      readClose(fakeChain({ times, created, values, logs }), 101n)
+    await expect(read(Object.values(rest))).rejects.toThrow("wasn't found")
+    // someone else's, in the same block
+    const other = { ...withdraw, args: { ...withdraw.args, user: "0xe15e" } }
+    await expect(read([other])).rejects.toThrow("wasn't found")
+  })
+
+  it("has no leftover when the close paid only collateral", async () => {
+    const { withdraw } = closeLogs(102n)
+    const evm = fakeChain({ times, created, values, logs: [withdraw] })
+    expect((await readClose(evm, 102n)).at(-1)?.payout).toEqual({
+      collateral: 97n,
+      debt: 0n,
+    })
+  })
+
+  it("has every deposit made before the close, only the close with a payout", async () => {
+    const toppedUp = D + 20_000n
+    const evm = fakeChain({
+      times,
+      created,
+      values: (b) => ({
+        ...values(b),
+        principal: b < toppedUp ? 100n : b < closed ? 150n : 0n,
+      }),
+      logs: Object.values(closeLogs(103n)),
+    })
+    expect(
+      (await readClose(evm, 103n)).map(({ block, principal, payout }) => ({
+        block,
+        principal,
+        payout,
+      })),
+    ).toEqual([
+      { block: created, principal: 100n, payout: undefined },
+      { block: toppedUp, principal: 150n, payout: undefined },
+      {
+        block: closed,
+        principal: 0n,
+        payout: { collateral: 97n, debt: 5n },
+      },
+    ])
+  })
+
+  it("has a payout for each close when it was opened again in between", async () => {
+    const [firstClose, reopened] = [D + 10_000n, D + 18_000n]
+    const evm = fakeChain({
+      times,
+      created,
+      values: (b) => ({
+        ...values(b),
+        principal:
+          b < firstClose ? 100n : b < reopened || b >= closed ? 0n : 40n,
+      }),
+      logs: [firstClose, closed].flatMap((block) =>
+        Object.values(closeLogs(107n, block)),
+      ),
+    })
+    const payout = { collateral: 97n, debt: 5n }
+    expect(
+      (await readClose(evm, 107n)).map(({ block, payout }) => [block, payout]),
+    ).toEqual([
+      [created, undefined],
+      [firstClose, payout],
+      [reopened, undefined],
+      [closed, payout],
+    ])
+  })
+
+  it("has a cycle whose two ends are both closed, as the nonce tells", async () => {
+    // the search looks at D + 20,499 first, where it is closed as it is now
+    const [firstClose, reopened, lastClose] = [
+      D + 10_000n,
+      D + 25_000n,
+      D + 26_000n,
+    ]
+    const evm = fakeChain({
+      times,
+      created,
+      values: (b) => ({
+        ...values(b),
+        principal:
+          b < firstClose ? 100n : b < reopened || b >= lastClose ? 0n : 40n,
+        nonce:
+          b < firstClose ? 1n : b < reopened ? 2n : b < lastClose ? 3n : 4n,
+      }),
+      logs: [firstClose, lastClose].flatMap((block) =>
+        Object.values(closeLogs(109n, block)),
+      ),
+    })
+    expect(
+      (await readClose(evm, 109n)).map(({ block, principal }) => [
+        block,
+        principal,
+      ]),
+    ).toEqual([
+      [created, 100n],
+      [firstClose, 0n],
+      [reopened, 40n],
+      [lastClose, 0n],
+    ])
+  })
+
+  it("keeps what an earlier close paid once it is deposited into again", async () => {
+    const [firstClose, reopened] = [D + 10_000n, D + 18_000n]
+    const chain = (logs: Log[]) =>
+      fakeChain({
+        times,
+        created,
+        values: (b) => ({
+          ...values(b),
+          principal: b < firstClose ? 100n : b < reopened ? 0n : 40n,
+        }),
+        logs,
+      })
+    const payouts = async (logs: Log[]) =>
+      (await principalHistory(chain(logs), 40n, 108n)).map(
+        ({ block, principal, payout }) => [block, principal, payout],
+      )
+    const steps = (payout?: { collateral: bigint; debt: bigint }) => [
+      [created, 100n, undefined],
+      [firstClose, 0n, payout],
+      [reopened, 40n, undefined],
+    ]
+    // an unreadable payout costs only itself, and the next read finds it
+    expect(await payouts([])).toEqual(steps())
+    expect(await payouts(Object.values(closeLogs(108n, firstClose)))).toEqual(
+      steps({ collateral: 97n, debt: 5n }),
+    )
+  })
+
+  it("isn't read from the chain again after a reload", async () => {
+    const chain = () =>
+      fakeChain({
+        times,
+        created,
+        values,
+        logs: Object.values(closeLogs(104n)),
+      })
+    const first = await readClose(chain(), 104n)
+    const reloaded = chain()
+    const reads = (
+      ["getBlock", "getCode", "getLogs", "readContract"] as const
+    ).map((name) => vi.spyOn(reloaded, name))
+    expect(await readClose(reloaded, 104n)).toEqual(first)
+    expect(
+      (await readSavedClose(reloaded, position(104n).address))?.pair,
+    ).toEqual(closedPosition(104n).pair)
+    for (const read of reads) expect(read).not.toHaveBeenCalled()
+  })
+
+  it("is read again once it was opened and closed since, as the nonce tells", async () => {
+    const [firstClose, reopened, lastClose] = [
+      D + 10_000n,
+      D + 25_000n,
+      D + 26_000n,
+    ]
+    const chain = (length: number) =>
+      fakeChain({
+        times: times.slice(0, length),
+        created,
+        values: (b) => ({
+          ...values(b),
+          principal:
+            b < firstClose ? 100n : b < reopened || b >= lastClose ? 0n : 40n,
+          nonce: b < firstClose ? 1n : b < reopened ? 2n : 4n,
+        }),
+        logs: [firstClose, lastClose].flatMap((block) =>
+          Object.values(closeLogs(130n, block)),
+        ),
+      })
+    const client = new QueryClient()
+    const closes = async (evm: TProviderContext["evm"], nonce: bigint) => {
+      const steps = await client.fetchQuery(
+        positionCloseQuery(evm, closedPosition(130n, nonce), {
+          POOL,
+          POOL_ADDRESSES_PROVIDER: "0xad",
+        }),
+      )
+      return steps.flatMap(({ block, payout }) => (payout ? [block] : []))
+    }
+    expect(await closes(chain(20_000), 2n)).toEqual([firstClose])
+    // the query still holds the first result, and so does the store
+    expect(await closes(chain(40_000), 4n)).toEqual([firstClose, lastClose])
+    client.clear()
+    expect(await closes(chain(40_000), 4n)).toEqual([firstClose, lastClose])
+  })
+
+  it("on a fork is not taken from, or saved over, the main chain's", async () => {
+    const main = () =>
+      fakeChain({
+        times,
+        created,
+        values,
+        logs: Object.values(closeLogs(105n)),
+      })
+    const fork = () =>
+      fakeChain({
+        times,
+        first: 0n,
+        created: 400n,
+        values: (b) => ({
+          price: 1n,
+          debtPrice: 1n,
+          nav: 1n,
+          principal: b < 900n ? 7n : 0n,
+        }),
+        logs: Object.values(closeLogs(105n, 900n)),
+      })
+    const closeBlock = async (evm: TProviderContext["evm"]) =>
+      (await readClose(evm, 105n)).at(-1)?.block
+    expect(await closeBlock(fork())).toBe(900n)
+    expect(await closeBlock(main())).toBe(closed)
+    expect(await closeBlock(fork())).toBe(900n)
+  })
+
+  it("waits its turn among many, and one that fails doesn't hold up the rest", async () => {
+    const seeds = Array.from({ length: 12 }, (_, i) => 110n + BigInt(i))
+    const evm = fakeChain({
+      times,
+      created,
+      values,
+      logs: seeds.slice(1).flatMap((seed) => Object.values(closeLogs(seed))),
+    })
+    let reading = 0
+    let most = 0
+    const { getCode } = evm
+    // each history looks for its creation one read at a time
+    evm.getCode = async (args) => {
+      most = Math.max(most, ++reading)
+      const code = await getCode(args)
+      reading--
+      return code
+    }
+    const results = await Promise.allSettled(
+      seeds.map((seed) => readClose(evm, seed)),
+    )
+    expect(most).toBe(3)
+    expect(results.map(({ status }) => status)).toEqual([
+      "rejected",
+      ...Array(11).fill("fulfilled"),
+    ])
+  })
+
+  it("isn't saved when its payout couldn't be read", async () => {
+    const chain = (logs: Log[]) => fakeChain({ times, created, values, logs })
+    await expect(readClose(chain([]), 106n)).rejects.toThrow("wasn't found")
+    const complete = chain(Object.values(closeLogs(106n)))
+    expect((await readClose(complete, 106n)).at(-1)?.payout).toEqual({
+      collateral: 97n,
+      debt: 5n,
+    })
+  })
+})
+
+describe("A read that failed", () => {
+  const times = blockTimes(DEC16, 2000, [3])
+  const closed = D + 1000n
+  const { address, collateral, debt } = position(140n)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    // the window is stubbed too late to tell that this is a browser
+    environmentManager.setIsServer(() => false)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    {
+      name: "an open position",
+      principal: 7n,
+      changes: 1,
+      toQuery: (evm: TProviderContext["evm"]) =>
+        positionPrincipalHistoryQuery(evm, position(140n), POOL, 7n),
+    },
+    {
+      name: "a closed position",
+      principal: 0n,
+      changes: 2,
+      toQuery: (evm: TProviderContext["evm"]) =>
+        positionCloseQuery(
+          evm,
+          {
+            address,
+            nonce: 0n,
+            pair: {
+              collateralAssetId: "15",
+              debtAssetId: "5",
+              collateral,
+              debt,
+            },
+          },
+          { POOL, POOL_ADDRESSES_PROVIDER: "0xad" },
+        ),
+    },
+  ])(
+    "of $name is made again every minute, without looking like the first",
+    async ({ principal, changes, toQuery }) => {
+      const evm = fakeChain({
+        times,
+        created: D,
+        values: (b) => ({
+          price: 1n,
+          debtPrice: 1n,
+          nav: 7n,
+          principal: b < closed ? 7n : principal,
+        }),
+        logs: [
+          {
+            block: closed,
+            address: POOL,
+            event: "Withdraw",
+            args: {
+              reserve: collateral,
+              user: address,
+              to: "0x40",
+              amount: 7n,
+            },
+          },
+        ],
+      })
+      const getBlock = vi
+        .spyOn(evm, "getBlock")
+        .mockRejectedValue(new Error("timed out"))
+      const observer = new QueryObserver(new QueryClient(), toQuery(evm))
+      const read = () => toHistoryReads([observer.getCurrentResult()])[0]!
+      const isPending: boolean[] = []
+      const stop = observer.subscribe(() => isPending.push(read().isPending))
+
+      // with the query's own retries
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(isPending).toContain(true)
+      expect(read()).toEqual({ data: undefined, isPending: false })
+
+      isPending.length = 0
+      getBlock.mockClear()
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(getBlock).toHaveBeenCalled()
+      expect(isPending).not.toContain(true)
+
+      getBlock.mockRestore()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(read().data).toHaveLength(changes)
+      expect(isPending).not.toContain(true)
+      stop()
+    },
+  )
 })
 
 it("fails, rather than charting zeros, when the RPC does not serve past state", async () => {

@@ -89,13 +89,11 @@ export const useCloseValues = (
     const collateral = display(position.pair.collateralAssetId)
     const nav = Number(formatUnits(position.nav, collateral.decimals))
     const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
-    const tradeLimit = toTradeLimit(position)
     return {
       position,
       nav,
       leverage,
-      tradeLimit,
-      sale: getCloseSale({ nav, leverage, tradeLimit }),
+      sale: getCloseSale({ nav, leverage }),
       collateralPriceInDebt: toPriceInDebt(
         markets.find(({ pair }) => pair.slug === position.pair.slug),
       ),
@@ -110,28 +108,16 @@ export const useCloseValues = (
   })
 
   return new Map(
-    closes.flatMap(
-      (
-        { position, nav, leverage, tradeLimit, sale, collateralPriceInDebt },
-        i,
-      ) => {
-        // nothing to repay, nothing to sell
-        if (!(sale > 0)) return [[position.address, nav] as const]
-        const quote = quotes[i]?.data
-        if (!quote || !(collateralPriceInDebt > 0)) return []
-        return [
-          [
-            position.address,
-            getCloseValue({
-              nav,
-              leverage,
-              tradeLimit,
-              quote,
-              collateralPriceInDebt,
-            }),
-          ] as const,
-        ]
-      },
-    ),
+    closes.flatMap(({ position, nav, leverage, collateralPriceInDebt }, i) => {
+      const closeValue = getCloseValue({
+        nav,
+        leverage,
+        quote: quotes[i]?.data,
+        collateralPriceInDebt,
+      })
+      return closeValue === null
+        ? []
+        : [[position.address, closeValue] as const]
+    }),
   )
 }

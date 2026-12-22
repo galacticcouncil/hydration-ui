@@ -10,22 +10,24 @@ export const SSummary = styled.div(
       grid-template-columns: repeat(2, minmax(0, 1fr));
       margin: 0 0 -1px -1px;
 
-      & > div:last-child:nth-child(odd) {
+      /* half a row is too narrow for the rewards with their button */
+      & > div:nth-child(n + 3) {
         grid-column: 1 / -1;
       }
 
       ${containerSize(
         "28rem",
         css`
+          grid-template-columns: repeat(2, minmax(max-content, 1fr));
+
+          & > div:nth-child(n + 3) {
+            grid-column: auto;
+          }
+
           &:not(:has(> :nth-child(4))) {
             grid-template-columns: none;
             grid-auto-flow: column;
             grid-auto-columns: minmax(0, 1fr);
-
-            /* one row: a pinned last cell would jump to the first column */
-            & > div:last-child:nth-child(odd) {
-              grid-column: auto;
-            }
           }
         `,
       )}
@@ -35,11 +37,7 @@ export const SSummary = styled.div(
         css`
           grid-template-columns: none;
           grid-auto-flow: column;
-          grid-auto-columns: minmax(0, 1fr);
-
-          & > div:last-child:nth-child(odd) {
-            grid-column: auto;
-          }
+          grid-auto-columns: minmax(max-content, 1fr);
         `,
       )}
     }

@@ -11,15 +11,8 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SRows } from "@/modules/strategies/looper/components/Shared/PnlBreakdownList.styled"
-import {
-  useFormatPnl,
-  useFormatRowPnl,
-} from "@/modules/strategies/looper/hooks/useFormatPnl"
-import {
-  pnlAmountColor,
-  toShownPnlAmount,
-} from "@/modules/strategies/looper/utils/pnl"
-import { type PnlAmount } from "@/modules/strategies/looper/utils/positions"
+import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
+import { pnlColor, toShownPnl } from "@/modules/strategies/looper/utils/pnl"
 
 export type PnlBreakdownRow = {
   key: string
@@ -33,7 +26,10 @@ type PnlBreakdownListProps = {
   rows: PnlBreakdownRow[]
   isLoading?: boolean
   totalLabel: string
-  total: PnlAmount & { percent?: number; isApprox?: boolean }
+  // null when one of the rows couldn't be read
+  total: { usd: number | null; percent?: number; isApprox?: boolean }
+  // the same result measured another way, so not one of the rows adding up to it
+  belowTotal?: PnlBreakdownRow
   notes: string[]
 }
 
@@ -42,22 +38,35 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
   isLoading = false,
   totalLabel,
   total,
+  belowTotal,
   notes,
 }) => {
   const { t } = useTranslation("common")
   const formatPnl = useFormatPnl()
-  const formatRowPnl = useFormatRowPnl()
 
   // rows that were there from the start come in with the tooltip itself
   const [wasLoading] = useState(isLoading)
 
-  const usd =
-    total.unit === "asset" && total.usd !== null
-      ? formatPnl(total.usd, "usd")
-      : null
-  const percent =
-    total.percent === undefined ? null : formatPnl(total.percent, "percent")
-  const otherUnits = usd && percent ? `${usd} (${percent})` : (usd ?? percent)
+  const renderRow = ({ key, icon, label, value, color }: PnlBreakdownRow) => (
+    <Flex key={key} justify="space-between" align="center" gap="l">
+      <Flex align="center" gap="s">
+        {icon}
+        <Text fs="p6" color={getToken("text.high")}>
+          {label}
+        </Text>
+      </Flex>
+      <Text
+        as="span"
+        fs="p6"
+        fw={600}
+        fontVariantNumeric="tabular-nums"
+        whiteSpace="nowrap"
+        color={color}
+      >
+        {value}
+      </Text>
+    </Flex>
+  )
 
   return (
     <Stack gap="s">
@@ -69,26 +78,7 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
         rows.length > 0 && (
           <SRows isExpanding={wasLoading}>
             <Stack gap="s" justify="center">
-              {rows.map(({ key, icon, label, value, color }) => (
-                <Flex key={key} justify="space-between" align="center" gap="l">
-                  <Flex align="center" gap="s">
-                    {icon}
-                    <Text fs="p6" color={getToken("text.high")}>
-                      {label}
-                    </Text>
-                  </Flex>
-                  <Text
-                    as="span"
-                    fs="p6"
-                    fw={600}
-                    fontVariantNumeric="tabular-nums"
-                    whiteSpace="nowrap"
-                    color={color}
-                  >
-                    {value}
-                  </Text>
-                </Flex>
-              ))}
+              {rows.map(renderRow)}
             </Stack>
           </SRows>
         )
@@ -106,22 +96,26 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
             fs="p6"
             fw={600}
             fontVariantNumeric="tabular-nums"
-            color={pnlAmountColor(total)}
+            color={pnlColor(total.usd ?? 0)}
           >
-            {formatRowPnl(total) ?? t("notAvailable")}
+            {total.usd === null
+              ? t("notAvailable")
+              : formatPnl(total.usd, "usd", total.isApprox)}
           </Text>
-          {otherUnits && toShownPnlAmount(total).value !== 0 && (
-            <Text
-              fs="p7"
-              lh={1}
-              fontVariantNumeric="tabular-nums"
-              color={getToken("text.medium")}
-            >
-              {otherUnits}
-            </Text>
-          )}
+          {total.percent !== undefined &&
+            !!toShownPnl(total.usd ?? 0).value && (
+              <Text
+                fs="p7"
+                lh={1}
+                fontVariantNumeric="tabular-nums"
+                color={getToken("text.medium")}
+              >
+                {formatPnl(total.percent, "percent", total.isApprox)}
+              </Text>
+            )}
         </Stack>
       </Flex>
+      {belowTotal && renderRow(belowTotal)}
       {notes.map((note) => (
         <Text key={note} fs="p6" color={getToken("text.medium")}>
           {note}

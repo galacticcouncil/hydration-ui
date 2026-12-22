@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   getBestNetApy,
-  getCloseSplit,
   getCloseValue,
   getEntryCost,
   getExitCost,
@@ -175,12 +174,6 @@ describe("getWithdrawSale", () => {
     ).toBeCloseTo(52.631579, 6)
   })
 
-  it("grosses a close the same way, on all of the debt", () => {
-    expect(
-      getWithdrawSale({ amount: 100, nav: 100, leverage: 2, tradeLimit: 0.2 }),
-    ).toBe(125)
-  })
-
   it("sells nothing at a trade limit of 100%", () => {
     expect(
       getWithdrawSale({ amount: 25, nav: 100, leverage: 3, tradeLimit: 1 }),
@@ -196,65 +189,84 @@ describe("getCloseValue", () => {
       getCloseValue({
         nav: 102.83,
         leverage: 2,
-        tradeLimit: 0,
         quote: { sold: 102.83, out: 0.0009995 },
         collateralPriceInDebt: 0.00001,
       }),
     ).toBeCloseTo(99.95, 6)
   })
 
-  it("counts the cost of what the contract oversells, as the split does", () => {
-    // the getCloseSplit case: 75 collateral + 10 debt at 0.5 is 95
-    expect(
-      getCloseValue({
-        nav: 100,
-        leverage: 2,
-        tradeLimit: 0.2,
-        quote: { sold: 125, out: 60 },
-        collateralPriceInDebt: 0.5,
-      }),
-    ).toBe(95)
-  })
+  // Four mainnet closes: the position just before the close, what its steps sold
+  // and bought, and what it paid out, with the oracle prices of the close block.
+  it.each([
+    {
+      pair: "HUSDC/USDC",
+      nav: 15144.82894443,
+      leverage: 6.3419820411,
+      quote: { sold: 81614.67017243, out: 81667.714551 },
+      paid: { collateral: 14433.56300862, debt: 452.683828 },
+      priceUsd: { collateral: 1.00371826, debt: 0.99986715 },
+    },
+    {
+      pair: "HUSDC/USDT",
+      nav: 6302.21084535,
+      leverage: 6.25279746532,
+      quote: { sold: 33368.81427191, out: 33385.059998 },
+      paid: { collateral: 6037.63372782, debt: 116.737811 },
+      priceUsd: { collateral: 1.00379021, debt: 0.99883979 },
+    },
+    {
+      pair: "PRIME/HOLLAR",
+      nav: 70.185527,
+      leverage: 4.95687104084,
+      quote: { sold: 279.502919, out: 302.0801284 },
+      paid: { collateral: 68.397693, debt: 3.07655265 },
+      priceUsd: { collateral: 1.07665572, debt: 1 },
+    },
+    {
+      pair: "HUSDT/USDT",
+      nav: 10.09099413,
+      leverage: 6.32965221497,
+      quote: { sold: 54.29629262, out: 54.346882 },
+      paid: { collateral: 9.57619072, debt: 0.296058 },
+      priceUsd: { collateral: 1.00384148, debt: 0.99883979 },
+    },
+  ])(
+    "matches all that a real $pair close paid, within 0.03%",
+    ({ nav, leverage, quote, paid, priceUsd }) => {
+      const valueUsd =
+        getCloseValue({
+          nav,
+          leverage,
+          quote,
+          collateralPriceInDebt: priceUsd.collateral / priceUsd.debt,
+        })! * priceUsd.collateral
+      const paidUsd =
+        paid.collateral * priceUsd.collateral + paid.debt * priceUsd.debt
 
-  it("is the net value when there is no debt to repay", () => {
+      expect(Math.abs(valueUsd / paidUsd - 1)).toBeLessThan(0.0003)
+    },
+  )
+
+  it("is the net value when there is no debt to repay, which needs no quote", () => {
     expect(
       getCloseValue({
         nav: 50,
         leverage: 1,
-        tradeLimit: 0.05,
-        quote: { sold: 10, out: 5 },
+        quote: undefined,
         collateralPriceInDebt: 1,
       }),
     ).toBe(50)
   })
-})
 
-describe("getCloseSplit", () => {
-  it("pays back size less what the contract sells, plus the debt it oversold", () => {
-    // 2× on 100: 50 debt to repay at 0.5 debt per collateral; a 20% trade limit
-    // sells 100 ÷ 0.8 = 125, which buys 60 debt, 10 more than owed
+  it("is unknown without a quote, not the net value", () => {
     expect(
-      getCloseSplit({
-        nav: 100,
+      getCloseValue({
+        nav: 50,
         leverage: 2,
-        tradeLimit: 0.2,
-        quote: { sold: 125, out: 60 },
-        collateralPriceInDebt: 0.5,
-      }),
-    ).toEqual({ collateral: 75, debt: 10 })
-  })
-
-  it("takes a sale that falls short of the debt out of the collateral", () => {
-    // no trade limit: 100 sold buys 97 of the 100 owed; 3 more collateral goes
-    expect(
-      getCloseSplit({
-        nav: 100,
-        leverage: 2,
-        tradeLimit: 0,
-        quote: { sold: 100, out: 97 },
+        quote: undefined,
         collateralPriceInDebt: 1,
       }),
-    ).toEqual({ collateral: 97, debt: 0 })
+    ).toBeNull()
   })
 })
 
@@ -291,14 +303,27 @@ describe("getExitCost", () => {
     ).toBe(2)
   })
 
-  it("is nothing without a sale", () => {
+  it("is nothing without a sale, which needs no quote", () => {
     expect(
       getExitCost({
         sale: 0,
-        quote: { sold: 10, out: 5 },
+        quote: undefined,
         collateralPriceInDebt: 1,
       }),
     ).toBe(0)
+  })
+
+  it("is unknown, not zero, when the sale has no quote or no price", () => {
+    expect(
+      getExitCost({ sale: 100, quote: undefined, collateralPriceInDebt: 1 }),
+    ).toBeNull()
+    expect(
+      getExitCost({
+        sale: 100,
+        quote: { sold: 100, out: 99 },
+        collateralPriceInDebt: 0,
+      }),
+    ).toBeNull()
   })
 })
 

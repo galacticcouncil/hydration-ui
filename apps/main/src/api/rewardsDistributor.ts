@@ -1021,12 +1021,16 @@ export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
   const rpc = useRpcProvider()
   const { getAsset } = useAssets()
 
-  const { data: isDeployed = false } = useQuery(
-    rewardsDistributorDeployedQuery(rpc),
+  const deployed = useQuery(rewardsDistributorDeployedQuery(rpc))
+  const { data: isDeployed = false } = deployed
+  const { data: root, isPending: isRootPending } = useQuery(
+    rewardsDistributorRootQuery(rpc, isDeployed),
   )
-  const { data: root } = useQuery(rewardsDistributorRootQuery(rpc, isDeployed))
-  const { data: liveTree } = useQuery(rewardsDistributorClaimsQuery(rpc, root))
-  const { data: latest } = useQuery(
+  const { data: liveTree, isPending: isTreePending } = useQuery({
+    ...rewardsDistributorClaimsQuery(rpc, root),
+    refetchInterval: ({ state }) => getRewardsRetryInterval(state),
+  })
+  const { data: latest, isPending: isLatestPending } = useQuery(
     rewardsDistributorLatestQuery(rpc, isDeployed),
   )
 
@@ -1038,9 +1042,10 @@ export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
   const keys = accounts.map((account) => account.toLowerCase() as Hex)
   const states = useQueries({
     queries: keys.map((account) =>
-      rewardsDistributorAccountQuery(rpc, reward, account),
+      rewardsDistributorAccruedAccountQuery(rpc, reward, account),
     ),
-    combine: (results) => results.map(({ data }) => data),
+    combine: (results) =>
+      results.map(({ data, isPending }) => ({ data, isPending })),
   })
 
   const data = useMemo(
@@ -1048,13 +1053,47 @@ export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
       keys.map(
         (account, i): RewardsDistributorAccount => ({
           ...getRewardsDistributorAccountEntry({ account, liveTree, latest }),
-          claimed: states[i]?.claimed,
-          balance: states[i]?.accountBalance,
+          claimed: states[i]?.data?.claimed,
+          balance: states[i]?.data?.accountBalance,
         }),
       ),
     // keys is a new array each render; its contents are what matter
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [keys.join(), liveTree, latest, states],
+  )
+
+  // each answer with whether it is still on its way, to tell none from unknown
+  const reads = useMemo(
+    () =>
+      IS_CONFIGURED
+        ? {
+            deployed: { data: deployed.data, isPending: deployed.isPending },
+            root: { data: root, isPending: isRootPending },
+            tree: { data: liveTree, isPending: isTreePending },
+            latest: { data: latest, isPending: isLatestPending },
+            claimed: new Map(
+              data.map(({ account }, i) => [
+                account,
+                {
+                  data: states[i]?.data?.claimed,
+                  isPending: !!states[i]?.isPending,
+                },
+              ]),
+            ),
+          }
+        : null,
+    [
+      deployed.data,
+      deployed.isPending,
+      root,
+      isRootPending,
+      liveTree,
+      isTreePending,
+      latest,
+      isLatestPending,
+      data,
+      states,
+    ],
   )
 
   return {
@@ -1065,7 +1104,9 @@ export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
     latest,
     reward,
     asset,
-    distributorBalance: states.find(Boolean)?.distributorBalance,
+    distributorBalance: states.find(({ data }) => data)?.data
+      ?.distributorBalance,
     accounts: data,
+    reads,
   }
 }

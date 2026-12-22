@@ -26,30 +26,26 @@ import { scaleLinear } from "@tanstack/charts/scales/linear"
 import { tooltip } from "@tanstack/charts/tooltip"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { formatUnits } from "viem"
 
 import { ChartState } from "@/components/ChartState"
 import { ChartTimeRange } from "@/components/ChartTimeRange/ChartTimeRange"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
+import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import {
-  findLoopGroup,
-  isNamedGroup,
-} from "@/modules/strategies/looper/config/pairs"
-import {
-  usePositionCostBases,
   usePositionPnlHistory,
+  usePositionPrincipalHistories,
 } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
-import {
-  flattenDustPnl,
-  pnlColor,
-  type PnlUnit,
-  toShownPnl,
-} from "@/modules/strategies/looper/utils/pnl"
+import { pnlColor, type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
 import {
   getPnlChartPaint,
+  getPnlFigures,
   PNL_RANGE_MS,
   type PnlRange,
   selectPnlRange,
+  toCost,
+  toCostSteps,
   toPnlChartSeries,
 } from "@/modules/strategies/looper/utils/pnlHistory"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
@@ -74,23 +70,22 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   unit,
   isReady,
 }) => {
-  const { pair, position, closeValue, collateral, collateralPriceUsd } = row
+  const { position, collateral, collateralPriceUsd } = row
   const { t } = useTranslation(["strategies", "common"])
+  const formatPnl = useFormatPnl()
   const { themeProps } = useTheme()
   const [range, setRange] = useState<PnlRange>("week")
   // ms
   const [focusedTime, setFocusedTime] = useState<number | null>(null)
   const history = usePositionPnlHistory(position)
 
-  const group = findLoopGroup(pair.collateralAssetId, pair.debtAssetId)
-  const isShort = isNamedGroup(group) && group.name === "short"
-  // offered only on directional trades, whose cost counts in USD
-  const [costBasis] = usePositionCostBases(
-    [{ position, unit: "usd" }],
-    !isShort,
+  const [principalHistory] = usePositionPrincipalHistories([position])
+  const principalChanges = principalHistory?.data
+  const costs = useMemo(
+    () => principalChanges && toCostSteps(principalChanges),
+    [principalChanges],
   )
-  const costs = isShort ? null : costBasis?.data
-  const isCostPending = !isShort && !!costBasis?.isPending
+  const isCostPending = !!principalHistory?.isPending
 
   const creation = history.data?.creationTimestamp
   const age = creation === undefined ? 0 : Date.now() - creation * 1000
@@ -101,7 +96,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
 
   const series = useMemo(
     () =>
-      costs !== undefined
+      costs
         ? toPnlChartSeries({
             points: history.data?.points ?? [],
             costs,
@@ -111,7 +106,6 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
               nav: position.nav,
               principal: position.principal,
               priceUsd: collateralPriceUsd,
-              closeValue,
             },
           })
         : [],
@@ -122,7 +116,6 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
       position.nav,
       position.principal,
       collateralPriceUsd,
-      closeValue,
     ],
   )
 
@@ -234,84 +227,99 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   }, [points, gainColor, lossColor, guideColor, dotStroke])
 
   const isLoading = history.isPending || isCostPending
-  const isError = history.isError || !!costBasis?.isError
-  const formatUsd = (value: number) => t("common:currency", { value })
-  const formatAmount = (value: number) =>
-    t("common:currency", { value, symbol: collateral.symbol })
+  const isError = history.isError || (!isCostPending && !principalChanges)
 
-  const point = series.find(({ time }) => time === focusedTime) ?? series.at(-1)
-  const shown = point && flattenDustPnl(point)
-  const formatPnl = (value: number, inUnit: PnlUnit) =>
-    t(
-      inUnit === "usd" ? "common:currency" : "common:percent",
-      toShownPnl(value),
-    )
+  const { isPast, pnl, netValue, costBasis, exitCost } = getPnlFigures({
+    row,
+    principal: Number(formatUnits(position.principal, collateral.decimals)),
+    costUsd: costs ? toCost(costs.at(-1), collateral.decimals) : null,
+    focused: series.find(({ time }) => time === focusedTime),
+  })
   const otherUnit = unit === "usd" ? "percent" : "usd"
-  const amounts = [
-    {
-      label: t("looper.positions.netValue"),
-      value: shown?.nav,
-      usd: shown?.navUsd,
-    },
+  const formatUsd = (value: number) => t("common:currency", { value })
+  const figures = [
+    { label: t("looper.positions.netValue"), figure: netValue },
     {
       label: t("looper.pnlHistory.costBasis"),
-      value: shown?.principal,
-      usd: shown?.principalUsd,
+      figure: costBasis,
+      isLoading: isCostPending,
+    },
+    {
+      label:
+        exitCost && exitCost.usd < 0
+          ? t("looper.withdraw.exitGain")
+          : t("looper.withdraw.exitCost"),
+      figure: exitCost,
     },
   ]
 
   return (
     <Stack gap="xl">
-      <Grid columnTemplate="repeat(3, 1fr)" columnGap="xl" rowGap="base">
+      {/* two columns even on desktop: four are too narrow for five-digit amounts */}
+      <Grid columns={2} columnGap="xl" rowGap="l">
         <ValueStats
           wrap
           size="medium"
-          label={t("looper.positions.pnl")}
+          label={
+            isPast
+              ? t("looper.pnlHistory.beforeExitCost")
+              : t("looper.positions.pnl")
+          }
           isLoading={isCostPending}
           value={t("common:notAvailable")}
           customValue={
-            shown && (
+            pnl && (
               <ValueStatsValue
                 size="medium"
-                sx={{ color: pnlColor(shown[unit]) }}
+                sx={{ color: pnlColor(pnl[unit]) }}
               >
                 <BreakdownValue
                   font="primary"
+                  // it splits today's PnL, not a past point's
                   breakdown={
-                    row.pnl && <LooperPnlBreakdown row={row} pnl={row.pnl} />
+                    !isPast && <LooperPnlBreakdown row={row} pnl={pnl} />
                   }
                 >
                   <AnimatedValue
-                    value={shown[unit]}
-                    format={(value) => formatPnl(value, unit)}
+                    value={pnl[unit]}
+                    format={(value) => formatPnl(value, unit, pnl.isApprox)}
                     duration={VALUE_ANIMATION_MS}
                   />
                 </BreakdownValue>
               </ValueStatsValue>
             )
           }
-          bottomLabel={shown && formatPnl(shown[otherUnit], otherUnit)}
+          bottomLabel={
+            pnl ? formatPnl(pnl[otherUnit], otherUnit, pnl.isApprox) : undefined
+          }
         />
-        {amounts.map(({ label, value, usd }) => (
+        {figures.map(({ label, figure, isLoading }) => (
           <ValueStats
             key={label}
             wrap
             size="medium"
             label={label}
-            isLoading={isCostPending}
+            isLoading={isLoading}
             value={t("common:notAvailable")}
             customValue={
-              usd === undefined ? undefined : (
+              figure && (
                 <ValueStatsValue size="medium">
                   <AnimatedValue
-                    value={usd}
+                    value={Math.abs(figure.usd)}
                     format={formatUsd}
                     duration={VALUE_ANIMATION_MS}
                   />
                 </ValueStatsValue>
               )
             }
-            bottomLabel={value === undefined ? undefined : formatAmount(value)}
+            bottomLabel={
+              figure
+                ? t("common:currency", {
+                    value: Math.abs(figure.amount),
+                    symbol: collateral.symbol,
+                  })
+                : undefined
+            }
           />
         ))}
       </Grid>
@@ -349,11 +357,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
         </ChartState>
       </Stack>
       <Text fs="p6" color={getToken("text.low")}>
-        {t(
-          isShort
-            ? "looper.pnlHistory.definitionShort"
-            : "looper.pnlHistory.definition",
-        )}
+        {t("looper.pnlHistory.definition")}
       </Text>
     </Stack>
   )

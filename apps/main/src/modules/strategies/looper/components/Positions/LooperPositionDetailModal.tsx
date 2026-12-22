@@ -3,12 +3,14 @@ import {
   Box,
   Button,
   Flex,
+  Grid,
   LoadingButton,
   Modal,
   ModalBody,
   ModalFooter,
   ModalHeader,
   Separator,
+  Skeleton,
   Stack,
   Text,
   ValueStats,
@@ -31,17 +33,17 @@ import {
 } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
 import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
 import { LooperPnlHistory } from "@/modules/strategies/looper/components/Positions/LooperPnlHistory"
+import { LooperPositionTotals } from "@/modules/strategies/looper/components/Positions/LooperPositionTotals"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
 import { LooperPositionTitle } from "@/modules/strategies/looper/components/Shared/LooperPositionTitle"
-import { LooperRealizedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperRealizedPnlBreakdown"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
+  useFormatAssetPnl,
   useFormatPnl,
-  useFormatRowPnl,
 } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { type LooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
@@ -51,14 +53,14 @@ import {
 } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { usePositionEntryPrice } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import {
-  pnlAmountColor,
+  assetPnlColor,
   pnlColor,
   type PnlUnit,
-  toShownPnlAmount,
 } from "@/modules/strategies/looper/utils/pnl"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 import {
   getLiquidationPrice,
+  getPriceChange,
   getShownLeverage,
 } from "@/modules/strategies/looper/utils/trade"
 import { scaleHuman } from "@/utils/formatting"
@@ -77,7 +79,7 @@ export const LooperPositionDetailModal: React.FC<
   const display = useResolveAssetDisplay()
   const { byAddress, prime } = useLooperRewards()
   const formatPnl = useFormatPnl()
-  const formatRowPnl = useFormatRowPnl()
+  const formatAssetPnl = useFormatAssetPnl()
   // actions open on top of this modal, which stays for when they close
   const [action, setAction] = useState<{
     kind: LooperPositionAction
@@ -99,21 +101,28 @@ export const LooperPositionDetailModal: React.FC<
     side,
     status,
     pnl,
+    vsHolding,
     collateral,
     debt,
     collateralPriceUsd,
     debtPriceUsd,
     nav,
     size,
-    realized,
+    deposited,
   } = row
   const feeAsset = display(pair.feeAssetId)
   const debtAmount = row.debtAmount ?? 0
   const target = Number(formatUnits(position.targetLeverage, WAD_DECIMALS))
   const entryPrice = usePositionEntryPrice(position, side)
-  const tradedPriceUsd = side === "short" ? debtPriceUsd : collateralPriceUsd
-  const isLiquidatable =
-    tradedPriceUsd > 0 && row.healthFactor > 0 && isFinite(row.healthFactor)
+  const [traded, tradedPriceUsd] =
+    side === "short" ? [debt, debtPriceUsd] : [collateral, collateralPriceUsd]
+  const liquidationPrice =
+    side &&
+    tradedPriceUsd > 0 &&
+    row.healthFactor > 0 &&
+    isFinite(row.healthFactor)
+      ? getLiquidationPrice(side, tradedPriceUsd, row.healthFactor)
+      : null
   const isPaused = status === "paused"
   const isBusy = status !== "active" && !isPaused
   const isExiting = writes.withdraw.isPending || writes.close.isPending
@@ -128,6 +137,21 @@ export const LooperPositionDetailModal: React.FC<
   const cur = (value: number, symbol: string) =>
     t("common:currency", { value, symbol })
   const usd = (value: number) => t("common:currency", { value })
+  const fromCurrent = (price: number | null | undefined) =>
+    price && tradedPriceUsd > 0 ? (
+      <BreakdownValue
+        side="bottom"
+        tooltipSize="small"
+        breakdown={t("looper.trade.currentPriceValue", {
+          asset: traded.symbol,
+          price: tradedPriceUsd,
+        })}
+      >
+        {t("looper.trade.fromCurrent", {
+          change: getPriceChange(tradedPriceUsd, price),
+        })}
+      </BreakdownValue>
+    ) : undefined
 
   const stat = (
     label: React.ReactNode,
@@ -136,11 +160,15 @@ export const LooperPositionDetailModal: React.FC<
       bottom,
       logoId,
       isLoading,
-    }: { bottom?: string; logoId?: string; isLoading?: boolean } = {},
+    }: {
+      bottom?: React.ReactNode
+      logoId?: string
+      isLoading?: boolean
+    } = {},
   ) => {
     const text = (
       <Text fs="p3" fw={500} lh={1}>
-        {value}
+        {isLoading ? <Skeleton width="4em" height="1em" /> : value}
       </Text>
     )
     return (
@@ -148,7 +176,6 @@ export const LooperPositionDetailModal: React.FC<
         wrap
         size="small"
         font="secondary"
-        isLoading={isLoading}
         customLabel={<ValueStatsLabel>{label}</ValueStatsLabel>}
         customValue={
           logoId ? (
@@ -165,7 +192,10 @@ export const LooperPositionDetailModal: React.FC<
             text
           )
         }
-        bottomLabel={logoId ? undefined : bottom}
+        customBottomLabel={
+          !logoId &&
+          bottom && <ValueStatsBottomValue>{bottom}</ValueStatsBottomValue>
+        }
       />
     )
   }
@@ -211,10 +241,7 @@ export const LooperPositionDetailModal: React.FC<
 
   const otherUnit = pnlUnit === "usd" ? "percent" : "usd"
   const pnlIn = (unit: PnlUnit) =>
-    pnl &&
-    (unit === "usd"
-      ? formatRowPnl(pnl)
-      : formatPnl(pnl.percent, "percent", pnl.isApprox))
+    pnl && formatPnl(pnl[unit], unit, pnl.isApprox)
 
   return (
     <>
@@ -239,7 +266,7 @@ export const LooperPositionDetailModal: React.FC<
                 isReady={isModalOpen}
               />
             ) : (
-              <Flex gap="xl" wrap>
+              <Grid columnWidth={130} columnGap="xl" rowGap="l">
                 <ValueStats
                   wrap
                   size="medium"
@@ -248,13 +275,7 @@ export const LooperPositionDetailModal: React.FC<
                   customValue={
                     <ValueStatsValue
                       size="medium"
-                      sx={{
-                        color:
-                          pnl &&
-                          (pnlUnit === "usd"
-                            ? pnlAmountColor(pnl)
-                            : pnlColor(pnl.percent)),
-                      }}
+                      sx={{ color: pnl && pnlColor(pnl[pnlUnit]) }}
                     >
                       <BreakdownValue
                         font="primary"
@@ -274,6 +295,23 @@ export const LooperPositionDetailModal: React.FC<
                     )
                   }
                 />
+                {vsHolding && (
+                  <ValueStats
+                    wrap
+                    size="medium"
+                    label={t("looper.positions.vsHolding", {
+                      symbol: debt.symbol,
+                    })}
+                    customValue={
+                      <ValueStatsValue
+                        size="medium"
+                        sx={{ color: assetPnlColor(vsHolding) }}
+                      >
+                        {formatAssetPnl(vsHolding)}
+                      </ValueStatsValue>
+                    }
+                  />
+                )}
                 <ValueStats
                   wrap
                   size="medium"
@@ -281,7 +319,7 @@ export const LooperPositionDetailModal: React.FC<
                   value={usd(nav * collateralPriceUsd)}
                   bottomLabel={cur(nav, collateral.symbol)}
                 />
-              </Flex>
+              </Grid>
             )}
           </Box>
           <Separator />
@@ -299,26 +337,25 @@ export const LooperPositionDetailModal: React.FC<
                 bottom: usd(debtAmount * debtPriceUsd),
                 logoId: debt.logoId,
               })}
+              <LooperPositionTotals row={row} />
               {side &&
                 stat(
                   t("looper.trade.entryPrice"),
                   entryPrice.data
                     ? usd(entryPrice.data)
                     : t("common:notAvailable"),
-                  { isLoading: entryPrice.isLoading },
+                  {
+                    bottom: fromCurrent(entryPrice.data),
+                    isLoading: entryPrice.isLoading,
+                  },
                 )}
               {side &&
                 stat(
                   t("looper.trade.liquidationPrice"),
-                  isLiquidatable
-                    ? usd(
-                        getLiquidationPrice(
-                          side,
-                          tradedPriceUsd,
-                          row.healthFactor,
-                        ),
-                      )
-                    : t("common:notAvailable"),
+                  liquidationPrice === null
+                    ? t("common:notAvailable")
+                    : usd(liquidationPrice),
+                  { bottom: fromCurrent(liquidationPrice) },
                 )}
               {stat(
                 t("common:healthFactor"),
@@ -354,11 +391,17 @@ export const LooperPositionDetailModal: React.FC<
               )}
               {stat(
                 t("looper.positions.deposited"),
-                cur(
-                  Number(formatUnits(position.principal, collateral.decimals)),
-                  collateral.symbol,
-                ),
-                { logoId: collateral.logoId },
+                deposited
+                  ? cur(deposited.amount, collateral.symbol)
+                  : t("common:notAvailable"),
+                {
+                  bottom:
+                    deposited && deposited.usd !== null
+                      ? usd(deposited.usd)
+                      : undefined,
+                  logoId: collateral.logoId,
+                  isLoading: row.isPnlLoading,
+                },
               )}
               {stat(
                 t("common:tradeLimit"),
@@ -382,36 +425,6 @@ export const LooperPositionDetailModal: React.FC<
                   feeAsset.symbol,
                 ),
                 { logoId: feeAsset.logoId },
-              )}
-              {!(realized && toShownPnlAmount(realized.pnl).value === 0) && (
-                <ValueStats
-                  wrap
-                  size="small"
-                  font="secondary"
-                  label={t("looper.positions.realizedPnl")}
-                  isLoading={row.isRealizedPnlLoading}
-                  customValue={
-                    <Text
-                      fs="p3"
-                      fw={500}
-                      lh={1}
-                      color={
-                        realized ? pnlAmountColor(realized.pnl) : undefined
-                      }
-                    >
-                      <BreakdownValue
-                        breakdown={
-                          realized && (
-                            <LooperRealizedPnlBreakdown realized={realized} />
-                          )
-                        }
-                      >
-                        {(realized && formatRowPnl(realized.pnl)) ??
-                          t("common:notAvailable")}
-                      </BreakdownValue>
-                    </Text>
-                  }
-                />
               )}
               {prime &&
                 primeStat &&

@@ -13,6 +13,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { groupBy, values } from "remeda"
 
+import { LooperClosedPositions } from "@/modules/strategies/looper/components/Positions/LooperClosedPositions"
 import { LooperPairPositions } from "@/modules/strategies/looper/components/Positions/LooperPairPositions"
 import {
   SChevron,
@@ -33,9 +34,8 @@ export const LooperPositionsCard: React.FC = () => {
   const evmAddress = useEvmAddress()
   const { saved } = useSavedLooperAccount()
   const isOpen = useLooperStore((s) => s.positionsExpanded)
-  const { sections, summary, count, isLoaded } = useLooperPositionSections({
-    readPnl: isOpen,
-  })
+  const { sections, closed, summary, count, isLoaded } =
+    useLooperPositionSections({ readPnl: isOpen })
   const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
   const [loadedFor, setLoadedFor] = useState<string>()
   if (isLoaded && loadedFor !== evmAddress) setLoadedFor(evmAddress)
@@ -46,7 +46,8 @@ export const LooperPositionsCard: React.FC = () => {
   if (!evmAddress) return null
 
   const isLoading = loadedFor !== evmAddress
-  const hasPositions = !isLoading && count > 0
+  const hasOpenPositions = count > 0
+  const hasPositions = !isLoading && (hasOpenPositions || closed.length > 0)
   const isShown = isLoading ? saved.count > 0 : hasPositions
 
   if (!isShown) return null
@@ -66,7 +67,9 @@ export const LooperPositionsCard: React.FC = () => {
             <Text as="h2" font="primary" fs="base" fw={500}>
               {t("common:myPositions")}
             </Text>
-            {hasPositions && <SCountBadge>{count}</SCountBadge>}
+            {hasPositions && hasOpenPositions && (
+              <SCountBadge>{count}</SCountBadge>
+            )}
           </Flex>
           {hasPositions && (
             <SCollapseTrigger
@@ -91,11 +94,17 @@ export const LooperPositionsCard: React.FC = () => {
         }
       >
         {isLoading ? (
-          <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
+          <LooperPositionsSummarySkeleton
+            hasTotalPnl={isOpen}
+            hasRewards={saved.hasRewards}
+          />
         ) : (
           <LooperPositionsSummary
             netValueUsd={summary.netValueUsd}
             exposureUsd={summary.exposureUsd}
+            totalPnl={isOpen ? summary.totalPnl : undefined}
+            // without open positions, the page shows them outside the card
+            hasRewards={hasOpenPositions}
           />
         )}
       </SFoldArea>
@@ -122,6 +131,7 @@ export const LooperPositionsCard: React.FC = () => {
                 )}
               </Flex>
             ))}
+            <LooperClosedPositions rows={closed} />
           </Flex>
         </CollapsibleContent>
       </CollapsibleRoot>

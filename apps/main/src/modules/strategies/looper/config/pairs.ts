@@ -84,7 +84,7 @@ const SOL = "1000752"
 const PAXG = "39"
 export const USDT_WH = "23"
 export const USDC_WH = "21"
-const EURC = "44"
+export const EURC = "44"
 
 // USD assets outside eMode. By id: SIGIL, 2-Pool-BIL, 2-Pool-apyUSD.
 export const USD_PEGGED = [
@@ -96,10 +96,6 @@ export const USD_PEGGED = [
   "10055",
   "146",
 ]
-
-// Collateral that earns its own yield, which shows as its price rising against
-// the debt asset, so a yield loop on it counts PnL in the debt asset.
-export const YIELD_BEARING = [VDOT_ASSET_ID, PRIME_ASSET_ID]
 
 const CRYPTO = [TBTC, ETH_ASSET_ID, SOL, PAXG, DOT_ASSET_ID]
 const STABLES = [USDT_WH, USDC_WH, EURC]

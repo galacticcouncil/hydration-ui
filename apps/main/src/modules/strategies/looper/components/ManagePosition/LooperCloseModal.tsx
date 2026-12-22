@@ -25,10 +25,7 @@ import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Share
 import { LooperPositionTitle } from "@/modules/strategies/looper/components/Shared/LooperPositionTitle"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
-import {
-  useFormatPnl,
-  useFormatRowPnl,
-} from "@/modules/strategies/looper/hooks/useFormatPnl"
+import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
@@ -59,7 +56,6 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   const { t } = useTranslation(["strategies", "common"])
   const { pnl } = row
   const formatPnl = useFormatPnl()
-  const formatRowPnl = useFormatRowPnl()
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
   const debt = display(pair.debtAssetId)
@@ -87,11 +83,13 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
     label: React.ReactNode,
     value: React.ReactNode,
     bottom?: string,
+    isLoading?: boolean,
   ) => (
     <ValueStats
       wrap
       size="small"
       font="secondary"
+      isLoading={isLoading}
       customLabel={<ValueStatsLabel>{label}</ValueStatsLabel>}
       customValue={
         <Text fs="p3" fw={500} lh={1}>
@@ -134,9 +132,12 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
             <BreakdownValue
               breakdown={pnl && <LooperPnlBreakdown row={row} pnl={pnl} />}
             >
-              {(pnl && formatRowPnl(pnl)) ?? t("common:notAvailable")}
+              {pnl
+                ? formatPnl(pnl.usd, "usd", pnl.isApprox)
+                : t("common:notAvailable")}
             </BreakdownValue>,
-            pnl ? formatPnl(pnl.percent, "percent") : undefined,
+            pnl ? formatPnl(pnl.percent, "percent", pnl.isApprox) : undefined,
+            row.isPnlLoading,
           )}
           {stat(
             t("looper.positions.leverage"),

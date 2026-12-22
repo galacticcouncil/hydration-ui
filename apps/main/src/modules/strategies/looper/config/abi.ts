@@ -1,4 +1,4 @@
-import { parseAbi } from "viem"
+import { parseAbi, parseAbiItem } from "viem"
 
 const PARAMS_COMPONENTS = [
   { name: "collateral", type: "address" },
@@ -184,7 +184,6 @@ export const LOOPER_POSITION_ABI = [
   view("collateral", "uint256"),
   view("debt", "uint256"),
   view("nav", "uint256"),
-  view("pnl", "int256"),
   {
     type: "event",
     name: "LadderStopped",
@@ -200,6 +199,14 @@ export const AAVE_ORACLE_ABI = parseAbi([
   "function getPriceOracle() view returns (address)",
   "function getAssetPrice(address asset) view returns (uint256)",
 ])
+
+// the Aave pool's; user is the account that held the aTokens
+export const AAVE_WITHDRAW_EVENT = parseAbiItem(
+  "event Withdraw(address indexed reserve, address indexed user, address indexed to, uint256 amount)",
+)
+export const ERC20_TRANSFER_EVENT = parseAbiItem(
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
+)
 
 // ILooperPosition enums, by ordinal.
 export enum Ladder {

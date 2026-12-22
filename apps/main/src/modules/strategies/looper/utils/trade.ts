@@ -115,3 +115,7 @@ export const getLiquidationPrice = (
   priceUsd: number,
   healthFactor: number,
 ) => (side === "long" ? priceUsd / healthFactor : priceUsd * healthFactor)
+
+/** In percent. */
+export const getPriceChange = (from: number, to: number) =>
+  (to / from - 1) * 100

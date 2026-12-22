@@ -13,6 +13,7 @@ import {
   MenuSelectionItem,
   Paper,
   PositionCard,
+  Skeleton,
   Stack,
   Text,
   Tooltip,
@@ -44,10 +45,7 @@ import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Share
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
 import { SMenuLabelText } from "@/modules/strategies/looper/components/Shared/MenuLabelText.styled"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
-import {
-  useFormatPnl,
-  useFormatRowPnl,
-} from "@/modules/strategies/looper/hooks/useFormatPnl"
+import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
 import { pnlColor, type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
@@ -66,7 +64,6 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
-  const formatRowPnl = useFormatRowPnl()
   const { isMobile } = useBreakpoints()
   const writes = useLooperPositionWrites()
   const [detailId, setDetailId] = useState<bigint | null>(null)
@@ -166,62 +163,66 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                       size="small"
                       font="secondary"
                       label={t("looper.positions.pnl")}
-                      isLoading={row.isPnlLoading}
                       customValue={
-                        // clicks here, the tooltip's too, don't open the position
-                        <Flex
-                          width="fit-content"
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => e.stopPropagation()}
-                        >
-                          <Tooltip
-                            side="left"
-                            maxWidth={pxToRem(288)}
-                            // on mobile a tap switches the unit; the position's
-                            // modal has the breakdown
-                            text={
-                              pnl &&
-                              !isMobile && (
-                                <LooperPnlBreakdown row={row} pnl={pnl} />
-                              )
-                            }
-                            asChild
+                        row.isPnlLoading ? (
+                          <Text fs="p3" lh={1}>
+                            <Skeleton width="4em" height="1em" />
+                          </Text>
+                        ) : (
+                          // clicks here, the tooltip's too, don't open the position
+                          <Flex
+                            width="fit-content"
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                           >
-                            <SPnlToggle
-                              type="button"
-                              aria-description={
-                                pnlUnit === "usd"
-                                  ? t("looper.positions.pnlShowPercent")
-                                  : t("looper.positions.pnlShowUsd")
+                            <Tooltip
+                              side="left"
+                              maxWidth={pxToRem(288)}
+                              // on mobile a tap switches the unit; the position's
+                              // modal has the breakdown
+                              text={
+                                pnl &&
+                                !isMobile && (
+                                  <LooperPnlBreakdown row={row} pnl={pnl} />
+                                )
                               }
-                              onClick={onPnlUnitToggle}
+                              asChild
                             >
-                              {!pnl ? (
-                                <Text fs="p3" fw={500} lh={1}>
-                                  {t("common:notAvailable")}
-                                </Text>
-                              ) : pnlUnit === "usd" ? (
-                                <Text fs="p3" fw={500} lh={1}>
-                                  {formatRowPnl(pnl) ??
-                                    t("common:notAvailable")}
-                                </Text>
-                              ) : (
-                                <Text
-                                  fs="p3"
-                                  fw={500}
-                                  lh={1}
-                                  color={pnlColor(pnl.percent)}
-                                >
-                                  {formatPnl(
-                                    pnl.percent,
-                                    "percent",
-                                    pnl.isApprox,
-                                  )}
-                                </Text>
-                              )}
-                            </SPnlToggle>
-                          </Tooltip>
-                        </Flex>
+                              <SPnlToggle
+                                type="button"
+                                aria-description={
+                                  pnlUnit === "usd"
+                                    ? t("looper.positions.pnlShowPercent")
+                                    : t("looper.positions.pnlShowUsd")
+                                }
+                                onClick={onPnlUnitToggle}
+                              >
+                                {!pnl ? (
+                                  <Text fs="p3" fw={500} lh={1}>
+                                    {t("common:notAvailable")}
+                                  </Text>
+                                ) : pnlUnit === "usd" ? (
+                                  <Text fs="p3" fw={500} lh={1}>
+                                    {formatPnl(pnl.usd, "usd", pnl.isApprox)}
+                                  </Text>
+                                ) : (
+                                  <Text
+                                    fs="p3"
+                                    fw={500}
+                                    lh={1}
+                                    color={pnlColor(pnl.percent)}
+                                  >
+                                    {formatPnl(
+                                      pnl.percent,
+                                      "percent",
+                                      pnl.isApprox,
+                                    )}
+                                  </Text>
+                                )}
+                              </SPnlToggle>
+                            </Tooltip>
+                          </Flex>
+                        )
                       }
                     />
                     <ValueStats

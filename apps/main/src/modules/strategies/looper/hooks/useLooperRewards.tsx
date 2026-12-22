@@ -54,6 +54,7 @@ import {
   getLooperClaimSummary,
   getPositionRewardsListing,
   getPrimeForwardAmount,
+  type PrimeProgram,
   sumRewardsUsd,
 } from "@/modules/strategies/looper/utils/rewards"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -85,7 +86,11 @@ const useLooperRewardsValue = () => {
   const queryClient = useQueryClient()
   const { config, market } = useMoneyMarket()
   const { data: owned, isError: isOwnedError } = useOwnedLooperPositions()
-  const { data: reserves, isError: isReservesError } = useMarketReserves()
+  const {
+    data: reserves,
+    isPending: isReservesPending,
+    isError: isReservesError,
+  } = useMarketReserves()
 
   const {
     data,
@@ -144,7 +149,8 @@ const useLooperRewardsValue = () => {
   const distributor = useRewardsDistributorAccounts(
     owned?.map(({ address }) => address) ?? [],
   )
-  const { isDeployed, reward, asset, latest, liveTree, root } = distributor
+  const { isDeployed, reward, asset, latest, liveTree, root, reads } =
+    distributor
   const owner = evmAddress?.toLowerCase() as Hex | undefined
   const { data: pending, dataUpdatedAt: pendingReadAt } = useQuery(
     rewardsDistributorPendingRootQuery(rpc, isDeployed, owner),
@@ -167,6 +173,16 @@ const useLooperRewardsValue = () => {
   const prime =
     isDeployed && asset && market.market === DEFAULT_MARKET ? asset : undefined
   const primePriceUsd = useRewardPriceUsd(reward)
+  // on its own, so that totals don't depend on the other rewards' reads
+  const program = useMemo(
+    (): PrimeProgram | null =>
+      reads && {
+        ...reads,
+        decimals: asset?.decimals,
+        priceUsd: { data: primePriceUsd, isPending: isReservesPending },
+      },
+    [asset?.decimals, isReservesPending, primePriceUsd, reads],
+  )
 
   const rewarded = useMemo(() => {
     if (!data || !reserves) return []
@@ -315,6 +331,7 @@ const useLooperRewardsValue = () => {
       primePriceUsd,
       byAddress,
       prime,
+      program,
       primeClaim,
       isLoaded,
       isSettled,
@@ -325,6 +342,7 @@ const useLooperRewardsValue = () => {
       primePriceUsd,
       byAddress,
       prime,
+      program,
       primeClaim,
       isLoaded,
       isSettled,

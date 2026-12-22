@@ -17,10 +17,12 @@ import { LINKS } from "@/config/navigation"
 import { SortingProps } from "@/hooks/useDataTableUrlSorting"
 import { type PortfolioLooperAction } from "@/modules/portfolio/looper/PortfolioLooperActions"
 import { PortfolioLooperSkeleton } from "@/modules/portfolio/looper/PortfolioLooperSkeleton"
+import { PortfolioLooperSummary } from "@/modules/portfolio/looper/PortfolioLooperSummary"
 import { PortfolioLooperTable } from "@/modules/portfolio/looper/PortfolioLooperTable"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
 import { SPortfolioChainsList } from "@/modules/portfolio/overview/PortfolioOverview.styled"
 import { LooperPositionModals } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
+import { LooperClosedPositions } from "@/modules/strategies/looper/components/Positions/LooperClosedPositions"
 import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionSections } from "@/modules/strategies/looper/hooks/useLooperPositionSections"
@@ -33,7 +35,8 @@ type PortfolioLooperProps = {
 export const PortfolioLooper: FC<PortfolioLooperProps> = ({ sortingProps }) => {
   const { t } = useTranslation(["wallet", "strategies", "common"])
   const evmAddress = useEvmAddress()
-  const { sections, isSettled } = useLooperPositionSections()
+  const { sections, closed, summary, isPositionsLoaded, isSettled } =
+    useLooperPositionSections()
   const writes = useLooperPositionWrites()
   const [modal, setModal] = useState<{
     action: PortfolioLooperAction
@@ -51,8 +54,12 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = ({ sortingProps }) => {
 
   return (
     <>
-      {sections.length ? (
+      {sections.length || closed.length ? (
         <SPortfolioChainsList>
+          <PortfolioLooperSummary
+            netValueUsd={isPositionsLoaded ? summary.netValueUsd : null}
+            totalPnl={summary.totalPnl}
+          />
           {sections.map(({ kind, rows, netValueUsd }) => (
             <CollapsibleRoot key={kind} defaultOpen>
               <CollapsibleTrigger asChild>
@@ -87,6 +94,21 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = ({ sortingProps }) => {
               </CollapsibleContent>
             </CollapsibleRoot>
           ))}
+          <LooperClosedPositions
+            rows={closed}
+            trigger={
+              <PortfolioChainHeader
+                isExpandable
+                isLoading={false}
+                name={t("strategies:looper.positions.closed")}
+                badge={
+                  <Chip size="extra-small" rounded>
+                    {closed.length}
+                  </Chip>
+                }
+              />
+            }
+          />
         </SPortfolioChainsList>
       ) : (
         <EmptyState

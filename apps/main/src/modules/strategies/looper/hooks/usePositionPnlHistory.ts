@@ -4,16 +4,21 @@ import {
   queryOptions,
   useQueries,
   useQuery,
+  type UseQueryResult,
 } from "@tanstack/react-query"
 import {
   millisecondsInHour,
+  millisecondsInMinute,
   secondsInDay,
   secondsInHour,
 } from "date-fns/constants"
+import { mapValues, pick } from "remeda"
 import { type Hex, multicall3Abi } from "viem"
 
 import {
   AAVE_ORACLE_ABI,
+  AAVE_WITHDRAW_EVENT,
+  ERC20_TRANSFER_EVENT,
   Ladder,
   LOOPER_POSITION_ABI,
 } from "@/modules/strategies/looper/config/abi"
@@ -22,17 +27,18 @@ import {
   LOOPER_FACTORY_DEPLOY_BLOCK,
   type TradeSide,
 } from "@/modules/strategies/looper/config/pairs"
-import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import {
+  type ClosedLooperPosition,
+  type LooperPosition,
+} from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { getEntryPrice } from "@/modules/strategies/looper/utils/entryPrice"
 import { type PrincipalChange } from "@/modules/strategies/looper/utils/pnlBreakdown"
 import {
-  type CostStep,
-  type CostUnit,
+  hasUnreadClose,
   PNL_RANGE_MS,
-  toCostSteps,
 } from "@/modules/strategies/looper/utils/pnlHistory"
 import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
-import { useLooperStore } from "@/states/looper"
+import { type SavedClosedPosition, useLooperStore } from "@/states/looper"
 
 type Evm = TProviderContext["evm"]
 
@@ -54,6 +60,14 @@ export type PnlHistoryPoint = {
   // the collateral's and the debt's USD prices at the Aave oracle
   price: bigint
   debtPrice: bigint
+  // swap intents submitted so far; it only grows, and not while closed
+  nonce: bigint
+}
+
+/** A change of the principal; the one to zero comes with what the close paid. */
+export type PrincipalStep = PnlHistoryPoint & {
+  // base units of each asset
+  payout?: { collateral: bigint; debt: bigint }
 }
 
 export type PnlHistory = {
@@ -112,13 +126,15 @@ const readAnchor = async (evm: Evm, block: bigint): Promise<Anchor> => {
   return { block, time }
 }
 
+// a fork such as lark starts its blocks over, with the factory already there; it
+// can reuse a mainnet position's address, so nothing read from it is saved
+const isForkAt = (head: bigint) => head < LOOPER_FACTORY_DEPLOY_BLOCK
+
 const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
   const { creationBlocks } = cacheOf(evm)
   const cached = creationBlocks.get(address)
   if (cached !== undefined) return cached
-  // a fork such as lark starts its blocks over, with the factory already there;
-  // it can reuse a mainnet position's address, so its blocks are not saved
-  const isFork = head < LOOPER_FACTORY_DEPLOY_BLOCK
+  const isFork = isForkAt(head)
   const store = useLooperStore.getState()
   const saved = isFork ? undefined : store.creationBlocks[address]
   if (saved !== undefined) return BigInt(saved)
@@ -186,7 +202,7 @@ const readPoint = async (
   const key = `${address}:${block}`
   const cached = pastPoints.get(key)
   if (cached) return cached
-  const read = <F extends "nav" | "principal">(functionName: F) =>
+  const read = <F extends "nav" | "principal" | "nonce">(functionName: F) =>
     evm.readContract({
       address,
       abi: LOOPER_POSITION_ABI,
@@ -201,7 +217,7 @@ const readPoint = async (
       args: [asset],
       blockNumber: block,
     })
-  const [time, nav, principal, price, debtPrice] = await Promise.all([
+  const [time, nav, principal, nonce, price, debtPrice] = await Promise.all([
     evm.readContract({
       // the SDK's client always sets it
       address: evm.chain!.contracts!.multicall3!.address,
@@ -211,21 +227,39 @@ const readPoint = async (
     }),
     read("nav"),
     read("principal"),
+    read("nonce"),
     readPrice(collateral),
     readPrice(debt),
   ])
-  const point = { time: Number(time), block, nav, principal, price, debtPrice }
+  const point = {
+    time: Number(time),
+    block,
+    nav,
+    principal,
+    price,
+    debtPrice,
+    nonce,
+  }
   pastPoints.set(key, point)
   return point
 }
 
-/** Misses changes that cancel out to the same base unit. */
+/**
+ * Between two blocks where the position is closed, a different nonce tells that it
+ * was opened and closed again; one opened without a swap doesn't raise it. Changes
+ * that cancel out to the same principal above zero are missed: every ramp and
+ * rebalance raises the nonce too, and following them takes five times the reads.
+ */
 const findPrincipalChanges = async (
   lo: PnlHistoryPoint,
   hi: PnlHistoryPoint,
   read: (block: bigint) => Promise<PnlHistoryPoint>,
 ): Promise<PnlHistoryPoint[]> => {
-  if (lo.principal === hi.principal) return []
+  if (
+    lo.principal === hi.principal &&
+    (hi.principal > 0n || lo.nonce === hi.nonce)
+  )
+    return []
   if (hi.block - lo.block <= 1n) return [hi]
   const mid = await read((lo.block + hi.block) / 2n)
   const halves = await Promise.all([
@@ -256,6 +290,67 @@ const readPrincipalHistory = async (
   const changes = await findPrincipalChanges(creation, latest, read)
   return { changes: [creation, ...changes], head, read }
 }
+
+// each history takes some twenty reads in a row; a wallet with dozens of closed
+// positions would otherwise crowd out what its open ones need
+const CLOSE_LANES = 3
+const closeLanes: Promise<unknown>[] = Array(CLOSE_LANES).fill(
+  Promise.resolve(),
+)
+let nextLane = 0
+
+const inCloseLane = <T>(read: () => Promise<T>): Promise<T> => {
+  const lane = nextLane++ % CLOSE_LANES
+  const turn = closeLanes[lane]!.then(read)
+  closeLanes[lane] = turn.catch(() => undefined)
+  return turn
+}
+
+/**
+ * What a close paid, from its block's logs: state doesn't keep it. The contract
+ * pays whoever holds the position's NFT. The fee refund and loose collateral sent
+ * along are left out: neither is the position's result.
+ */
+const readClosePayout = async (
+  evm: Evm,
+  { address, collateral, debt }: PositionRef,
+  pool: Hex,
+  block: bigint,
+) => {
+  const range = { fromBlock: block, toBlock: block, strict: true } as const
+  const [withdrawal] = await evm.getLogs({
+    ...range,
+    address: pool,
+    event: AAVE_WITHDRAW_EVENT,
+    args: { reserve: collateral, user: address },
+  })
+  if (!withdrawal) throw new Error("The close's withdrawal wasn't found")
+  const leftovers = await evm.getLogs({
+    ...range,
+    address: debt,
+    event: ERC20_TRANSFER_EVENT,
+    args: { from: address, to: withdrawal.args.to },
+  })
+  return {
+    collateral: withdrawal.args.amount,
+    debt: leftovers.reduce((sum, { args }) => sum + args.value, 0n),
+  }
+}
+
+/** The changes to zero with what each close paid. */
+const addPayouts = (
+  changes: PnlHistoryPoint[],
+  readPayout: (block: bigint) => Promise<PrincipalStep["payout"]>,
+): Promise<PrincipalStep[]> =>
+  Promise.all(
+    changes.map(async (change) =>
+      // the contract lets a closed position be opened again, so there can be more
+      // than one
+      change.principal === 0n
+        ? { ...change, payout: await readPayout(change.block) }
+        : change,
+    ),
+  )
 
 /** Every change of the principal, with the position settled before and after its swaps. */
 const readPrincipalChanges = async (
@@ -332,25 +427,115 @@ const readPrincipalChanges = async (
   )
 }
 
-export const positionCostBasisQuery = (
+// a failed read, or a payout missing from it, is tried again
+const retryUnread = ({
+  state: { data },
+}: {
+  state: { data?: PrincipalStep[] }
+}) => (data && !hasUnreadClose(data) ? false : millisecondsInMinute)
+
+export const positionPrincipalHistoryQuery = (
   evm: Evm,
   position: PositionRef,
+  pool: Hex,
   principal: bigint,
-  unit: CostUnit,
 ) =>
   queryOptions({
     queryKey: [
       LOOPER_QUERY_KEY_PREFIX,
-      "costBasis",
+      "principalHistory",
       position.address,
-      unit,
       principal.toString(),
     ],
-    queryFn: async (): Promise<CostStep[]> => {
+    queryFn: async (): Promise<PrincipalStep[]> => {
       const { changes } = await readPrincipalHistory(evm, position, principal)
-      return toCostSteps(changes, unit)
+      return addPayouts(changes, (block) =>
+        // only what was realized needs it, so the rest of the history stands
+        readClosePayout(evm, position, pool, block).catch((error) => {
+          console.error(`The payout at ${block} couldn't be read`, error)
+          return undefined
+        }),
+      )
     },
     staleTime: Infinity,
+    refetchInterval: retryUnread,
+  })
+
+type SavedStep = SavedClosedPosition["steps"][number]
+
+const toSavedStep = ({ time, payout, ...step }: PrincipalStep): SavedStep => ({
+  time,
+  ...mapValues(step, String),
+  ...(payout && { payout: mapValues(payout, String) }),
+})
+
+const fromSavedStep = ({
+  time,
+  payout,
+  ...step
+}: SavedStep): PrincipalStep => ({
+  time,
+  ...mapValues(step, BigInt),
+  ...(payout && { payout: mapValues(payout, BigInt) }),
+})
+
+/**
+ * The finished result of a closed position, once it was read. It holds while the
+ * position's nonce is still the saved one.
+ */
+export const readSavedClose = async (evm: Evm, address: Hex) => {
+  const saved = useLooperStore.getState().closedPositions[address]
+  if (!saved || isForkAt(await evm.getBlockNumber())) return undefined
+  const steps = saved.steps.map(fromSavedStep)
+  return { pair: saved.pair, nonce: steps.at(-1)?.nonce, steps }
+}
+
+type CloseMarket = { POOL: Hex; POOL_ADDRESSES_PROVIDER: Hex }
+
+/** Its principal changes, the ones to zero with what the close paid. */
+const readClose = async (
+  evm: Evm,
+  position: PositionRef,
+  pool: Hex,
+): Promise<{ steps: PrincipalStep[]; head: bigint }> => {
+  const { changes, head } = await readPrincipalHistory(evm, position, 0n)
+  const steps = await addPayouts(changes, (block) =>
+    readClosePayout(evm, position, pool, block),
+  )
+  return { steps, head }
+}
+
+export const positionCloseQuery = (
+  evm: Evm,
+  {
+    address,
+    pair,
+    nonce,
+  }: Pick<ClosedLooperPosition, "address" | "pair" | "nonce">,
+  { POOL, POOL_ADDRESSES_PROVIDER }: CloseMarket,
+) =>
+  queryOptions({
+    queryKey: [LOOPER_QUERY_KEY_PREFIX, "close", address, nonce.toString()],
+    queryFn: async (): Promise<PrincipalStep[]> => {
+      const saved = await readSavedClose(evm, address)
+      if (saved?.nonce === nonce) return saved.steps
+      const { steps, head } = await inCloseLane(() =>
+        readClose(evm, toRef({ address, pair }, POOL_ADDRESSES_PROVIDER), POOL),
+      )
+      if (!isForkAt(head))
+        useLooperStore.getState().saveClosedPosition(address, {
+          pair: pick(pair, [
+            "collateralAssetId",
+            "debtAssetId",
+            "collateral",
+            "debt",
+          ]),
+          steps: steps.map(toSavedStep),
+        })
+      return steps
+    },
+    staleTime: Infinity,
+    refetchInterval: retryUnread,
   })
 
 export const positionEntryPriceQuery = (
@@ -463,7 +648,7 @@ export const positionPnlHistoryQuery = (evm: Evm, position: PositionRef) =>
   })
 
 const toRef = (
-  { address, pair }: Pick<LooperPosition, "address" | "pair">,
+  { address, pair }: Pick<ClosedLooperPosition, "address" | "pair">,
   addressesProvider: Hex,
 ): PositionRef => ({
   address,
@@ -485,22 +670,51 @@ export const usePositionPnlHistory = (position: LooperPosition) => {
   })
 }
 
-export const usePositionCostBases = (
-  positions: { position: LooperPosition; unit: CostUnit }[],
+/**
+ * Pending only until first answered: a query without data counts as pending again
+ * on every retry. Module-level so useQueries memoizes it.
+ */
+export const toHistoryReads = (
+  results: Pick<UseQueryResult<PrincipalStep[]>, "data" | "isFetched">[],
+) => results.map(({ data, isFetched }) => ({ data, isPending: !isFetched }))
+
+export const usePositionPrincipalHistories = (
+  positions: LooperPosition[],
   enabled = true,
 ) => {
   const { evm, isReady } = useRpcProvider()
   const { market } = useMoneyMarket()
   return useQueries({
-    queries: positions.map(({ position, unit }) => ({
-      ...positionCostBasisQuery(
+    queries: positions.map((position) => ({
+      ...positionPrincipalHistoryQuery(
         evm,
         toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+        market.addresses.POOL,
         position.principal,
-        unit,
       ),
       enabled: isReady && enabled,
     })),
+    combine: toHistoryReads,
+  })
+}
+
+/**
+ * Saved results show at once; the rest are read from the chain only when `canRead`,
+ * so that the open positions go first.
+ */
+export const useClosedPositionResults = (
+  positions: ClosedLooperPosition[],
+  { enabled, canRead }: { enabled: boolean; canRead: boolean },
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  const saved = useLooperStore((s) => s.closedPositions)
+  return useQueries({
+    queries: positions.map((position) => ({
+      ...positionCloseQuery(evm, position, market.addresses),
+      enabled: isReady && enabled && (canRead || !!saved[position.address]),
+    })),
+    combine: toHistoryReads,
   })
 }
 

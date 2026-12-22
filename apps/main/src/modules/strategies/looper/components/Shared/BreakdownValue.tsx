@@ -4,15 +4,26 @@ import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 type BreakdownValueProps = TextProps & {
   // what the value consists of; without it, the value is plain text
   breakdown: React.ReactNode
+  side?: React.ComponentProps<typeof Tooltip>["side"]
+  tooltipSize?: React.ComponentProps<typeof Tooltip>["size"]
 }
 
 export const BreakdownValue: React.FC<BreakdownValueProps> = ({
   breakdown,
+  side = "left",
+  tooltipSize,
   ...props
 }) => {
   if (!breakdown) return <Text as="span" {...props} />
   return (
-    <Tooltip side="left" maxWidth={pxToRem(288)} text={breakdown} asChild>
+    <Tooltip
+      side={side}
+      size={tooltipSize}
+      delayDuration={0}
+      maxWidth={pxToRem(288)}
+      text={breakdown}
+      asChild
+    >
       <Text
         as="span"
         decoration={(theme) =>

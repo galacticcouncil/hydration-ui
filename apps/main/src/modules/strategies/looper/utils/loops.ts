@@ -237,6 +237,9 @@ type LoopSide = { assetId: string; eMode: number }
 const eModeOf = (side: LoopSide, usdPegged: string[]) =>
   usdPegged.includes(side.assetId) ? STABLECOINS_EMODE : side.eMode
 
+export const isStablecoin = (side: LoopSide, usdPegged: string[]) =>
+  eModeOf(side, usdPegged) === STABLECOINS_EMODE
+
 export const getLoopKind = (
   collateral: LoopSide,
   debt: LoopSide,

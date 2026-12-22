@@ -2,10 +2,10 @@ import { useTranslation } from "react-i18next"
 
 import {
   type PnlUnit,
+  toShownAssetPnl,
   toShownPnl,
-  toShownPnlAmount,
 } from "@/modules/strategies/looper/utils/pnl"
-import { type PnlAmount } from "@/modules/strategies/looper/utils/positions"
+import { type AssetPnl } from "@/modules/strategies/looper/utils/positions"
 
 /** "≈" marks PnL shown before the exit cost. */
 export const useFormatPnl = () => {
@@ -19,15 +19,11 @@ export const useFormatPnl = () => {
   }
 }
 
-/** A row's PnL, or realized PnL, in its own unit. */
-export const useFormatRowPnl = () => {
+/** A result in an asset, by the amount's size rather than to the cent. */
+export const useFormatAssetPnl = () => {
   const { t } = useTranslation("common")
-  const formatPnl = useFormatPnl()
-  return (pnl: PnlAmount & { isApprox?: boolean }) => {
-    if (pnl.unit === "usd")
-      return pnl.usd === null ? null : formatPnl(pnl.usd, "usd", pnl.isApprox)
-    // by the amount's size, not to the cent
-    const shown = toShownPnlAmount(pnl)
+  return (pnl: AssetPnl) => {
+    const shown = toShownAssetPnl(pnl)
     return t("currency", {
       ...shown,
       prefix: `${pnl.isApprox ? t("approx.short") : ""}${shown.prefix}`,

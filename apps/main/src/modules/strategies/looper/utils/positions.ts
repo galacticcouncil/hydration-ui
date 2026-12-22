@@ -1,4 +1,4 @@
-import { sumBy } from "remeda"
+import { sortBy, sumBy } from "remeda"
 import { formatUnits, type Hex } from "viem"
 
 import { type PositionRewardsStatus } from "@/api/rewardsDistributor.utils"
@@ -8,29 +8,47 @@ import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
   type LooperPair,
   USD_PEGGED,
-  YIELD_BEARING,
 } from "@/modules/strategies/looper/config/pairs"
-import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import {
+  type ClosedLooperPosition,
+  type LooperPosition,
+} from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { type PrincipalStep } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import { getPositionSupplyApy } from "@/modules/strategies/looper/utils/apy"
 import {
   getLoopKind,
+  isStablecoin,
   LOOP_KINDS,
   type LoopKind,
 } from "@/modules/strategies/looper/utils/loops"
 import {
   flattenDustPnl,
-  getDirectionalPnl,
+  getUsdPnl,
   pnlPercent,
 } from "@/modules/strategies/looper/utils/pnl"
 import {
-  type CostStep,
   type CostUnit,
+  hasUnreadClose,
+  ORACLE_DECIMALS,
   toCost,
+  toCostSteps,
+  toDeposited,
   toRealized,
   toWithdrawn,
 } from "@/modules/strategies/looper/utils/pnlHistory"
 import { getNetApy } from "@/modules/strategies/looper/utils/projection"
+import {
+  getEarnedPrime,
+  type PrimeProgram,
+} from "@/modules/strategies/looper/utils/rewards"
 import { getLooperPositionStatus } from "@/modules/strategies/looper/utils/status"
+import {
+  sumTotals,
+  toPnlSum,
+  type TotalPnl,
+  toTotalPnl,
+  toUnknownTotal,
+} from "@/modules/strategies/looper/utils/totalPnl"
 import {
   getShownLeverage,
   getTradeSide,
@@ -49,48 +67,42 @@ export type LooperPairMarket = {
   debtReserve?: MarketReserve
 }
 
-type CostBasis = { data?: CostStep[]; isPending: boolean }
+type PrincipalHistory = { data?: PrincipalStep[]; isPending: boolean }
 
 type LooperPositionsInput = {
   positions: LooperPosition[]
   markets: LooperPairMarket[]
   display: (assetId: string) => AssetDisplay
-  costBases: ReadonlyMap<Hex, CostBasis>
+  // each position's creation and every change of its principal since
+  principalHistories: ReadonlyMap<Hex, PrincipalHistory>
   // collateral; what closing now would pay, missing while its quote loads or fails
   closeValues: ReadonlyMap<Hex, number>
+  closedPositions: ClosedLooperPosition[]
+  // each closed position's principal changes, with what its close paid
+  closes: ReadonlyMap<Hex, PrincipalHistory>
   rewards: ReadonlyMap<Hex, { prime?: { status?: PositionRewardsStatus } }>
+  // null where no rewards programme is set up
+  program: PrimeProgram | null
+  // when a position is in neither list, as it hasn't been read
+  unread: { isLoading: boolean } | null
   // ms
   now: number
 }
 
-const getMarketKind = ({
-  pair,
-  collateralReserve,
-  debtReserve,
-}: LooperPairMarket) =>
+const getDebtSide = ({ pair, debtReserve }: LooperPairMarket) => ({
+  assetId: pair.debtAssetId,
+  eMode: debtReserve?.eModeCategoryId ?? 0,
+})
+
+const getMarketKind = (market: LooperPairMarket) =>
   getLoopKind(
     {
-      assetId: pair.collateralAssetId,
-      eMode: collateralReserve?.eModeCategoryId ?? 0,
+      assetId: market.pair.collateralAssetId,
+      eMode: market.collateralReserve?.eModeCategoryId ?? 0,
     },
-    { assetId: pair.debtAssetId, eMode: debtReserve?.eModeCategoryId ?? 0 },
+    getDebtSide(market),
     USD_PEGGED,
   )
-
-/**
- * The contract counts PnL in collateral, which misses a long's price move and a
- * yield-bearing collateral's yield. Null where the contract's PnL holds.
- */
-export const getCostUnit = (market: LooperPairMarket): CostUnit | null => {
-  const kind = getMarketKind(market)
-  if (kind === "directional")
-    return getTradeSide(market.pair) === "short" ? null : "usd"
-  return YIELD_BEARING.includes(market.pair.collateralAssetId) ? "debt" : null
-}
-
-/** Realized PnL counts where PnL does, and in collateral where the contract's PnL holds. */
-export const getRealizedUnit = (market: LooperPairMarket): CostUnit =>
-  getCostUnit(market) ?? "collateral"
 
 // Aave reports uint256.max when there is no debt
 const toHealthFactor = (wad: bigint) =>
@@ -144,18 +156,36 @@ export const getShownSize = (pair: LooperPair, input: SizeInput) => {
   }
 }
 
-/** In USD, or in an asset with its USD value next to it. */
-export type PnlAmount =
-  | { unit: "usd"; usd: number | null }
-  | { unit: "asset"; amount: number; symbol: string; usd: number | null }
+export type LooperPnl = { usd: number; percent: number; isApprox: boolean }
 
-/** In USD, or in the debt asset for a yield loop on yield-bearing collateral. */
-export type LooperPnl = PnlAmount & { percent: number; isApprox: boolean }
+/** A result in an asset, with its USD value next to it. */
+export type AssetPnl = {
+  amount: number
+  symbol: string
+  usd: number
+  isApprox: boolean
+}
+
+/** The total with its percentage over everything deposited. */
+const toPositionTotal = (
+  parts: TotalPnl["parts"],
+  depositedUsd: number | null | undefined,
+) => {
+  const total = toTotalPnl(parts)
+  return { ...total, percent: pnlPercent(total.usd ?? 0, depositedUsd ?? 0) }
+}
 
 const getPositionRow = (
   position: LooperPosition,
   market: LooperPairMarket,
-  { display, costBases, closeValues, rewards, now }: LooperPositionsInput,
+  {
+    display,
+    principalHistories,
+    closeValues,
+    rewards,
+    program,
+    now,
+  }: LooperPositionsInput,
 ) => {
   const { pair } = position
   const collateral = display(pair.collateralAssetId)
@@ -163,6 +193,7 @@ const getPositionRow = (
   const collateralPriceUsd = toPriceUsd(market.collateralReserve)
   const debtPriceUsd = toPriceUsd(market.debtReserve)
   const side = getTradeSide(pair)
+  const kind = getMarketKind(market)
 
   const toCollateral = (value: bigint) =>
     Number(formatUnits(value, collateral.decimals))
@@ -182,79 +213,58 @@ const getPositionRow = (
     debtPriceUsd,
   }
 
-  const costUnit = getCostUnit(market)
-  const history = costBases.get(position.address)
-  const costBasis = costUnit ? (history ?? { isPending: false }) : null
+  const history = principalHistories.get(position.address)
+  const getCostStep = (unit: CostUnit) =>
+    history?.data &&
+    toCostSteps(history.data, unit, {
+      collateral: collateral.decimals,
+      debt: debt.decimals,
+    }).at(-1)
+  const costStep = getCostStep("usd")
   // without a quote, PnL stays at the oracle, before the exit cost
   const closeValue = closeValues.get(position.address) ?? null
   const isApprox = closeValue === null
   const getPnl = (): LooperPnl | null => {
-    if (!costBasis) {
-      const principal = toCollateral(position.principal)
-      const pnl =
-        closeValue === null
-          ? toCollateral(position.pnl)
-          : closeValue - principal
-      return {
-        unit: "usd",
-        usd: toUsd(pnl, collateralPriceUsd),
-        percent: pnlPercent(pnl, principal),
-        isApprox,
-      }
-    }
-    if (!costBasis.data) return null
-    const cost = toCost(costBasis.data.at(-1), collateral.decimals)
-    if (costUnit === "debt") {
-      if (!(collateralPriceUsd > 0 && debtPriceUsd > 0)) return null
-      const value = ((closeValue ?? nav) * collateralPriceUsd) / debtPriceUsd
-      const { usd: amount, percent } = getDirectionalPnl(value, cost)
-      return {
-        unit: "asset",
-        amount,
-        symbol: debt.symbol,
-        usd: amount * debtPriceUsd,
-        percent,
-        isApprox,
-      }
-    }
     const valueUsd = toUsd(closeValue ?? nav, collateralPriceUsd)
-    if (valueUsd === null) return null
-    return { unit: "usd", ...getDirectionalPnl(valueUsd, cost), isApprox }
+    if (!costStep || valueUsd === null) return null
+    const costUsd = toCost(costStep, collateral.decimals)
+    if (costUsd === null) return null
+    return { ...getUsdPnl(valueUsd, costUsd), isApprox }
   }
 
   const pnl = getPnl()
 
-  const costStep = history?.data?.at(-1)
-  const toRealizedAmount = (amount: number): PnlAmount => {
-    switch (getRealizedUnit(market)) {
-      case "usd":
-        return { unit: "usd", usd: amount }
-      case "debt":
-        return {
-          unit: "asset",
-          amount,
-          symbol: debt.symbol,
-          usd: toUsd(amount, debtPriceUsd),
-        }
-      case "collateral":
-        return {
-          unit: "asset",
-          amount,
-          symbol: collateral.symbol,
-          usd: toUsd(amount, collateralPriceUsd),
-        }
+  // what looping earned beyond keeping the debt asset; against a stablecoin it
+  // would repeat the PnL
+  const getVsHolding = (): AssetPnl | null => {
+    if (kind !== "yield" || isStablecoin(getDebtSide(market), USD_PEGGED))
+      return null
+    const debtCostStep = getCostStep("debt")
+    if (!debtCostStep || !(collateralPriceUsd > 0 && debtPriceUsd > 0))
+      return null
+    const cost = toCost(debtCostStep, collateral.decimals)
+    if (cost === null) return null
+    const value = ((closeValue ?? nav) * collateralPriceUsd) / debtPriceUsd
+    const amount = value - cost
+    return {
+      amount,
+      symbol: debt.symbol,
+      usd: amount * debtPriceUsd,
+      isApprox,
     }
   }
+
   const getRealized = () => {
-    if (!history?.data) return null
+    if (!costStep || hasUnreadClose(history?.data ?? [])) return null
     const pnl = toRealized(costStep, collateral.decimals)
     const withdrawn = toWithdrawn(costStep, collateral.decimals)
-    return {
-      pnl: toRealizedAmount(pnl),
-      withdrawn: toRealizedAmount(withdrawn),
-      cost: toRealizedAmount(withdrawn - pnl),
-    }
+    if (pnl === null || withdrawn === null) return null
+    return { pnl, withdrawn, cost: withdrawn - pnl }
   }
+  const realized = getRealized()
+  const deposited = costStep ? toDeposited(costStep, collateral.decimals) : null
+  const isLoading = !!history?.isPending
+  const earned = getEarnedPrime(position.address, program)
 
   const supplyApy = market.data
     ? getPositionSupplyApy(
@@ -271,7 +281,7 @@ const getPositionRow = (
     position,
     pair,
     side,
-    kind: getMarketKind(market),
+    kind,
     collateral,
     debt,
     collateralPriceUsd,
@@ -286,12 +296,23 @@ const getPositionRow = (
     debtAmount: getDebtAmount(sizeInput),
     shownSize: getShownSize(pair, sizeInput),
     pnl: pnl && flattenDustPnl(pnl),
-    isPnlLoading: !!costBasis?.isPending,
-    // the unit PnL counts its cost in
-    costUnit: getRealizedUnit(market),
-    // what partial withdrawals paid, the cost they removed and the difference
-    realized: getRealized(),
-    isRealizedPnlLoading: !!history?.isPending,
+    isPnlLoading: isLoading,
+    vsHolding: getVsHolding(),
+    // USD: what withdrawals and an earlier close paid, the cost they removed and
+    // the difference
+    realized,
+    deposited,
+    rewards: earned.rewards,
+    total: toPositionTotal(
+      {
+        pnl: toPnlSum(pnl && pnl.usd, { isApprox, isLoading }),
+        realized: toPnlSum(realized && realized.pnl, { isLoading }),
+        rewards: toPnlSum(earned.rewards && earned.rewards.usd, {
+          isLoading: earned.isLoading,
+        }),
+      },
+      deposited?.usd,
+    ),
     supplyApy,
     borrowApy,
     netApy:
@@ -306,6 +327,82 @@ const getPositionRow = (
 }
 
 export type LooperPositionRow = ReturnType<typeof getPositionRow>
+
+const getClosedPositionRow = (
+  position: ClosedLooperPosition,
+  {
+    display,
+    closes,
+    program,
+  }: Pick<LooperPositionsInput, "display" | "closes" | "program">,
+) => {
+  const { pair, address } = position
+  const collateral = display(pair.collateralAssetId)
+  const debt = display(pair.debtAssetId)
+  const close = closes.get(address)
+  const steps = close?.data ?? []
+  const lastStep = steps.at(-1)
+
+  const getResult = () => {
+    const costStep = toCostSteps(steps, "usd", {
+      collateral: collateral.decimals,
+      debt: debt.decimals,
+    }).at(-1)
+    if (!costStep) return null
+    const payouts = steps.map(({ payout, debtPrice }) => {
+      const amount = Number(formatUnits(payout?.debt ?? 0n, debt.decimals))
+      return {
+        amount,
+        usd: amount * Number(formatUnits(debtPrice, ORACLE_DECIMALS)),
+      }
+    })
+    const paidUsd = toWithdrawn(costStep, collateral.decimals)
+    const deposited = toDeposited(costStep, collateral.decimals)
+    if (paidUsd === null || deposited.usd === null) return null
+    const debtUsd = sumBy(payouts, ({ usd }) => usd)
+    return {
+      deposited: { ...deposited, usd: deposited.usd },
+      paid: {
+        collateral: {
+          amount: Number(formatUnits(costStep.returned, collateral.decimals)),
+          usd: paidUsd - debtUsd,
+        },
+        debt: { amount: sumBy(payouts, ({ amount }) => amount), usd: debtUsd },
+        usd: paidUsd,
+      },
+      pnl: flattenDustPnl(getUsdPnl(paidUsd, deposited.usd)),
+    }
+  }
+
+  const result = getResult()
+  const isLoading = !!close?.isPending
+  const earned = getEarnedPrime(address, program)
+
+  return {
+    position,
+    side: getTradeSide(pair),
+    collateral,
+    debt,
+    // ms
+    closedAt: lastStep ? lastStep.time * 1000 : null,
+    // before rewards; null while it loads and when it couldn't be read
+    result,
+    isLoading,
+    rewards: earned.rewards,
+    total: toPositionTotal(
+      {
+        pnl: toPnlSum(0),
+        realized: toPnlSum(result && result.pnl.usd, { isLoading }),
+        rewards: toPnlSum(earned.rewards && earned.rewards.usd, {
+          isLoading: earned.isLoading,
+        }),
+      },
+      result?.deposited.usd,
+    ),
+  }
+}
+
+export type ClosedLooperPositionRow = ReturnType<typeof getClosedPositionRow>
 
 export type LooperPositionSection = {
   kind: LoopKind
@@ -330,8 +427,18 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
     }
   }).filter((section) => section.rows.length > 0)
 
+  // newest first; those without a date yet, last opened first, at the end
+  const closed = sortBy(
+    input.closedPositions.map((position) =>
+      getClosedPositionRow(position, input),
+    ),
+    [({ closedAt }) => closedAt ?? 0, "desc"],
+    [({ position }) => position.id, "desc"],
+  )
+
   return {
     sections,
+    closed,
     summary: {
       netValueUsd: sumBy(sections, ({ netValueUsd }) => netValueUsd),
       exposureUsd: sumBy(
@@ -341,6 +448,11 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
       lowestHealthFactor: rows.length
         ? Math.min(...rows.map(({ healthFactor }) => healthFactor))
         : null,
+      totalPnl: sumTotals([
+        ...[...rows, ...closed].map(({ total }) => total),
+        // which of the parts it belongs to isn't known either
+        ...(input.unread ? [toUnknownTotal(input.unread)] : []),
+      ]),
     },
   }
 }

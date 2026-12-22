@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   getPnlChartPaint,
+  getPnlFigures,
   selectPnlRange,
   toCost,
   toCostSteps,
@@ -27,7 +28,7 @@ describe("toCostSteps", () => {
     ])
   })
 
-  it("prices each deposit in the debt asset at its own block, for a yield-bearing loop", () => {
+  it("prices each deposit in the debt asset at its own block", () => {
     // vDOT/DOT: 100 vDOT at 1.5 DOT, 50 more at 1.6 DOT, then half withdrawn
     const steps = toCostSteps(
       [
@@ -60,8 +61,8 @@ describe("realized PnL", () => {
     debtPrice: USD,
   }
 
-  it("is the payout above the principal it removed, in the collateral", () => {
-    const steps = toCostSteps([deposit, withdraw], "collateral")
+  it("is the payout above the cost it removed", () => {
+    const steps = toCostSteps([deposit, withdraw])
     expect(toRealized(steps[0], DECIMALS)).toBe(0)
     // 40 x 1.7 / 101.7
     expect(toRealized(steps[1], DECIMALS)).toBeCloseTo(0.6686, 4)
@@ -88,59 +89,48 @@ describe("realized PnL", () => {
     expect(toRealized(steps[1], DECIMALS)).toBeCloseTo(275, 1)
   })
 
-  it("counts a yield-bearing loop's realized PnL in the debt asset", () => {
-    // 100 vDOT at 1.5 DOT; at 1.6 DOT half of an equity of 102 vDOT comes out
-    const steps = toCostSteps(
-      [
-        {
-          block: 1n,
-          nav: 100n,
-          principal: 100n,
-          price: 6n * USD,
-          debtPrice: 4n * USD,
-        },
-        {
-          block: 9n,
-          nav: 51n,
-          principal: 50n,
-          price: 8n * USD,
-          debtPrice: 5n * USD,
-        },
-      ],
-      "debt",
-    )
-    // 51 x 1.6 - 150 / 2
-    expect(toRealized(steps[1], 0)).toBeCloseTo(6.6, 6)
-  })
-
   it("adds up across withdrawals and is not undone by a later deposit", () => {
-    const steps = toCostSteps(
-      [
-        { block: 1n, nav: 100n, principal: 100n, price: USD, debtPrice: USD },
-        // equity 110, 55 out: principal 50, 5 realized
-        { block: 3n, nav: 55n, principal: 50n, price: USD, debtPrice: USD },
-        { block: 5n, nav: 155n, principal: 150n, price: USD, debtPrice: USD },
-        // equity 160, 80 out: principal 75, 5 realized
-        { block: 7n, nav: 80n, principal: 75n, price: USD, debtPrice: USD },
-      ],
-      "collateral",
-    )
+    const steps = toCostSteps([
+      { block: 1n, nav: 100n, principal: 100n, price: USD, debtPrice: USD },
+      // equity 110, 55 out: principal 50, 5 realized
+      { block: 3n, nav: 55n, principal: 50n, price: USD, debtPrice: USD },
+      { block: 5n, nav: 155n, principal: 150n, price: USD, debtPrice: USD },
+      // equity 160, 80 out: principal 75, 5 realized
+      { block: 7n, nav: 80n, principal: 75n, price: USD, debtPrice: USD },
+    ])
     expect(steps.map((step) => toRealized(step, 0))).toEqual([0, 5, 5, 10])
   })
 
-  it("realizes nothing on a close, whose payout the state does not tell", () => {
-    const steps = toCostSteps(
-      [deposit, { ...withdraw, nav: 0n, principal: 0n }],
-      "collateral",
-    )
-    expect(toRealized(steps[1], DECIMALS)).toBe(0)
-    expect(toCost(steps[1], DECIMALS)).toBe(0)
+  it("realizes what a close paid above the cost, the leftover debt asset included", () => {
+    // 100 in at $1; 98 at $1.5 and 2 of an 18-decimal debt asset at $4 come out
+    const close = (payout?: { collateral: bigint; debt: bigint }) =>
+      toCostSteps(
+        [
+          deposit,
+          {
+            block: 9n,
+            nav: 0n,
+            principal: 0n,
+            price: (3n * USD) / 2n,
+            debtPrice: 4n * USD,
+            payout,
+          },
+        ],
+        "usd",
+        { collateral: DECIMALS, debt: 18 },
+      )[1]
+    const closed = close({ collateral: 98_000_000n, debt: 2n * 10n ** 18n })
+    expect(toCost(closed, DECIMALS)).toBe(0)
+    // $147 + $8 - $100
+    expect(toRealized(closed, DECIMALS)).toBeCloseTo(55, 6)
+    // the state alone does not tell what a close paid
+    expect(toRealized(close(), DECIMALS)).toBe(0)
   })
 })
 
 describe("toPnlChartSeries", () => {
   it("gives a 2x long twice the collateral's move, at its deposit price", () => {
-    const point = { principal: 10n ** 6n, debtPrice: USD }
+    const point = { principal: 10n ** 6n, debtPrice: USD, nonce: 0n }
     const deposit = { ...point, nav: 10n ** 6n }
     const series = toPnlChartSeries({
       points: [
@@ -177,51 +167,77 @@ describe("toPnlChartSeries", () => {
     expect(series[2]?.percent).toBeCloseTo(20, 1)
   })
 
-  it("without costs, values the cost basis at each point's own price", () => {
+  it("ends at the oracle, as every point before it", () => {
+    const point = {
+      block: 1n,
+      principal: 100n,
+      price: USD,
+      debtPrice: USD,
+      nonce: 0n,
+    }
     const series = toPnlChartSeries({
-      points: [
-        {
-          time: 1,
-          block: 1n,
-          nav: 90n,
-          principal: 100n,
-          price: USD,
-          debtPrice: USD,
-        },
-      ],
-      costs: null,
+      points: [{ ...point, time: 1, nav: 90n }],
+      costs: toCostSteps([{ ...point, nav: 100n }]),
       decimals: 0,
-      live: { nav: 120n, principal: 100n, priceUsd: 0.5 },
-      now: NOW,
-    })
-    expect(series).toMatchObject([
-      { usd: -10, percent: -10, principalUsd: 100 },
-      { usd: 10, percent: 20, principalUsd: 50 },
-    ])
-  })
-
-  it("ends on what closing now pays, keeping the net value at the oracle", () => {
-    const series = toPnlChartSeries({
-      points: [
-        {
-          time: 1,
-          block: 1n,
-          nav: 90n,
-          principal: 100n,
-          price: USD,
-          debtPrice: USD,
-        },
-      ],
-      costs: toCostSteps([
-        { block: 1n, nav: 100n, principal: 100n, price: USD, debtPrice: USD },
-      ]),
-      decimals: 0,
-      live: { nav: 120n, principal: 100n, priceUsd: 2, closeValue: 110 },
+      live: { nav: 120n, principal: 100n, priceUsd: 2 },
       now: NOW,
     })
     expect(series).toMatchObject([
       { usd: -10, percent: -10, navUsd: 90 },
-      { usd: 120, percent: 120, nav: 120, navUsd: 240 },
+      { usd: 140, percent: 140, nav: 120, navUsd: 240 },
+    ])
+  })
+
+  it("skips a point without a price instead of showing a total loss", () => {
+    const point = {
+      block: 1n,
+      nav: 90n,
+      principal: 100n,
+      debtPrice: USD,
+      nonce: 0n,
+    }
+    const seriesAt = (pastPrice: bigint, priceUsd: number) =>
+      toPnlChartSeries({
+        points: [{ ...point, time: 1, price: pastPrice }],
+        costs: toCostSteps([{ ...point, nav: 100n, price: USD }]),
+        decimals: 0,
+        live: { ...point, priceUsd },
+        now: NOW,
+      }).map(({ time, percent }) => ({ time, percent }))
+
+    const past = { time: 1000, percent: -10 }
+    const live = { time: NOW, percent: -10 }
+    expect(seriesAt(USD, 1)).toEqual([past, live])
+    expect(seriesAt(USD, 0)).toEqual([past])
+    expect(seriesAt(0n, 1)).toEqual([live])
+  })
+
+  it("skips a point whose cost isn't known, as a deposit's price is missing", () => {
+    const at = (block: bigint, principal: bigint, price = USD) => ({
+      time: Number(block),
+      block,
+      nav: principal,
+      principal,
+      price,
+      debtPrice: USD,
+      nonce: 0n,
+    })
+    const seriesOf = (...changes: ReturnType<typeof at>[]) =>
+      toPnlChartSeries({
+        points: [...changes, at(8n, 300n)],
+        costs: toCostSteps(changes),
+        decimals: 0,
+        live: { nav: 300n, principal: 300n, priceUsd: 1 },
+        now: NOW,
+      }).map(({ time }) => time)
+
+    expect(seriesOf(at(1n, 100n), at(5n, 300n, 0n))).toEqual([1000])
+    // known again once everything was taken out in between
+    expect(seriesOf(at(1n, 100n, 0n), at(4n, 0n), at(5n, 300n))).toEqual([
+      4000,
+      5000,
+      8000,
+      NOW,
     ])
   })
 
@@ -233,6 +249,7 @@ describe("toPnlChartSeries", () => {
       principal,
       price: USD,
       debtPrice: USD,
+      nonce: 0n,
     })
     const changes = [at(1n, 100n), at(5n, 300n)]
     const series = toPnlChartSeries({
@@ -249,6 +266,62 @@ describe("toPnlChartSeries", () => {
   })
 })
 
+describe("getPnlFigures", () => {
+  // 100 went in at $1; now worth 120 at $2, of which closing pays 110
+  const row = {
+    pnl: { usd: 120, percent: 120, isApprox: false },
+    nav: 120,
+    navUsd: 240,
+    closeValue: 110,
+    collateralPriceUsd: 2,
+  }
+  const now = { row, principal: 100, costUsd: 100 }
+
+  it("explains the PnL at rest: net value − cost basis − exit cost", () => {
+    expect(getPnlFigures(now)).toEqual({
+      isPast: false,
+      pnl: { usd: 120, percent: 120, isApprox: false },
+      netValue: { amount: 120, usd: 240 },
+      costBasis: { amount: 100, usd: 100 },
+      exitCost: { amount: 10, usd: 20 },
+    })
+  })
+
+  it("has no exit cost, rather than zero, without a quote", () => {
+    const pnl = { usd: 140, percent: 140, isApprox: true }
+    expect(
+      getPnlFigures({ ...now, row: { ...row, pnl, closeValue: null } }),
+    ).toMatchObject({ pnl, netValue: { usd: 240 }, exitCost: null })
+  })
+
+  it("is at the oracle on a past point, whose exit cost nobody quoted", () => {
+    const point = {
+      block: 1n,
+      principal: 100n,
+      price: USD,
+      debtPrice: USD,
+      nonce: 0n,
+    }
+    const [past, live] = toPnlChartSeries({
+      points: [{ ...point, time: 1, nav: 90n }],
+      costs: toCostSteps([{ ...point, nav: 100n }]),
+      decimals: 0,
+      live: { nav: 120n, principal: 100n, priceUsd: 2 },
+      now: NOW,
+    })
+
+    expect(getPnlFigures({ ...now, focused: past })).toEqual({
+      isPast: true,
+      pnl: { usd: -10, percent: -10, isApprox: false },
+      netValue: { amount: 90, usd: 90 },
+      costBasis: { amount: 100, usd: 100 },
+      exitCost: null,
+    })
+    // the chart's end is now, so the figures stay as they are at rest
+    expect(getPnlFigures({ ...now, focused: live })).toEqual(getPnlFigures(now))
+  })
+})
+
 describe("selectPnlRange", () => {
   const HOUR = 3_600_000
   const at = (time: number) => ({
@@ -259,6 +332,7 @@ describe("selectPnlRange", () => {
     navUsd: 1,
     principal: 1,
     principalUsd: 1,
+    isLive: time === NOW,
   })
   const start = NOW - 240 * HOUR
   const series = [

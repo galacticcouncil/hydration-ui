@@ -5,12 +5,12 @@ import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
 import { PnlBreakdownList } from "@/modules/strategies/looper/components/Shared/PnlBreakdownList"
-import { useFormatRowPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
-import { usePositionPrincipalChanges } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import {
-  pnlAmountColor,
-  toShownPnlAmount,
-} from "@/modules/strategies/looper/utils/pnl"
+  useFormatAssetPnl,
+  useFormatPnl,
+} from "@/modules/strategies/looper/hooks/useFormatPnl"
+import { usePositionPrincipalChanges } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
+import { assetPnlColor, pnlColor } from "@/modules/strategies/looper/utils/pnl"
 import {
   getPnlBreakdown,
   type PnlPart,
@@ -31,16 +31,17 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
   pnl,
 }) => {
   const { t } = useTranslation("strategies")
-  const formatRowPnl = useFormatRowPnl()
+  const formatPnl = useFormatPnl()
+  const formatAssetPnl = useFormatAssetPnl()
   // mid-swap, prices and interest can't be told from what the swaps cost
   const isActive = row.status === "active"
   const changes = usePositionPrincipalChanges(row.position, isActive)
-  const { collateral, debt } = row
+  const { collateral, debt, vsHolding } = row
 
   const labelOf = (part: PnlPart, isGain: boolean) => {
     switch (part) {
       case "collateralPrice":
-        return row.costUnit === "debt"
+        return row.kind === "yield"
           ? t("looper.pnlBreakdown.yield", { symbol: collateral.symbol })
           : t("looper.pnlBreakdown.price", { symbol: collateral.symbol })
       case "debtPrice":
@@ -85,16 +86,26 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
 
   return (
     <PnlBreakdownList
-      rows={rows.map(({ part, amount }) => ({
+      rows={rows.map(({ part, usd }) => ({
         key: part,
         icon: iconOf(part),
-        label: labelOf(part, toShownPnlAmount(amount).value > 0),
-        value: formatRowPnl(amount),
-        color: pnlAmountColor(amount),
+        label: labelOf(part, usd > 0),
+        value: formatPnl(usd, "usd"),
+        color: pnlColor(usd),
       }))}
       isLoading={changes.isLoading}
       totalLabel={t("looper.positions.pnl")}
       total={pnl}
+      belowTotal={
+        vsHolding
+          ? {
+              key: "vsHolding",
+              label: t("looper.positions.vsHolding", { symbol: debt.symbol }),
+              value: formatAssetPnl(vsHolding),
+              color: assetPnlColor(vsHolding),
+            }
+          : undefined
+      }
       notes={[
         t("looper.positions.pnlTooltip"),
         ...(pnl.isApprox ? [t("looper.positions.pnlApproxTooltip")] : []),

@@ -54,7 +54,7 @@ const LooperPageContent: React.FC = () => {
   const search = useSearch({ from: "/strategies/looper/" })
   const navigate = useNavigate({ from: "/strategies/looper/" })
   const allPairs = useLooperPairs()
-  const { data: positions, isLoaded } = useLooperPositions()
+  const { data: positions, closed, isLoaded } = useLooperPositions()
   const { positions: rewarded, isLoaded: isRewardsLoaded } = useLooperRewards()
   const { saved, save } = useSavedLooperAccount()
   const [isWizardOpen, setIsWizardOpen] = useState(false)
@@ -101,7 +101,7 @@ const LooperPageContent: React.FC = () => {
     ).forEach(addLoop)
   }, [positions, allPairs, addLoop])
 
-  const count = positions?.length ?? 0
+  const count = positions.length + closed.length
   const hasRewards = rewarded.length > 0
   useEffect(() => {
     if (isLoaded) save({ count })

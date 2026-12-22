@@ -4,15 +4,17 @@ import { useTranslation } from "react-i18next"
 import { SSummary } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummary.styled"
 
 type LooperPositionsSummarySkeletonProps = {
+  hasTotalPnl: boolean
   hasRewards: boolean
 }
 
 export const LooperPositionsSummarySkeleton: React.FC<
   LooperPositionsSummarySkeletonProps
-> = ({ hasRewards }) => {
+> = ({ hasTotalPnl, hasRewards }) => {
   const { t } = useTranslation("strategies")
   const labels = [
     t("looper.positions.netValue"),
+    ...(hasTotalPnl ? [t("looper.positions.totalPnl")] : []),
     t("looper.positions.exposure"),
     ...(hasRewards ? [t("looper.rewards.title")] : []),
   ]

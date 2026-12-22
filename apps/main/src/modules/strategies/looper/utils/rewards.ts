@@ -5,8 +5,18 @@ import type {
   UserReserveIncentives,
 } from "@galacticcouncil/money-market/types"
 import Big from "big.js"
-import { encodeFunctionData, erc20Abi, type Hex, parseAbi } from "viem"
+import {
+  encodeFunctionData,
+  erc20Abi,
+  formatUnits,
+  type Hex,
+  parseAbi,
+} from "viem"
 
+import {
+  getOwedReward,
+  type RewardsClaimsFile,
+} from "@/api/rewardsDistributor.utils"
 import { MIN_CLAIMABLE_INCENTIVES_USDT } from "@/modules/money-market/constants"
 import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
 import { EVM_CALL_GAS } from "@/modules/strategies/bil/config/constants"
@@ -241,4 +251,70 @@ export const getLooperClaimSummary = <P extends LooperClaimPosition>({
       0n,
     ),
   }
+}
+
+/** A query's answer. Without data it is still being read, or else it couldn't be. */
+type Read<T> = { data?: T; isPending: boolean }
+
+/** The rewards programme as it was read; a query it doesn't get to stays pending. */
+export type PrimeProgram = {
+  deployed: Read<boolean>
+  /** The live root, null before the first one. */
+  root: Read<Hex | null>
+  /** The live root's file, null while it isn't served. */
+  tree: Read<Pick<RewardsClaimsFile, "claims"> | null>
+  /** The newest snapshot, null before the first one. */
+  latest: Read<object | null>
+  /** Raw PRIME by lowercase position address. */
+  claimed: ReadonlyMap<string, Read<bigint>>
+  decimals: number | undefined
+  priceUsd: Read<string>
+}
+
+type EarnedPrime = {
+  /** In PRIME and at its price today; null while it loads or when it couldn't be read. */
+  rewards: { amount: number; usd: number } | null
+  isLoading: boolean
+}
+
+const NOTHING_EARNED: EarnedPrime = {
+  rewards: { amount: 0, usd: 0 },
+  isLoading: false,
+}
+
+const missing = ({ isPending }: Read<unknown>): EarnedPrime => ({
+  rewards: null,
+  isLoading: isPending,
+})
+
+/**
+ * What a position has claimed and can claim. Only a programme that isn't running
+ * counts as nothing earned, not one that couldn't be read.
+ */
+export const getEarnedPrime = (
+  position: Hex,
+  program: PrimeProgram | null,
+): EarnedPrime => {
+  if (!program) return NOTHING_EARNED
+  const { deployed, root, tree, latest, decimals, priceUsd } = program
+
+  if (deployed.data === undefined) return missing(deployed)
+  if (!deployed.data) return NOTHING_EARNED
+
+  if (root.data === undefined) return missing(root)
+  if (root.data && !tree.data) return missing(tree)
+  if (!root.data && !latest.data)
+    return latest.data === null ? NOTHING_EARNED : missing(latest)
+
+  const account = position.toLowerCase()
+  const claimed = program.claimed.get(account) ?? { isPending: false }
+  if (claimed.data === undefined) return missing(claimed)
+  const claimable = BigInt(tree.data?.claims[account]?.claimable ?? 0)
+  const earned = claimed.data + getOwedReward(claimable, claimed.data)
+  if (earned === 0n) return NOTHING_EARNED
+
+  const price = Number(priceUsd.data ?? 0)
+  if (decimals === undefined || !(price > 0)) return missing(priceUsd)
+  const amount = Number(formatUnits(earned, decimals))
+  return { rewards: { amount, usd: amount * price }, isLoading: false }
 }

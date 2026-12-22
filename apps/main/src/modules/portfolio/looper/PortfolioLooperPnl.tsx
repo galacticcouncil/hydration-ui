@@ -4,11 +4,8 @@ import { useTranslation } from "react-i18next"
 
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
-import {
-  useFormatPnl,
-  useFormatRowPnl,
-} from "@/modules/strategies/looper/hooks/useFormatPnl"
-import { pnlAmountColor, pnlColor } from "@/modules/strategies/looper/utils/pnl"
+import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
+import { pnlColor } from "@/modules/strategies/looper/utils/pnl"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
 type PortfolioLooperPnlProps = {
@@ -23,29 +20,23 @@ export const PortfolioLooperPnl: FC<PortfolioLooperPnlProps> = ({
   const { pnl, isPnlLoading } = row
   const { t } = useTranslation("common")
   const formatPnl = useFormatPnl()
-  const formatRowPnl = useFormatRowPnl()
 
   return (
     <Stack gap="xs" align={align}>
-      <Text
-        fs="p4"
-        fw={500}
-        lh={1}
-        color={pnl ? pnlAmountColor(pnl) : undefined}
-      >
+      <Text fs="p4" fw={500} lh={1} color={pnl ? pnlColor(pnl.usd) : undefined}>
         {isPnlLoading ? (
           <Skeleton width="4em" height="1em" />
         ) : (
           <BreakdownValue
             breakdown={pnl && <LooperPnlBreakdown row={row} pnl={pnl} />}
           >
-            {(pnl && formatRowPnl(pnl)) ?? t("notAvailable")}
+            {pnl ? formatPnl(pnl.usd, "usd", pnl.isApprox) : t("notAvailable")}
           </BreakdownValue>
         )}
       </Text>
       {pnl && (
         <Text fs="p6" lh={1} color={pnlColor(pnl.percent)}>
-          {formatPnl(pnl.percent, "percent")}
+          {formatPnl(pnl.percent, "percent", pnl.isApprox)}
         </Text>
       )}
     </Stack>

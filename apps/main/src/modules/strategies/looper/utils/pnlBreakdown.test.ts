@@ -2,6 +2,7 @@ import { sum, values } from "remeda"
 import { describe, expect, it } from "vitest"
 
 import { type EntryState } from "@/modules/strategies/looper/utils/entryPrice"
+import { type LoopKind } from "@/modules/strategies/looper/utils/loops"
 import {
   getPnlBreakdown,
   getPnlParts,
@@ -45,9 +46,9 @@ const opened: PrincipalChange = {
 const partsOf = (
   changes: PrincipalChange[],
   now: ReturnType<typeof live>,
-  unit: "usd" | "debt" | "collateral" = "usd",
+  kind: LoopKind = "directional",
 ) => {
-  const parts = getPnlParts(changes, now, unit)
+  const parts = getPnlParts(changes, now, kind)
   return Object.fromEntries(
     Object.entries(parts).map(([part, value]) => [part, value / 1e8]),
   )
@@ -126,37 +127,83 @@ describe("getPnlParts", () => {
     expect(sum(values(parts))).toBeCloseTo(kept * 50_000 - 20_000, 1)
   })
 
-  it("counts a yield-bearing collateral's yield in the debt asset, whatever its USD price does", () => {
-    const vdot: PrincipalChange = {
-      held: 0n,
-      principal: units(100),
-      price: usd(6),
-      debtPrice: usd(4),
-      before: null,
-      after: state(300, 300, 6, 4),
-    }
-    // vDOT from 1.5 to 1.6 DOT while DOT halves
-    expectParts(
-      partsOf([vdot], live(state(300, 301, 3.2, 2)), "debt"),
-      { collateralPrice: 30, borrowInterest: -1 },
-      4,
-    )
+  // 100 vDOT at $10 and 3x, with DOT at $5
+  const vdot: PrincipalChange = {
+    held: 0n,
+    principal: units(100),
+    price: usd(10),
+    debtPrice: usd(5),
+    before: null,
+    after: state(300, 400, 10, 5),
+  }
+
+  it("tells a vDOT loop's yield from DOT's own price move", () => {
+    // 1% of yield at 3x, less the exit cost that leaves 100 vDOT to pay out
+    const now = state(300, 400, 8.08, 4)
+    const parts = partsOf([vdot], { ...now, closeValue: 100e8 }, "yield")
+    expectParts(parts, { collateralPrice: 24, debtPrice: -200, exit: -16 }, 4)
+    expect(sum(values(parts))).toBeCloseTo(-192, 4)
   })
 
-  it("puts a short's price move on the asset it owes", () => {
+  it("splits a stable loop the same way, so a dip in the debt asset stays small", () => {
+    const stable: PrincipalChange = {
+      held: 0n,
+      principal: units(1000),
+      price: usd(1),
+      debtPrice: usd(1),
+      before: null,
+      after: state(10_000, 9000, 1),
+    }
+    // the share price grows 0.1% while the debt asset falls to $0.999
+    const parts = partsOf(
+      [stable],
+      live(state(10_000, 9000, 0.999999, 0.999)),
+      "yield",
+    )
+    expectParts(parts, { collateralPrice: 9.99, debtPrice: -1 }, 3)
+    expect(sum(values(parts))).toBeCloseTo(8.99, 3)
+  })
+
+  it("values what is left of each deposit against the debt asset's price then", () => {
+    // 100 more vDOT once DOT is at $4, then half of it all is withdrawn
+    const toppedUp: PrincipalChange = {
+      held: units(100),
+      principal: units(200),
+      price: usd(8),
+      debtPrice: usd(4),
+      before: state(300, 400, 8, 4),
+      after: state(600, 800, 8, 4),
+    }
+    const withdrawn: PrincipalChange = {
+      held: units(200),
+      principal: units(100),
+      price: usd(8),
+      debtPrice: usd(4),
+      before: toppedUp.after,
+      after: state(300, 400, 8, 4),
+    }
+    // 100 DOT that cost $500 and 100 DOT that cost $400, now at $3
+    const parts = partsOf(
+      [vdot, toppedUp, withdrawn],
+      live(state(300, 400, 6, 3)),
+      "yield",
+    )
+    expectParts(parts, { debtPrice: -300 }, 4)
+  })
+
+  it("tells a short's own collateral from the asset it owes", () => {
+    // 1000 EURC at $1.0939 and 3x, short 437.56 DOT at $5
     const short: PrincipalChange = {
       held: 0n,
-      principal: units(100),
-      price: usd(1),
-      debtPrice: usd(50),
+      principal: units(1000),
+      price: usd(1.0939),
+      debtPrice: usd(5),
       before: null,
-      after: state(300, 4, 1, 50),
+      after: state(3000, 437.56, 1.0939, 5),
     }
-    expectParts(
-      partsOf([short], live(state(300, 4, 1, 45)), "collateral"),
-      { debtPrice: 20 },
-      4,
-    )
+    const parts = partsOf([short], live(state(3000, 437.56, 1.0697, 4.9)))
+    expectParts(parts, { collateralPrice: -72.6, debtPrice: 43.756 }, 3)
+    expect(sum(values(parts))).toBeCloseTo(-28.844, 3)
   })
 
   it("starts over after everything was withdrawn", () => {
@@ -181,30 +228,32 @@ describe("getPnlParts", () => {
 describe("getPnlBreakdown", () => {
   type Row = Parameters<typeof getPnlBreakdown>[0]
   const now = state(2.99, 80_000, 40_010)
-  const row = (overrides: Partial<Row> = {}) =>
-    ({
-      position: { nav: now.nav, leverage: now.leverage },
-      costUnit: "usd",
-      closeValue: null,
-      collateral: { symbol: "tBTC", decimals: 8 },
-      debt: { symbol: "HOLLAR" },
-      collateralPriceUsd: 40_010,
-      debtPriceUsd: 1,
-      ...overrides,
-    }) as Row
+  const row = {
+    position: { nav: now.nav, leverage: now.leverage },
+    kind: "directional",
+    closeValue: null,
+    collateral: { symbol: "tBTC", decimals: 8 },
+    collateralPriceUsd: 40_010,
+    debtPriceUsd: 1,
+  } as Row
 
   it("lists only the parts that show, in order", () => {
-    const breakdown = getPnlBreakdown(row(), [opened])
+    const breakdown = getPnlBreakdown(row, [opened])
     expect(breakdown.map(({ part }) => part)).toEqual([
       "collateralPrice",
       "entry",
     ])
-    expect(breakdown[0]!.amount.unit).toBe("usd")
-    expect(breakdown[0]!.amount.usd).toBeCloseTo(29.9, 1)
+    expect(breakdown[0]!.usd).toBeCloseTo(29.9, 1)
   })
 
-  it("is in the debt asset, with USD next to it, where PnL is", () => {
-    const [part] = getPnlBreakdown(row({ costUnit: "debt" }), [opened])
-    expect(part!.amount).toMatchObject({ unit: "asset", symbol: "HOLLAR" })
+  it("is empty when a price it splits by is missing, now or at a change", () => {
+    const unpriced = { ...opened, after: { ...opened.after, debtPrice: 0n } }
+    for (const kind of ["yield", "directional"] as const) {
+      const breakdown = (change: PrincipalChange, debtPriceUsd: number) =>
+        getPnlBreakdown({ ...row, kind, debtPriceUsd }, [change])
+      expect(breakdown(opened, 1)).not.toEqual([])
+      expect(breakdown(opened, 0)).toEqual([])
+      expect(breakdown(unpriced, 1)).toEqual([])
+    }
   })
 })

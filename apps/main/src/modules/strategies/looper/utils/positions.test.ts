@@ -1,10 +1,12 @@
 import {
   DOT_ASSET_ID,
   HOLLAR_ASSET_ID,
+  HUSDC_WH_ASSET_ID,
   HUSDT_WH_ASSET_ID,
   PRIME_ASSET_ID,
   VDOT_ASSET_ID,
 } from "@galacticcouncil/utils"
+import { mapValues, omit } from "remeda"
 import { parseUnits } from "viem"
 import { describe, expect, it } from "vitest"
 
@@ -13,6 +15,7 @@ import { type AssetDisplay } from "@/modules/money-market/reserves/useReserveDis
 import { Ladder, Stall } from "@/modules/strategies/looper/config/abi"
 import {
   buildLoop,
+  EURC,
   USDC_WH,
   USDT_WH,
 } from "@/modules/strategies/looper/config/pairs"
@@ -46,6 +49,7 @@ const loop = (collateralAssetId: string, debtAssetId: string) =>
 const YIELD = loop(VDOT_ASSET_ID, DOT_ASSET_ID)
 const LONG = loop(DOT_ASSET_ID, HOLLAR_ASSET_ID)
 const SHORT = loop(USDC_WH, DOT_ASSET_ID)
+const EURC_SHORT = loop(EURC, DOT_ASSET_ID)
 const CUSTOM = loop(VDOT_ASSET_ID, HOLLAR_ASSET_ID)
 const STABLE = loop(HUSDT_WH_ASSET_ID, USDT_WH)
 const PRIME = loop(PRIME_ASSET_ID, HOLLAR_ASSET_ID)
@@ -102,7 +106,6 @@ const position = (
   pendingSubmittedAt: 0,
   slippageBps: 100,
   nav: units("100"),
-  pnl: units("10"),
   principal: units("80"),
   leverage: wad("3"),
   targetLeverage: wad("3"),
@@ -119,12 +122,67 @@ const build = (positions: LooperPosition[], overrides: Partial<Input> = {}) =>
     markets: MARKETS,
     display: (assetId) =>
       ({ symbol: assetId, decimals: DECIMALS }) as AssetDisplay,
-    costBases: new Map(),
+    principalHistories: new Map(),
     closeValues: new Map(),
+    closedPositions: [],
+    closes: new Map(),
     rewards: new Map(),
+    program: null,
+    unread: null,
     now: NOW,
     ...overrides,
   })
+
+const usd = (value: number) => parseUnits(String(value), ORACLE_DECIMALS)
+
+type Change = {
+  // collateral
+  principal: number
+  // right after the change; without it, nothing was gained by then
+  nav?: number
+  // USD, at the change's block
+  price: number
+  debtPrice?: number
+}
+
+const principalHistory = (...changes: Change[]): Input["principalHistories"] =>
+  new Map([
+    [
+      "0x1",
+      {
+        data: changes.map(
+          ({ principal, nav = principal, price, debtPrice = 1 }, i) => ({
+            time: i,
+            block: BigInt(i),
+            nav: units(String(nav)),
+            principal: units(String(principal)),
+            price: usd(price),
+            debtPrice: usd(debtPrice),
+            nonce: 0n,
+          }),
+        ),
+        isPending: false,
+      },
+    ],
+  ])
+
+const marketAt = (
+  pair: LooperPosition["pair"],
+  collateralPrice: number,
+  debtPrice: number,
+) => {
+  const priced = (assetId: string, price: number) => ({
+    ...reserve(assetId),
+    priceInUsd: String(price),
+  })
+  return market(pair, {
+    collateralReserve: priced(pair.collateralAssetId, collateralPrice),
+    debtReserve: priced(pair.debtAssetId, debtPrice),
+  })
+}
+
+const closeValues = (value: number): Input["closeValues"] =>
+  new Map([["0x1", value]])
 
 const onlyRow = (...args: Parameters<typeof build>) =>
   build(...args).sections[0]!.rows[0]!
@@ -201,6 +259,7 @@ describe("size and leverage", () => {
           },
         }),
       ],
+      principalHistories: principalHistory({ principal: 80, price: 1 }),
     })
 
     expect(row).toMatchObject({
@@ -208,7 +267,8 @@ describe("size and leverage", () => {
       navUsd: null,
       debtAmount: null,
       shownSize: { amount: 300, usd: null },
-      pnl: { usd: null, percent: 12.5 },
+      pnl: null,
+      isPnlLoading: false,
     })
   })
 })
@@ -262,208 +322,1016 @@ describe("lowest health factor", () => {
   })
 })
 
-const toStep = (value: string) => parseUnits(value, DECIMALS + ORACLE_DECIMALS)
-
-const costBases = (
-  cost: string,
-  realized = "0",
-  withdrawn = "0",
-): Input["costBases"] =>
-  new Map([
-    [
-      "0x1",
-      {
-        data: [
-          {
-            block: 1n,
-            cost: toStep(cost),
-            realized: toStep(realized),
-            withdrawn: toStep(withdrawn),
-          },
-        ],
-        isPending: false,
-      },
-    ],
-  ])
-
 describe("PnL", () => {
-  const closeValues = (value: number): Input["closeValues"] =>
-    new Map([["0x1", value]])
-
-  it("is what closing pays minus the deposit, for shorts and stable loops", () => {
-    // 3.lark short tBTC: deposit 100, nav 102.83, exit cost 2.88
-    const short = onlyRow(
-      [
-        position(1, SHORT, {
-          nav: units("102.83"),
-          pnl: units("2.83"),
-          principal: units("100"),
-          leverage: wad("2"),
-        }),
-      ],
-      { closeValues: closeValues(99.95) },
-    )
-    expect(short.pnl?.usd).toBeCloseTo(-0.05, 6)
-    expect(short.pnl?.percent).toBeCloseTo(-0.05, 6)
-    expect(short.pnl?.isApprox).toBe(false)
-    expect(short.pnl?.unit).toBe("usd")
-
-    // HUSDT at $1: 78 back on 80 deposited
-    expect(
-      onlyRow([position(1, STABLE)], { closeValues: closeValues(78) }).pnl,
-    ).toEqual({ unit: "usd", usd: -2, percent: -2.5, isApprox: false })
+  it("counts the deposit's own price move on a short", () => {
+    const { pnl } = onlyRow([position(1, EURC_SHORT)], {
+      markets: [marketAt(EURC_SHORT, 1.0697, 5)],
+      principalHistories: principalHistory({ principal: 1000, price: 1.0939 }),
+      closeValues: closeValues(1000),
+    })
+    expect(pnl?.usd).toBeCloseTo(-24.2, 6)
+    expect(pnl?.isApprox).toBe(false)
   })
 
-  it("is in the debt asset, with its USD value, for a yield-bearing loop", () => {
-    // 98 vDOT back at 2 DOT each, on 160 DOT deposited; DOT at $5
+  it("is what closing pays minus what the deposit cost, on every loop", () => {
+    const deposited = (price: number) => ({
+      principalHistories: principalHistory({ principal: 80, price }),
+    })
+    // 98 DOT at $5 on 80 deposited at $4
     expect(
-      onlyRow([position(1, YIELD)], {
-        costBases: costBases("160"),
+      onlyRow([position(1, LONG)], {
+        ...deposited(4),
         closeValues: closeValues(98),
       }).pnl,
-    ).toEqual({
-      unit: "asset",
-      amount: 36,
-      symbol: DOT_ASSET_ID,
-      usd: 180,
-      percent: 22.5,
-      isApprox: false,
-    })
-    // 98 PRIME back at 1.25 HOLLAR each, on 100 HOLLAR deposited
+    ).toEqual({ usd: 170, percent: 53.125, isApprox: false })
+    // 78 USDC at $1 on 80 deposited at $1
+    expect(
+      onlyRow([position(1, SHORT)], {
+        ...deposited(1),
+        closeValues: closeValues(78),
+      }).pnl,
+    ).toEqual({ usd: -2, percent: -2.5, isApprox: false })
+    // 80 PRIME at $1.25 on 80 deposited at $1
     expect(
       onlyRow([position(1, PRIME)], {
-        costBases: costBases("100"),
-        closeValues: closeValues(98),
+        ...deposited(1),
+        closeValues: closeValues(80),
       }).pnl,
-    ).toMatchObject({ unit: "asset", amount: 22.5, symbol: HOLLAR_ASSET_ID })
+    ).toEqual({ usd: 20, percent: 25, isApprox: false })
   })
 
-  it("falls back to the net value in the debt asset, marked approximate, for a yield-bearing loop", () => {
-    expect(
-      onlyRow([position(1, YIELD)], { costBases: costBases("160") }).pnl,
-    ).toEqual({
-      unit: "asset",
-      amount: 40,
-      symbol: DOT_ASSET_ID,
-      usd: 200,
-      percent: 25,
-      isApprox: true,
+  it("counts the share price growth of a stable loop's deposit", () => {
+    const { pnl } = onlyRow([position(1, STABLE)], {
+      markets: [marketAt(STABLE, 1.05, 1)],
+      principalHistories: principalHistory({ principal: 100, price: 1 }),
+      closeValues: closeValues(100),
     })
+    expect(pnl?.usd).toBeCloseTo(5, 6)
+    expect(pnl?.percent).toBeCloseTo(5, 6)
   })
 
-  it("is missing while a yield-bearing loop's cost basis is loading", () => {
-    expect(
-      onlyRow([position(1, YIELD)], {
-        costBases: new Map([["0x1", { data: undefined, isPending: true }]]),
-        closeValues: closeValues(98),
-      }),
-    ).toMatchObject({ pnl: null, isPnlLoading: true })
-  })
-
-  it("is what closing pays in USD minus the USD cost basis, for longs", () => {
-    // 98 DOT at $5 on $400 deposited
+  it("keeps each deposit at its own price after a top-up", () => {
+    // $400 and $500 went in, 200 DOT at $5 come back
     expect(
       onlyRow([position(1, LONG)], {
-        costBases: costBases("400"),
-        closeValues: closeValues(98),
+        principalHistories: principalHistory(
+          { principal: 100, price: 4 },
+          { principal: 200, price: 5 },
+        ),
+        closeValues: closeValues(200),
       }).pnl,
-    ).toMatchObject({ usd: 90, percent: 22.5, isApprox: false })
+    ).toMatchObject({ usd: 100 })
   })
 
-  it("falls back to the contract's PnL, marked approximate, without a close value", () => {
-    expect(onlyRow([position(1, STABLE)]).pnl).toEqual({
-      unit: "usd",
-      usd: 10,
-      percent: 12.5,
-      isApprox: true,
-    })
-    expect(onlyRow([position(1, SHORT)]).pnl).toEqual({
-      unit: "usd",
-      usd: 10,
-      percent: 12.5,
-      isApprox: true,
-    })
+  it("counts the net value, marked approximate, without a close value", () => {
+    for (const [pair, usd] of [
+      [LONG, 100],
+      [SHORT, 20],
+      [STABLE, 20],
+      [YIELD, 200],
+    ] as const) {
+      const { pnl } = onlyRow([position(1, pair)], {
+        principalHistories: principalHistory({
+          principal: 80,
+          price: PRICES[pair.collateralAssetId]!,
+          debtPrice: PRICES[pair.debtAssetId]!,
+        }),
+      })
+      expect(pnl).toEqual({ usd, percent: 25, isApprox: true })
+    }
   })
 
-  it("falls back to the net value against the cost basis, marked approximate, for longs", () => {
-    expect(
-      onlyRow([position(1, LONG)], { costBases: costBases("400") }).pnl,
-    ).toEqual({ unit: "usd", usd: 100, percent: 25, isApprox: true })
-    expect(
-      onlyRow([position(1, CUSTOM)], { costBases: costBases("400") }).pnl,
-    ).toEqual({ unit: "usd", usd: 600, percent: 150, isApprox: true })
+  it("is missing on every loop while its principal history loads, or if it failed", () => {
+    for (const pair of [LONG, SHORT, CUSTOM, STABLE, YIELD, PRIME])
+      for (const isPending of [true, false])
+        expect(
+          onlyRow([position(1, pair)], {
+            principalHistories: new Map([["0x1", { isPending }]]),
+            closeValues: closeValues(98),
+          }),
+        ).toMatchObject({ pnl: null, isPnlLoading: isPending })
   })
+})
 
-  it("is missing while the cost basis is loading", () => {
-    expect(
-      onlyRow([position(1, LONG)], {
-        costBases: new Map([["0x1", { data: undefined, isPending: true }]]),
-        closeValues: closeValues(98),
+describe("PnL vs holding the debt asset", () => {
+  const vdotLoop = (overrides: Partial<Input> = {}) =>
+    onlyRow([position(1, YIELD)], {
+      markets: [marketAt(YIELD, 8.08, 4)],
+      principalHistories: principalHistory({
+        principal: 100,
+        price: 10,
+        debtPrice: 5,
       }),
-    ).toMatchObject({ pnl: null, isPnlLoading: true })
+      closeValues: closeValues(100),
+      ...overrides,
+    })
+
+  it("is what a vDOT loop earned in DOT, next to its real dollar loss", () => {
+    const { pnl, vsHolding } = vdotLoop()
+    expect(pnl?.usd).toBeCloseTo(-192, 6)
+    expect(pnl?.percent).toBeCloseTo(-19.2, 6)
+    expect(vsHolding).toMatchObject({ symbol: DOT_ASSET_ID, isApprox: false })
+    expect(vsHolding?.amount).toBeCloseTo(2, 6)
+    expect(vsHolding?.usd).toBeCloseTo(8, 6)
   })
 
-  it("is missing, not loading, when the cost basis failed", () => {
+  it("is approximate without a close value, as PnL is", () => {
+    expect(vdotLoop({ closeValues: new Map() }).vsHolding?.isApprox).toBe(true)
+  })
+
+  it("is missing until the principal history is read, or without a price", () => {
     expect(
-      onlyRow([position(1, LONG)], {
-        costBases: new Map([["0x1", { data: undefined, isPending: false }]]),
-        closeValues: closeValues(98),
+      vdotLoop({ principalHistories: new Map([["0x1", { isPending: true }]]) })
+        .vsHolding,
+    ).toBeNull()
+    expect(
+      vdotLoop({ markets: [marketAt(YIELD, 8.08, 0)] }).vsHolding,
+    ).toBeNull()
+  })
+
+  it("is missing when a deposit's debt price is, while the PnL stays", () => {
+    const { pnl, vsHolding } = vdotLoop({
+      principalHistories: principalHistory({
+        principal: 100,
+        price: 10,
+        debtPrice: 0,
       }),
-    ).toMatchObject({ pnl: null, isPnlLoading: false })
+    })
+    expect(pnl?.usd).toBeCloseTo(-192, 6)
+    expect(vsHolding).toBeNull()
+  })
+
+  it("is left out where the debt is a stablecoin and on directional trades", () => {
+    for (const pair of [STABLE, PRIME, LONG, SHORT, CUSTOM])
+      expect(
+        onlyRow([position(1, pair)], {
+          principalHistories: principalHistory({ principal: 80, price: 1 }),
+        }).vsHolding,
+      ).toBeNull()
   })
 })
 
 describe("Realized PnL", () => {
-  it("is in the collateral, with its USD value, where the contract's PnL holds", () => {
-    // a short on 0.5 USDC taken home above the principal it removed
-    const short = onlyRow([position(1, SHORT)], {
-      costBases: costBases("80", "0.5"),
+  it("is what a partial withdraw paid above the cost it removed", () => {
+    // 100 grows to 120 and half of it comes out
+    expect(
+      onlyRow([position(1, STABLE, { nav: units("60") })], {
+        principalHistories: principalHistory(
+          { principal: 100, price: 1 },
+          { principal: 50, nav: 60, price: 1 },
+        ),
+        closeValues: closeValues(60),
+      }),
+    ).toMatchObject({
+      pnl: { usd: 10 },
+      realized: { pnl: 10, withdrawn: 60, cost: 50 },
     })
-    expect(short.realized?.pnl).toEqual({
-      unit: "asset",
-      amount: 0.5,
-      symbol: USDC_WH,
-      usd: 0.5,
-    })
-    // the headline stays the contract's
-    expect(short.pnl).toMatchObject({ unit: "usd", usd: 10, isApprox: true })
   })
 
-  it("comes with what was withdrawn and the cost that removed", () => {
-    // 0.5 x $3300 paid out, $1375 of it cost
+  it("matches a real vDOT loop that paid out 5 vDOT", () => {
+    // mainnet position #3: opened at block 18,200,079, paid out at 18,435,774
+    const { navUsd, pnl, realized } = onlyRow(
+      [position(1, YIELD, { nav: units("45.4602119976") })],
+      {
+        markets: [marketAt(YIELD, 0.88070418, 0.52559629)],
+        principalHistories: principalHistory(
+          {
+            principal: 50.4998724036,
+            nav: 50.4998723986,
+            price: 0.91390093,
+            debtPrice: 0.5456857,
+          },
+          {
+            principal: 45.4959425344,
+            nav: 45.4602119976,
+            price: 0.88070418,
+            debtPrice: 0.52559629,
+          },
+        ),
+      },
+    )
+    expect(realized?.withdrawn).toBeCloseTo(4.4035, 4)
+    expect(realized?.cost).toBeCloseTo(4.5731, 4)
+    expect(realized?.pnl).toBeCloseTo(-0.1696, 4)
+    // at the net value, PnL leaves out exactly the cost still in the position
+    expect(navUsd! - pnl!.usd).toBeCloseTo(41.5788, 4)
+  })
+
+  it("counts each payout in USD at its own block, on every loop", () => {
+    // half of 100 vDOT comes out at $9 after going in at $10; DOT at $5, then $4
     expect(
-      onlyRow([position(1, LONG)], {
-        costBases: costBases("400", "275", "1650"),
+      onlyRow([position(1, YIELD)], {
+        principalHistories: principalHistory(
+          { principal: 100, price: 10, debtPrice: 5 },
+          { principal: 50, price: 9, debtPrice: 4 },
+        ),
       }).realized,
-    ).toEqual({
-      pnl: { unit: "usd", usd: 275 },
-      withdrawn: { unit: "usd", usd: 1650 },
-      cost: { unit: "usd", usd: 1375 },
-    })
-  })
-
-  it("is in USD for a long", () => {
-    expect(
-      onlyRow([position(1, LONG)], { costBases: costBases("400", "275") })
-        .realized?.pnl,
-    ).toEqual({ unit: "usd", usd: 275 })
-  })
-
-  it("is in the debt asset, with its USD value, for a yield-bearing loop", () => {
-    // 6.6 DOT at $5
-    expect(
-      onlyRow([position(1, YIELD)], { costBases: costBases("160", "6.6") })
-        .realized?.pnl,
-    ).toEqual({ unit: "asset", amount: 6.6, symbol: DOT_ASSET_ID, usd: 33 })
+    ).toEqual({ pnl: -50, withdrawn: 450, cost: 500 })
   })
 
   it("is missing until the principal history is read", () => {
-    expect(onlyRow([position(1, STABLE)]).realized).toBeNull()
     expect(
       onlyRow([position(1, LONG)], {
-        costBases: new Map([["0x1", { data: undefined, isPending: true }]]),
+        principalHistories: new Map([["0x1", { isPending: true }]]),
       }).realized,
     ).toBeNull()
+  })
+})
+
+// 100 deposited at $1 grew to 120, half of it came out, and closing costs nothing
+const withdrawnInPart = (): Partial<Input> => ({
+  principalHistories: principalHistory(
+    { principal: 100, price: 1 },
+    { principal: 50, nav: 60, price: 1 },
+  ),
+  closeValues: closeValues(60),
+})
+const WITHDRAWN_IN_PART = position(1, STABLE, {
+  nav: units("60"),
+  principal: units("50"),
+})
+
+type Program = NonNullable<Input["program"]>
+type Prime = {
+  claimed: number
+  // what can be claimed on top of it
+  claimable: number
+}
+
+const PRIME_DECIMALS = 6
+const prime = (value: number) => parseUnits(String(value), PRIME_DECIMALS)
+const read = <T>(data: T) => ({ data, isPending: false })
+const LOADING = { isPending: true }
+const UNREADABLE = { isPending: false }
+
+// the rewards programme with each position's PRIME, at $1.25
+const program = (
+  earned: Record<string, Prime>,
+  overrides: Partial<Program> = {},
+): Program => ({
+  deployed: read(true),
+  root: read("0xf00d"),
+  // the root's amounts are cumulative
+  tree: read({
+    claims: mapValues(earned, ({ claimed, claimable }) => ({
+      claimable: String(prime(claimed + claimable)),
+      proof: [],
+    })),
+  }),
+  latest: read({}),
+  claimed: new Map(
+    Object.entries(earned).map(([address, { claimed }]) => [
+      address,
+      read(prime(claimed)),
+    ]),
+  ),
+  decimals: PRIME_DECIMALS,
+  priceUsd: read("1.25"),
+  ...overrides,
+})
+
+describe("Total PnL of a position", () => {
+  it("adds what a withdraw realized to the PnL, over everything deposited", () => {
+    const { total, deposited } = onlyRow([WITHDRAWN_IN_PART], withdrawnInPart())
+    expect(total).toMatchObject({
+      usd: 20,
+      percent: 20,
+      isApprox: false,
+      isLoading: false,
+      parts: { pnl: { usd: 10 }, realized: { usd: 10 } },
+    })
+    expect(deposited).toEqual({ amount: 100, usd: 100 })
+  })
+
+  it("counts PRIME claimed and claimable, so claiming doesn't change it", () => {
+    const totalOf = (claimed: number, claimable: number) =>
+      onlyRow([WITHDRAWN_IN_PART], {
+        ...withdrawnInPart(),
+        program: program({ "0x1": { claimed, claimable } }),
+      })
+    const before = totalOf(4, 20)
+    // 24 PRIME at $1.25
+    expect(before.rewards).toEqual({ amount: 24, usd: 30 })
+    expect(before.total).toMatchObject({
+      usd: 50,
+      percent: 50,
+      parts: { rewards: { usd: 30 } },
+    })
+    expect(totalOf(24, 0).total).toEqual(before.total)
+  })
+
+  describe("closed once and deposited into again", () => {
+    // 100 in at $1, 90 and 5 of a 6-decimal debt asset out; then 40 in at $1.5
+    const reopened = (payout?: { collateral: bigint; debt: bigint }) => {
+      const step = (block: bigint, principal: string, price: number) => ({
+        time: Number(block),
+        block,
+        nav: units(principal),
+        principal: units(principal),
+        price: usd(price),
+        debtPrice: usd(1),
+        nonce: 0n,
+      })
+      return onlyRow([position(1, STABLE, { nav: units("40") })], {
+        display: (assetId) =>
+          ({
+            symbol: assetId,
+            decimals: assetId === USDT_WH ? 6 : DECIMALS,
+          }) as AssetDisplay,
+        markets: [marketAt(STABLE, 1.75, 1)],
+        principalHistories: new Map([
+          [
+            "0x1",
+            {
+              data: [
+                step(1n, "100", 1),
+                { ...step(2n, "0", 1), payout },
+                step(3n, "40", 1.5),
+              ],
+              isPending: false,
+            },
+          ],
+        ]),
+        closeValues: closeValues(40),
+      })
+    }
+
+    it("counts what the earlier close paid", () => {
+      expect(
+        reopened({ collateral: units("90"), debt: 5_000_000n }),
+      ).toMatchObject({
+        // 40 at $1.75 on 40 deposited at $1.5
+        pnl: { usd: 10 },
+        realized: { pnl: -5, withdrawn: 95, cost: 100 },
+        deposited: { amount: 140, usd: 160 },
+        total: { usd: 5, percent: 3.125 },
+      })
+    })
+
+    it("has no total when that payout couldn't be read, but keeps its PnL", () => {
+      expect(reopened()).toMatchObject({
+        pnl: { usd: 10 },
+        realized: null,
+        deposited: { amount: 140, usd: 160 },
+        total: {
+          usd: null,
+          isLoading: false,
+          parts: { pnl: { usd: 10 }, realized: { usd: null } },
+        },
+      })
+    })
+  })
+
+  describe("tells apart rewards", () => {
+    const EARNED = { "0x1": { claimed: 4, claimable: 20 } }
+    const withProgram = (input: Input["program"]) =>
+      onlyRow([WITHDRAWN_IN_PART], { ...withdrawnInPart(), program: input })
+    const missing = (isLoading: boolean) => ({ usd: null, isLoading })
+
+    it("of a programme that isn't running, which are zero", () => {
+      for (const none of [
+        null,
+        // the queries that need the distributor never start
+        program(EARNED, {
+          deployed: read(false),
+          root: LOADING,
+          tree: LOADING,
+          latest: LOADING,
+          claimed: new Map([["0x1", LOADING]]),
+        }),
+        // deployed, with neither a root nor a snapshot published
+        program(EARNED, {
+          root: read(null),
+          tree: LOADING,
+          latest: read(null),
+          claimed: new Map([["0x1", LOADING]]),
+        }),
+      ])
+        expect(withProgram(none)).toMatchObject({
+          rewards: { amount: 0, usd: 0 },
+          total: { usd: 20, isLoading: false },
+        })
+    })
+
+    it("still loading, and those that couldn't be read, from zero", () => {
+      for (const [state, isLoading] of [
+        [LOADING, true],
+        [UNREADABLE, false],
+      ] as const)
+        for (const reads of [
+          { deployed: state },
+          { root: state },
+          { tree: state },
+          { root: read(null), tree: LOADING, latest: state },
+          { claimed: new Map([["0x1", state]]) },
+          { priceUsd: state },
+        ])
+          expect(withProgram(program(EARNED, reads))).toMatchObject({
+            // the position's own figures still show
+            pnl: { usd: 10 },
+            realized: { pnl: 10 },
+            rewards: null,
+            total: {
+              ...missing(isLoading),
+              parts: {
+                pnl: { usd: 10 },
+                realized: { usd: 10 },
+                rewards: missing(isLoading),
+              },
+            },
+          })
+    })
+
+    it("without a price, or under a root whose file isn't served yet, from zero", () => {
+      for (const reads of [{ priceUsd: read("0") }, { tree: read(null) }])
+        expect(withProgram(program(EARNED, reads)).total).toMatchObject(
+          missing(false),
+        )
+    })
+
+    it("claimed before from those claimable, once no root is live", () => {
+      expect(
+        withProgram(program(EARNED, { root: read(null), tree: LOADING })),
+      ).toMatchObject({ rewards: { amount: 4, usd: 5 } })
+    })
+
+    it("that are none, whose price doesn't matter", () => {
+      expect(
+        withProgram(
+          program(
+            { "0x1": { claimed: 0, claimable: 0 } },
+            {
+              priceUsd: UNREADABLE,
+            },
+          ),
+        ).total,
+      ).toMatchObject({ usd: 20 })
+      // nothing under the root for a position new to it
+      expect(
+        withProgram(
+          program(EARNED, {
+            tree: read({ claims: {} }),
+            claimed: new Map([["0x1", read(0n)]]),
+          }),
+        ).total,
+      ).toMatchObject({ usd: 20 })
+    })
+
+    it("by the position's address, however it is written", () => {
+      const { rewards } = onlyRow([position(1, STABLE, { address: "0xAb" })], {
+        program: program({ "0xab": { claimed: 0, claimable: 20 } }),
+      })
+      expect(rewards).toEqual({ amount: 20, usd: 25 })
+    })
+  })
+})
+
+// the oracle answers 0 for a price it doesn't have
+describe("A price missing at a change of the principal", () => {
+  const missing = { usd: null, isLoading: false }
+  const withHistory = (...changes: Change[]) =>
+    onlyRow([WITHDRAWN_IN_PART], {
+      principalHistories: principalHistory(...changes),
+      closeValues: closeValues(60),
+    })
+
+  it("leaves what the deposit cost, and so its PnL, unknown", () => {
+    expect(withHistory({ principal: 100, price: 0 })).toMatchObject({
+      pnl: null,
+      isPnlLoading: false,
+      realized: { pnl: 0, withdrawn: 0, cost: 0 },
+      deposited: { amount: 100, usd: null },
+      total: { ...missing, parts: { pnl: missing, realized: { usd: 0 } } },
+    })
+  })
+
+  it("leaves what a withdrawal realized unknown, but not the PnL of the rest", () => {
+    expect(
+      withHistory(
+        { principal: 100, price: 1 },
+        { principal: 50, nav: 60, price: 0 },
+      ),
+    ).toMatchObject({
+      pnl: { usd: 10 },
+      realized: null,
+      deposited: { amount: 100, usd: 100 },
+      total: { ...missing, parts: { pnl: { usd: 10 }, realized: missing } },
+    })
+  })
+
+  it("leaves what a withdrawal realized unknown when the cost it removed is", () => {
+    expect(
+      withHistory(
+        { principal: 100, price: 0 },
+        { principal: 50, nav: 60, price: 1 },
+      ),
+    ).toMatchObject({ pnl: null, realized: null })
+  })
+})
+
+const TOKEN_DECIMALS: Record<string, number> = {
+  [HUSDC_WH_ASSET_ID]: 18,
+  [HUSDT_WH_ASSET_ID]: 18,
+  [PRIME_ASSET_ID]: 6,
+  [HOLLAR_ASSET_ID]: 18,
+  [USDC_WH]: 6,
+  [USDT_WH]: 6,
+  [DOT_ASSET_ID]: 10,
+}
+
+type Closed = {
+  id: number
+  pair: LooperPosition["pair"]
+  // the last one, to zero, is the close
+  changes: (Omit<Change, "principal"> & {
+    principal: string
+    payout?: { collateral: string; debt: string }
+    // unix seconds
+    time?: number
+  })[]
+}
+
+const closedInput = (positions: Closed[]): Partial<Input> => ({
+  display: (assetId) =>
+    ({
+      symbol: assetId,
+      decimals: TOKEN_DECIMALS[assetId] ?? DECIMALS,
+    }) as AssetDisplay,
+  closedPositions: positions.map(({ id, pair }) => ({
+    isClosed: true,
+    id: BigInt(id),
+    address: `0x${id}`,
+    nonce: 0n,
+    pair,
+  })),
+  closes: new Map(
+    positions.map(({ id, pair, changes }) => {
+      const collateral = (value: string) =>
+        parseUnits(value, TOKEN_DECIMALS[pair.collateralAssetId]!)
+      const debt = (value: string) =>
+        parseUnits(value, TOKEN_DECIMALS[pair.debtAssetId]!)
+      return [
+        `0x${id}` as const,
+        {
+          data: changes.map(
+            (
+              { principal, nav, price, debtPrice = 1, payout, time = 0 },
+              i,
+            ) => ({
+              time,
+              block: BigInt(i),
+              nav: collateral(nav === undefined ? principal : String(nav)),
+              principal: collateral(principal),
+              price: usd(price),
+              debtPrice: usd(debtPrice),
+              nonce: 0n,
+              payout: payout && {
+                collateral: collateral(payout.collateral),
+                debt: debt(payout.debt),
+              },
+            }),
+          ),
+          isPending: false,
+        },
+      ]
+    }),
+  ),
+})
+
+// mainnet, amounts and oracle prices at the deposit's and the close's blocks
+const REAL_CLOSES: (Closed & { usd: number; percent: number })[] = [
+  {
+    id: 1,
+    pair: loop(HUSDC_WH_ASSET_ID, USDC_WH),
+    changes: [
+      { principal: "15000", price: 1.0034828 },
+      {
+        principal: "0",
+        price: 1.00371826,
+        debtPrice: 0.99986715,
+        payout: { collateral: "14433.56300862", debt: "452.683828" },
+      },
+    ],
+    usd: -112.39,
+    percent: -0.75,
+  },
+  {
+    id: 2,
+    pair: loop(HUSDC_WH_ASSET_ID, USDT_WH),
+    changes: [
+      { principal: "6248", price: 1.0034828 },
+      {
+        principal: "0",
+        price: 1.00379021,
+        debtPrice: 0.99883979,
+        payout: { collateral: "6037.63372782", debt: "116.737811" },
+      },
+    ],
+    usd: -92.64,
+    percent: -1.48,
+  },
+  {
+    id: 4,
+    pair: PRIME,
+    changes: [
+      { principal: "71.288452", price: 1.07665572 },
+      {
+        principal: "0",
+        price: 1.07665572,
+        payout: { collateral: "68.397693", debt: "3.07655265" },
+      },
+    ],
+    usd: -0.04,
+    percent: -0.05,
+  },
+  {
+    id: 6,
+    pair: STABLE,
+    changes: [
+      { principal: "9.96673909", price: 1.00304269 },
+      {
+        principal: "0",
+        price: 1.00384148,
+        debtPrice: 0.99883979,
+        payout: { collateral: "9.57619072", debt: "0.296058" },
+      },
+    ],
+    usd: -0.09,
+    percent: -0.88,
+  },
+]
+
+describe("closed positions", () => {
+  const buildClosed = (positions: Closed[], overrides: Partial<Input> = {}) =>
+    build([], { ...closedInput(positions), ...overrides }).closed
+
+  it.each(REAL_CLOSES)(
+    "gives the result of real close #$id: $usd USD, $percent %",
+    (close) => {
+      const [row] = buildClosed([close])
+      expect(row?.result?.pnl.usd).toBeCloseTo(close.usd, 2)
+      expect(row?.result?.pnl.percent).toBeCloseTo(close.percent, 2)
+    },
+  )
+
+  it("shows what went in and what came out in each asset, adding up to the result", () => {
+    const [row] = buildClosed([REAL_CLOSES[0]!])
+    const { deposited, paid, pnl } = row!.result!
+    expect(deposited.amount).toBe(15_000)
+    expect(deposited.usd).toBeCloseTo(15_052.24, 2)
+    expect(paid.collateral.amount).toBeCloseTo(14_433.563, 3)
+    expect(paid.debt.amount).toBeCloseTo(452.683828, 6)
+    expect(paid.usd).toBeCloseTo(14_939.85, 2)
+    expect(paid.collateral.usd + paid.debt.usd).toBeCloseTo(paid.usd, 6)
+    expect(paid.usd - deposited.usd).toBeCloseTo(pnl.usd, 6)
+  })
+
+  it("adds the rewards it earned to its result", () => {
+    const [row] = buildClosed([REAL_CLOSES[0]!], {
+      program: program({ "0x1": { claimed: 20, claimable: 4 } }),
+    })
+    // $30 on top of the -$112.39
+    expect(row).toMatchObject({
+      rewards: { amount: 24, usd: 30 },
+      total: {
+        usd: -82.39,
+        isApprox: false,
+        parts: {
+          pnl: { usd: 0 },
+          realized: { usd: -112.39 },
+          rewards: { usd: 30 },
+        },
+      },
+    })
+    // of $15,052.24
+    expect(row!.total.percent).toBeCloseTo(-0.547, 3)
+  })
+
+  it("has no total while its rewards load, or if they couldn't be read", () => {
+    for (const isPending of [true, false]) {
+      const [row] = buildClosed([REAL_CLOSES[0]!], {
+        program: program({}, { claimed: new Map([["0x1", { isPending }]]) }),
+      })
+      expect(row).toMatchObject({
+        rewards: null,
+        total: {
+          usd: null,
+          isLoading: isPending,
+          parts: {
+            realized: { usd: -112.39 },
+            rewards: { usd: null, isLoading: isPending },
+          },
+        },
+      })
+    }
+  })
+
+  it("counts top-ups and partial withdrawals made before the close", () => {
+    const [row] = buildClosed([
+      {
+        id: 1,
+        pair: STABLE,
+        changes: [
+          { principal: "60", price: 1 },
+          { principal: "100", price: 1 },
+          // 100 grew to 120 and half of it came out, at $1
+          { principal: "50", nav: 60, price: 1 },
+          {
+            principal: "0",
+            price: 1.1,
+            debtPrice: 1,
+            payout: { collateral: "58", debt: "2" },
+          },
+        ],
+      },
+    ])
+    const { deposited, paid, pnl } = row!.result!
+    expect(deposited).toEqual({ amount: 100, usd: 100 })
+    expect(paid.collateral.amount).toBeCloseTo(118, 6)
+    // $60 then, and 58 at $1.1
+    expect(paid.collateral.usd).toBeCloseTo(123.8, 6)
+    expect(paid.debt).toEqual({ amount: 2, usd: 2 })
+    expect(pnl.usd).toBeCloseTo(25.8, 6)
+    expect(pnl.percent).toBeCloseTo(25.8, 6)
+  })
+
+  it("adds up every close of a position opened again in between", () => {
+    const close = (debtPrice: number) => ({
+      principal: "0",
+      price: 1,
+      debtPrice,
+      payout: { collateral: "90", debt: "4" },
+    })
+    const [row] = buildClosed([
+      {
+        id: 1,
+        pair: STABLE,
+        changes: [
+          { principal: "100", price: 1 },
+          close(1),
+          { principal: "100", price: 1 },
+          close(2),
+        ],
+      },
+    ])
+    const { deposited, paid, pnl } = row!.result!
+    expect(deposited).toEqual({ amount: 200, usd: 200 })
+    expect(paid.debt).toEqual({ amount: 8, usd: 12 })
+    expect(paid.collateral).toEqual({ amount: 180, usd: 180 })
+    expect(pnl).toEqual({ usd: -8, percent: -4 })
+  })
+
+  it("has no result when a price it needs was missing, though its date stays", () => {
+    const closeWith = (deposit: Partial<Change>, close: Partial<Change>) =>
+      buildClosed([
+        {
+          id: 1,
+          pair: STABLE,
+          changes: [
+            { principal: "100", price: 1, ...omit(deposit, ["principal"]) },
+            {
+              principal: "0",
+              price: 1,
+              payout: { collateral: "98", debt: "3" },
+              time: 100,
+              ...omit(close, ["principal"]),
+            },
+          ],
+        },
+      ])[0]
+    for (const [deposit, close] of [
+      [{ price: 0 }, {}],
+      [{}, { price: 0 }],
+      [{}, { debtPrice: 0 }],
+    ] as const)
+      expect(closeWith(deposit, close)).toMatchObject({
+        result: null,
+        isLoading: false,
+        closedAt: 100_000,
+        total: { usd: null, isLoading: false },
+      })
+    // a deposit is all collateral
+    expect(closeWith({ debtPrice: 0 }, {})?.result?.pnl.usd).toBeCloseTo(1, 6)
+  })
+
+  const closedAt = (id: number, time: number): Closed => ({
+    id,
+    pair: STABLE,
+    changes: [
+      { principal: "100", price: 1 },
+      {
+        principal: "0",
+        price: 1,
+        payout: { collateral: "99", debt: "1" },
+        time,
+      },
+    ],
+  })
+
+  it("lists the newest close first, whichever position was opened first", () => {
+    const rows = buildClosed([
+      closedAt(1, 300),
+      closedAt(2, 100),
+      closedAt(3, 200),
+    ])
+    expect(rows.map((row) => [row.position.id, row.closedAt])).toEqual([
+      [1n, 300_000],
+      [3n, 200_000],
+      [2n, 100_000],
+    ])
+  })
+
+  it("tells a result still loading from one that couldn't be read, after those known", () => {
+    const rows = buildClosed(
+      [closedAt(1, 100), closedAt(2, 0), closedAt(3, 0)],
+      {
+        closes: new Map([
+          [
+            "0x1",
+            {
+              data: [
+                {
+                  time: 100,
+                  block: 1n,
+                  nav: 0n,
+                  principal: 0n,
+                  price: usd(1),
+                  debtPrice: usd(1),
+                  nonce: 0n,
+                  payout: { collateral: 0n, debt: 0n },
+                },
+              ],
+              isPending: false,
+            },
+          ],
+          ["0x2", { isPending: true }],
+          ["0x3", { isPending: false }],
+        ]),
+      },
+    )
+    expect(
+      rows.map(({ position, closedAt, result, isLoading }) => ({
+        id: position.id,
+        closedAt,
+        hasResult: result !== null,
+        isLoading,
+      })),
+    ).toEqual([
+      { id: 1n, closedAt: 100_000, hasResult: true, isLoading: false },
+      { id: 3n, closedAt: null, hasResult: false, isLoading: false },
+      { id: 2n, closedAt: null, hasResult: false, isLoading: true },
+    ])
+  })
+
+  it("names the pair's side, and a result under a cent has no percentage", () => {
+    const [short] = buildClosed([
+      {
+        id: 1,
+        pair: SHORT,
+        changes: [
+          { principal: "1", price: 1 },
+          {
+            principal: "0",
+            price: 0.996,
+            payout: { collateral: "1", debt: "0" },
+          },
+        ],
+      },
+    ])
+    expect(short).toMatchObject({ side: "short" })
+    expect(short!.result!.pnl.percent).toBe(0)
+    expect(buildClosed([REAL_CLOSES[0]!])[0]).toMatchObject({ side: null })
+  })
+
+  it("leaves the open positions' sections and summary as they are, except the total", () => {
+    const open = [position(1, YIELD), position(2, SHORT)]
+    const openFigures = (overrides?: Partial<Input>) => {
+      const { sections, summary } = build(open, overrides)
+      return { sections, summary: omit(summary, ["totalPnl"]) }
+    }
+    expect(openFigures(closedInput(REAL_CLOSES.slice(2)))).toEqual(
+      openFigures({ display: closedInput([]).display }),
+    )
+  })
+})
+
+describe("Total PnL of a wallet", () => {
+  // 100 deposited at $1, half of it taken out at 120, and no exit cost
+  const open = (id = 1) =>
+    position(id, EURC_SHORT, { nav: units("60"), principal: units("50") })
+  const wallet = (overrides: Partial<Input> = {}) =>
+    build([open()], {
+      ...withdrawnInPart(),
+      ...closedInput([{ ...REAL_CLOSES[0]!, id: 2 }]),
+      markets: [marketAt(EURC_SHORT, 1, 5)],
+      program: program(
+        {
+          "0x1": { claimed: 6, claimable: 4 },
+          "0x2": { claimed: 16, claimable: 0 },
+        },
+        { priceUsd: read("1") },
+      ),
+      ...overrides,
+    })
+
+  it("adds up open positions, realized results and rewards, closed positions included", () => {
+    expect(wallet().summary.totalPnl).toEqual({
+      usd: -66.39,
+      isApprox: false,
+      isLoading: false,
+      parts: {
+        pnl: { usd: 10, isApprox: false, isLoading: false },
+        // $10 withdrawn above its cost, and the -$112.39 of the close
+        realized: { usd: -102.39, isApprox: false, isLoading: false },
+        rewards: { usd: 26, isApprox: false, isLoading: false },
+      },
+    })
+  })
+
+  it("is the sum of the positions' own totals, to the cent shown", () => {
+    // $0.006 and $0.007 of PnL show as $0.01 each, and add up to $0.02
+    const { sections, summary } = build([open(1), open(2)], {
+      markets: [marketAt(EURC_SHORT, 1, 5)],
+      principalHistories: new Map(
+        (["0x1", "0x2"] as const).map((address) => [
+          address,
+          principalHistory({ principal: 60, price: 1 }).get("0x1")!,
+        ]),
+      ),
+      closeValues: new Map([
+        ["0x1", 60.006],
+        ["0x2", 60.007],
+      ]),
+    })
+    const totals = sections[0]!.rows.map(({ total }) => total.usd)
+    expect(totals).toEqual([0.01, 0.01])
+    expect(summary.totalPnl).toMatchObject({
+      usd: 0.02,
+      parts: { pnl: { usd: 0.02 } },
+    })
+  })
+
+  it("is approximate when one open position has no quote to close", () => {
+    const { sections, summary } = wallet({ closeValues: new Map() })
+    expect(sections[0]!.rows[0]!.total.isApprox).toBe(true)
+    expect(summary.totalPnl).toMatchObject({
+      usd: -66.39,
+      isApprox: true,
+      parts: {
+        pnl: { isApprox: true },
+        realized: { isApprox: false },
+        rewards: { isApprox: false },
+      },
+    })
+  })
+
+  it("is missing while a position itself hasn't been read, open or closed", () => {
+    for (const isLoading of [true, false]) {
+      const missing = { usd: null, isLoading }
+      expect(wallet({ unread: { isLoading } }).summary.totalPnl).toMatchObject({
+        ...missing,
+        parts: { pnl: missing, realized: missing, rewards: missing },
+      })
+    }
+  })
+
+  it("is missing, naming the part, when one of its figures is", () => {
+    const missing = (isLoading: boolean) => ({ usd: null, isLoading })
+    for (const isPending of [true, false]) {
+      expect(
+        wallet({ closes: new Map([["0x2", { isPending }]]) }).summary.totalPnl,
+      ).toMatchObject({
+        ...missing(isPending),
+        parts: {
+          pnl: { usd: 10 },
+          realized: missing(isPending),
+          rewards: { usd: 26 },
+        },
+      })
+      expect(
+        wallet({ principalHistories: new Map([["0x1", { isPending }]]) })
+          .summary.totalPnl,
+      ).toMatchObject({
+        ...missing(isPending),
+        parts: {
+          pnl: missing(isPending),
+          realized: missing(isPending),
+          rewards: { usd: 26 },
+        },
+      })
+    }
+  })
+
+  it("covers a wallet with only closed positions", () => {
+    const { summary } = build([], {
+      ...closedInput(REAL_CLOSES),
+    })
+    // the four real closes
+    expect(summary.totalPnl).toMatchObject({
+      usd: -205.16,
+      isApprox: false,
+      parts: { pnl: { usd: 0 }, realized: { usd: -205.16 } },
+    })
   })
 })
 

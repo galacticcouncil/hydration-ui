@@ -25,6 +25,7 @@ import {
   LOOPER_PAIRS,
   type LooperPair,
 } from "@/modules/strategies/looper/config/pairs"
+import { readSavedClose } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import { readOwnedPositionIds } from "@/modules/strategies/looper/utils/ownedPositions"
 import { getLooperPositionStatus } from "@/modules/strategies/looper/utils/status"
 import { useRpcProvider } from "@/providers/rpcProvider"
@@ -52,7 +53,6 @@ export type LooperPosition = {
   slippageBps: number
   // collateral base units
   nav: bigint
-  pnl: bigint
   principal: bigint
   // WAD
   leverage: bigint
@@ -63,6 +63,16 @@ export type LooperPosition = {
 }
 
 type OwnedPosition = { id: bigint; address: Hex }
+
+export type ClosedLooperPosition = OwnedPosition & {
+  isClosed: true
+  // unchanged for as long as it stays closed
+  nonce: bigint
+  pair: Pick<
+    LooperPair,
+    "collateralAssetId" | "debtAssetId" | "collateral" | "debt"
+  >
+}
 
 export const useOwnedLooperPositions = () => {
   const { evm, isReady, featureFlags } = useRpcProvider()
@@ -106,20 +116,47 @@ export const useOwnedLooperPositions = () => {
   })
 }
 
+type ReadPosition = LooperPosition | ClosedLooperPosition
+
+const isClosedPosition = (
+  position: ReadPosition,
+): position is ClosedLooperPosition => "isClosed" in position
+
+/**
+ * With its result saved, only whether the position stayed closed since is read: the
+ * contract lets its owner deposit into it again, which raises the nonce.
+ */
+const readSavedPosition = async (
+  evm: PublicClient,
+  { id, address }: OwnedPosition,
+): Promise<ClosedLooperPosition | null> => {
+  const saved = await readSavedClose(evm, address)
+  if (!saved) return null
+  const position = { address, abi: LOOPER_POSITION_ABI } as const
+  const [isClosed, nonce] = await Promise.all([
+    evm.readContract({ ...position, functionName: "isClosed" }),
+    evm.readContract({ ...position, functionName: "nonce" }),
+  ])
+  if (isClosed && nonce === saved.nonce)
+    return { isClosed, id, address, nonce, pair: saved.pair }
+  useLooperStore.getState().removeClosedPosition(address)
+  return null
+}
+
 /** Reads start in one tick so a `batch.multicall` client folds them into one `eth_call`. */
 const readPosition = async (
   evm: PublicClient,
   queryClient: QueryClient,
   market: ReturnType<typeof useMoneyMarket>["market"],
   { id, address }: OwnedPosition,
-): Promise<LooperPosition | null> => {
+): Promise<ReadPosition> => {
   const read = <
     F extends ContractFunctionName<typeof LOOPER_POSITION_ABI, "view">,
   >(
     functionName: F,
   ) => evm.readContract({ address, abi: LOOPER_POSITION_ABI, functionName })
 
-  const [params, isClosed] = await Promise.all([
+  const [params, isClosed, nonce] = await Promise.all([
     // fixed at open
     queryClient.ensureQueryData({
       queryKey: [LOOPER_QUERY_KEY_PREFIX, "params", address],
@@ -128,9 +165,8 @@ const readPosition = async (
       gcTime: Infinity,
     }),
     read("isClosed"),
+    read("nonce"),
   ])
-
-  if (isClosed) return null
 
   const collateralAssetId = reserveAssetId(params.collateral, market)
   const debtAssetId = params.debtAssetId.toString()
@@ -156,13 +192,14 @@ const readPosition = async (
     feeReserve: params.feeReserve,
   }
 
+  if (isClosed) return { isClosed, id, address, nonce, pair }
+
   const [
     ladder,
     closing,
     stalled,
     pending,
     nav,
-    pnl,
     principal,
     leverage,
     targetLeverage,
@@ -175,7 +212,6 @@ const readPosition = async (
     read("stalled"),
     read("pending"),
     read("nav"),
-    read("pnl"),
     read("principal"),
     read("leverage"),
     read("targetLeverage"),
@@ -201,7 +237,6 @@ const readPosition = async (
     pendingSubmittedAt: Number(pending.submittedAt),
     slippageBps,
     nav,
-    pnl,
     principal,
     leverage,
     targetLeverage,
@@ -212,13 +247,19 @@ const readPosition = async (
 
 // module-level so useQueries memoizes it
 const combinePositions = (
-  results: { data?: LooperPosition | null; isPending: boolean }[],
+  results: { data?: ReadPosition; isPending: boolean }[],
 ) => ({
-  data: results.flatMap(({ data }) => (data ? [data] : [])),
+  data: results.flatMap(({ data }) =>
+    data && !isClosedPosition(data) ? [data] : [],
+  ),
+  closed: results.flatMap(({ data }) =>
+    data && isClosedPosition(data) ? [data] : [],
+  ),
   isPending: results.some((r) => r.isPending),
   isLoaded: results.every((r) => r.data !== undefined),
 })
 
+/** `data` has the open positions only. */
 export const useLooperPositions = () => {
   const { evm } = useRpcProvider()
   const { market } = useMoneyMarket()
@@ -228,12 +269,17 @@ export const useLooperPositions = () => {
   const positions = useQueries({
     queries: (owned.data ?? []).map((position) => ({
       queryKey: [LOOPER_QUERY_KEY_PREFIX, "position", position.address],
-      queryFn: () => readPosition(evm, queryClient, market, position),
-      staleTime: (query: { state: { data?: LooperPosition | null } }) =>
-        query.state.data === null ? Infinity : 0,
-      refetchInterval: (query: { state: { data?: LooperPosition | null } }) => {
-        const data = query.state.data
-        if (data === null) return false
+      queryFn: async () =>
+        (await readSavedPosition(evm, position)) ??
+        readPosition(evm, queryClient, market, position),
+      staleTime: ({ state: { data } }: { state: { data?: ReadPosition } }) =>
+        data && isClosedPosition(data) ? Infinity : 0,
+      refetchInterval: ({
+        state: { data },
+      }: {
+        state: { data?: ReadPosition }
+      }) => {
+        if (data && isClosedPosition(data)) return false
         return data && getLooperPositionStatus(data, Date.now()) !== "active"
           ? RUNNING_REFETCH_MS
           : IDLE_REFETCH_MS
@@ -244,6 +290,7 @@ export const useLooperPositions = () => {
 
   return {
     data: positions.data,
+    closed: positions.closed,
     isPending: owned.isPending || positions.isPending,
     isLoaded: !!owned.data && positions.isLoaded,
   }
