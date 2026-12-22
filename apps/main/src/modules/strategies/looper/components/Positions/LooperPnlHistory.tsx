@@ -229,7 +229,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   const isLoading = history.isPending || isCostPending
   const isError = history.isError || (!isCostPending && !principalChanges)
 
-  const { isPast, pnl, netValue, costBasis, exitCost } = getPnlFigures({
+  const { isPast, pnl, netValue, costBasis } = getPnlFigures({
     row,
     principal: Number(formatUnits(position.principal, collateral.decimals)),
     costUsd: costs ? toCost(costs.at(-1), collateral.decimals) : null,
@@ -244,27 +244,15 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
       figure: costBasis,
       isLoading: isCostPending,
     },
-    {
-      label:
-        exitCost && exitCost.usd < 0
-          ? t("looper.withdraw.exitGain")
-          : t("looper.withdraw.exitCost"),
-      figure: exitCost,
-    },
   ]
 
   return (
     <Stack gap="xl">
-      {/* two columns even on desktop: four are too narrow for five-digit amounts */}
-      <Grid columns={2} columnGap="xl" rowGap="l">
+      <Grid columns={3} columnGap="m">
         <ValueStats
           wrap
           size="medium"
-          label={
-            isPast
-              ? t("looper.pnlHistory.beforeExitCost")
-              : t("looper.positions.pnl")
-          }
+          label={t("looper.positions.pnl")}
           isLoading={isCostPending}
           value={t("common:notAvailable")}
           customValue={

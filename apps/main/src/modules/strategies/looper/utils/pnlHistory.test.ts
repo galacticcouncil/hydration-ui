@@ -272,26 +272,16 @@ describe("getPnlFigures", () => {
     pnl: { usd: 120, percent: 120, isApprox: false },
     nav: 120,
     navUsd: 240,
-    closeValue: 110,
-    collateralPriceUsd: 2,
   }
   const now = { row, principal: 100, costUsd: 100 }
 
-  it("explains the PnL at rest: net value − cost basis − exit cost", () => {
+  it("takes the PnL at rest from the position, exit cost included", () => {
     expect(getPnlFigures(now)).toEqual({
       isPast: false,
       pnl: { usd: 120, percent: 120, isApprox: false },
       netValue: { amount: 120, usd: 240 },
       costBasis: { amount: 100, usd: 100 },
-      exitCost: { amount: 10, usd: 20 },
     })
-  })
-
-  it("has no exit cost, rather than zero, without a quote", () => {
-    const pnl = { usd: 140, percent: 140, isApprox: true }
-    expect(
-      getPnlFigures({ ...now, row: { ...row, pnl, closeValue: null } }),
-    ).toMatchObject({ pnl, netValue: { usd: 240 }, exitCost: null })
   })
 
   it("is at the oracle on a past point, whose exit cost nobody quoted", () => {
@@ -315,7 +305,6 @@ describe("getPnlFigures", () => {
       pnl: { usd: -10, percent: -10, isApprox: false },
       netValue: { amount: 90, usd: 90 },
       costBasis: { amount: 100, usd: 100 },
-      exitCost: null,
     })
     // the chart's end is now, so the figures stay as they are at rest
     expect(getPnlFigures({ ...now, focused: live })).toEqual(getPnlFigures(now))

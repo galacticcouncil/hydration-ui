@@ -258,21 +258,17 @@ export type PnlFigures = {
   pnl: LooperPnl | null
   netValue: PnlFigure | null
   costBasis: PnlFigure | null
-  exitCost: PnlFigure | null
 }
 
 type PnlFiguresInput = {
-  row: Pick<
-    LooperPositionRow,
-    "pnl" | "nav" | "navUsd" | "closeValue" | "collateralPriceUsd"
-  >
+  row: Pick<LooperPositionRow, "pnl" | "nav" | "navUsd">
   // collateral still in the position, and what it cost
   principal: number
   costUsd: number | null
   focused?: PnlChartPoint
 }
 
-/** Net value − cost basis − exit cost is the PnL; a past point has no exit cost. */
+/** Net value − cost basis is a past point's PnL; today's is also less the exit cost. */
 export const getPnlFigures = ({
   row,
   principal,
@@ -289,20 +285,14 @@ export const getPnlFigures = ({
       }),
       netValue: { amount: focused.nav, usd: focused.navUsd },
       costBasis: { amount: focused.principal, usd: focused.principalUsd },
-      exitCost: null,
     }
 
-  const { pnl, nav, navUsd, closeValue, collateralPriceUsd } = row
-  const exitCost = closeValue === null ? null : nav - closeValue
+  const { pnl, nav, navUsd } = row
   return {
     isPast: false,
     pnl,
     netValue: navUsd === null ? null : { amount: nav, usd: navUsd },
     costBasis: costUsd === null ? null : { amount: principal, usd: costUsd },
-    exitCost:
-      exitCost === null
-        ? null
-        : { amount: exitCost, usd: exitCost * collateralPriceUsd },
   }
 }
 

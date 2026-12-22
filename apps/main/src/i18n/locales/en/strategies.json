@@ -137,7 +137,6 @@
   "looper.pnlHistory.range.day": "24H",
   "looper.pnlHistory.range.week": "7D",
   "looper.pnlHistory.range.month": "30D",
-  "looper.pnlHistory.beforeExitCost": "PnL before exit cost",
   "looper.pnlHistory.costBasis": "Cost basis",
   "looper.pnlHistory.chartLabel": "The position's PnL over time",
   "looper.pnlHistory.error": "PnL history couldn't be loaded.",
