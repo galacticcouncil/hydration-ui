@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   ModalBody,
   ModalContentDivider,
@@ -7,6 +8,7 @@ import {
 import Big from "big.js"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useMountedState } from "react-use"
 
 import { useAccountBalances } from "@/api/balances"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
@@ -16,6 +18,7 @@ import { LooperDepositSummary } from "@/modules/strategies/looper/components/Man
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLoopSwap } from "@/modules/strategies/looper/hooks/useLoopSwap"
+import { DryRunRefusedError } from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
 import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
 import { InlineSwap } from "@/modules/trade/swap/components/InlineSwap/InlineSwap"
 import { TradeSlippage } from "@/modules/trade/swap/components/SettingsModal/TradeSlippage"
@@ -36,7 +39,8 @@ type LooperPositionDepositModalProps = {
     amount: string
     /** percent */
     slippage: number
-  }) => void
+    onSubmitted: () => void
+  }) => Promise<unknown>
   onClose: () => void
 }
 
@@ -65,6 +69,26 @@ export const LooperPositionDepositModal: React.FC<
   const { maxBalance: balance, isResolved } = usePayMaxBalance(pair)
   const { isBalanceLoading } = useAccountBalances()
   const { swapProps, clampReceived } = useLoopSwap(pair)
+  const toAttempt = (value: string) => `${value}:${slippage}`
+  const [refusedAttempt, setRefusedAttempt] = useState<string | null>(null)
+  // onClose closes whichever window is open, so a late result must not call it
+  const isMounted = useMountedState()
+
+  const submit = async (value: string) => {
+    if (!slippageCheck.data) return
+    try {
+      await onSubmit({
+        amount: value,
+        slippage: slippageCheck.data.slippage,
+        onSubmitted: () => {
+          if (isMounted()) onClose()
+        },
+      })
+    } catch (error) {
+      if (error instanceof DryRunRefusedError)
+        setRefusedAttempt(toAttempt(value))
+    }
+  }
 
   return (
     <LooperAmountModal
@@ -125,6 +149,11 @@ export const LooperPositionDepositModal: React.FC<
               slippageCheck.data?.slippage ?? position.slippageBps / 100
             }
           />
+          {refusedAttempt === toAttempt(value) && !isPending && (
+            <Box pt="l">
+              <Alert variant="error" description={t("looper.dryRunFailed")} />
+            </Box>
+          )}
         </>
       )}
       asset={collateral}
@@ -134,10 +163,7 @@ export const LooperPositionDepositModal: React.FC<
       priceUsd={collateralPriceUsd}
       isPending={isPending}
       isBlocked={!isResolved || !slippageCheck.success}
-      onSubmit={(value) =>
-        slippageCheck.data &&
-        onSubmit({ amount: value, slippage: slippageCheck.data.slippage })
-      }
+      onSubmit={submit}
       onClose={onClose}
     />
   )

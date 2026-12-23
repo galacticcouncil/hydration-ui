@@ -47,10 +47,9 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
           isPending={writes.deposit.isPending}
-          onSubmit={(input) => {
-            writes.deposit.mutate({ position: positionAtOpen, ...input })
-            onClose()
-          }}
+          onSubmit={(input) =>
+            writes.deposit.mutateAsync({ position: positionAtOpen, ...input })
+          }
           onClose={onClose}
         />
       )

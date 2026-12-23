@@ -78,11 +78,14 @@ export const useLooperPositionWrites = () => {
       position,
       amount,
       slippage,
+      onSubmitted,
     }: {
       position: LooperPosition
       amount: string
       // percent; set before the deposit, whose first step runs with it
       slippage: number
+      // also runs after a retry in the review, which the mutation can't see
+      onSubmitted: () => void
     }) => {
       const { pair } = position
       const collateral = display(pair.collateralAssetId)
@@ -131,14 +134,17 @@ export const useLooperPositionWrites = () => {
       }
       const tx = await buildBatchTx(calls, LOOPER_ACTION_GAS)
       await assertDryRun(tx)
-      return createTransaction({
-        tx,
-        toasts: {
-          submitted: t("looper.deposit.toast.submitted", values),
-          success: t("looper.deposit.toast.success", values),
+      return createTransaction(
+        {
+          tx,
+          toasts: {
+            submitted: t("looper.deposit.toast.submitted", values),
+            success: t("looper.deposit.toast.success", values),
+          },
+          invalidateQueries: INVALIDATE,
         },
-        invalidateQueries: INVALIDATE,
-      })
+        { onSubmitted },
+      )
     },
   })
 

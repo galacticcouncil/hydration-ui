@@ -37,6 +37,8 @@ export type OpenLooperPositionInput = {
   amount: string
   leverage: number
   collateralPriceInDebt: number
+  /** Also runs after a retry in the review, which the mutation can't see. */
+  onSubmitted: () => void
 }
 
 /** Base units. */
@@ -47,6 +49,8 @@ export type OpenCallArgs = {
   minIntentAToken: bigint
   feeBudget: bigint
 }
+
+export class DryRunRefusedError extends Error {}
 
 /**
  * A revert surfaces only as `EvmCallFailed`, and an EVM-wallet permit is still
@@ -64,7 +68,7 @@ export const useAssertDryRun = () => {
       })
       if (error) {
         console.error("Looper dry run failed", error)
-        throw new Error(t("looper.dryRunFailed"))
+        throw new DryRunRefusedError(t("looper.dryRunFailed"))
       }
     },
     [rpc, account, t],
@@ -162,6 +166,7 @@ export const useOpenLooperPosition = (pair: LooperPair) => {
       amount,
       leverage,
       collateralPriceInDebt,
+      onSubmitted,
     }: OpenLooperPositionInput) => {
       const collateral = display(pair.collateralAssetId)
       const debt = getAssetWithFallback(pair.debtAssetId)
@@ -200,14 +205,17 @@ export const useOpenLooperPosition = (pair: LooperPair) => {
       const tx = await buildBatchTx(calls, LOOPER_OPEN_GAS)
       await assertDryRun(tx)
 
-      return createTransaction({
-        tx,
-        toasts: {
-          submitted: t(`${toastKey}.submitted`, toastValues),
-          success: t(`${toastKey}.success`, toastValues),
+      return createTransaction(
+        {
+          tx,
+          toasts: {
+            submitted: t(`${toastKey}.submitted`, toastValues),
+            success: t(`${toastKey}.success`, toastValues),
+          },
+          invalidateQueries: [[LOOPER_QUERY_KEY_PREFIX]],
         },
-        invalidateQueries: [[LOOPER_QUERY_KEY_PREFIX]],
-      })
+        { onSubmitted },
+      )
     },
   })
 }

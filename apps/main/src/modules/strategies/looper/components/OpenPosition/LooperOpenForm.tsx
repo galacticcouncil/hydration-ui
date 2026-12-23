@@ -27,6 +27,7 @@ import Big from "big.js"
 import { useEffect, useMemo, useState } from "react"
 import { Controller, FormProvider } from "react-hook-form"
 import { useTranslation } from "react-i18next"
+import { useMountedState } from "react-use"
 import { formatUnits } from "viem"
 
 import { useAccountBalances } from "@/api/balances/account.hooks"
@@ -60,7 +61,10 @@ import {
   useLoopOptions,
 } from "@/modules/strategies/looper/hooks/useLoopOptions"
 import { useLoopSwap } from "@/modules/strategies/looper/hooks/useLoopSwap"
-import { useOpenLooperPosition } from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
+import {
+  DryRunRefusedError,
+  useOpenLooperPosition,
+} from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
 import { type PairRisk } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
 import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
 import { pickAlerts } from "@/modules/strategies/looper/utils/alerts"
@@ -145,6 +149,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   const isSliderLoading = isLoading || isFactoryMaxPending
   const openMutation = useOpenLooperPosition(pair)
   const isPending = openMutation.isPending
+  const isMounted = useMountedState()
   const { slippage, setSlippage } = useLooperSettings()
   const group = side
     ? getTradeGroup(side)
@@ -246,6 +251,9 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   }, [sizedDeposit, setValue])
 
   const collateralAmount = Number(amount || 0)
+
+  const attempt = `${pair.slug}:${amount}:${leverage}:${slippage}`
+  const [refusedAttempt, setRefusedAttempt] = useState<string | null>(null)
 
   const projection = projectLooperPosition({
     amount: collateralAmount,
@@ -378,6 +386,12 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
           ? t("looper.open.cantFillPriceGap", { gap: fillBlock.gapPercent })
           : t("looper.open.cantFill", { slippage }),
     },
+    refusedAttempt === attempt &&
+      !isPending && {
+        blocks: false,
+        variant: "error",
+        description: t("looper.dryRunFailed"),
+      },
   ])
 
   const amountNum = Number(amount || 0)
@@ -419,12 +433,16 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
         amount,
         leverage,
         collateralPriceInDebt: collateralPriceUsd / debtPriceUsd,
-      },
-      {
-        onSuccess: () => {
+        onSubmitted: () => {
+          if (!isMounted()) return
           setTypedSize(null)
           form.resetField("amount")
           onSuccess?.()
+        },
+      },
+      {
+        onError: (error) => {
+          if (error instanceof DryRunRefusedError) setRefusedAttempt(attempt)
         },
       },
     )
