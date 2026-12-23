@@ -21,7 +21,10 @@ import {
   isOfferedInGroup,
 } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPairRow } from "@/modules/strategies/looper/hooks/useLooperPairMetrics"
-import { useLoopOptions } from "@/modules/strategies/looper/hooks/useLoopOptions"
+import {
+  LoopOptionsProvider,
+  useLoopOptions,
+} from "@/modules/strategies/looper/hooks/useLoopOptions"
 import { sortDebtLoops } from "@/modules/strategies/looper/utils/loops"
 
 type LooperPairDetailsModalProps = {
@@ -52,7 +55,13 @@ export const LooperPairDetailsModal: React.FC<LooperPairDetailsModalProps> = ({
           named && <LoopGroupTitle name={named.name} title={title} />
         }
       />
-      <ModalBody>{row && <PairDetailsContent initial={row} />}</ModalBody>
+      <ModalBody>
+        {row && (
+          <LoopOptionsProvider>
+            <PairDetailsContent initial={row} />
+          </LoopOptionsProvider>
+        )}
+      </ModalBody>
     </Modal>
   )
 }

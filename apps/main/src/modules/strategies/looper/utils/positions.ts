@@ -65,6 +65,7 @@ export type LooperPairMarket = {
   } | null
   collateralReserve?: MarketReserve
   debtReserve?: MarketReserve
+  isLoading?: boolean
 }
 
 type PrincipalHistory = { data?: PrincipalStep[]; isPending: boolean }
@@ -225,9 +226,10 @@ const getPositionRow = (
   const pnl = getPnl()
 
   // against a stablecoin it would repeat the PnL
+  const isVsHoldingShown =
+    kind === "yield" && !isStablecoin(getDebtSide(market), USD_PEGGED)
   const getVsHolding = (): AssetPnl | null => {
-    if (kind !== "yield" || isStablecoin(getDebtSide(market), USD_PEGGED))
-      return null
+    if (!isVsHoldingShown) return null
     const debtCostStep = getCostStep("debt")
     if (!debtCostStep || !(collateralPriceUsd > 0 && debtPriceUsd > 0))
       return null
@@ -287,6 +289,7 @@ const getPositionRow = (
     pnl: pnl && flattenDustPnl(pnl),
     isPnlLoading: isLoading,
     vsHolding: getVsHolding(),
+    isVsHoldingLoading: isVsHoldingShown && isLoading,
     // USD
     realized,
     deposited,
@@ -307,6 +310,7 @@ const getPositionRow = (
       supplyApy !== null && borrowApy !== null
         ? getNetApy(leverage, supplyApy, borrowApy)
         : null,
+    isApyLoading: !!market.isLoading,
     healthFactor: toHealthFactor(position.healthFactor),
     canDeposit: isSettled && position.ladder === Ladder.None,
     // a paused rung still in flight must be resumed first
@@ -371,6 +375,7 @@ const getClosedPositionRow = (
     side: getTradeSide(pair),
     collateral,
     debt,
+    steps,
     // ms
     closedAt: lastStep ? lastStep.time * 1000 : null,
     result,

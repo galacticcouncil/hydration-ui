@@ -447,6 +447,18 @@ describe("PnL vs holding the debt asset", () => {
     ).toBeNull()
   })
 
+  it("is announced while the principal history loads, only where it will show", () => {
+    const loading: Partial<Input> = {
+      principalHistories: new Map([["0x1", { isPending: true }]]),
+    }
+    expect(vdotLoop(loading).isVsHoldingLoading).toBe(true)
+    expect(vdotLoop().isVsHoldingLoading).toBe(false)
+    for (const pair of [STABLE, PRIME, LONG, SHORT, CUSTOM])
+      expect(onlyRow([position(1, pair)], loading).isVsHoldingLoading).toBe(
+        false,
+      )
+  })
+
   it("is missing when a deposit's debt price is, while the PnL stays", () => {
     const { pnl, vsHolding } = vdotLoop({
       principalHistories: principalHistory({

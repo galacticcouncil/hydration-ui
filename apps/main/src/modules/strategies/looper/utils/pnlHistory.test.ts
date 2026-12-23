@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest"
 import {
   getPnlChartPaint,
   getPnlFigures,
+  getVsHoldingFigures,
   mergeCloseChanges,
   selectPnlRange,
+  toClosedPnlChartSeries,
   toCost,
   toCostSteps,
   toPnlChartSeries,
   toRealized,
+  toVsHoldingChartSeries,
 } from "@/modules/strategies/looper/utils/pnlHistory"
 
 const USD = 10n ** 8n
@@ -300,6 +303,170 @@ describe("toPnlChartSeries", () => {
   })
 })
 
+describe("toClosedPnlChartSeries", () => {
+  const at = (block: bigint, principal: bigint, nav = principal) => ({
+    block,
+    time: Number(block),
+    principal,
+    nav,
+    price: 2n * USD,
+    debtPrice: USD,
+    nonce: 0n,
+  })
+  const seriesOf = (
+    points: ReturnType<typeof at>[],
+    changes: (ReturnType<typeof at> & {
+      payout?: { collateral: bigint; debt: bigint }
+    })[],
+  ) =>
+    toClosedPnlChartSeries({
+      points,
+      changes,
+      costs: toCostSteps(changes),
+      decimals: 0,
+    })
+
+  it("ends at what the close paid out, in both assets", () => {
+    const series = seriesOf(
+      [at(1n, 100n), at(2n, 100n, 110n)],
+      [
+        at(1n, 100n),
+        { ...at(3n, 0n), payout: { collateral: 100n, debt: 30n } },
+      ],
+    )
+    expect(series).toMatchObject([
+      { time: 1000, usd: 0 },
+      { time: 2000, usd: 20, percent: 10 },
+      {
+        time: 3000,
+        usd: 30,
+        percent: 15,
+        nav: 115,
+        navUsd: 230,
+        principal: 100,
+        principalUsd: 200,
+        change: { kind: "withdrawal" },
+      },
+    ])
+  })
+
+  it("counts only the close itself after a partial withdrawal", () => {
+    const series = seriesOf(
+      [],
+      [
+        at(1n, 100n),
+        at(2n, 50n, 60n),
+        { ...at(3n, 0n), payout: { collateral: 55n, debt: 0n } },
+      ],
+    )
+    expect(series.at(-1)).toMatchObject({
+      usd: 10,
+      navUsd: 110,
+      principalUsd: 100,
+    })
+  })
+
+  it("shows nothing between a close and a re-opening", () => {
+    const series = seriesOf(
+      [at(3n, 0n), at(5n, 10n)],
+      [
+        at(1n, 100n),
+        { ...at(2n, 0n), payout: { collateral: 90n, debt: 0n } },
+        at(4n, 10n),
+        { ...at(6n, 0n), payout: { collateral: 11n, debt: 0n } },
+      ],
+    )
+    expect(series.map(({ time, usd }) => [time, usd])).toEqual([
+      [1000, 0],
+      [2000, -20],
+      [4000, 0],
+      [5000, 0],
+      [6000, 2],
+    ])
+  })
+})
+
+describe("toVsHoldingChartSeries", () => {
+  // vDOT/DOT in whole tokens; USD prices, so 1.5 then 1.6 then 1.75 DOT per vDOT
+  const at = (
+    block: bigint,
+    amounts: { nav: bigint; principal: bigint },
+    price: bigint,
+    debtPrice: bigint,
+  ) => ({
+    time: Number(block),
+    block,
+    ...amounts,
+    price: price * USD,
+    debtPrice: debtPrice * USD,
+    nonce: block,
+  })
+  const opened = at(1n, { nav: 100n, principal: 100n }, 6n, 4n)
+  const deposit = at(5n, { nav: 160n, principal: 150n }, 8n, 5n)
+  const withdrawal = at(9n, { nav: 80n, principal: 75n }, 7n, 4n)
+  const changes = [opened, deposit, withdrawal]
+  const toChart = (
+    input: Partial<Parameters<typeof toVsHoldingChartSeries>[0]> = {},
+  ) =>
+    toVsHoldingChartSeries({
+      points: [],
+      changes,
+      costs: toCostSteps(changes, "debt"),
+      decimals: 0,
+      live: { nav: 82n, principal: 75n, priceUsd: 9, debtPriceUsd: 5 },
+      now: NOW,
+      ...input,
+    })
+
+  it("adds a deposit at its price in the debt asset", () => {
+    const [first, second] = toChart()
+    expect(first).toEqual({
+      time: 1000,
+      amount: 0,
+      percent: 0,
+      nav: 100,
+      principal: 100,
+      netValue: 150,
+      costBasis: 150,
+      isLive: false,
+    })
+    // 160 x 1.6 against 100 x 1.5 + 50 x 1.6
+    expect(second).toMatchObject({
+      netValue: 256,
+      costBasis: 230,
+      amount: 26,
+      change: { kind: "deposit", amount: 50, usd: 400 },
+    })
+    expect(second?.percent).toBeCloseTo((26 / 230) * 100)
+  })
+
+  it("scales the cost on a withdrawal", () => {
+    // 80 x 1.75 against half of 230
+    expect(toChart()[2]).toMatchObject({
+      netValue: 140,
+      costBasis: 115,
+      amount: 25,
+      change: { kind: "withdrawal", amount: 80, usd: 560 },
+    })
+  })
+
+  it("ends at the live prices", () => {
+    const live = toChart().at(-1)
+    expect(live).toMatchObject({ time: NOW, isLive: true, costBasis: 115 })
+    // 82 x 1.8
+    expect(live?.netValue).toBeCloseTo(147.6)
+    expect(live?.amount).toBeCloseTo(32.6)
+  })
+
+  it("skips a point, and a live end, without a debt price", () => {
+    const series = toChart({
+      points: [{ ...deposit, block: 7n, debtPrice: 0n }],
+      live: { nav: 82n, principal: 75n, priceUsd: 9, debtPriceUsd: 0 },
+    })
+    expect(series.map(({ time }) => time)).toEqual([1000, 5000, 9000])
+  })
+})
+
 describe("getPnlFigures", () => {
   // 100 went in at $1; now worth 120 at $2, of which closing pays 110
   const row = {
@@ -341,6 +508,73 @@ describe("getPnlFigures", () => {
       costBasis: { amount: 100, usd: 100 },
     })
     expect(getPnlFigures({ ...now, focused: live })).toEqual(getPnlFigures(now))
+  })
+})
+
+describe("getVsHoldingFigures", () => {
+  // 100 vDOT went in at 1.5 DOT; now worth 120 at 1.75, of which closing pays 116
+  const now = {
+    row: {
+      vsHolding: { amount: 53, symbol: "DOT", usd: 212, isApprox: false },
+      nav: 120,
+      closeValue: 116,
+      collateralPriceUsd: 7,
+      debtPriceUsd: 4,
+      debt: { symbol: "DOT" },
+    },
+    principal: 100,
+    cost: 150,
+  }
+  const point = {
+    time: 1,
+    amount: 15,
+    percent: 10,
+    nav: 110,
+    principal: 100,
+    netValue: 165,
+    costBasis: 150,
+    isLive: false,
+  }
+
+  it("adds up to the position's vs-holding at rest, exit cost included", () => {
+    const figures = getVsHoldingFigures(now)
+    expect(figures).toEqual({
+      isPast: false,
+      vsHolding: { ...now.row.vsHolding, percent: (53 / 150) * 100 },
+      netValue: { amount: 120, value: 210 },
+      costBasis: { amount: 100, value: 150 },
+      exit: -7,
+    })
+    expect(210 - 150 - 7).toBe(figures.vsHolding?.amount)
+  })
+
+  it("has no exit cost without a quote to close", () => {
+    const row = { ...now.row, closeValue: null }
+    expect(getVsHoldingFigures({ ...now, row }).exit).toBeNull()
+  })
+
+  it("takes a past point's figures, and the position's on the live one", () => {
+    expect(getVsHoldingFigures({ ...now, focused: point })).toEqual({
+      isPast: true,
+      vsHolding: {
+        amount: 15,
+        percent: 10,
+        symbol: "DOT",
+        usd: 60,
+        isApprox: false,
+      },
+      netValue: { amount: 110, value: 165 },
+      costBasis: { amount: 100, value: 150 },
+      exit: null,
+    })
+    expect(
+      getVsHoldingFigures({ ...now, focused: { ...point, isLive: true } }),
+    ).toEqual(getVsHoldingFigures(now))
+  })
+
+  it("shows no percent for dust", () => {
+    const focused = { ...point, amount: 0.001, percent: 0.01 }
+    expect(getVsHoldingFigures({ ...now, focused }).vsHolding?.percent).toBe(0)
   })
 })
 

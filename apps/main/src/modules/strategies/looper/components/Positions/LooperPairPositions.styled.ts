@@ -129,5 +129,10 @@ export const SDetails = styled.div(
       border-bottom: 1px solid ${theme.details.separators};
       border-left: 1px solid ${theme.details.separators};
     }
+
+    /* lets the progress bar shrink in a narrow cell */
+    & > div > * > * {
+      max-width: 100%;
+    }
   `,
 )

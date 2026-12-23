@@ -31,6 +31,22 @@ const view = <const N extends string, const T extends string>(
     stateMutability: "view",
   }) as const
 
+// ILooperPosition events have no indexed inputs
+const event = <
+  const N extends string,
+  const I extends readonly { name: string; type: string }[],
+>(
+  name: N,
+  inputs: I,
+) =>
+  ({
+    type: "event",
+    name,
+    inputs: inputs.map((input) => ({ ...input, indexed: false })) as {
+      [K in keyof I]: I[K] & { indexed: false }
+    },
+  }) as const
+
 export const LOOPER_FACTORY_ABI = [
   {
     type: "function",
@@ -184,14 +200,34 @@ export const LOOPER_POSITION_ABI = [
   view("collateral", "uint256"),
   view("debt", "uint256"),
   view("nav", "uint256"),
-  {
-    type: "event",
-    name: "LadderStopped",
-    inputs: [
-      { name: "reason", type: "uint8", indexed: false },
-      { name: "remainder", type: "uint256", indexed: false },
-    ],
-  },
+  event("Deposited", [{ name: "amount", type: "uint256" }]),
+  event("RungSubmitted", [
+    { name: "kind", type: "uint8" },
+    { name: "nonce", type: "uint64" },
+    { name: "amountIn", type: "uint256" },
+    { name: "minOut", type: "uint256" },
+  ]),
+  event("RungFilled", [
+    { name: "kind", type: "uint8" },
+    { name: "nonce", type: "uint64" },
+    { name: "amountOut", type: "uint256" },
+  ]),
+  event("RungReturned", [
+    { name: "kind", type: "uint8" },
+    { name: "nonce", type: "uint64" },
+  ]),
+  event("LadderCompleted", [{ name: "leverage", type: "uint256" }]),
+  event("LadderStopped", [
+    { name: "reason", type: "uint8" },
+    { name: "remainder", type: "uint256" },
+  ]),
+  event("WithdrawRequested", [{ name: "amount", type: "uint256" }]),
+  event("Withdrawn", [
+    { name: "requested", type: "uint256" },
+    { name: "paid", type: "uint256" },
+  ]),
+  event("Closed", []),
+  event("Cancelled", []),
 ] as const
 
 // getPriceOracle is the addresses provider's, getAssetPrice the oracle's own
@@ -208,11 +244,23 @@ export const ERC20_TRANSFER_EVENT = parseAbiItem(
   "event Transfer(address indexed from, address indexed to, uint256 value)",
 )
 
+// Morpho's Universal Rewards Distributor; `claimed` only ever grows
+export const DISTRIBUTOR_CLAIMS_ABI = parseAbi([
+  "function claimed(address account, address reward) view returns (uint256)",
+  "event Claimed(address indexed account, address indexed reward, uint256 amount)",
+])
+
 // ILooperPosition enums, by ordinal.
 export enum Ladder {
   None,
   Ramp,
   Unwind,
+}
+
+export enum RungKind {
+  None,
+  Entry,
+  Exit,
 }
 
 export enum Stall {

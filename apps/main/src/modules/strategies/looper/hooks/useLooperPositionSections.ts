@@ -13,10 +13,12 @@ import { getLooperPositionSections } from "@/modules/strategies/looper/utils/pos
 
 type LooperPositionSectionsOptions = {
   readPnl?: boolean
+  pnlPositionId?: string
 }
 
 export const useLooperPositionSections = ({
   readPnl = true,
+  pnlPositionId,
 }: LooperPositionSectionsOptions = {}) => {
   const {
     data: positions,
@@ -38,14 +40,20 @@ export const useLooperPositionSections = ({
       positions.map(({ pair }) => pair),
       ({ slug }) => slug,
     ),
+    { readRisk: false },
   )
 
+  const hasPnl = ({ id }: { id: bigint }) =>
+    pnlPositionId === undefined || id.toString() === pnlPositionId
+  const pnlPositions = positions.filter(hasPnl)
+  const pnlClosedPositions = closedPositions.filter(hasPnl)
+
   const principalHistories = usePositionPrincipalHistories(
-    positions,
+    pnlPositions,
     readPnl && isSettled,
   )
-  const closeValues = useCloseValues(positions, markets, readPnl)
-  const closes = useClosedPositionResults(closedPositions, {
+  const closeValues = useCloseValues(pnlPositions, markets, readPnl)
+  const closes = useClosedPositionResults(pnlClosedPositions, {
     enabled: readPnl,
     canRead:
       isSettled && principalHistories.every(({ isPending }) => !isPending),
@@ -57,12 +65,12 @@ export const useLooperPositionSections = ({
       markets,
       display,
       principalHistories: new Map(
-        positions.map(({ address }, i) => [address, principalHistories[i]!]),
+        pnlPositions.map(({ address }, i) => [address, principalHistories[i]!]),
       ),
       closeValues,
       closedPositions,
       closes: new Map(
-        closedPositions.map(({ address }, i) => [address, closes[i]!]),
+        pnlClosedPositions.map(({ address }, i) => [address, closes[i]!]),
       ),
       rewards: byAddress,
       program,

@@ -24,7 +24,7 @@ export const LooperProgress: FC<LooperProgressProps> = ({
   const { t } = useTranslation(["strategies", "common"])
 
   return (
-    <Flex direction="column" width={pxToRem(160)}>
+    <Flex direction="column" width={pxToRem(160)} maxWidth="100%">
       <Flex justify="space-between" align="baseline" gap="m">
         <Text
           fs="p6"

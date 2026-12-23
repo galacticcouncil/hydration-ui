@@ -15,6 +15,7 @@ export type ChartStateProps = {
   isError?: boolean
   isEmpty: boolean
   errorMessage?: string
+  emptyMessage?: string
   children?: React.ReactNode
   className?: string
   variant?: ChartSkeletonProps["variant"]
@@ -28,6 +29,7 @@ export const ChartState: React.FC<ChartStateProps> = ({
   children,
   variant,
   errorMessage,
+  emptyMessage,
 }) => {
   const { t } = useTranslation()
 
@@ -67,7 +69,7 @@ export const ChartState: React.FC<ChartStateProps> = ({
           icon={
             <Image src={Casette} width={75} height={75} alt="Chart empty" />
           }
-          message={t("chart.empty")}
+          message={emptyMessage ?? t("chart.empty")}
         />
       </ChartSkeleton>
     )

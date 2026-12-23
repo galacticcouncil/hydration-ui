@@ -3,13 +3,27 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/react-query"
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  type Hex,
+  hexToBigInt,
+  pad,
+  toHex,
+} from "viem"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { Ladder } from "@/modules/strategies/looper/config/abi"
+import {
+  AAVE_WITHDRAW_EVENT,
+  ERC20_TRANSFER_EVENT,
+  Ladder,
+  LOOPER_POSITION_ABI,
+} from "@/modules/strategies/looper/config/abi"
 import { LOOPER_FACTORY_DEPLOY_BLOCK } from "@/modules/strategies/looper/config/pairs"
 import { type TProviderContext } from "@/providers/rpcProvider"
 
 import {
+  positionActivityQuery,
   positionCloseQuery,
   positionEntryPriceQuery,
   positionPnlHistoryQuery,
@@ -40,6 +54,93 @@ type Log = {
   args: Record<string, string | bigint>
 }
 
+const addressOf = (n: number) => pad(toHex(n), { size: 20 })
+
+const txOf = (block: bigint) => pad(toHex(block), { size: 32 })
+
+const EVENTS = {
+  Withdraw: AAVE_WITHDRAW_EVENT,
+  Transfer: ERC20_TRANSFER_EVENT,
+}
+
+const toRpcLog = ({ block, address, event, args }: Log, logIndex: number) => {
+  const abiItem = EVENTS[event]
+  const data = (
+    abiItem.inputs as readonly {
+      name: string
+      type: string
+      indexed?: boolean
+    }[]
+  ).filter((input) => !input.indexed)
+  return {
+    address,
+    topics: encodeEventTopics({
+      abi: [abiItem],
+      args,
+    } as never) as Hex[],
+    data: encodeAbiParameters(
+      data,
+      data.map(({ name }) => args[name]),
+    ),
+    blockNumber: block,
+    logIndex,
+    transactionHash: txOf(block),
+  }
+}
+
+type State = {
+  price: bigint
+  debtPrice: bigint
+  nav: bigint
+  principal: bigint
+  leverage?: bigint
+  ladder?: Ladder
+  nonce?: bigint
+}
+
+const NOTHING: State = { price: 0n, debtPrice: 0n, nav: 0n, principal: 0n }
+
+type PositionLog = { eventName: string; args?: Record<string, bigint> }
+
+// none of the position's event inputs is indexed
+const encodePositionLog = ({ eventName, args = {} }: PositionLog) => {
+  const abiItem = LOOPER_POSITION_ABI.find(
+    (item) => item.type === "event" && item.name === eventName,
+  )!
+  const inputs = abiItem.inputs as readonly { name: string; type: string }[]
+  return {
+    topics: encodeEventTopics({ abi: [abiItem] } as never) as Hex[],
+    data: encodeAbiParameters(
+      inputs,
+      inputs.map(({ name }) => args[name]),
+    ),
+  }
+}
+
+const positionEventsAt = (before: State, after: State) => {
+  const events: PositionLog[] = []
+  if (after.ladder === Ladder.Unwind && before.ladder !== Ladder.Unwind)
+    events.push({ eventName: "WithdrawRequested", args: { amount: 1n } })
+  if (after.principal > before.principal)
+    events.push({
+      eventName: "Deposited",
+      args: { amount: after.principal - before.principal },
+    })
+  else if (after.principal === 0n && before.principal > 0n)
+    events.push({ eventName: "Closed" })
+  else if (after.principal < before.principal)
+    events.push({
+      eventName: "Withdrawn",
+      args: { requested: 1n, paid: before.principal - after.principal },
+    })
+  if (before.ladder === Ladder.Ramp && after.ladder !== Ladder.Ramp)
+    events.push({
+      eventName: "LadderCompleted",
+      args: { leverage: after.leverage ?? 0n },
+    })
+  return events.map(encodePositionLog)
+}
+
 const fakeChain = ({
   times,
   created,
@@ -56,22 +157,46 @@ const fakeChain = ({
   times: number[]
   created: bigint
   logs?: Log[]
-  values?: (b: bigint) => {
-    price: bigint
-    debtPrice: bigint
-    nav: bigint
-    principal: bigint
-    leverage?: bigint
-    ladder?: Ladder
-    nonce?: bigint
-  }
+  values?: (b: bigint) => State
   archive?: boolean
   first?: bigint
 }) => {
   const head = () => first + BigInt(times.length - 1)
   const at = (b: bigint | undefined) => b ?? head()
+  const state = (b: bigint) => (b < created ? NOTHING : values(b))
   return {
-    chain: { contracts: { multicall3: { address: "0xmulticall3" } } },
+    request: async ({
+      params: [{ address, fromBlock, toBlock }],
+    }: {
+      params: [{ address: Hex; fromBlock: Hex; toBlock: Hex }]
+    }) => {
+      const logs = []
+      for (
+        let b = hexToBigInt(fromBlock);
+        b <= hexToBigInt(toBlock) && b <= head();
+        b++
+      )
+        for (const { topics, data } of positionEventsAt(
+          state(b - 1n),
+          state(b),
+        ))
+          logs.push({
+            address,
+            topics,
+            data,
+            blockNumber: toHex(b),
+            logIndex: toHex(logs.length),
+            transactionHash: txOf(b),
+            transactionIndex: "0x0",
+            blockHash: txOf(b),
+            removed: false,
+          })
+      return logs
+    },
+    chain: {
+      contracts: { multicall3: { address: "0xmulticall3" } },
+      rpcUrls: { default: { http: [] } },
+    },
     getBlock: async ({ blockNumber }: { blockNumber?: bigint } = {}) => ({
       number: at(blockNumber),
       timestamp: BigInt(times[Number(at(blockNumber) - first)]!),
@@ -80,24 +205,31 @@ const fakeChain = ({
     getLogs: async ({
       address,
       event,
-      args,
+      args = {},
       fromBlock,
       toBlock,
     }: {
       address: string
       event: { name: string }
-      args: Record<string, string>
+      args?: Record<string, string>
       fromBlock: bigint
       toBlock: bigint
     }) =>
-      logs.filter(
-        (log) =>
-          log.block >= fromBlock &&
-          log.block <= toBlock &&
-          log.address === address &&
-          log.event === event.name &&
-          Object.entries(args).every(([key, value]) => log.args[key] === value),
-      ),
+      logs
+        .filter(
+          (log) =>
+            log.block >= fromBlock &&
+            log.block <= toBlock &&
+            log.address === address &&
+            log.event === event.name &&
+            Object.entries(args).every(
+              ([key, value]) => log.args[key] === value,
+            ),
+        )
+        .map(({ block }) => ({ transactionHash: txOf(block) })),
+    getTransactionReceipt: async ({ hash }: { hash: Hex }) => ({
+      logs: logs.filter(({ block }) => txOf(block) === hash).map(toRpcLog),
+    }),
     getCode: async ({ blockNumber }: { blockNumber?: bigint }) =>
       at(blockNumber) >= created ? "0x6080" : undefined,
     readContract: async ({
@@ -137,13 +269,13 @@ const blockTimes = (start: number, n: number, gaps: number[]) => {
   return times
 }
 
-const DEBT = "0xd0"
-const POOL = "0xb001"
+const DEBT = addressOf(0xd0)
+const POOL = addressOf(0xb001)
 
 const position = (seed: bigint) =>
   ({
     address: `0x${(0xabc000n + seed).toString(16).padStart(40, "0")}`,
-    collateral: "0xc0",
+    collateral: addressOf(0xc0),
     debt: DEBT,
     addressesProvider: "0xad",
   }) as const
@@ -164,8 +296,12 @@ const principalHistory = async (
   return query.queryFn({} as never)
 }
 
-const history = async (evm: TProviderContext["evm"], seed = 0n) => {
-  const query = positionPnlHistoryQuery(evm, position(seed))
+const history = async (
+  evm: TProviderContext["evm"],
+  seed = 0n,
+  until?: bigint,
+) => {
+  const query = positionPnlHistoryQuery(evm, position(seed), until)
   if (typeof query.queryFn !== "function")
     throw new Error("Expected query function")
   return query.queryFn({} as never)
@@ -189,6 +325,16 @@ describe("Position created this hour", () => {
         nonce: 0n,
       },
     ])
+  })
+})
+
+describe("History of a closed position", () => {
+  it("ends at the close, however long ago that was", async () => {
+    const times = blockTimes(DEC16, 2000, [HOUR / 2])
+    const created = D + 1n
+    const until = D + 9n
+    const { points } = await history(fakeChain({ times, created }), 901n, until)
+    expect(points.map(({ block }) => block - D)).toEqual([1n, 2n, 4n, 6n, 8n])
   })
 })
 
@@ -386,6 +532,31 @@ describe("Principal history", () => {
     ])
   })
 
+  it("has a deposit and a withdrawal that cancel out, as the nonce tells", async () => {
+    const [toppedUp, withdrawn] = [D + 300_000n, D + 900_000n]
+    const chain = fakeChain({
+      times,
+      created,
+      values: (b) => ({
+        price: 1n,
+        debtPrice: 1n,
+        nav: 1n,
+        principal: b >= toppedUp && b < withdrawn ? 150n : 100n,
+        nonce: b < toppedUp ? 1n : b < withdrawn ? 2n : 3n,
+      }),
+    })
+    expect(
+      (await principalHistory(chain, 100n, 62n)).map(({ block, principal }) => [
+        block,
+        principal,
+      ]),
+    ).toEqual([
+      [created, 100n],
+      [toppedUp, 150n],
+      [withdrawn, 100n],
+    ])
+  })
+
   it("fails rather than keep the history of another principal", async () => {
     await expect(principalHistory(evm(), 999n, 61n)).rejects.toThrow(
       "has changed",
@@ -429,7 +600,11 @@ describe("Entry price", () => {
     return fakeChain({
       times,
       created,
-      values: (b) => phases.findLast(({ from }) => from <= b)!,
+      // each phase starts with a swap
+      values: (b) => {
+        const index = phases.findLastIndex(({ from }) => from <= b)
+        return { ...phases[index]!, nonce: BigInt(index) }
+      },
     })
   }
 
@@ -493,6 +668,8 @@ describe("Principal changes", () => {
         debtPrice: 1n,
         nav: b - D,
         principal: b < withdrawn ? 100n : 50n,
+        // the deposit's ramp swaps, and so does the withdrawal's unwind
+        nonce: b < withdrawn - unwindBlocks ? 1n : 2n,
         leverage: 1n,
         ladder:
           b < created + 40n
@@ -514,23 +691,24 @@ describe("Principal changes", () => {
     return query.queryFn({} as never)
   }
 
-  it("reads a withdrawal from before its unwind to the block that paid it", async () => {
+  it("reads a withdrawal from before its request to the block that paid it", async () => {
     const [deposit, withdrawal] = await read(40n, 80n)
     expect(deposit).toMatchObject({ held: 0n, principal: 100n, before: null })
-    expect(deposit!.after.nav).toBe(1064n)
+    expect(deposit!.after.nav).toBe(1040n)
     expect(withdrawal).toMatchObject({ held: 100n, principal: 50n })
-    expect(withdrawal!.before!.nav).toBe(30_000n - 64n)
+    expect(withdrawal!.before!.nav).toBe(30_000n - 41n)
     expect(withdrawal!.after.nav).toBe(30_000n)
   })
 
   it("looks past an unwind that was paused for hours", async () => {
     const [, withdrawal] = await read(7000n, 81n)
-    expect(withdrawal!.before!.nav).toBe(30_000n - 8192n)
+    expect(withdrawal!.before!.nav).toBe(30_000n - 7001n)
   })
 
-  it("starts from the deposit when the unwind reaches back to it", async () => {
+  it("starts from the block before the request, even right after the deposit's ramp", async () => {
     const [deposit, withdrawal] = await read(28_900n, 82n)
-    expect(withdrawal!.before!.nav).toBe(deposit!.after.nav)
+    expect(deposit!.after.nav).toBe(1040n)
+    expect(withdrawal!.before!.nav).toBe(1099n)
   })
 })
 
@@ -538,18 +716,20 @@ describe("A closed position", () => {
   const times = blockTimes(DEC16, 40_000, [2, 3])
   const created = D + 1000n
   const closed = D + 30_000n
-  const HOLDER = "0x40de"
-  const COLLATERAL = "0xc0"
-  const HDX = "0xfee"
+  const HOLDER = addressOf(0x40de)
+  const COLLATERAL = addressOf(0xc0)
+  const HDX = addressOf(0xfee)
 
   const values = (b: bigint) => ({
     price: b - D,
     debtPrice: 2n * (b - D),
     nav: b < closed ? 120n : 0n,
     principal: b < closed ? 100n : 0n,
+    // the deposit's ramp swaps, and so does the close's unwind
+    nonce: b < closed ? 1n : 2n,
   })
 
-  const closedPosition = (seed: bigint, nonce = 0n) => ({
+  const closedPosition = (seed: bigint, nonce = 2n) => ({
     address: position(seed).address,
     nonce,
     pair: {
@@ -576,7 +756,7 @@ describe("A closed position", () => {
         args: { reserve: COLLATERAL, user: from, to: HOLDER, amount: 97n },
       } as Log,
       leftover: transfer(DEBT, HOLDER, 5n),
-      repayment: transfer(DEBT, "0xa70c", 400n),
+      repayment: transfer(DEBT, addressOf(0xa70c), 400n),
       looseCollateral: transfer(COLLATERAL, HOLDER, 30n),
       feeRefund: transfer(HDX, HOLDER, 60n),
     }
@@ -617,7 +797,10 @@ describe("A closed position", () => {
     const read = (logs: Log[]) =>
       readClose(fakeChain({ times, created, values, logs }), 101n)
     await expect(read(Object.values(rest))).rejects.toThrow("wasn't found")
-    const other = { ...withdraw, args: { ...withdraw.args, user: "0xe15e" } }
+    const other = {
+      ...withdraw,
+      args: { ...withdraw.args, user: addressOf(0xe15e) },
+    }
     await expect(read([other])).rejects.toThrow("wasn't found")
   })
 
@@ -755,7 +938,13 @@ describe("A closed position", () => {
     const first = await readClose(chain(), 104n)
     const reloaded = chain()
     const reads = (
-      ["getBlock", "getCode", "getLogs", "readContract"] as const
+      [
+        "getBlock",
+        "getCode",
+        "getLogs",
+        "getTransactionReceipt",
+        "readContract",
+      ] as const
     ).map((name) => vi.spyOn(reloaded, name))
     expect(await readClose(reloaded, 104n)).toEqual(first)
     expect(
@@ -818,6 +1007,7 @@ describe("A closed position", () => {
           debtPrice: 1n,
           nav: 1n,
           principal: b < 900n ? 7n : 0n,
+          nonce: b < 900n ? 1n : 2n,
         }),
         logs: Object.values(closeLogs(105n, 900n)),
       })
@@ -863,6 +1053,70 @@ describe("A closed position", () => {
       collateral: 97n,
       debt: 5n,
     })
+  })
+})
+
+describe("Activity", () => {
+  const times = blockTimes(DEC16, 6000, [2, 3])
+  const created = D + 1000n
+  const completed = D + 5500n
+  const values = (b: bigint) => ({
+    price: b < completed ? 200_000_000n : 300_000_000n,
+    debtPrice: 1n,
+    nav: 1n,
+    principal: 150n,
+    leverage: 3n,
+    ladder: b < completed ? Ladder.Ramp : Ladder.None,
+    // the last fill completes the ramp without another swap
+    nonce: 1n,
+  })
+
+  const readActivity = async (evm: TProviderContext["evm"], seed: bigint) => {
+    const query = positionActivityQuery(
+      evm,
+      {
+        address: position(seed).address,
+        pair: {
+          collateralAssetId: "15",
+          debtAssetId: "5",
+          collateral: addressOf(0xc0),
+          debt: DEBT,
+        },
+      },
+      { POOL, POOL_ADDRESSES_PROVIDER: "0xad" },
+      2,
+      null,
+    )
+    if (typeof query.queryFn !== "function")
+      throw new Error("Expected query function")
+    return query.queryFn({} as never)
+  }
+
+  it("has each row's time and its USD value at that block", async () => {
+    expect(
+      await readActivity(fakeChain({ times, created, values }), 300n),
+    ).toEqual([
+      {
+        type: "Opened",
+        block: created,
+        transactionHash: txOf(created),
+        amount: 150n,
+        building: false,
+        leverage: 3n,
+        time: times[1000],
+        usd: 3,
+      },
+    ])
+  })
+
+  it("sees a ramp complete between two reads, though the nonce stays", async () => {
+    const growing = times.slice(0, 5000)
+    const evm = fakeChain({ times: growing, created, values })
+    expect(await readActivity(evm, 301n)).toMatchObject([{ building: true }])
+    growing.push(...times.slice(5000))
+    expect(await readActivity(evm, 301n)).toMatchObject([
+      { building: false, leverage: 3n },
+    ])
   })
 })
 
@@ -919,6 +1173,7 @@ describe("A read that failed", () => {
           debtPrice: 1n,
           nav: 7n,
           principal: b < closed ? 7n : principal,
+          nonce: b < closed ? 1n : 2n,
         }),
         logs: [
           {
@@ -928,7 +1183,7 @@ describe("A read that failed", () => {
             args: {
               reserve: collateral,
               user: address,
-              to: "0x40",
+              to: addressOf(0x40),
               amount: 7n,
             },
           },

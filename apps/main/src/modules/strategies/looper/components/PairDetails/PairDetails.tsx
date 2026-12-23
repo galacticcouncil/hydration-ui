@@ -1,4 +1,3 @@
-import { type ReserveSummary } from "@galacticcouncil/money-market/types"
 import {
   Amount,
   Flex,
@@ -17,19 +16,16 @@ import { Fragment } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AddressTag } from "@/components/AddressTag/AddressTag"
-import { useResolveReserveApy } from "@/modules/money-market/apy/ReserveApyProvider"
 import { HealthFactorNumber } from "@/modules/money-market/health-factor/HealthFactorNumber"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { HowItWorks } from "@/modules/strategies/looper/components/PairDetails/HowItWorks"
 import { PairDetailsSection } from "@/modules/strategies/looper/components/PairDetails/PairDetailsSection"
-import { PairRateCard } from "@/modules/strategies/looper/components/PairDetails/PairRateCard"
-import { PairSide } from "@/modules/strategies/looper/components/PairDetails/PairSide"
+import {
+  PairOverview,
+  type PairOverviewProps,
+} from "@/modules/strategies/looper/components/PairDetails/PairOverview"
 import { PairRiskIndicator } from "@/modules/strategies/looper/components/Shared/PairRiskIndicator"
 import { LOOPER_FACTORY } from "@/modules/strategies/looper/config/pairs"
-import {
-  type LooperPairMetrics,
-  type LooperPairRow,
-} from "@/modules/strategies/looper/hooks/useLooperPairMetrics"
 import { apyColor } from "@/modules/strategies/looper/utils/apy"
 import {
   getCapRoom,
@@ -40,14 +36,7 @@ import {
 import { getLiquidationBuffer } from "@/modules/strategies/looper/utils/risk"
 import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 
-type PairDetailsProps = {
-  row: LooperPairRow
-  data: LooperPairMetrics
-  collateralReserve: ReserveSummary
-  debtReserve: ReserveSummary
-}
-
-export const PairDetails: React.FC<PairDetailsProps> = ({
+export const PairDetails: React.FC<PairOverviewProps> = ({
   row,
   data,
   collateralReserve,
@@ -55,7 +44,6 @@ export const PairDetails: React.FC<PairDetailsProps> = ({
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const display = useResolveAssetDisplay()
-  const resolveApy = useResolveReserveApy()
   const { pair, risk } = row
 
   const collateral = display(pair.collateralAssetId).symbol
@@ -127,43 +115,12 @@ export const PairDetails: React.FC<PairDetailsProps> = ({
   return (
     <Stack gap="xl">
       <Paper bg="mid" variant="plain" shadow={false}>
-        <Flex align="center" justify="space-between" gap="m" wrap p="l">
-          <Flex align="center" gap="l" wrap>
-            <PairSide
-              assetId={pair.collateralAssetId}
-              label={t("looper.pairDetails.collateralLabel", {
-                symbol: collateral,
-              })}
-            />
-            <PairSide
-              assetId={pair.debtAssetId}
-              label={t("looper.pairDetails.debtLabel", { symbol: debt })}
-            />
-          </Flex>
-          <PairRiskIndicator
-            risk={risk ?? null}
-            collateral={collateral}
-            debt={debt}
-            hf={data.maxLeverageHf}
-            withLabel
-          />
-        </Flex>
-        <Separator />
-        <Grid columnTemplate={["1fr", "1fr auto 1fr"]}>
-          <PairRateCard
-            assetId={pair.collateralAssetId}
-            rate={row.supplyRate ?? resolveApy(collateralReserve).supply}
-            side="supply"
-            fallback={supplyApy}
-          />
-          <Separator orientation={["horizontal", "vertical"]} />
-          <PairRateCard
-            assetId={pair.debtAssetId}
-            rate={resolveApy(debtReserve).borrow}
-            side="borrow"
-            fallback={borrowApy}
-          />
-        </Grid>
+        <PairOverview
+          row={row}
+          data={data}
+          collateralReserve={collateralReserve}
+          debtReserve={debtReserve}
+        />
       </Paper>
       <ModalContentDivider />
       <PairDetailsSection title={t("looper.pairDetails.howItWorks")}>

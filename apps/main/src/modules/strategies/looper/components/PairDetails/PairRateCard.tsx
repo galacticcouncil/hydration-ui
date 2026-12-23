@@ -1,10 +1,10 @@
-import { Flex, Stack, Text } from "@galacticcouncil/ui/components"
+import { Stack, Text } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { useTranslation } from "react-i18next"
 
-import { AssetLogo } from "@/components/AssetLogo"
 import { type ApyRate } from "@/modules/money-market/apy/effectiveApy"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { PairSide } from "@/modules/strategies/looper/components/PairDetails/PairSide"
 import { apyColor } from "@/modules/strategies/looper/utils/apy"
 
 type PairRateCardProps = {
@@ -27,19 +27,21 @@ export const PairRateCard: React.FC<PairRateCardProps> = ({
 
   return (
     <Stack gap="base" p="l" justify="flex-start">
-      <Flex align="center" gap="s">
-        <AssetLogo id={asset.logoId} size="small" />
-        <Text fs="p4" fw={500} color={getToken("text.high")}>
-          {asset.symbol}
-        </Text>
-      </Flex>
+      <PairSide
+        assetId={assetId}
+        label={t(
+          side === "supply"
+            ? "strategies:looper.pairDetails.collateralLabel"
+            : "strategies:looper.pairDetails.debtLabel",
+          { symbol: asset.symbol },
+        )}
+      />
       <Stack gap="xs">
         <Text fs="p6" color={getToken("text.medium")}>
           {t(side === "supply" ? "supplyApy" : "borrowApy")}
         </Text>
         <Text
-          font="primary"
-          fs="h5"
+          fs="p3"
           fw={500}
           lh={1}
           color={apyColor(side === "borrow" && total !== null ? -total : total)}
@@ -50,7 +52,7 @@ export const PairRateCard: React.FC<PairRateCardProps> = ({
         </Text>
       </Stack>
       {parts.length > 1 && (
-        <Text fs="p6" color={getToken("text.high")}>
+        <Text fs="p6" color={getToken("text.medium")}>
           {parts
             .map((part) =>
               t("strategies:looper.pairDetails.apyPartValue", {

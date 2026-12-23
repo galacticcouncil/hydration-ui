@@ -38,6 +38,11 @@ export const toTotalPnl = (parts: TotalPnl["parts"]): TotalPnl => ({
   parts,
 })
 
+export const hasOtherParts = ({ parts }: Pick<TotalPnl, "parts">) =>
+  [parts.realized, parts.rewards].some(
+    ({ usd, isLoading }) => usd !== 0 && !isLoading,
+  )
+
 export const toUnknownTotal = (state: { isLoading: boolean }): TotalPnl =>
   toTotalPnl({
     pnl: toPnlSum(null, state),

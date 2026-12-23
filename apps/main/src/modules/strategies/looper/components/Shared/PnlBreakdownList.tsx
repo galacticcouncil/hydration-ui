@@ -11,8 +11,12 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SRows } from "@/modules/strategies/looper/components/Shared/PnlBreakdownList.styled"
-import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
+import {
+  useFormatAssetPnl,
+  useFormatPnl,
+} from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { pnlColor, toShownPnl } from "@/modules/strategies/looper/utils/pnl"
+import { type AssetPnl } from "@/modules/strategies/looper/utils/positions"
 
 export type PnlBreakdownRow = {
   key: string
@@ -26,7 +30,9 @@ type PnlBreakdownListProps = {
   rows: PnlBreakdownRow[]
   isLoading?: boolean
   totalLabel: string
-  total: { usd: number | null; percent?: number; isApprox?: boolean }
+  total:
+    | { usd: number | null; percent?: number; isApprox?: boolean }
+    | (AssetPnl & { percent: number })
   belowTotal?: PnlBreakdownRow
   notes: string[]
 }
@@ -41,6 +47,7 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
 }) => {
   const { t } = useTranslation("common")
   const formatPnl = useFormatPnl()
+  const formatAssetPnl = useFormatAssetPnl()
 
   const [wasLoading] = useState(isLoading)
 
@@ -96,7 +103,9 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
           >
             {total.usd === null
               ? t("notAvailable")
-              : formatPnl(total.usd, "usd", total.isApprox)}
+              : "symbol" in total
+                ? formatAssetPnl(total)
+                : formatPnl(total.usd, "usd", total.isApprox)}
           </Text>
           {total.percent !== undefined &&
             !!toShownPnl(total.usd ?? 0).value && (

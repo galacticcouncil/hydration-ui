@@ -17,7 +17,6 @@ export const Route = createFileRoute("/strategies/looper/")({
   pendingComponent: StrategyPageSkeleton,
   validateSearch: searchSchema,
   search: { middlewares: [retainSearchParams(["custom"])] },
-  staticData: { crumb: true },
   head: ({
     match: {
       context: { i18n },

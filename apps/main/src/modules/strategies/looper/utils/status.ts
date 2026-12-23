@@ -68,3 +68,16 @@ export const holdPeakProgress = (
   peaks.set(address, { ladder, peak })
   return peak
 }
+
+export const stallKey = (stall: Stall) => {
+  const name = Stall[stall]
+  return `${name.charAt(0).toLowerCase()}${name.slice(1)}` as
+    | "aaveRefused"
+    | "intentRejected"
+    | "intentTooSmall"
+    | "insufficientHeadroom"
+    | "tailUnfunded"
+    | "returned"
+    | "cancelled"
+    | "feeBudgetLow"
+}

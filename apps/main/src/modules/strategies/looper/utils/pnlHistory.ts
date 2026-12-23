@@ -13,8 +13,10 @@ import {
 import {
   flattenDustPnl,
   getUsdPnl,
+  pnlPercent,
 } from "@/modules/strategies/looper/utils/pnl"
 import {
+  type AssetPnl,
   type LooperPnl,
   type LooperPositionRow,
 } from "@/modules/strategies/looper/utils/positions"
@@ -214,48 +216,60 @@ const toCostChange = (
   }
 }
 
-type Params = {
+type SeriesInput = {
   points: PnlHistoryPoint[]
   changes?: PnlHistoryPoint[]
+  // in the series' own unit
   costs: CostStep[]
   decimals: number
-  live: { nav: bigint; principal: bigint; priceUsd: number }
   // ms
   now: number
+}
+
+type LiveState = { nav: bigint; principal: bigint; priceUsd: number }
+
+type SeriesValues = {
+  // in the collateral
+  nav: number
+  principal: number
+  // in the cost unit
+  value: number
+  cost: number
 }
 
 /**
  * No quote exists for a past exit, so every point is at the oracle, before the exit
  * cost. One without a price is left out: it would show a total loss.
  */
-export const toPnlChartSeries = ({
-  points,
-  changes = [],
-  costs,
-  decimals,
-  live,
-  now,
-}: Params): PnlChartPoint[] => {
+const toSeries = <T extends object>(
+  { points, changes = [], costs, decimals, now }: SeriesInput,
+  unit: CostUnit,
+  // `price` is in the cost unit
+  live: { nav: bigint; principal: bigint; price: number },
+  toFigures: (values: SeriesValues) => T,
+) => {
   const toPoint = (
     time: number,
     { nav, principal }: Pick<PnlHistoryPoint, "nav" | "principal">,
-    priceUsd: number,
-    cost: CostStep | undefined,
-    isLive = false,
-  ): PnlChartPoint[] => {
+    price: number,
+    step: CostStep | undefined,
+    isLive: boolean,
+    change?: CostChange,
+  ) => {
+    const cost = toCost(step, decimals)
+    if (cost === null) return []
     const navAmount = Number(formatUnits(nav, decimals))
-    const navUsd = navAmount * priceUsd
-    const principalUsd = toCost(cost, decimals)
-    if (principalUsd === null) return []
     return [
       {
         time,
-        ...getUsdPnl(navUsd, principalUsd),
-        nav: navAmount,
-        navUsd,
-        principal: Number(formatUnits(principal, decimals)),
-        principalUsd,
+        ...toFigures({
+          nav: navAmount,
+          principal: Number(formatUnits(principal, decimals)),
+          value: navAmount * price,
+          cost,
+        }),
         isLive,
+        ...(change && { change }),
       },
     ]
   }
@@ -264,22 +278,121 @@ export const toPnlChartSeries = ({
     [...points, ...changes],
     uniqueBy(({ block }) => block),
     sortBy(({ block }) => block),
-  )
-    .filter(({ price }) => price > 0n)
-    .flatMap((point) => {
-      const priceUsd = Number(formatUnits(point.price, ORACLE_DECIMALS))
-      const change = toCostChange(costs, point, decimals, priceUsd)
-      return toPoint(
-        point.time * 1000,
+  ).flatMap((point) => {
+    const price = toStepPrice(point, unit)
+    if (price === null) return []
+    return toPoint(
+      point.time * 1000,
+      point,
+      Number(formatUnits(price, ORACLE_DECIMALS)),
+      costs.findLast(({ block }) => block <= point.block),
+      false,
+      toCostChange(
+        costs,
         point,
-        priceUsd,
-        costs.findLast(({ block }) => block <= point.block),
-      ).map((shown) => (change ? { ...shown, change } : shown))
-    })
-  if (!(live.priceUsd > 0)) return past
+        decimals,
+        Number(formatUnits(point.price, ORACLE_DECIMALS)),
+      ),
+    )
+  })
+  if (!(live.price > 0)) return past
 
-  return [...past, ...toPoint(now, live, live.priceUsd, costs.at(-1), true)]
+  return [...past, ...toPoint(now, live, live.price, costs.at(-1), true)]
 }
+
+/** `costs` are in USD. */
+export const toPnlChartSeries = ({
+  live,
+  ...input
+}: SeriesInput & { live: LiveState }): PnlChartPoint[] =>
+  toSeries(
+    input,
+    "usd",
+    { ...live, price: live.priceUsd },
+    ({ nav, principal, value, cost }) => ({
+      ...getUsdPnl(value, cost),
+      nav,
+      navUsd: value,
+      principal,
+      principalUsd: cost,
+    }),
+  )
+
+/** `costs` are in USD. */
+export const toClosedPnlChartSeries = (
+  input: Omit<SeriesInput, "now" | "changes"> & { changes: PnlHistoryPoint[] },
+): PnlChartPoint[] => {
+  const { changes, costs, decimals } = input
+  const series = toPnlChartSeries({
+    ...input,
+    now: 0,
+    live: { nav: 0n, principal: 0n, priceUsd: 0 },
+  })
+  return series.flatMap((point) => {
+    if (point.principal > 0) return [point]
+    const index = changes.findIndex(
+      ({ time, principal }) => principal === 0n && time * 1000 === point.time,
+    )
+    const change = changes[index]
+    const before = changes[index - 1]
+    if (!change || !before) return []
+
+    const cost = toCost(costs[index - 1], decimals)
+    const paid = toWithdrawn(costs[index], decimals)
+    const paidBefore = toWithdrawn(costs[index - 1], decimals)
+    if (cost === null || paid === null || paidBefore === null) return []
+    const navUsd = paid - paidBefore
+    return [
+      {
+        ...point,
+        ...getUsdPnl(navUsd, cost),
+        nav: navUsd / Number(formatUnits(change.price, ORACLE_DECIMALS)),
+        navUsd,
+        principal: Number(formatUnits(before.principal, decimals)),
+        principalUsd: cost,
+      },
+    ]
+  })
+}
+
+/** Amounts are in the debt asset, but for `nav` and `principal`. */
+export type VsHoldingChartPoint = {
+  // ms
+  time: number
+  amount: number
+  percent: number
+  // in the collateral
+  nav: number
+  principal: number
+  netValue: number
+  costBasis: number
+  isLive: boolean
+  change?: CostChange
+}
+
+/** `costs` are in the debt asset. */
+export const toVsHoldingChartSeries = ({
+  live,
+  ...input
+}: SeriesInput & {
+  live: LiveState & { debtPriceUsd: number }
+}): VsHoldingChartPoint[] =>
+  toSeries(
+    input,
+    "debt",
+    {
+      ...live,
+      price: live.debtPriceUsd > 0 ? live.priceUsd / live.debtPriceUsd : 0,
+    },
+    ({ nav, principal, value, cost }) => ({
+      amount: value - cost,
+      percent: pnlPercent(value - cost, cost),
+      nav,
+      principal,
+      netValue: value,
+      costBasis: cost,
+    }),
+  )
 
 type PnlFigure = { amount: number; usd: number }
 
@@ -325,7 +438,78 @@ export const getPnlFigures = ({
   }
 }
 
-export const selectPnlRange = (series: PnlChartPoint[], range: PnlRange) => {
+// in the debt asset; `amount` is in the collateral
+type VsHoldingFigure = { amount: number; value: number }
+
+export type VsHoldingFigures = {
+  isPast: boolean
+  vsHolding: (AssetPnl & { percent: number }) | null
+  netValue: VsHoldingFigure | null
+  costBasis: VsHoldingFigure | null
+  exit: number | null
+}
+
+type VsHoldingFiguresInput = {
+  row: Pick<
+    LooperPositionRow,
+    "vsHolding" | "nav" | "closeValue" | "collateralPriceUsd" | "debtPriceUsd"
+  > & { debt: Pick<LooperPositionRow["debt"], "symbol"> }
+  // in the collateral
+  principal: number
+  // in the debt asset
+  cost: number | null
+  focused?: VsHoldingChartPoint
+}
+
+export const getVsHoldingFigures = ({
+  row,
+  principal,
+  cost,
+  focused,
+}: VsHoldingFiguresInput): VsHoldingFigures => {
+  const { nav, closeValue, collateralPriceUsd, debtPriceUsd, debt } = row
+  if (focused && !focused.isLive)
+    return {
+      isPast: true,
+      vsHolding: flattenDustPnl({
+        amount: focused.amount,
+        percent: focused.percent,
+        symbol: debt.symbol,
+        // today's price: it only tells dust apart
+        usd: focused.amount * debtPriceUsd,
+        isApprox: false,
+      }),
+      netValue: { amount: focused.nav, value: focused.netValue },
+      costBasis: { amount: focused.principal, value: focused.costBasis },
+      exit: null,
+    }
+
+  const price =
+    collateralPriceUsd > 0 && debtPriceUsd > 0
+      ? collateralPriceUsd / debtPriceUsd
+      : null
+  return {
+    isPast: false,
+    vsHolding:
+      row.vsHolding && cost !== null
+        ? flattenDustPnl({
+            ...row.vsHolding,
+            percent: pnlPercent(row.vsHolding.amount, cost),
+          })
+        : null,
+    netValue: price === null ? null : { amount: nav, value: nav * price },
+    costBasis: cost === null ? null : { amount: principal, value: cost },
+    exit:
+      price === null || closeValue === null ? null : (closeValue - nav) * price,
+  }
+}
+
+type SeriesPoint = Pick<PnlChartPoint, "time" | "change">
+
+export const selectPnlRange = <T extends SeriesPoint>(
+  series: T[],
+  range: PnlRange,
+) => {
   const from = (series.at(-1)?.time ?? 0) - PNL_RANGE_MS[range]
   const shown = series.filter(({ time }) => time >= from)
   if (range !== "month") return shown
@@ -342,10 +526,10 @@ export const selectPnlRange = (series: PnlChartPoint[], range: PnlRange) => {
 // of the time shown: about a marker's width on the chart
 const MARKER_SHARE = 0.03
 
-export const mergeCloseChanges = (points: PnlChartPoint[]) => {
+export const mergeCloseChanges = <T extends SeriesPoint>(points: T[]) => {
   const reach =
     ((points.at(-1)?.time ?? 0) - (points[0]?.time ?? 0)) * MARKER_SHARE
-  const merged: (PnlChartPoint & { changes: CostChange[] })[] = []
+  const merged: (T & { changes: CostChange[] })[] = []
   let marker: (typeof merged)[number] | undefined
   // from the end, so that each marker is more than its width from the next
   for (const point of points.toReversed()) {

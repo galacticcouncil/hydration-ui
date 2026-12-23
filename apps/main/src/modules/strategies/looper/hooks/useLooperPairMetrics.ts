@@ -61,7 +61,7 @@ export const isCorrelated = (
   collateral.eModeCategoryId !== 0 &&
   collateral.eModeCategoryId === debt.eModeCategoryId
 
-const usePairMetricsResolver = () => {
+const usePairMetricsResolver = (riskAssetIds: string[]) => {
   const { data: reserves, isPending } = useReserveSummaries()
   const resolveApy = useResolveReserveApy({ withoutProgram: true })
   const { market } = useMoneyMarket()
@@ -73,13 +73,7 @@ const usePairMetricsResolver = () => {
       ? findRewardPriceUsd(reserves, programLatest.reward.address)
       : undefined
   const facilitator = useHollarFacilitator()
-  const riskOf = usePairRiskLevels(
-    reserves
-      ? getLoopAssetIds(
-          reserves.map((r) => reserveAssetId(r.underlyingAsset, market)),
-        )
-      : [],
-  )
+  const riskOf = usePairRiskLevels(riskAssetIds)
 
   const facilitatorData = facilitator.data
   const reserveByAddress = useMemo(
@@ -180,8 +174,13 @@ const usePairMetricsResolver = () => {
   )
 }
 
-export const useLooperPairsMetrics = (pairs: LooperPair[]) => {
-  const resolve = usePairMetricsResolver()
+export const useLooperPairsMetrics = (
+  pairs: LooperPair[],
+  { readRisk = true }: { readRisk?: boolean } = {},
+) => {
+  const resolve = usePairMetricsResolver(
+    readRisk ? pairs.flatMap((p) => [p.collateralAssetId, p.debtAssetId]) : [],
+  )
   return pairs.map(resolve)
 }
 
@@ -268,7 +267,7 @@ export const useLoopBuilder = () => {
 
 export const useLoopCandidates = () => {
   const { build, assetIds, isReady } = useLoopBuilder()
-  const resolve = usePairMetricsResolver()
+  const resolve = usePairMetricsResolver(getLoopAssetIds(assetIds))
 
   return useMemo(() => {
     if (!isReady) return null

@@ -10,16 +10,13 @@ import { getToken } from "@galacticcouncil/ui/utils"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { LooperRewardsClaimModal } from "@/modules/strategies/looper/components/Rewards/LooperRewardsClaimModal"
 import { LooperRewardsEarning } from "@/modules/strategies/looper/components/Rewards/LooperRewardsEarning"
 import {
   LooperRewardsFrame,
   type LooperRewardsVariant,
 } from "@/modules/strategies/looper/components/Rewards/LooperRewardsFrame"
-import { LooperRewardsModal } from "@/modules/strategies/looper/components/Rewards/LooperRewardsModal"
-import {
-  NothingClaimableError,
-  useLooperRewardsClaim,
-} from "@/modules/strategies/looper/hooks/useLooperRewards"
+import { useLooperRewardsClaim } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { scaleHuman } from "@/utils/formatting"
 
 type LooperRewardsClaimProps = {
@@ -30,19 +27,18 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
   variant = "inline",
 }) => {
   const { t } = useTranslation(["strategies", "common"])
+  const rewards = useLooperRewardsClaim()
   const {
     positions,
     earning,
     prime,
     primePriceUsd,
     claimable,
-    rows,
     claimableUsd,
     primePending,
     isClaiming,
     isNothingClaimable,
-    claim,
-  } = useLooperRewardsClaim()
+  } = rewards
   const [isOpen, setIsOpen] = useState(false)
 
   const isSection = variant === "section"
@@ -71,23 +67,10 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
     </Button>
   )
   const modal = (
-    <LooperRewardsModal
+    <LooperRewardsClaimModal
+      rewards={rewards}
       open={isOpen}
       onOpenChange={setIsOpen}
-      claimable={rows}
-      claimableUsd={claimableUsd}
-      isClaiming={isClaiming}
-      onClaim={() =>
-        claim({
-          onSuccess: () => setIsOpen(false),
-          onError: (error) => {
-            if (error instanceof NothingClaimableError) setIsOpen(false)
-          },
-        })
-      }
-      positions={earning}
-      prime={prime}
-      priceUsd={primePriceUsd}
     />
   )
   const claimError = isNothingClaimable && (

@@ -1,11 +1,11 @@
 import { Chip, type ChipProps, Tooltip } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
-import { Stall } from "@/modules/strategies/looper/config/abi"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import {
   isRungExpired,
   type LooperPositionStatus,
+  stallKey,
 } from "@/modules/strategies/looper/utils/status"
 
 const statusVariant: Record<LooperPositionStatus, ChipProps["variant"]> = {
@@ -14,19 +14,6 @@ const statusVariant: Record<LooperPositionStatus, ChipProps["variant"]> = {
   withdrawing: "cyan",
   closing: "amber",
   paused: "orange",
-}
-
-const stallKey = (stall: Stall) => {
-  const name = Stall[stall]
-  return `${name.charAt(0).toLowerCase()}${name.slice(1)}` as
-    | "aaveRefused"
-    | "intentRejected"
-    | "intentTooSmall"
-    | "insufficientHeadroom"
-    | "tailUnfunded"
-    | "returned"
-    | "cancelled"
-    | "feeBudgetLow"
 }
 
 type LooperStatusChipProps = {
