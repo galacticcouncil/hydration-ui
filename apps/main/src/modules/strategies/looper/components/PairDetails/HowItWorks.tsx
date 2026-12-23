@@ -35,11 +35,13 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
   const steps = [
     {
       key: "supply" as const,
-      icon: <AssetLogo id={collateral.logoId} size="small" collapsed />,
+      icon: (
+        <AssetLogo id={collateral.logoId} size="small" hideChain collapsed />
+      ),
     },
     {
       key: "borrow" as const,
-      icon: <AssetLogo id={debt.logoId} size="small" collapsed />,
+      icon: <AssetLogo id={debt.logoId} size="small" hideChain collapsed />,
     },
     {
       key: "repeat" as const,

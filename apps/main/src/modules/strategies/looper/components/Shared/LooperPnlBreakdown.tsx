@@ -65,10 +65,19 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
     switch (part) {
       case "collateralPrice":
       case "supplyInterest":
-        return <AssetLogo id={collateral.logoId} size="extra-small" collapsed />
+        return (
+          <AssetLogo
+            id={collateral.logoId}
+            size="extra-small"
+            hideChain
+            collapsed
+          />
+        )
       case "debtPrice":
       case "borrowInterest":
-        return <AssetLogo id={debt.logoId} size="extra-small" collapsed />
+        return (
+          <AssetLogo id={debt.logoId} size="extra-small" hideChain collapsed />
+        )
       default:
         return (
           <Icon

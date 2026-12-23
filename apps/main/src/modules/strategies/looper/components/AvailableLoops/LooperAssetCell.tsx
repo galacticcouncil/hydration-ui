@@ -6,17 +6,13 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 
 type LooperAssetCellProps = {
   id: string
-  collapsed?: boolean
 }
 
-export const LooperAssetCell: React.FC<LooperAssetCellProps> = ({
-  id,
-  collapsed,
-}) => {
+export const LooperAssetCell: React.FC<LooperAssetCellProps> = ({ id }) => {
   const asset = useResolveAssetDisplay()(id)
   return (
     <AssetLabelFullContainer>
-      <AssetLogo id={asset.logoId} collapsed={collapsed} />
+      <AssetLogo id={asset.logoId} hideChain collapsed />
       <AssetLabel symbol={asset.symbol} />
     </AssetLabelFullContainer>
   )

@@ -86,7 +86,7 @@ export const AssetLogo: React.FC<AssetLogoProps> = ({
             key={`${assetId}-${index}`}
             id={assetId}
             size={size}
-            hideChain={hideChain || isSide}
+            hideChain
             collapsed
           />
         ))}
@@ -126,9 +126,7 @@ export const AssetLogo: React.FC<AssetLogoProps> = ({
       alt={singleIconMetadata?.alt}
       src={singleIconMetadata?.assetSrc}
       chainSrc={
-        hideChain
-          ? undefined
-          : (chainSrc ?? (collapsed ? undefined : singleIconMetadata?.chainSrc))
+        hideChain ? undefined : (chainSrc ?? singleIconMetadata?.chainSrc)
       }
       chainPosition={chainPosition}
       size={size}

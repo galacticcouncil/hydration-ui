@@ -100,7 +100,7 @@ export const useLooperPairColumns = (
                 <AssetLabel symbol={t(`looper.group.${group.name}`)} />
               </AssetLabelFullContainer>
             ) : (
-              <LooperAssetCell id={pair.collateralAssetId} collapsed />
+              <LooperAssetCell id={pair.collateralAssetId} />
             )
           },
         }),
@@ -120,6 +120,7 @@ export const useLooperPairColumns = (
                 assets={debts.map(display)}
                 max={5}
                 size={debts.length >= 4 ? "small" : "medium"}
+                hideChain
               />
             )
           },

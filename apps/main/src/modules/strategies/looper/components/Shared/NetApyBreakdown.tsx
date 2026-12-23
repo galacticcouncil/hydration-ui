@@ -72,7 +72,7 @@ export const NetApyBreakdown: React.FC<NetApyBreakdownProps> = ({
       >
         {rows.map((row) => (
           <Fragment key={row.asset.id}>
-            <AssetLogo id={row.asset.logoId} size="small" collapsed />
+            <AssetLogo id={row.asset.logoId} size="small" hideChain collapsed />
             <Text fs="p6" color={getToken("text.high")} align="start">
               {row.label}
             </Text>

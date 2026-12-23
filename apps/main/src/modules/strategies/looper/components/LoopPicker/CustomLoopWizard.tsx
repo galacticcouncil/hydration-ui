@@ -208,7 +208,11 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     <WizardStep
       sx={{ paddingInline: "var(--modal-content-padding)" }}
       stepNumber={i + 1}
-      icon={assetId && <AssetLogo id={display(assetId).logoId} collapsed />}
+      icon={
+        assetId && (
+          <AssetLogo id={display(assetId).logoId} hideChain collapsed />
+        )
+      }
       state={stepState(i)}
       title={t(`looper.custom.step.${STEPS[i]}`)}
       description={(done[i] && summary) || t(`looper.custom.hint.${STEPS[i]}`)}

@@ -33,7 +33,7 @@ export const LooperClosedPnlBreakdown: React.FC<
     { usd, amount }: typeof deposited,
   ) => ({
     key: `paid-${symbol}`,
-    icon: <AssetLogo id={logoId} size="extra-small" collapsed />,
+    icon: <AssetLogo id={logoId} size="extra-small" hideChain collapsed />,
     label: t("looper.closed.paidOut", { symbol }),
     value: renderValue(usd, amount, symbol),
   })
@@ -44,7 +44,12 @@ export const LooperClosedPnlBreakdown: React.FC<
         {
           key: "deposited",
           icon: (
-            <AssetLogo id={collateral.logoId} size="extra-small" collapsed />
+            <AssetLogo
+              id={collateral.logoId}
+              size="extra-small"
+              hideChain
+              collapsed
+            />
           ),
           label: t("looper.positions.deposited"),
           value: renderValue(
@@ -60,7 +65,12 @@ export const LooperClosedPnlBreakdown: React.FC<
               {
                 key: "rewards",
                 icon: prime && (
-                  <AssetLogo id={prime.id} size="extra-small" collapsed />
+                  <AssetLogo
+                    id={prime.id}
+                    size="extra-small"
+                    hideChain
+                    collapsed
+                  />
                 ),
                 label: t("looper.positions.rewards"),
                 value:
