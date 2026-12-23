@@ -51,6 +51,18 @@ describe("getInlineSwapSettlement", () => {
     ).toEqual({ status: "success", amountOut: 7n })
   })
 
+  it("settles a router trade whose fee took more of the asset than it paid out", () => {
+    expect(
+      getInlineSwapSettlement({
+        submitted: { kind: "router", amountOut: 5n },
+        outcomes: [],
+        balanceBefore: 10n,
+        balance: 8n,
+        now: 0,
+      }),
+    ).toEqual({ status: "success", amountOut: 5n })
+  })
+
   it("keeps an intent pending while it has no outcome before its deadline", () => {
     expect(
       getInlineSwapSettlement({
@@ -63,7 +75,7 @@ describe("getInlineSwapSettlement", () => {
     ).toEqual({ status: "pending" })
   })
 
-  it("settles a resolved intent with its event amount once the balance changes", () => {
+  it("settles a resolved intent with its event amount once the balance is above the one at submit", () => {
     expect(
       getInlineSwapSettlement({
         submitted: { kind: "intent", intentId: "1", deadline: 1000 },
@@ -75,16 +87,28 @@ describe("getInlineSwapSettlement", () => {
     ).toEqual({ status: "success", amountOut: 5n })
   })
 
-  it("waits for the balance of a resolved intent even past its deadline", () => {
+  it("keeps a resolved intent pending when only the fee was taken", () => {
     expect(
       getInlineSwapSettlement({
         submitted: { kind: "intent", intentId: "1", deadline: 1000 },
         outcomes: [{ id: 1n, kind: "resolved", amountOut: 5n }],
         balanceBefore: 10n,
-        balance: 10n,
-        now: 2000,
+        balance: 8n,
+        now: 500,
       }),
     ).toEqual({ status: "pending" })
+  })
+
+  it("settles a resolved intent at its deadline when the balance never rose", () => {
+    expect(
+      getInlineSwapSettlement({
+        submitted: { kind: "intent", intentId: "1", deadline: 1000 },
+        outcomes: [{ id: 1n, kind: "resolved", amountOut: 5n }],
+        balanceBefore: 10n,
+        balance: 9n,
+        now: 2000,
+      }),
+    ).toEqual({ status: "success", amountOut: 5n })
   })
 
   it("reports an expired or canceled intent as unfilled", () => {

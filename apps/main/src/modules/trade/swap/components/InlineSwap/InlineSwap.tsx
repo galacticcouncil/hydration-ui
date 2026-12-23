@@ -222,26 +222,15 @@ export const InlineSwap: React.FC<InlineSwapProps> = ({
   const [outcomes, setOutcomes] = useState<IntentOutcome[]>([])
   const [now, setNow] = useState(Date.now)
   const onSuccessRef = useLatest(onSuccess)
-  const getBalanceRef = useLatest(getTransferableBalance)
 
   const submit = useSubmitSwap({
     onSuccess: (result) =>
       setPending((p) => {
         if (!p) return p
-        const submitted = getInlineSwapSubmitted(
-          result,
-          p.assetOut,
-          Date.now() + MARKET_INTENT_DURATION_MS,
-        )
-        // An intent's fee may be paid in the asset out before the fill; a
-        // Router trade pays its fee and receives its output in the same block
+        const deadline = Date.now() + MARKET_INTENT_DURATION_MS
         return {
           ...p,
-          submitted,
-          balanceBefore:
-            submitted.kind === "intent"
-              ? getBalanceRef.current(p.assetOut)
-              : p.balanceBefore,
+          submitted: getInlineSwapSubmitted(result, p.assetOut, deadline),
         }
       }),
     onError: () => setPending(null),

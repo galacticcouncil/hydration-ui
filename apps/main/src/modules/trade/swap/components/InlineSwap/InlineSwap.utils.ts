@@ -25,10 +25,9 @@ export const getInlineSwapSettlement = ({
   balance: bigint
   now: number
 }): InlineSwapSettlement => {
-  const hasLanded = balance !== balanceBefore
-
+  // The fee and the payout land in the same block
   if (submitted.kind === "router")
-    return hasLanded
+    return balance !== balanceBefore
       ? {
           status: "success",
           amountOut: submitted.amountOut ?? balance - balanceBefore,
@@ -37,8 +36,10 @@ export const getInlineSwapSettlement = ({
 
   const outcome = outcomes.find(({ id }) => String(id) === submitted.intentId)
   if (outcome?.kind === "unfilled") return { status: "unfilled" }
+  // The fee may be taken from the asset out before the fill, so only a rise is
+  // the payout. One worth less than the fee never rises: stop at the deadline
   if (outcome?.kind === "resolved")
-    return hasLanded
+    return balance > balanceBefore || now > submitted.deadline
       ? { status: "success", amountOut: outcome.amountOut }
       : { status: "pending" }
   return now > submitted.deadline ? { status: "lost" } : { status: "pending" }
