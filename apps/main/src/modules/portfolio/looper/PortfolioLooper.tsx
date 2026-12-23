@@ -17,7 +17,6 @@ import { LINKS } from "@/config/navigation"
 import { SortingProps } from "@/hooks/useDataTableUrlSorting"
 import { type PortfolioLooperAction } from "@/modules/portfolio/looper/PortfolioLooperActions"
 import { PortfolioLooperSkeleton } from "@/modules/portfolio/looper/PortfolioLooperSkeleton"
-import { PortfolioLooperSummary } from "@/modules/portfolio/looper/PortfolioLooperSummary"
 import { PortfolioLooperTable } from "@/modules/portfolio/looper/PortfolioLooperTable"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
 import { SPortfolioChainsList } from "@/modules/portfolio/overview/PortfolioOverview.styled"
@@ -36,8 +35,7 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
   ({ sortingProps }) => {
     const { t } = useTranslation(["wallet", "strategies", "common"])
     const evmAddress = useEvmAddress()
-    const { sections, closed, summary, isPositionsLoaded, isSettled } =
-      useLooperPositionSections()
+    const { sections, closed, isSettled } = useLooperPositionSections()
     const writes = useLooperPositionWrites()
     const [modal, setModal] = useState<{
       action: PortfolioLooperAction
@@ -57,10 +55,6 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
       <>
         {sections.length || closed.length ? (
           <SPortfolioChainsList>
-            <PortfolioLooperSummary
-              netValueUsd={isPositionsLoaded ? summary.netValueUsd : null}
-              totalPnl={summary.totalPnl}
-            />
             {sections.map(({ kind, rows, netValueUsd }) => (
               <CollapsibleRoot key={kind} defaultOpen>
                 <CollapsibleTrigger asChild>
