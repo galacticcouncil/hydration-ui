@@ -1,6 +1,7 @@
 import {
   Chip,
   Flex,
+  Icon,
   Skeleton,
   Stack,
   TableRowAction,
@@ -8,6 +9,7 @@ import {
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { Link } from "@tanstack/react-router"
+import { ChevronRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
@@ -30,8 +32,10 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
   const formatPnl = useFormatPnl()
   const { side, collateral, debt, closedAt, result, isLoading, total } = row
 
-  return (
-    <Flex justify="space-between" align="center" gap={["base", "l"]}>
+  const params = { id: row.position.id.toString() }
+
+  const content = (
+    <>
       <Flex align="center" gap="base">
         <AssetLogo
           id={[collateral.logoId, debt.logoId]}
@@ -76,17 +80,24 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
             {total.isLoading ? (
               <Skeleton width="4em" height="1em" />
             ) : (
-              <BreakdownValue
-                breakdown={
-                  result && (
-                    <LooperClosedPnlBreakdown row={row} result={result} />
-                  )
-                }
+              <span
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                }}
               >
-                {total.usd === null
-                  ? t("common:notAvailable")
-                  : formatPnl(total.usd, "usd")}
-              </BreakdownValue>
+                <BreakdownValue
+                  breakdown={
+                    result && (
+                      <LooperClosedPnlBreakdown row={row} result={result} />
+                    )
+                  }
+                >
+                  {total.usd === null
+                    ? t("common:notAvailable")
+                    : formatPnl(total.usd, "usd")}
+                </BreakdownValue>
+              </span>
             )}
           </Text>
           {total.usd !== null && (
@@ -95,17 +106,38 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
             </Text>
           )}
         </Stack>
-        {withDetails && (
+        {withDetails ? (
           <TableRowAction asChild>
-            <Link
-              to="/strategies/looper/positions/$id"
-              params={{ id: row.position.id.toString() }}
-            >
+            <Link to="/strategies/looper/positions/$id" params={params}>
               {t("common:details")}
             </Link>
           </TableRowAction>
+        ) : (
+          <Icon
+            component={ChevronRight}
+            size="m"
+            color={getToken("text.low")}
+            aria-hidden
+          />
         )}
       </Flex>
+    </>
+  )
+
+  return (
+    <Flex
+      justify="space-between"
+      align="center"
+      gap={["base", "l"]}
+      asChild={!withDetails}
+    >
+      {withDetails ? (
+        content
+      ) : (
+        <Link to="/strategies/looper/positions/$id" params={params}>
+          {content}
+        </Link>
+      )}
     </Flex>
   )
 }

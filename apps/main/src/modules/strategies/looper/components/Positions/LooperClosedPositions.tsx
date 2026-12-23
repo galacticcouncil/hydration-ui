@@ -42,7 +42,7 @@ export const LooperClosedPositions: React.FC<LooperClosedPositionsProps> = ({
         actionLabelWhenOpen={t("common:hide")}
       >
         <Box pb="base">
-          <Paper bg="dim" shadow={false} borderRadius="m">
+          <Paper bg="dim" shadow={false} borderRadius="m" overflow="hidden">
             {list}
           </Paper>
         </Box>
