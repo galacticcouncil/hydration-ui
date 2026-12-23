@@ -75,7 +75,6 @@ export const LooperPositionDepositModal: React.FC<
   const { swapProps, clampReceived } = useLoopSwap(pair)
   const toAttempt = (value: string) => `${value}:${slippage}`
   const [refusedAttempt, setRefusedAttempt] = useState<string | null>(null)
-  // onClose closes whichever window is open, so a late result must not call it
   const isMounted = useMountedState()
 
   const submit = async (value: string) => {

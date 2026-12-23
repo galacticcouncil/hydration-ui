@@ -64,7 +64,7 @@ type InlineSwapProps = {
   lockAssetIn?: boolean
   lockAssetOut?: boolean
   assetOutDisplay?: { symbol: string; logoId: string }
-  /** `amount` in human units, undefined until it is known */
+  /** `amount` in human units */
   reserveBalance?: { assetId: string; amount: string | undefined }
   pendingTitle?: string
   pendingDescription?: string

@@ -1,12 +1,8 @@
 import Big from "big.js"
 
-/** Juicer's buffer: absorbs fee moves after the estimate. */
 const FEE_PCT_BUFFER = 3
 
-/**
- * Human units. Without `txFee` the fee isn't known yet, so neither is what an
- * open needs; `maxBalance` then only holds validation at the wallet balance.
- */
+/** Human units. */
 export const getPayLimits = ({
   balance,
   decimals,

@@ -234,8 +234,7 @@ export const getCloseValue = ({
 
 // LooperLogic.CAP_BPS: the share of the free collateral one unwind step may sell.
 const UNWIND_CAP = 0.9
-// Room for the price to move between the withdraw and a later close.
-const CLOSE_MARGIN = 1.5
+const PRICE_MOVE_MARGIN = 1.5
 
 /**
  * Whether a withdraw has to close the position, because a later close of what it
@@ -270,34 +269,31 @@ export const isClosingWithdraw = ({
   // debt
   minIntentDebt: number
   collateralPriceInDebt: number
-  // of this withdraw's sale, not of a close
   quote: ExitQuote | undefined
 }) => {
   // nav is as last read; once interest accrues, a withdraw of all of it could leave dust
   if (amount >= nav) return true
-  // no debt, nothing to unwind
   if (leverage <= 1) return false
 
   const sale = getWithdrawSale({ amount, nav, leverage, tradeLimit })
-  // an unreadable quote costs the worst fill the trade limit allows
+  const worstExitCost = sale * tradeLimit
   const exitCost =
-    getExitCost({ sale, quote, collateralPriceInDebt }) ?? sale * tradeLimit
+    getExitCost({ sale, quote, collateralPriceInDebt }) ?? worstExitCost
   const left = nav - amount - exitCost
 
-  // the position's own, eMode included
+  // Aave's health factor is collateral × LT ÷ debt, with the eMode's LT if one is on
   const lt = (healthFactor * (leverage - 1)) / leverage
   const deployHf = getDeployHealthFactor(lt, minHf, targetLeverage)
   const deployLeverage = deployHf / (deployHf - lt)
   const room =
     UNWIND_CAP * (deployLeverage - (stepHf * (deployLeverage - 1)) / lt)
-  // without a price the debt floor can't be converted
   const debtFloor =
     collateralPriceInDebt > 0
       ? minIntentDebt / collateralPriceInDebt / (1 - tradeLimit)
       : 0
   const floor = Math.max(minIntentAToken, debtFloor)
 
-  return left * room < CLOSE_MARGIN * floor
+  return left * room < PRICE_MOVE_MARGIN * floor
 }
 
 /** Aave treats a cap of 0 as uncapped. */

@@ -84,7 +84,6 @@ export const useLooperPositionWrites = () => {
       amount: string
       // percent; set before the deposit, whose first step runs with it
       slippage: number
-      // also runs after a retry in the review, which the mutation can't see
       onSubmitted: () => void
     }) => {
       const { pair } = position

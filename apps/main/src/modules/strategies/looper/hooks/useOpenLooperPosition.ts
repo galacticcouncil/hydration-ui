@@ -37,7 +37,6 @@ export type OpenLooperPositionInput = {
   amount: string
   leverage: number
   collateralPriceInDebt: number
-  /** Also runs after a retry in the review, which the mutation can't see. */
   onSubmitted: () => void
 }
 

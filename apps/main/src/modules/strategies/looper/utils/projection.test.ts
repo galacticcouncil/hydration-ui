@@ -323,7 +323,6 @@ const TBTC_HOLLAR = {
 }
 
 describe("isClosingWithdraw", () => {
-  // out at the oracle price, or `loss` below it
   const quoteAt = (collateralPriceInDebt: number, loss = 0) => ({
     sold: 1,
     out: collateralPriceInDebt * (1 - loss),
@@ -384,8 +383,7 @@ describe("isClosingWithdraw", () => {
     expect(withdrawing(16_700)).toBe(true)
   })
 
-  // the debt floor can't be converted, which leaves #3's aToken floor of 0.505 vDOT:
-  // a limit of 2.499 instead of 2.629, with the 5% trade limit as the cost
+  // #3's aToken floor of 0.505 vDOT alone sets a limit of 2.499 instead of 2.629
   it("goes by the collateral floor alone without a price", () => {
     const withdrawing = (amount: number) =>
       isClosingWithdraw({

@@ -1,4 +1,4 @@
-import { Button, Flex } from "@galacticcouncil/ui/components"
+import { Box, Button, Flex } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
@@ -6,12 +6,14 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
 import { LooperPositionOrigin } from "@/modules/strategies/looper/components/Positions/LooperPositionOrigin"
 import { LooperPositionTotals } from "@/modules/strategies/looper/components/Positions/LooperPositionTotals"
+import { LooperStalledDebtAlert } from "@/modules/strategies/looper/components/Positions/LooperStalledDebtAlert"
 import { LooperRewardsClaimLink } from "@/modules/strategies/looper/components/Rewards/LooperRewardsClaimLink"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperDetailStat } from "@/modules/strategies/looper/components/Shared/LooperDetailStat"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
+import { Stall } from "@/modules/strategies/looper/config/abi"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
   type PositionPrime,
@@ -137,6 +139,11 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
   return (
     <SDetails>
       <div>
+        {position.stalled === Stall.TailUnfunded && debtAmount > 0 && (
+          <Box sx={{ gridColumn: "1/-1" }}>
+            <LooperStalledDebtAlert row={row} />
+          </Box>
+        )}
         <LooperDetailStat
           label={t("looper.details.collateral")}
           value={cur(size, collateral.symbol)}

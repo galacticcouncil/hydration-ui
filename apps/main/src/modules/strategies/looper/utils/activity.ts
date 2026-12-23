@@ -33,7 +33,12 @@ type ClosedRow = ActivityRowBase & {
   payout?: ClosePayout
 }
 
-type PausedRow = ActivityRowBase & { type: "Paused"; reason: Stall }
+type PausedRow = ActivityRowBase & {
+  type: "Paused"
+  reason: Stall
+  /** Debt base units: all of it on a close, else what the withdraw still needs. */
+  remainder: bigint
+}
 
 type PlainRow = ActivityRowBase & {
   type: "Cancelled" | "Resumed" | "PrimeClaimed"
@@ -173,6 +178,7 @@ export const toActivityRows = (
           type: "Paused",
           amount: null,
           reason: event.args.reason,
+          remainder: event.args.remainder,
         })
         isStopped = true
         break

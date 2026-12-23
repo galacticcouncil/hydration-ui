@@ -16,6 +16,7 @@ const PRIME_ADDRESS = getAddressFromAssetId(PRIME_ASSET_ID) as Hex
 
 export const usePositionActivity = (
   row: LooperPositionRow | ClosedLooperPositionRow,
+  enabled = true,
 ) => {
   const { evm, isReady } = useRpcProvider()
   const { market } = useMoneyMarket()
@@ -37,7 +38,7 @@ export const usePositionActivity = (
           }
         : null,
     ),
-    enabled: isReady && !isRowLoading,
+    enabled: enabled && isReady && !isRowLoading,
   })
 
   return {

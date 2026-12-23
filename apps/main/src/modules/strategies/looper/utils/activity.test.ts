@@ -55,9 +55,10 @@ const returned = (block: number): PositionEvent => ({
 const stopped = (
   block: number,
   reason = Stall.FeeBudgetLow,
+  remainder = 0n,
 ): PositionEvent => ({
   eventName: "LadderStopped",
-  args: { reason, remainder: 0n },
+  args: { reason, remainder },
   ...at(block, 2),
 })
 
@@ -238,6 +239,7 @@ describe("toActivityRows", () => {
         type: "Paused",
         amount: null,
         reason: Stall.FeeBudgetLow,
+        remainder: 0n,
       },
       { ...located(1), type: "Opened", amount: 100n, building: true },
     ])
@@ -292,6 +294,20 @@ describe("toActivityRows", () => {
         stopped(3, Stall.TailUnfunded),
       ),
     ).toEqual(["Paused", "Withdrawn", "Opened"])
+  })
+
+  it("carries what each stop still needed, latest first", () => {
+    const rows = rowsOf(
+      deposited(1, 100n),
+      completed(2),
+      requested(3, 40n),
+      stopped(4, Stall.TailUnfunded, 25n),
+      submitted(5, RungKind.Exit),
+      stopped(6, Stall.TailUnfunded, 7n),
+    )
+    expect(
+      rows.flatMap((row) => (row.type === "Paused" ? [row.remainder] : [])),
+    ).toEqual([7n, 25n])
   })
 
   it("places PRIME claims by block, also after the close", () => {

@@ -25,10 +25,6 @@ import { useAssets } from "@/providers/assetsProvider"
 import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { scaleHuman } from "@/utils/formatting"
 
-/**
- * The batch an open signs, to size its fee. The fee follows the gas limits, not
- * the amount; this amount is above any allowance, so its approval is included.
- */
 const openReferenceTxQuery = (
   rpc: TProviderContext,
   {
@@ -50,6 +46,8 @@ const openReferenceTxQuery = (
     enabled: enabled && rpc.isReady && !!address,
     queryFn: async () => {
       const calls = await buildOpenCalls({
+        // The fee follows the gas limits, not the amount. This one is above any
+        // allowance, so the approval is included.
         amount: maxUint128,
         leverage: LOOPER_MIN_LEVERAGE,
         minIntentDebt: 0n,
@@ -67,7 +65,7 @@ const hasFailed = ({
   data,
   errorUpdateCount,
 }: Pick<UseQueryResult, "data" | "errorUpdateCount">) =>
-  // unlike isError, this holds through the retries
+  // TanStack clears isError when a refetch starts without data
   data === undefined && errorUpdateCount > 0
 
 export const usePayMaxBalance = (pair: LooperPair) => {
@@ -105,21 +103,20 @@ export const usePayMaxBalance = (pair: LooperPair) => {
     isEstimateFailed ? FEE_RETRY_MS : null,
   )
 
-  // the reference carries the gas price, so each refetch starts a new estimate
+  // The calls carry max_fee_per_gas, so refetching them can change the estimate's
+  // query key, which clears its data.
   const feeKey = `${address}:${pair.slug}:${txFeeAssetId}`
   const lastFee = useRef({ key: "", amount: "" })
   if (estimate.data)
     lastFee.current = { key: feeKey, amount: estimate.data.feeEstimate }
   const estimated =
     lastFee.current.key === feeKey ? lastFee.current.amount : undefined
-  // a fee paid in an asset the open doesn't spend holds nothing back
   const amount = needsEstimate ? estimated : "0"
   const txFee =
     txFeeAssetId === undefined || amount === undefined
       ? undefined
       : { assetId: txFeeAssetId.toString(), amount }
 
-  // the subscription behind the fee asset reports no errors, only silence
   const isFeeAssetMissing = !!address && txFeeAssetId === undefined
   const [isFeeAssetUnread, setIsFeeAssetUnread] = useState(false)
   useEffect(() => {

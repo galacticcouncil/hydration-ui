@@ -25,7 +25,6 @@ type LooperAmountModalProps = {
   customTitle?: React.ReactNode
   cta: string
   note?: string
-  // shown in place of the note
   alert?: string
   summary?: (amount: string) => React.ReactNode
   intro?: React.ReactNode
