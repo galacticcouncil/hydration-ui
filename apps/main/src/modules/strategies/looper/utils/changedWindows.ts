@@ -11,8 +11,9 @@ export type StatePoint = {
 /** Both ends inclusive, as `eth_getLogs` takes them. */
 export type BlockWindow = { fromBlock: bigint; toBlock: bigint }
 
-// the Hydration RPC times out on wider getLogs ranges
-export const MAX_LOG_WINDOW = 2_000n
+// getLogs takes 1-2 ms per block and only two run at a time, while a halving
+// costs one ~40 ms read; much narrower windows split a ramp into more getLogs
+export const MAX_LOG_WINDOW = 125n
 
 // Every deposit or withdrawal raises the nonce, even when they cancel out in the
 // principal. A ladder that ends moves only `ladder` or `stalled`.

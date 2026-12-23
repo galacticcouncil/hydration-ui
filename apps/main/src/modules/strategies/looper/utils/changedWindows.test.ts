@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { Ladder, Stall } from "@/modules/strategies/looper/config/abi"
 import {
   findChangedWindows,
+  MAX_LOG_WINDOW,
   type StatePoint,
 } from "@/modules/strategies/looper/utils/changedWindows"
 
@@ -40,14 +41,14 @@ describe("findChangedWindows", () => {
   })
 
   it("is one window, without reads, when the range is already narrow", async () => {
-    const { at, read, reads } = chain([{ block: 1_500n, principal: 5n }])
-    expect(await findChangedWindows(at(0n), at(2_000n), read)).toEqual([
-      { fromBlock: 1n, toBlock: 2_000n },
+    const { at, read, reads } = chain([{ block: 100n, principal: 5n }])
+    expect(await findChangedWindows(at(0n), at(MAX_LOG_WINDOW), read)).toEqual([
+      { fromBlock: 1n, toBlock: MAX_LOG_WINDOW },
     ])
     expect(reads).toEqual([])
   })
 
-  it("narrows each change to a window of at most 2 000 blocks", async () => {
+  it("narrows each change to a window of at most the maximum", async () => {
     const changes = [
       { block: 3_000n, principal: 5n },
       { block: 70_123n, principal: 8n },
@@ -57,7 +58,7 @@ describe("findChangedWindows", () => {
     const windows = await findChangedWindows(at(0n), at(200_000n), read)
     expect(windows.length).toBe(3)
     for (const { fromBlock, toBlock } of windows)
-      expect(toBlock - fromBlock + 1n).toBeLessThanOrEqual(2_000n)
+      expect(toBlock - fromBlock + 1n).toBeLessThanOrEqual(MAX_LOG_WINDOW)
     for (const { block } of changes) expect(contains(windows, block)).toBe(true)
   })
 
