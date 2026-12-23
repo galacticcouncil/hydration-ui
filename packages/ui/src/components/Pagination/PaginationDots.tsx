@@ -1,6 +1,6 @@
 import { FC } from "react"
 
-import { Text } from "@/components"
+import { Text } from "@/components/Text"
 import { getToken } from "@/utils"
 
 export const PaginationDots: FC = () => {

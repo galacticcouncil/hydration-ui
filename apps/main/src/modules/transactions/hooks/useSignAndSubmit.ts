@@ -17,6 +17,7 @@ import {
   signAndSubmitEvmDispatchTx,
   signAndSubmitEvmTx,
 } from "@/modules/transactions/utils/ethereum"
+import { withEvmIntentId } from "@/modules/transactions/utils/evmIntent"
 import { signAndSubmitNearTx } from "@/modules/transactions/utils/near"
 import {
   isPapiTransaction,
@@ -44,7 +45,7 @@ import {
 } from "@/modules/transactions/utils/xcm"
 import { signAndSubmitZecTx } from "@/modules/transactions/utils/zec"
 import { useRpcProvider } from "@/providers/rpcProvider"
-import { SingleTransaction } from "@/states/transactions"
+import { SingleTransaction, TransactionType } from "@/states/transactions"
 
 export const useSignAndSubmit = (
   transaction: SingleTransaction,
@@ -83,7 +84,23 @@ export const useSignAndSubmit = (
       }
 
       if (isPapiTransaction(tx) && isEthereumSigner(signer)) {
-        return signAndSubmitEvmDispatchTx(tx, signer, txOptions)
+        const { meta } = transaction
+        const placesIntent =
+          meta.type === TransactionType.Onchain && !!meta.intent
+
+        return signAndSubmitEvmDispatchTx(
+          tx,
+          signer,
+          placesIntent
+            ? {
+                ...txOptions,
+                onSuccess: async (result) =>
+                  txOptions.onSuccess(
+                    await withEvmIntentId({ papi, papiClient }, result),
+                  ),
+              }
+            : txOptions,
+        )
       }
 
       if (isEvmCall(tx) && isEthereumSigner(signer)) {

@@ -156,21 +156,23 @@ export const StableBondsDeposit: React.FC<StableBondsDepositProps> = ({
 
           {timeLeft > 0 && (
             <>
-              <SummaryRow
-                label={
-                  <Flex align="center" gap="base">
-                    <Icon component={Lock} size="xs" />
-                    <Text fs="p5">
-                      {t("strategies:bonds.deposit.maturityPeriod")}
-                    </Text>
-                  </Flex>
-                }
-                content={t("interval.remaining", {
-                  value: timeLeft,
-                  largest: 1,
-                  ...(timeLeft > millisecondsInDay && { unit: "d" }),
-                })}
-              />
+              <Summary>
+                <SummaryRow
+                  label={
+                    <Flex align="center" gap="base">
+                      <Icon component={Lock} size="xs" />
+                      <Text fs="p5">
+                        {t("strategies:bonds.deposit.maturityPeriod")}
+                      </Text>
+                    </Flex>
+                  }
+                  content={t("interval.remaining", {
+                    value: timeLeft,
+                    largest: 1,
+                    ...(timeLeft > millisecondsInDay && { unit: "d" }),
+                  })}
+                />
+              </Summary>
 
               <Separator mx="-xl" />
             </>

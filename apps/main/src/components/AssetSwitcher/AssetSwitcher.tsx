@@ -21,6 +21,8 @@ type AssetSwitcherProps = {
   readonly priceIn?: string | undefined | null
   readonly assetOutId: string
   readonly priceOut?: string | undefined | null
+  readonly symbolIn?: string
+  readonly symbolOut?: string
   readonly disabled?: boolean
   readonly switcherDisabled?: boolean
   readonly fallbackPrice?: string | undefined | null
@@ -35,6 +37,8 @@ export const AssetSwitcher = ({
   assetOutId,
   priceIn,
   priceOut,
+  symbolIn,
+  symbolOut,
   disabled,
   switcherDisabled,
   fallbackPrice,
@@ -46,8 +50,12 @@ export const AssetSwitcher = ({
   const [view, setView] = useState(defaultView)
 
   const { getAssetWithFallback } = useAssets()
-  const assetIn = getAssetWithFallback(assetInId)
-  const assetOut = getAssetWithFallback(assetOutId)
+  const assetIn = {
+    symbol: symbolIn ?? getAssetWithFallback(assetInId).symbol,
+  }
+  const assetOut = {
+    symbol: symbolOut ?? getAssetWithFallback(assetOutId).symbol,
+  }
 
   const canCalculatePrice = !!priceIn && !!priceOut
 

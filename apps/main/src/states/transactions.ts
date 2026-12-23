@@ -174,7 +174,7 @@ export type TransactionMeta =
 
 export type TSuccessResult =
   | TxBestBlocksStateResult
-  | TransactionReceipt
+  | (TransactionReceipt & { intentId?: string })
   | SolanaTxStatus
   | SuiTxStatus
   | NearTxStatus

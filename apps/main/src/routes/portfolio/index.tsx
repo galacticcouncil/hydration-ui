@@ -3,6 +3,7 @@ import * as z from "zod/v4"
 
 import { getPageMeta } from "@/config/navigation"
 import { dataTableSortSchema } from "@/form/dataTableSortSchema"
+import { PortfolioLooperColumnId } from "@/modules/portfolio/looper/PortfolioLooper.columns"
 import { MyBondsTableColumnId } from "@/modules/portfolio/overview/MyBonds/MyBondsTable.columns"
 import { MyLiquidityTableColumnId } from "@/modules/portfolio/overview/MyLiquidity/MyLiquidityTable.columns"
 import { MyStrategiesColumnId } from "@/modules/portfolio/overview/MyStrategies/MyStrategies.columns"
@@ -11,7 +12,7 @@ import { PortfolioOverviewSkeleton } from "@/modules/portfolio/overview/Portfoli
 
 const searchSchema = z.object({
   category: z
-    .enum(["all", "assets", "strategies", "liquidity", "bonds"])
+    .enum(["all", "assets", "strategies", "liquidity", "looper", "bonds"])
     .catch("assets")
     .default("assets")
     .transform((category) => (category === "strategies" ? "assets" : category)),
@@ -27,6 +28,9 @@ const searchSchema = z.object({
   liquidityPage: z.number().optional(),
   liquiditySort: dataTableSortSchema.default([
     { id: MyLiquidityTableColumnId.CurrentValue, desc: true },
+  ]),
+  looperSort: dataTableSortSchema.default([
+    { id: PortfolioLooperColumnId.NetValue, desc: true },
   ]),
   search: z.string().optional(),
 })

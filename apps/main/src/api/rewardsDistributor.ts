@@ -21,7 +21,7 @@ import {
   safeConvertAnyToH160,
 } from "@galacticcouncil/utils"
 import { useAccount, useEvmAddress } from "@galacticcouncil/web3-connect"
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import Big from "big.js"
 import { getUnixTime } from "date-fns"
 import { millisecondsInHour, millisecondsInMinute } from "date-fns/constants"
@@ -50,7 +50,9 @@ import {
   hasRewardsProgramEnded,
   isRewardsLatestStale,
   latestFileSchema,
+  PROGRAM_ASSET_UNDERLYING,
   type RewardsAccruedStage,
+  type RewardsClaimsFile,
   type RewardsClaimStatus,
   type RewardsIncentive,
   type RewardsLatestFile,
@@ -62,24 +64,9 @@ import { useAssets } from "@/providers/assetsProvider"
 import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { scaleHuman } from "@/utils/formatting"
 
-const { VITE_REWARDS_DISTRIBUTOR_ADDRESS: ADDRESS } = ENV
-// env.ts has checked the shape; any letter case is accepted
-const DISTRIBUTOR_ADDRESS = isAddress(ADDRESS, { strict: false })
-  ? ADDRESS
-  : undefined
+const DISTRIBUTOR_ADDRESS = ENV.VITE_REWARDS_DISTRIBUTOR_ADDRESS
 const DATA_URL = ENV.VITE_REWARDS_DISTRIBUTOR_URL.replace(/\/+$/, "")
 const IS_CONFIGURED = !!DISTRIBUTOR_ADDRESS && !!DATA_URL
-
-// latest.json names each earning asset by symbol only, so the address of the
-// reserve's underlying token is mapped here.
-const PROGRAM_ASSET_UNDERLYING: Record<string, string> = {
-  HUSDC: "0x000000000000000000000000000000010000006e",
-  HUSDT: "0x000000000000000000000000000000010000006f",
-  HEURC: "0x000000000000000000000000000000010000273c",
-  // the Wormhole H-tokens, assets 1114 and 1115
-  "HUSDC.wh": "0x0000000000000000000000000000000100000072",
-  "HUSDT.wh": "0x0000000000000000000000000000000100000073",
-}
 
 // Morpho's Universal Rewards Distributor, the calls the app makes.
 const DISTRIBUTOR_ABI = [
@@ -351,7 +338,7 @@ export const findRewardPriceUsd = (
  * selected: the program runs on that market's reserves only. Summarised once
  * per read, since a price does not accrue between reads.
  */
-const useRewardPriceUsd = (reward: string | undefined) => {
+export const useRewardPriceUsd = (reward: string | undefined) => {
   const { data: marketReserves } = useMarketReserves(markets.hydration_v3)
 
   return useMemo(() => {
@@ -367,14 +354,47 @@ const useRewardPriceUsd = (reward: string | undefined) => {
   }, [marketReserves, reward])
 }
 
-// lowercase: the claim and snapshot files key their accounts that way
-const useRewardsAccountAddress = () => {
+// The claim and snapshot files key their accounts in lowercase.
+const useRewardsAccountAddress = (override?: string) => {
   const { account } = useAccount()
-  const address = account
-    ? safeConvertAnyToH160(account.address).toLowerCase()
-    : ""
+  const address =
+    override !== undefined
+      ? override.toLowerCase()
+      : account
+        ? safeConvertAnyToH160(account.address).toLowerCase()
+        : ""
 
   return isAddress(address) ? address : undefined
+}
+
+export type RewardsDistributorAccountEntry = {
+  account: Hex
+  claim: { claimable: bigint; proof: Hex[] } | undefined
+  /** Raw units. */
+  accruing: bigint
+  status: RewardsLatestFile["accounts"][string] | undefined
+}
+
+export const getRewardsDistributorAccountEntry = ({
+  account,
+  liveTree,
+  latest,
+}: {
+  account: string
+  liveTree: RewardsClaimsFile | null | undefined
+  latest: RewardsLatestFile | null | undefined
+}): RewardsDistributorAccountEntry => {
+  const key = account.toLowerCase() as Hex
+  const entry = liveTree?.claims[key]
+
+  return {
+    account: key,
+    claim: entry
+      ? { claimable: BigInt(entry.claimable), proof: entry.proof }
+      : undefined,
+    accruing: BigInt(latest?.openEpoch?.accruing?.[key] ?? 0),
+    status: latest?.accounts[key],
+  }
 }
 
 export type RewardsDistributorClaim = {
@@ -397,10 +417,10 @@ type ClaimCall = {
   proof: Hex[]
 }
 
-const useRewardsDistributorState = () => {
+const useRewardsDistributorState = (accountOverride?: string) => {
   const rpc = useRpcProvider()
   const { getAsset } = useAssets()
-  const account = useRewardsAccountAddress()
+  const account = useRewardsAccountAddress(accountOverride)
 
   const { data: isDeployed = false } = useQuery(
     rewardsDistributorDeployedQuery(rpc),
@@ -445,9 +465,10 @@ const useRewardsDistributorState = () => {
   }, [account, asset, entry, reward, root, state])
 }
 
-/** The connected account's unclaimed rewards on the distributor. */
-export const useRewardsDistributorClaim = (): RewardsDistributorClaim => {
-  const { status, asset, owed, call } = useRewardsDistributorState()
+export const useRewardsDistributorClaim = (
+  account?: string,
+): RewardsDistributorClaim => {
+  const { status, asset, owed, call } = useRewardsDistributorState(account)
   const rewardPriceUsd = useRewardPriceUsd(call?.reward)
 
   return useMemo(() => {
@@ -500,9 +521,9 @@ const buildClaimCall = async (
  * nothing when the claim would revert: nothing owed, below the existential
  * deposit, underfunded, or a replaced root.
  */
-export const useGetRewardsDistributorClaimCall = () => {
+export const useGetRewardsDistributorClaimCall = (account?: string) => {
   const rpc = useRpcProvider()
-  const { status, call } = useRewardsDistributorState()
+  const { status, call } = useRewardsDistributorState(account)
 
   return useCallback(async () => {
     if (status !== "claimable" || !call) return undefined
@@ -585,11 +606,12 @@ export const getRewardsDistributorAccrued = ({
   }
 }
 
-/** What the connected account has earned on the distributor and cannot claim yet. */
-export const useRewardsDistributorAccrued = (): RewardsDistributorAccrued => {
+export const useRewardsDistributorAccrued = (
+  accountOverride?: string,
+): RewardsDistributorAccrued => {
   const rpc = useRpcProvider()
   const { getAsset } = useAssets()
-  const account = useRewardsAccountAddress()
+  const account = useRewardsAccountAddress(accountOverride)
 
   const { data: isDeployed = false } = useQuery(
     rewardsDistributorDeployedQuery(rpc),
@@ -912,13 +934,9 @@ const useRewardsProgramLive = (
   ])
 }
 
-/**
- * The reward program's newest snapshot, left out once stale or ended, with the
- * HOLLAR rule judged on the account's positions now once they are read.
- */
-export const useRewardsProgram = (): RewardsProgram => {
+export const useRewardsProgram = (accountOverride?: string): RewardsProgram => {
   const rpc = useRpcProvider()
-  const account = useRewardsAccountAddress()
+  const account = useRewardsAccountAddress(accountOverride)
 
   const { data: isDeployed = false } = useQuery(
     rewardsDistributorDeployedQuery(rpc),
@@ -931,7 +949,9 @@ export const useRewardsProgram = (): RewardsProgram => {
     () => getRewardsProgram({ latest, account, readAt: dataUpdatedAt }),
     [account, dataUpdatedAt, latest],
   )
-  const live = useRewardsProgramLive(fromFile.latest)
+  const live = useRewardsProgramLive(
+    accountOverride === undefined ? fromFile.latest : undefined,
+  )
 
   return useMemo(
     () =>
@@ -989,4 +1009,103 @@ export const useRewardsProgramIncentives = () => {
     () => getRewardsProgramIncentives(program, rewardPriceUsd),
     [program, rewardPriceUsd],
   )
+}
+
+export type RewardsDistributorAccount = RewardsDistributorAccountEntry & {
+  /** Raw units. */
+  claimed: bigint | undefined
+  balance: bigint | undefined
+}
+
+export const useRewardsDistributorAccounts = (accounts: readonly string[]) => {
+  const rpc = useRpcProvider()
+  const { getAsset } = useAssets()
+
+  const deployed = useQuery(rewardsDistributorDeployedQuery(rpc))
+  const { data: isDeployed = false } = deployed
+  const { data: root, isPending: isRootPending } = useQuery(
+    rewardsDistributorRootQuery(rpc, isDeployed),
+  )
+  const { data: liveTree, isPending: isTreePending } = useQuery({
+    ...rewardsDistributorClaimsQuery(rpc, root),
+    refetchInterval: ({ state }) => getRewardsRetryInterval(state),
+  })
+  const { data: latest, isPending: isLatestPending } = useQuery(
+    rewardsDistributorLatestQuery(rpc, isDeployed),
+  )
+
+  const reward = isDeployed
+    ? getRewardsTokenAddress({ liveTree, pendingTree: undefined, latest })
+    : undefined
+  const asset = reward ? getAsset(getAssetIdFromAddress(reward)) : undefined
+
+  const keys = accounts.map((account) => account.toLowerCase() as Hex)
+  const states = useQueries({
+    queries: keys.map((account) =>
+      rewardsDistributorAccruedAccountQuery(rpc, reward, account),
+    ),
+    combine: (results) =>
+      results.map(({ data, isPending }) => ({ data, isPending })),
+  })
+
+  const data = useMemo(
+    () =>
+      keys.map(
+        (account, i): RewardsDistributorAccount => ({
+          ...getRewardsDistributorAccountEntry({ account, liveTree, latest }),
+          claimed: states[i]?.data?.claimed,
+          balance: states[i]?.data?.accountBalance,
+        }),
+      ),
+    // keys is a new array each render; its contents are what matter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [keys.join(), liveTree, latest, states],
+  )
+
+  const reads = useMemo(
+    () =>
+      IS_CONFIGURED
+        ? {
+            deployed: { data: deployed.data, isPending: deployed.isPending },
+            root: { data: root, isPending: isRootPending },
+            tree: { data: liveTree, isPending: isTreePending },
+            latest: { data: latest, isPending: isLatestPending },
+            claimed: new Map(
+              data.map(({ account }, i) => [
+                account,
+                {
+                  data: states[i]?.data?.claimed,
+                  isPending: !!states[i]?.isPending,
+                },
+              ]),
+            ),
+          }
+        : null,
+    [
+      deployed.data,
+      deployed.isPending,
+      root,
+      isRootPending,
+      liveTree,
+      isTreePending,
+      latest,
+      isLatestPending,
+      data,
+      states,
+    ],
+  )
+
+  return {
+    isDeployed,
+    distributor: DISTRIBUTOR_ADDRESS,
+    root,
+    liveTree,
+    latest,
+    reward,
+    asset,
+    distributorBalance: states.find(({ data }) => data)?.data
+      ?.distributorBalance,
+    accounts: data,
+    reads,
+  }
 }

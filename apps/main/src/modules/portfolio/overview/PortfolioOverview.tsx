@@ -20,8 +20,7 @@ import {
 } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useSearch } from "@tanstack/react-router"
-import Big from "big.js"
-import { FC, Fragment, ReactNode, useMemo, useState } from "react"
+import { FC, Fragment, ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useMultichainPortfolio } from "@/api/portfolio"
@@ -38,20 +37,18 @@ import {
   SPortfolioSubsectionHeaderButton,
   SPortfolioTableWrapper,
 } from "@/modules/portfolio/overview/PortfolioOverview.styled"
+import {
+  getVisiblePortfolioOverviewTab,
+  usePortfolioOverviewTabs,
+} from "@/modules/portfolio/overview/PortfolioOverview.utils"
 import { PortfolioSummary } from "@/modules/portfolio/overview/PortfolioSummary"
-
-export const portfolioOverviewTabs = [
-  "all",
-  "assets",
-  "liquidity",
-  "bonds",
-] as const
 
 type Props = {
   readonly searchPhrase: string
   readonly onSearchPhraseChange: (searchPhrase: string) => void
   readonly sortingProps: SortingProps
   readonly liquidityContent: ReactNode
+  readonly looperContent: ReactNode
   readonly bondsContent: ReactNode
 }
 
@@ -60,33 +57,20 @@ export const PortfolioOverview: FC<Props> = ({
   onSearchPhraseChange,
   sortingProps,
   liquidityContent,
+  looperContent,
   bondsContent,
 }) => {
   const { t } = useTranslation(["wallet", "common"])
 
   const [showAllAssets, setShowAllAssets] = useState(false)
 
-  const { category: activeTab } = useSearch({ from: "/portfolio/" })
+  const { category } = useSearch({ from: "/portfolio/" })
+  const tabs = usePortfolioOverviewTabs()
+  const activeTab = getVisiblePortfolioOverviewTab(category, tabs)
 
   const { data, hasSmallBalances, isEmpty, isLoading } =
     useMyAssetsTableData(showAllAssets)
-  const {
-    assets,
-    isAssetsLoading,
-    liquidity,
-    isLiquidityLoading,
-    borrow,
-    isBorrowLoading,
-  } = useWalletBalancesSectionData()
-
-  const netWorth = useMemo(
-    () =>
-      Big(assets || 0)
-        .plus(liquidity || 0)
-        .minus(borrow || 0)
-        .toString(),
-    [assets, borrow, liquidity],
-  )
+  const { netWorth, isNetWorthLoading } = useWalletBalancesSectionData()
 
   const { account } = useAccount()
   const isHydrationValid = account
@@ -112,6 +96,7 @@ export const PortfolioOverview: FC<Props> = ({
       ),
     },
     { category: "liquidity", content: liquidityContent },
+    { category: "looper", content: looperContent },
     { category: "bonds", content: bondsContent },
   ] as const
 
@@ -166,9 +151,7 @@ export const PortfolioOverview: FC<Props> = ({
                 chainId={HYDRATION_PARACHAIN_ID}
                 totalDisplay={t("common:currency", { value: netWorth })}
                 replaceLogoWhenLoading={false}
-                isLoading={
-                  isAssetsLoading || isLiquidityLoading || isBorrowLoading
-                }
+                isLoading={isNetWorthLoading}
               />
             </CollapsibleTrigger>
             <CollapsibleContent
@@ -183,7 +166,7 @@ export const PortfolioOverview: FC<Props> = ({
                   gap="base"
                   p="m"
                   horizontalEdgeOffset="xl"
-                  items={portfolioOverviewTabs.map<TabItem>((category) => ({
+                  items={tabs.map<TabItem>((category) => ({
                     to: "/portfolio/",
                     title:
                       category === "all"
@@ -193,7 +176,12 @@ export const PortfolioOverview: FC<Props> = ({
                     resetScroll: false,
                   }))}
                   renderItem={(item) => (
-                    <TabMenuItem size="small" item={item} variant="muted" />
+                    <TabMenuItem
+                      size="small"
+                      item={item}
+                      variant="muted"
+                      isActive={item.search?.category === activeTab}
+                    />
                   )}
                 />
                 <Separator />
@@ -203,7 +191,8 @@ export const PortfolioOverview: FC<Props> = ({
                   {sections
                     .filter(
                       ({ category }) =>
-                        activeTab === "all" || activeTab === category,
+                        tabs.includes(category) &&
+                        (activeTab === "all" || activeTab === category),
                     )
                     .map(({ category, content }, index) => (
                       <Fragment key={category}>

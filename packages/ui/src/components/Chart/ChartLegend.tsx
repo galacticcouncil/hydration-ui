@@ -1,4 +1,6 @@
-import { Box, Flex, Text } from "@/components"
+import { Box } from "@/components/Box"
+import { Flex } from "@/components/Flex"
+import { Text } from "@/components/Text"
 import { getToken } from "@/utils"
 
 import { SChartLegendButton } from "./ChartLegend.styled"

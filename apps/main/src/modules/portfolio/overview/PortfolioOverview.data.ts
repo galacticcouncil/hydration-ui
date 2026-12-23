@@ -12,7 +12,7 @@ export const useIsPortfolioEmpty = (): boolean => {
   const { isEmpty: isAssetsEmpty, isLoading: isAssetsTableLoading } =
     useMyAssetsTableData(true)
   const { data: bonds, isLoading: isBondsLoading } = useMyBondsTableData()
-  const { liquidity, isLiquidityLoading, borrow, isBorrowLoading } =
+  const { liquidity, isLiquidityLoading, borrow, isBorrowLoading, looper } =
     useWalletBalancesSectionData()
   const { byChain } = useMultichainPortfolio(
     account ? [account.rawAddress] : [],
@@ -22,7 +22,8 @@ export const useIsPortfolioEmpty = (): boolean => {
     isAssetsTableLoading ||
     isBondsLoading ||
     isLiquidityLoading ||
-    isBorrowLoading
+    isBorrowLoading ||
+    looper.isLoading
   ) {
     return false
   }
@@ -32,6 +33,8 @@ export const useIsPortfolioEmpty = (): boolean => {
     bonds.length === 0 &&
     Big(liquidity || 0).eq(0) &&
     Big(borrow || 0).eq(0) &&
+    !looper.hasPositions &&
+    looper.netValueUsd !== null &&
     byChain.every(
       ({ balances, isLoading, isError }) =>
         !isLoading &&

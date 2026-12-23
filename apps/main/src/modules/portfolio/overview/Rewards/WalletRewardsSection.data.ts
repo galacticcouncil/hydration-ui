@@ -1,4 +1,7 @@
-import { useClaimableRewards } from "@galacticcouncil/money-market/react"
+import {
+  useClaimableRewards,
+  useMoneyMarket,
+} from "@galacticcouncil/money-market/react"
 import { USDT_ASSET_ID } from "@galacticcouncil/utils"
 import Big from "big.js"
 
@@ -8,10 +11,12 @@ import { useStakingRewards } from "@/hooks/data/useStakingRewards"
 import { useLiquidityMiningRewards } from "@/modules/liquidity/components/PoolsHeader/ClaimRewardsButton.utils"
 import { MIN_CLAIMABLE_INCENTIVES_USDT } from "@/modules/money-market/constants"
 import { useUserAddress } from "@/modules/money-market/hooks"
+import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
 import { useAssets } from "@/providers/assetsProvider"
 
 export const useWalletRewardsSectionData = () => {
   const { native } = useAssets()
+  const { market } = useMoneyMarket()
 
   const user = useUserAddress()
   const { data: incentives, isPending } = useClaimableRewards(user)
@@ -24,7 +29,11 @@ export const useWalletRewardsSectionData = () => {
   const distributorClaim = useRewardsDistributorClaim()
 
   const {
-    claimableValues: { totalUSD: liquidityUSD, isLoading: liquidityLoading },
+    claimableValues: {
+      totalUSD: liquidityUSD,
+      claimableAssetValues,
+      isLoading: liquidityLoading,
+    },
   } = useLiquidityMiningRewards()
 
   const { data: staking, isLoading: stakingLoading } = useStakingRewards()
@@ -52,6 +61,14 @@ export const useWalletRewardsSectionData = () => {
         .plus(distributorEmpty ? 0 : distributorClaim.owedUsd)
         .toNumber(),
       assetId: USDT_ASSET_ID,
+      assetIds: [
+        ...(controllerEmpty ? [] : (incentives ?? []))
+          .filter(({ amountUsd }) => Big(amountUsd).gt(0))
+          .map(({ rewardTokenAddress }) =>
+            reserveAssetId(rewardTokenAddress, market),
+          ),
+        ...(distributorEmpty ? [] : [distributorClaim.assetId]),
+      ],
       loading: incentivesLoading,
       isEmpty: incentivesEmpty,
       // the money market's own controller, without the rewards distributor
@@ -60,6 +77,7 @@ export const useWalletRewardsSectionData = () => {
     farming: {
       value: liquidityUSD,
       assetId: USDT_ASSET_ID,
+      assetIds: [...claimableAssetValues.keys()],
       loading: liquidityLoading,
       isEmpty: farmingEmpty,
     },

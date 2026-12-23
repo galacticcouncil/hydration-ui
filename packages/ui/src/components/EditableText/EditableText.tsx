@@ -1,7 +1,10 @@
 import { FC, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { CornerDownLeft as EnterKey, EditIcon } from "@/assets/icons"
-import { Flex, Icon, Text, TextProps, Tooltip } from "@/components"
+import { Flex } from "@/components/Flex"
+import { Icon } from "@/components/Icon"
+import { Text, TextProps } from "@/components/Text"
+import { Tooltip } from "@/components/Tooltip"
 import { getToken } from "@/utils"
 
 import {

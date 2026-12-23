@@ -1,4 +1,10 @@
-import { Box, Button, Paper, Stack } from "@galacticcouncil/ui/components"
+import {
+  Box,
+  Button,
+  LoadingButton,
+  Paper,
+  Stack,
+} from "@galacticcouncil/ui/components"
 import { mq } from "@galacticcouncil/ui/theme"
 import { css, styled } from "@galacticcouncil/ui/utils"
 
@@ -210,7 +216,7 @@ export const SPortfolioOverviewStats = styled(Stack)<{
 
     ${mq("lg")} {
       display: grid;
-      grid-template-columns: repeat(${statCount}, minmax(0, 1fr));
+      grid-template-columns: repeat(${statCount}, minmax(max-content, 1fr));
       width: 100%;
       align-items: start;
       column-gap: ${theme.space.xxl};
@@ -240,7 +246,7 @@ export const SPortfolioOverviewStat = styled(Box)(
   `,
 )
 
-export const SPortfolioClaimButton = styled(Button)(
+export const SPortfolioClaimButton = styled(LoadingButton)(
   ({ theme }) => css`
     padding: 0 ${theme.buttons.paddings.primary};
     border-radius: ${theme.containers.cornerRadius.buttonsPrimary};

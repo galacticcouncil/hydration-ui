@@ -120,3 +120,19 @@ export const Stacked: Story = {
     </Stack>
   ),
 }
+
+/** One row from 36rem instead of `md`, with fixed shares so stats line up across cards. */
+export const CustomRowLayout: Story = {
+  render: Template,
+  args: {
+    ...Default.args,
+    stats: (
+      <>
+        {stat("PnL", "+84.2 PRIME (+7.22%)")}
+        {stat("Net APY", "12.42%")}
+      </>
+    ),
+    breakpoint: "36rem",
+    rowColumns: "minmax(max-content, 1fr) minmax(0, 2fr) max-content",
+  },
+}

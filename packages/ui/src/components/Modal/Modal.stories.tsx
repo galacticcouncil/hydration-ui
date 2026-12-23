@@ -122,6 +122,36 @@ const WithCustomHeaderTemplate = (args: Story["args"]) => {
   )
 }
 
+const WithBackButtonTemplate = (args: Story["args"]) => {
+  const [open, setOpen] = useState(false)
+  const [step, setStep] = useState(0)
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open Modal</Button>
+      <Modal
+        {...args}
+        open={open}
+        onOpenChange={(open) => {
+          setOpen(open)
+          if (!open) setStep(0)
+        }}
+      >
+        <ModalHeader
+          title={step === 0 ? "Select option" : "Option details"}
+          onBack={step > 0 ? () => setStep(0) : undefined}
+        />
+        <ModalBody>
+          {step === 0 ? (
+            <Button onClick={() => setStep(1)}>Go to details</Button>
+          ) : (
+            "Lorem ipsum dolor sit amet consectetur adipisicing elit. Use the back button to return."
+          )}
+        </ModalBody>
+      </Modal>
+    </>
+  )
+}
+
 export const Default: Story = {
   render: DefaultTemplate,
 }
@@ -143,6 +173,10 @@ export const WithTopContent: Story = {
     variant: "popup",
     topContent: <div>Top Content</div>,
   },
+}
+
+export const WithBackButton: Story = {
+  render: WithBackButtonTemplate,
 }
 
 export const WithCustomHeader: Story = {

@@ -21,7 +21,7 @@ import {
 } from "@/states/transactions"
 import { scaleHuman } from "@/utils/formatting"
 
-const MARKET_INTENT_DURATION_MS = minutesToMilliseconds(10)
+export const MARKET_INTENT_DURATION_MS = minutesToMilliseconds(10)
 
 export const useSubmitSwap = (actions?: TransactionActions) => {
   const { t } = useTranslation(["common", "trade"])

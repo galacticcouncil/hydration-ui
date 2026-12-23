@@ -1,8 +1,13 @@
 import { QUERY_KEY_BLOCK_PREFIX, safeStringify } from "@galacticcouncil/utils"
 import { queryOptions } from "@tanstack/react-query"
 
+import { evmAccountBindingQuery } from "@/api/evm"
 import { decodeTx } from "@/modules/transactions/review/ReviewTransactionJsonView/ReviewTransactionJsonView.utils"
 import { AnyPapiTx } from "@/modules/transactions/types"
+import {
+  containsEvmCall,
+  prependEvmBindingTx,
+} from "@/modules/transactions/utils/tx"
 import { TProviderContext } from "@/providers/rpcProvider"
 
 type DryRunCallArgs = Parameters<
@@ -10,16 +15,30 @@ type DryRunCallArgs = Parameters<
 >
 type RuntimeCall = DryRunCallArgs[1]
 
+export const withEvmBinding = async (
+  rpc: TProviderContext,
+  address: string,
+  tx: AnyPapiTx,
+) => {
+  if (!containsEvmCall(tx)) return tx
+  const isBound = await rpc.queryClient
+    .fetchQuery({ ...evmAccountBindingQuery(rpc, address), staleTime: 0 })
+    .catch(() => null)
+  return isBound === false ? prependEvmBindingTx(rpc.papi, tx) : tx
+}
+
 /** null when the call would succeed or cannot be dry-run */
 export const getDryRunError = async (
-  { papi, dryRunErrorDecoder }: TProviderContext,
+  rpc: TProviderContext,
   address: string,
   tx: AnyPapiTx,
   options?: DryRunCallArgs[3],
 ) => {
+  const { papi, dryRunErrorDecoder } = rpc
+  const { decodedCall } = await withEvmBinding(rpc, address, tx)
   const result = await papi.apis.DryRunApi.dry_run_call(
     { type: "system", value: { type: "Signed", value: address } },
-    tx.decodedCall as RuntimeCall,
+    decodedCall as RuntimeCall,
     4,
     options,
   ).catch(() => null)

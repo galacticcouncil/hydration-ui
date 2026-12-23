@@ -11,16 +11,14 @@ import {
   TriangleAlert,
   XIcon,
 } from "@/assets/icons"
-import {
-  Button,
-  ExternalLink,
-  Flex,
-  Icon,
-  SpinnerIcon,
-  Stack,
-  Text,
-  Tooltip,
-} from "@/components"
+import { Button } from "@/components/Button"
+import { ExternalLink } from "@/components/ExternalLink"
+import { Flex } from "@/components/Flex"
+import { Icon } from "@/components/Icon"
+import { SpinnerIcon } from "@/components/Spinner"
+import { Stack } from "@/components/Stack"
+import { Text } from "@/components/Text"
+import { Tooltip } from "@/components/Tooltip"
 import { getToken } from "@/utils"
 
 import {

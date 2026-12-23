@@ -10,7 +10,7 @@ import { createVariants, pxToRem } from "@/utils"
 import { Image } from "../Image"
 import { AssetLogoChainPosition, AssetLogoDecoration } from "./AssetLogo"
 
-const LOGO_OVERLAP = {
+export const LOGO_OVERLAP = {
   "extra-small": 2,
   small: 4,
   medium: 6,
@@ -34,7 +34,7 @@ const DECOR_PADDING = {
   "extra-large": 2.5,
 } as const
 
-const LOGO_GAP = {
+export const LOGO_GAP = {
   "extra-small": 1,
   small: 2,
   medium: 2,

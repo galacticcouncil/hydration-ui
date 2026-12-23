@@ -15,9 +15,6 @@ export const SSelectTrigger = styled(Button, {
 
     justify-content: space-between;
 
-    /* the menu opens on press, so the trigger does not scale; !important beats Button's :active rule */
-    scale: 1 !important;
-
     ${fullWidth &&
     css`
       width: 100%;

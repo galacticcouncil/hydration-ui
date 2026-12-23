@@ -178,7 +178,7 @@ export const SModalHeader = styled(Flex)`
   flex-direction: column;
 
   padding: var(--modal-content-padding);
-  --modal-header-button-size: 2.215rem;
+  --modal-header-min-height: 1.6rem;
 
   & > div:first-of-type {
     justify-content: space-between;
@@ -196,19 +196,17 @@ export const SModalHeaderButton = styled(Button)<{
 }>`
   flex-grow: 0;
 
-  width: var(--modal-header-button-size);
-  height: var(--modal-header-button-size);
-
   cursor: pointer;
 
   position: absolute;
-  top: 0;
+  top: 50%;
+  translate: 0 -50%;
   ${({ align, theme }) => `${align}: -${theme.space.base}`};
 `
 
 export const SModalTitleContainer = styled(Flex)`
   position: relative;
-  min-height: var(--modal-header-button-size);
+  min-height: var(--modal-header-min-height);
 `
 
 export const SModalBody = styled(Box, { shouldForwardProp })<{

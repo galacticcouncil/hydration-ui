@@ -186,6 +186,7 @@ const ModalHeader: FC<ModalHeaderProps> = ({
           <SModalHeaderButton
             icon={ArrowLeft}
             variant="ghost"
+            size="medium"
             onClick={onBack}
             align="left"
           />

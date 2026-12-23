@@ -2,7 +2,7 @@ import { ChevronDown } from "@galacticcouncil/ui/assets/icons"
 import { Flex, Icon, SpinnerIcon, Text } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { ChainEcosystem } from "@galacticcouncil/xc-core"
-import { ComponentPropsWithoutRef, forwardRef } from "react"
+import { ComponentPropsWithoutRef, forwardRef, ReactNode } from "react"
 
 import { ChainLogo } from "@/components/ChainLogo"
 import {
@@ -12,7 +12,8 @@ import {
 
 type Props = ComponentPropsWithoutRef<"button"> & {
   readonly name: string
-  readonly chainId: string | number
+  readonly badge?: ReactNode
+  readonly chainId?: string | number
   readonly ecosystem?: ChainEcosystem
   readonly totalDisplay?: string
   readonly isLoading: boolean
@@ -24,6 +25,7 @@ export const PortfolioChainHeader = forwardRef<HTMLButtonElement, Props>(
   (
     {
       name,
+      badge,
       chainId,
       ecosystem,
       totalDisplay,
@@ -51,11 +53,13 @@ export const PortfolioChainHeader = forwardRef<HTMLButtonElement, Props>(
           {showLogoSpinner ? (
             <SpinnerIcon size="xs" />
           ) : (
-            <ChainLogo
-              chainId={chainId}
-              ecosystem={ecosystem}
-              size="extra-small"
-            />
+            chainId !== undefined && (
+              <ChainLogo
+                chainId={chainId}
+                ecosystem={ecosystem}
+                size="extra-small"
+              />
+            )
           )}
           <Text
             fs="p5"
@@ -65,6 +69,7 @@ export const PortfolioChainHeader = forwardRef<HTMLButtonElement, Props>(
           >
             {name}
           </Text>
+          {badge}
         </Flex>
         {isExpandable && (
           <Flex align="center" gap="base">

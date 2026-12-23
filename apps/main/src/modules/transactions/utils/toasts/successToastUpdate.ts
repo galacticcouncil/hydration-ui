@@ -37,10 +37,7 @@ export const getSuccessToastUpdate = (
       return { variant: "submitted", link }
 
     case TransactionType.Onchain: {
-      const intentId =
-        meta.intent && isSubstrateTxResult(result)
-          ? getIntentIdFromEvents(result.events)
-          : null
+      const intentId = meta.intent ? getPlacedIntentId(result) : null
 
       if (meta.intent && intentId) {
         return {
@@ -69,7 +66,12 @@ const getFinalizedTransactionLink = (
   return getExplorerTxLink(meta, number, index) ?? null
 }
 
-const getIntentIdFromEvents = (
+export const getPlacedIntentId = (result: TSuccessResult): string | null => {
+  if (isSubstrateTxResult(result)) return getIntentIdFromEvents(result.events)
+  return "intentId" in result ? (result.intentId ?? null) : null
+}
+
+export const getIntentIdFromEvents = (
   events: ReadonlyArray<{ type: string; value: unknown }>,
 ): string | null => {
   for (const event of events) {

@@ -1,0 +1,1001 @@
+import { useMoneyMarket } from "@galacticcouncil/money-market/react"
+import {
+  keepPreviousData,
+  queryOptions,
+  useQueries,
+  useQuery,
+  type UseQueryResult,
+} from "@tanstack/react-query"
+import {
+  millisecondsInHour,
+  millisecondsInMinute,
+  secondsInDay,
+  secondsInHour,
+} from "date-fns/constants"
+import { mapValues, pick, unique } from "remeda"
+import {
+  createPublicClient,
+  custom,
+  fallback,
+  getAbiItem,
+  type Hex,
+  http,
+  multicall3Abi,
+  type PublicClient,
+} from "viem"
+
+import {
+  AAVE_ORACLE_ABI,
+  DISTRIBUTOR_CLAIMS_ABI,
+  Ladder,
+  LOOPER_POSITION_ABI,
+  Stall,
+} from "@/modules/strategies/looper/config/abi"
+import { LOOPER_QUERY_KEY_PREFIX } from "@/modules/strategies/looper/config/constants"
+import {
+  LOOPER_FACTORY_DEPLOY_BLOCK,
+  type TradeSide,
+} from "@/modules/strategies/looper/config/pairs"
+import {
+  type ClosedLooperPosition,
+  type LooperPosition,
+} from "@/modules/strategies/looper/hooks/useLooperPositions"
+import {
+  type ActivityRow,
+  isUnfinished,
+  toActivityRows,
+  toAmountUsd,
+} from "@/modules/strategies/looper/utils/activity"
+import {
+  type BlockWindow,
+  findChangedWindows,
+  type StatePoint,
+} from "@/modules/strategies/looper/utils/changedWindows"
+import {
+  type ClosePayout,
+  getClosePayout,
+} from "@/modules/strategies/looper/utils/closePayout"
+import {
+  type CounterPoint,
+  findCounterSteps,
+} from "@/modules/strategies/looper/utils/counterSteps"
+import { getEntryPrice } from "@/modules/strategies/looper/utils/entryPrice"
+import { type PrincipalChange } from "@/modules/strategies/looper/utils/pnlBreakdown"
+import {
+  hasUnreadClose,
+  PNL_RANGE_MS,
+} from "@/modules/strategies/looper/utils/pnlHistory"
+import {
+  decodePositionEvents,
+  type PositionEvent,
+} from "@/modules/strategies/looper/utils/positionEvents"
+import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
+import { type SavedClosedPosition, useLooperStore } from "@/states/looper"
+
+type Evm = TProviderContext["evm"]
+
+type PositionRef = {
+  address: Hex
+  collateral: Hex
+  debt: Hex
+  // the market's PoolAddressesProvider, which names its price oracle
+  addressesProvider: Hex
+}
+
+export type PnlHistoryPoint = {
+  // the block's own timestamp, unix seconds
+  time: number
+  block: bigint
+  // collateral base units
+  nav: bigint
+  principal: bigint
+  // the collateral's and the debt's USD prices at the Aave oracle
+  price: bigint
+  debtPrice: bigint
+  // swap intents submitted so far; it only grows, and not while closed
+  nonce: bigint
+}
+
+type ScanPoint = PnlHistoryPoint & StatePoint
+
+export type PrincipalStep = PnlHistoryPoint & {
+  // base units of each asset
+  payout?: { collateral: bigint; debt: bigint }
+}
+
+export type PnlHistory = {
+  creationBlock: bigint
+  // unix seconds
+  creationTimestamp: number
+  points: PnlHistoryPoint[]
+}
+
+// blocks, about half a day
+const ANCHOR_INTERVAL = 20_000n
+
+const WEEK_SECONDS = PNL_RANGE_MS.week / 1000
+const MONTH_SECONDS = PNL_RANGE_MS.month / 1000
+// assumes blocks at least 2 s apart (2.4 s now); faster ones would cut the start
+// off the month
+const MONTH_MAX_BLOCKS = BigInt(MONTH_SECONDS / 2)
+
+type ChainCache = {
+  anchorTimes: Map<bigint, number>
+  creationBlocks: Map<string, bigint>
+  // full hour in unix seconds -> block
+  hourBlocks: Map<number, bigint>
+  pastPoints: Map<string, PnlHistoryPoint>
+  oracles: Map<Hex, Hex>
+  eventScans: Map<Hex, { to: ScanPoint; events: PositionEvent[] }>
+  logsClients: Map<boolean, PublicClient>
+  claimScans: Map<string, { to: CounterPoint; claims: PrimeClaim[] }>
+}
+
+const caches = new WeakMap<Evm, ChainCache>()
+const cacheOf = (evm: Evm) => {
+  let cache = caches.get(evm)
+  if (!cache) {
+    cache = {
+      anchorTimes: new Map(),
+      creationBlocks: new Map(),
+      hourBlocks: new Map(),
+      pastPoints: new Map(),
+      oracles: new Map(),
+      eventScans: new Map(),
+      logsClients: new Map(),
+      claimScans: new Map(),
+    }
+    caches.set(evm, cache)
+  }
+  return cache
+}
+
+type Anchor = { block: bigint; time: number }
+
+const readAnchor = async (evm: Evm, block: bigint): Promise<Anchor> => {
+  const { anchorTimes } = cacheOf(evm)
+  let time = anchorTimes.get(block)
+  if (time === undefined) {
+    time = Number((await evm.getBlock({ blockNumber: block })).timestamp)
+    anchorTimes.set(block, time)
+  }
+  return { block, time }
+}
+
+// a fork such as lark starts its blocks over, with the factory already there; it
+// can reuse a mainnet position's address, so nothing read from it is saved
+const isForkAt = (head: bigint) => head < LOOPER_FACTORY_DEPLOY_BLOCK
+
+const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
+  const { creationBlocks } = cacheOf(evm)
+  const cached = creationBlocks.get(address)
+  if (cached !== undefined) return cached
+  const isFork = isForkAt(head)
+  const store = useLooperStore.getState()
+  const saved = isFork ? undefined : store.creationBlocks[address]
+  if (saved !== undefined) return BigInt(saved)
+  let lo = isFork ? 0n : LOOPER_FACTORY_DEPLOY_BLOCK
+  let hi = head
+  while (lo < hi) {
+    const mid = (lo + hi) / 2n
+    const code = await evm.getCode({ address, blockNumber: mid })
+    if (code && code !== "0x") hi = mid
+    else lo = mid + 1n
+  }
+  creationBlocks.set(address, lo)
+  if (!isFork) store.saveCreationBlock(address, Number(lo))
+  return lo
+}
+
+/** Real block spacing varies, so a block can be minutes off its hour. */
+const hourlyBlocks = (
+  evm: Evm,
+  lo: Anchor,
+  hi: Anchor,
+  isCharted: (hour: number) => boolean,
+) => {
+  const { hourBlocks } = cacheOf(evm)
+  const blocks: bigint[] = []
+  for (
+    let hour = (Math.floor(lo.time / secondsInHour) + 1) * secondsInHour;
+    hour <= hi.time;
+    hour += secondsInHour
+  ) {
+    if (!isCharted(hour)) continue
+    const block =
+      hourBlocks.get(hour) ??
+      lo.block +
+        (BigInt(hour - lo.time) * (hi.block - lo.block)) /
+          BigInt(hi.time - lo.time)
+    hourBlocks.set(hour, block)
+    blocks.push(block)
+  }
+  return blocks
+}
+
+const readOracle = async (evm: Evm, addressesProvider: Hex) => {
+  const { oracles } = cacheOf(evm)
+  let oracle = oracles.get(addressesProvider)
+  if (!oracle) {
+    oracle = await evm.readContract({
+      address: addressesProvider,
+      abi: AAVE_ORACLE_ABI,
+      functionName: "getPriceOracle",
+    })
+    oracles.set(addressesProvider, oracle)
+  }
+  return oracle
+}
+
+/** Read in one tick so multicall makes them a single call. */
+const readPoint = async (
+  evm: Evm,
+  { address, collateral, debt }: PositionRef,
+  oracle: Hex,
+  block: bigint,
+): Promise<PnlHistoryPoint> => {
+  const { pastPoints } = cacheOf(evm)
+  const key = `${address}:${block}`
+  const cached = pastPoints.get(key)
+  if (cached) return cached
+  const read = <F extends "nav" | "principal" | "nonce">(functionName: F) =>
+    evm.readContract({
+      address,
+      abi: LOOPER_POSITION_ABI,
+      functionName,
+      blockNumber: block,
+    })
+  const readPrice = (asset: Hex) =>
+    evm.readContract({
+      address: oracle,
+      abi: AAVE_ORACLE_ABI,
+      functionName: "getAssetPrice",
+      args: [asset],
+      blockNumber: block,
+    })
+  const [time, nav, principal, nonce, price, debtPrice] = await Promise.all([
+    evm.readContract({
+      // the SDK's client always sets it
+      address: evm.chain!.contracts!.multicall3!.address,
+      abi: multicall3Abi,
+      functionName: "getCurrentBlockTimestamp",
+      blockNumber: block,
+    }),
+    read("nav"),
+    read("principal"),
+    read("nonce"),
+    readPrice(collateral),
+    readPrice(debt),
+  ])
+  const point = {
+    time: Number(time),
+    block,
+    nav,
+    principal,
+    price,
+    debtPrice,
+    nonce,
+  }
+  pastPoints.set(key, point)
+  return point
+}
+
+// the Hydration RPC throttles above about two getLogs at a time
+const LOGS_CONCURRENCY = 2
+let logsRunning = 0
+const logsQueue: (() => void)[] = []
+
+const inLogsSlot = async <T>(read: () => Promise<T>): Promise<T> => {
+  if (logsRunning >= LOGS_CONCURRENCY)
+    await new Promise<void>((resolve) => logsQueue.push(resolve))
+  logsRunning++
+  try {
+    return await read()
+  } finally {
+    logsRunning--
+    logsQueue.shift()?.()
+  }
+}
+
+// a fork gets no fallback: the public endpoints serve the main chain's logs
+const logsClientOf = (evm: Evm, isFork: boolean) => {
+  const { logsClients } = cacheOf(evm)
+  let client = logsClients.get(isFork)
+  if (!client) {
+    const urls = isFork ? [] : (evm.chain?.rpcUrls.default.http ?? [])
+    client = createPublicClient({
+      chain: evm.chain,
+      transport: fallback(
+        [custom({ request: evm.request }), ...urls.map((url) => http(url))],
+        { retryCount: 2 },
+      ),
+    })
+    logsClients.set(isFork, client)
+  }
+  return client
+}
+
+const readWindowLogs = (
+  client: PublicClient,
+  address: Hex,
+  { fromBlock, toBlock }: BlockWindow,
+) => inLogsSlot(() => client.getLogs({ address, fromBlock, toBlock }))
+
+const scanPositionEvents = async (evm: Evm, position: PositionRef) => {
+  const { eventScans } = cacheOf(evm)
+  const [{ number: head }, oracle] = await Promise.all([
+    evm.getBlock(),
+    readOracle(evm, position.addressesProvider),
+  ])
+  const read = (block: bigint) => readPoint(evm, position, oracle, block)
+  const readState = async (block: bigint): Promise<ScanPoint> => {
+    const readView = <F extends "ladder" | "stalled">(functionName: F) =>
+      evm.readContract({
+        address: position.address,
+        abi: LOOPER_POSITION_ABI,
+        functionName,
+        blockNumber: block,
+      })
+    const [point, ladder, stalled] = await Promise.all([
+      read(block),
+      readView("ladder"),
+      readView("stalled"),
+    ])
+    return { ...point, ladder, stalled }
+  }
+  const scanned = eventScans.get(position.address)
+  if (scanned && scanned.to.block >= head)
+    return { events: scanned.events, latest: scanned.to, read }
+
+  const isFork = isForkAt(head)
+  const from: ScanPoint = scanned?.to ?? {
+    time: 0,
+    block: (await findCreationBlock(evm, position.address, head)) - 1n,
+    nav: 0n,
+    principal: 0n,
+    price: 0n,
+    debtPrice: 0n,
+    nonce: 0n,
+    ladder: Ladder.None,
+    stalled: Stall.None,
+  }
+  const latest = await readState(head)
+  const windows = await findChangedWindows(from, latest, readState)
+  const client = logsClientOf(evm, isFork)
+  const logs = await Promise.all(
+    windows.map((window) => readWindowLogs(client, position.address, window)),
+  )
+  const events = [
+    ...(scanned?.events ?? []),
+    ...decodePositionEvents(logs.flat()),
+  ]
+  eventScans.set(position.address, { to: latest, events })
+  return { events, latest, read }
+}
+
+// the only events that move the principal
+const isPrincipalEvent = ({ eventName }: PositionEvent) =>
+  eventName === "Deposited" ||
+  eventName === "Withdrawn" ||
+  eventName === "Closed"
+
+const readPrincipalHistory = async (
+  evm: Evm,
+  position: PositionRef,
+  principal: bigint,
+) => {
+  const { events, latest, read } = await scanPositionEvents(evm, position)
+  if (latest.principal !== principal)
+    throw new Error("The position's principal has changed")
+  const blocks = unique(
+    events.filter(isPrincipalEvent).map(({ blockNumber }) => blockNumber),
+  )
+  const changes = await Promise.all(blocks.map(read))
+  return { changes, events, latest, read }
+}
+
+export type PrimeClaim = {
+  block: bigint
+  transactionHash: Hex
+  // raw PRIME
+  amount: bigint
+}
+
+// a claim can come after the close, and one tx can claim for several positions
+const readPrimeClaims = async (
+  evm: Evm,
+  address: Hex,
+  distributor: Hex,
+  prime: Hex,
+): Promise<PrimeClaim[]> => {
+  const { claimScans } = cacheOf(evm)
+  const key = `${distributor}:${address}`
+  const head = await evm.getBlockNumber()
+  const scanned = claimScans.get(key)
+  if (scanned && scanned.to.block >= head) return scanned.claims
+
+  const read = async (block: bigint): Promise<CounterPoint> => ({
+    block,
+    value: await evm.readContract({
+      address: distributor,
+      abi: DISTRIBUTOR_CLAIMS_ABI,
+      functionName: "claimed",
+      args: [address, prime],
+      blockNumber: block,
+    }),
+  })
+  const from = scanned?.to ?? {
+    block: (await findCreationBlock(evm, address, head)) - 1n,
+    value: 0n,
+  }
+  const latest = await read(head)
+  const steps = await findCounterSteps(from, latest, read)
+  const claims = await Promise.all(
+    steps.map(async ({ block, amount }) => {
+      const [log] = await evm.getLogs({
+        address: distributor,
+        event: getAbiItem({ abi: DISTRIBUTOR_CLAIMS_ABI, name: "Claimed" }),
+        args: { account: address, reward: prime },
+        fromBlock: block,
+        toBlock: block,
+      })
+      if (!log) throw new Error(`The PRIME claim at ${block} wasn't found`)
+      return { block, transactionHash: log.transactionHash, amount }
+    }),
+  )
+  const all = [...(scanned?.claims ?? []), ...claims]
+  claimScans.set(key, { to: latest, claims: all })
+  return all
+}
+
+// each history takes some twenty reads in a row; a wallet with dozens of closed
+// positions would otherwise crowd out what its open ones need
+const CLOSE_LANES = 3
+const closeLanes: Promise<unknown>[] = Array(CLOSE_LANES).fill(
+  Promise.resolve(),
+)
+let nextLane = 0
+
+const inCloseLane = <T>(read: () => Promise<T>): Promise<T> => {
+  const lane = nextLane++ % CLOSE_LANES
+  const turn = closeLanes[lane]!.then(read)
+  closeLanes[lane] = turn.catch(() => undefined)
+  return turn
+}
+
+// the contract's state doesn't keep what a close paid, only the receipt does
+const readCloseReceipt = async (
+  evm: Evm,
+  { address, collateral, debt }: PositionRef,
+  pool: Hex,
+  hash: Hex,
+): Promise<ClosePayout> => {
+  const { logs } = await evm.getTransactionReceipt({ hash })
+  return getClosePayout(logs, { pool, position: address, collateral, debt })
+}
+
+const readReceiptPayout = async (
+  ...args: Parameters<typeof readCloseReceipt>
+) => pick(await readCloseReceipt(...args), ["collateral", "debt"])
+
+const addPayouts = (
+  changes: PnlHistoryPoint[],
+  events: PositionEvent[],
+  readPayout: (hash: Hex) => Promise<PrincipalStep["payout"]>,
+): Promise<PrincipalStep[]> =>
+  Promise.all(
+    // the contract lets a closed position be opened again, so there can be more
+    // than one
+    changes.map(async (change) => {
+      if (change.principal !== 0n) return change
+      const emptied = events.findLast(
+        (event) =>
+          event.blockNumber === change.block &&
+          (event.eventName === "Closed" || event.eventName === "Withdrawn"),
+      )
+      if (emptied?.eventName === "Withdrawn")
+        return {
+          ...change,
+          payout: { collateral: emptied.args.paid, debt: 0n },
+        }
+      return {
+        ...change,
+        payout: emptied && (await readPayout(emptied.transactionHash)),
+      }
+    }),
+  )
+
+const isLadderEnd = ({ eventName }: PositionEvent) =>
+  eventName === "LadderCompleted" || eventName === "LadderStopped"
+
+const readEntryChanges = async (
+  evm: Evm,
+  position: PositionRef,
+  principal: bigint,
+): Promise<PrincipalChange[]> => {
+  const { changes, events, latest, read } = await readPrincipalHistory(
+    evm,
+    position,
+    principal,
+  )
+  const readState = async (block: bigint) => {
+    const readView = <F extends "leverage" | "ladder">(functionName: F) =>
+      evm.readContract({
+        address: position.address,
+        abi: LOOPER_POSITION_ABI,
+        functionName,
+        blockNumber: block,
+      })
+    const [point, leverage, ladder] = await Promise.all([
+      read(block),
+      readView("leverage"),
+      readView("ladder"),
+    ])
+    return { ...point, leverage, ladder }
+  }
+  const findEvent = (
+    from: bigint,
+    to: bigint,
+    is: (event: PositionEvent) => boolean,
+  ) =>
+    events.find(
+      (event) =>
+        event.blockNumber >= from && event.blockNumber <= to && is(event),
+    )
+
+  const steps = changes.map((change, i) => {
+    const held = changes[i - 1]?.principal ?? 0n
+    return { ...change, held, isDeposit: change.principal > held }
+  })
+  const after = await Promise.all(
+    steps.map(({ block, isDeposit }, i) => {
+      if (!isDeposit) return readState(block)
+      // a paused ramp can end long after its deposit
+      const last = (changes[i + 1]?.block ?? latest.block + 1n) - 1n
+      return readState(findEvent(block, last, isLadderEnd)?.blockNumber ?? last)
+    }),
+  )
+  return Promise.all(
+    steps.map(async ({ block, isDeposit, ...step }, i) => {
+      const previous = after[i - 1]
+      const readBefore = () => {
+        if (!previous) return null
+        if (isDeposit) return readState(block - 1n)
+        // the contract changes the principal only once the unwind is done
+        const request = events.findLast(
+          (event) =>
+            event.blockNumber > previous.block &&
+            event.blockNumber <= block &&
+            event.eventName === "WithdrawRequested",
+        )
+        return request ? readState(request.blockNumber - 1n) : previous
+      }
+      return { ...step, before: await readBefore(), after: after[i]! }
+    }),
+  )
+}
+
+const retryUnread = ({
+  state: { data },
+}: {
+  state: { data?: PrincipalStep[] }
+}) => (data && !hasUnreadClose(data) ? false : millisecondsInMinute)
+
+export const positionPrincipalHistoryQuery = (
+  evm: Evm,
+  position: PositionRef,
+  pool: Hex,
+  principal: bigint,
+) =>
+  queryOptions({
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "principalHistory",
+      position.address,
+      principal.toString(),
+    ],
+    queryFn: async (): Promise<PrincipalStep[]> => {
+      const { changes, events } = await readPrincipalHistory(
+        evm,
+        position,
+        principal,
+      )
+      return addPayouts(changes, events, (hash) =>
+        readReceiptPayout(evm, position, pool, hash).catch((error) => {
+          console.error(`The payout of ${hash} couldn't be read`, error)
+          return undefined
+        }),
+      )
+    },
+    staleTime: Infinity,
+    refetchInterval: retryUnread,
+  })
+
+type SavedStep = SavedClosedPosition["steps"][number]
+
+const toSavedStep = ({ time, payout, ...step }: PrincipalStep): SavedStep => ({
+  time,
+  ...mapValues(step, String),
+  ...(payout && { payout: mapValues(payout, String) }),
+})
+
+const fromSavedStep = ({
+  time,
+  payout,
+  ...step
+}: SavedStep): PrincipalStep => ({
+  time,
+  ...mapValues(step, BigInt),
+  ...(payout && { payout: mapValues(payout, BigInt) }),
+})
+
+/** Holds only while the position's nonce is still the saved one. */
+export const readSavedClose = async (evm: Evm, address: Hex) => {
+  const saved = useLooperStore.getState().closedPositions[address]
+  if (!saved || isForkAt(await evm.getBlockNumber())) return undefined
+  const steps = saved.steps.map(fromSavedStep)
+  return { pair: saved.pair, nonce: steps.at(-1)?.nonce, steps }
+}
+
+type CloseMarket = { POOL: Hex; POOL_ADDRESSES_PROVIDER: Hex }
+
+const readClose = async (
+  evm: Evm,
+  position: PositionRef,
+  pool: Hex,
+): Promise<{ steps: PrincipalStep[]; head: bigint }> => {
+  const { changes, events, latest } = await readPrincipalHistory(
+    evm,
+    position,
+    0n,
+  )
+  const steps = await addPayouts(changes, events, (hash) =>
+    readReceiptPayout(evm, position, pool, hash),
+  )
+  return { steps, head: latest.block }
+}
+
+export const positionCloseQuery = (
+  evm: Evm,
+  {
+    address,
+    pair,
+    nonce,
+  }: Pick<ClosedLooperPosition, "address" | "pair" | "nonce">,
+  { POOL, POOL_ADDRESSES_PROVIDER }: CloseMarket,
+) =>
+  queryOptions({
+    queryKey: [LOOPER_QUERY_KEY_PREFIX, "close", address, nonce.toString()],
+    queryFn: async (): Promise<PrincipalStep[]> => {
+      const saved = await readSavedClose(evm, address)
+      if (saved?.nonce === nonce) return saved.steps
+      const { steps, head } = await inCloseLane(() =>
+        readClose(evm, toRef({ address, pair }, POOL_ADDRESSES_PROVIDER), POOL),
+      )
+      if (!isForkAt(head))
+        useLooperStore.getState().saveClosedPosition(address, {
+          pair: pick(pair, [
+            "collateralAssetId",
+            "debtAssetId",
+            "collateral",
+            "debt",
+          ]),
+          steps: steps.map(toSavedStep),
+        })
+      return steps
+    },
+    staleTime: Infinity,
+    refetchInterval: retryUnread,
+  })
+
+export type PositionActivityRow = ActivityRow & {
+  // unix seconds
+  time: number
+  // at the block's price
+  usd: number | null
+}
+
+type PrimeRewards = { distributor: Hex; prime: Hex; decimals: number }
+
+const readPositionActivity = async (
+  evm: Evm,
+  position: PositionRef,
+  pool: Hex,
+  decimals: number,
+  rewards: PrimeRewards | null,
+): Promise<PositionActivityRow[]> => {
+  const [{ events, read }, claims, oracle] = await Promise.all([
+    scanPositionEvents(evm, position),
+    rewards
+      ? readPrimeClaims(
+          evm,
+          position.address,
+          rewards.distributor,
+          rewards.prime,
+        )
+      : [],
+    readOracle(evm, position.addressesProvider),
+  ])
+  const payouts = await Promise.all(
+    events
+      .filter(({ eventName }) => eventName === "Closed")
+      .map(
+        async ({ transactionHash }) =>
+          [
+            transactionHash,
+            await readCloseReceipt(evm, position, pool, transactionHash),
+          ] as const,
+      ),
+  )
+  // PRIME is also earned by positions that don't hold it
+  const readPrimePrice = (prime: Hex, blockNumber: bigint) =>
+    evm.readContract({
+      address: oracle,
+      abi: AAVE_ORACLE_ABI,
+      functionName: "getAssetPrice",
+      args: [prime],
+      blockNumber,
+    })
+  return Promise.all(
+    toActivityRows(events, claims, new Map(payouts)).map(async (row) => {
+      if (row.type === "PrimeClaimed" && rewards) {
+        const [{ time }, price] = await Promise.all([
+          read(row.block),
+          readPrimePrice(rewards.prime, row.block),
+        ])
+        return {
+          ...row,
+          time,
+          usd: toAmountUsd(row.amount, rewards.decimals, price),
+        }
+      }
+      const { time, price } = await read(row.block)
+      return { ...row, time, usd: toAmountUsd(row.amount, decimals, price) }
+    }),
+  )
+}
+
+const ACTIVITY_REFETCH_MS = 15_000
+
+/** @param decimals the collateral's */
+export const positionActivityQuery = (
+  evm: Evm,
+  { address, pair }: Pick<ClosedLooperPosition, "address" | "pair">,
+  { POOL, POOL_ADDRESSES_PROVIDER }: CloseMarket,
+  decimals: number,
+  rewards: PrimeRewards | null,
+) =>
+  queryOptions({
+    queryKey: [LOOPER_QUERY_KEY_PREFIX, "activity", address],
+    queryFn: () =>
+      readPositionActivity(
+        evm,
+        toRef({ address, pair }, POOL_ADDRESSES_PROVIDER),
+        POOL,
+        decimals,
+        rewards,
+      ),
+    staleTime: millisecondsInMinute,
+    // a ladder finishes on its own, without a transaction from this app
+    refetchInterval: ({ state: { data } }) =>
+      data?.some(isUnfinished) ? ACTIVITY_REFETCH_MS : false,
+  })
+
+export const positionEntryPriceQuery = (
+  evm: Evm,
+  position: PositionRef,
+  {
+    principal,
+    ladder,
+    leverage,
+  }: Pick<LooperPosition, "principal" | "ladder" | "leverage">,
+  side: TradeSide | null,
+) =>
+  queryOptions({
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "entryPrice",
+      position.address,
+      side,
+      principal.toString(),
+      // a running ramp moves the price with each swap
+      ladder === Ladder.Ramp ? leverage.toString() : null,
+    ],
+    queryFn: async (): Promise<number | null> => {
+      if (!side) return null
+      const changes = await readEntryChanges(evm, position, principal)
+      return getEntryPrice(
+        side,
+        changes.flatMap(({ held, principal, ...change }) =>
+          principal > held ? [{ ...change, amount: principal - held }] : [],
+        ),
+      )
+    },
+    staleTime: Infinity,
+  })
+
+/** Holds once the position is settled: a running ramp still moves its last state. */
+export const positionPrincipalChangesQuery = (
+  evm: Evm,
+  position: PositionRef,
+  principal: bigint,
+) =>
+  queryOptions({
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "principalChanges",
+      position.address,
+      principal.toString(),
+    ],
+    queryFn: () => readEntryChanges(evm, position, principal),
+    staleTime: Infinity,
+  })
+
+export const positionPnlHistoryQuery = (
+  evm: Evm,
+  position: PositionRef,
+  until?: bigint,
+) =>
+  queryOptions({
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "pnlHistory",
+      position.address,
+      until?.toString() ?? Math.floor(Date.now() / millisecondsInHour),
+    ],
+    queryFn: async (): Promise<PnlHistory> => {
+      const [latest, oracle] = await Promise.all([
+        evm.getBlock(until === undefined ? undefined : { blockNumber: until }),
+        readOracle(evm, position.addressesProvider),
+      ])
+      const head = { block: latest.number, time: Number(latest.timestamp) }
+      const read = (block: bigint) => readPoint(evm, position, oracle, block)
+      const creationBlock = await findCreationBlock(
+        evm,
+        position.address,
+        head.block,
+      )
+
+      const monthBlock = head.block - MONTH_MAX_BLOCKS
+      const isOlder = creationBlock < monthBlock
+      const gridBlocks: bigint[] = []
+      for (
+        let block =
+          ((isOlder ? monthBlock : creationBlock) / ANCHOR_INTERVAL + 1n) *
+          ANCHOR_INTERVAL;
+        block < head.block;
+        block += ANCHOR_INTERVAL
+      )
+        gridBlocks.push(block)
+      const [creation, ...grid] = await Promise.all([
+        read(creationBlock),
+        ...gridBlocks.map((block) => readAnchor(evm, block)),
+      ])
+
+      const monthStart = head.time - MONTH_SECONDS
+      const weekStart = head.time - WEEK_SECONDS
+      const isCharted = (hour: number) =>
+        hour >= weekStart || (hour >= monthStart && hour % secondsInDay === 0)
+
+      const anchors: Anchor[] = [...(isOlder ? [] : [creation]), ...grid, head]
+      const hours = await Promise.all(
+        anchors
+          .slice(1)
+          .flatMap((hi, i) => hourlyBlocks(evm, anchors[i]!, hi, isCharted))
+          .filter((block) => block > creationBlock)
+          .map(read),
+      )
+      return {
+        creationBlock,
+        creationTimestamp: creation.time,
+        points: creation.time >= monthStart ? [creation, ...hours] : hours,
+      }
+    },
+    staleTime: Infinity,
+  })
+
+const toRef = (
+  { address, pair }: Pick<ClosedLooperPosition, "address" | "pair">,
+  addressesProvider: Hex,
+): PositionRef => ({
+  address,
+  collateral: pair.collateral,
+  debt: pair.debt,
+  addressesProvider,
+})
+
+export const usePositionPnlHistory = (
+  position: Pick<ClosedLooperPosition, "address" | "pair">,
+  // `until` is the block of the close
+  { until, enabled = true }: { until?: bigint; enabled?: boolean } = {},
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  return useQuery({
+    ...positionPnlHistoryQuery(
+      evm,
+      toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+      until,
+    ),
+    enabled: isReady && enabled,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Pending only until first answered: a query without data counts as pending again
+ * on every retry. Module-level so useQueries memoizes it.
+ */
+export const toHistoryReads = (
+  results: Pick<UseQueryResult<PrincipalStep[]>, "data" | "isFetched">[],
+) => results.map(({ data, isFetched }) => ({ data, isPending: !isFetched }))
+
+export const usePositionPrincipalHistories = (
+  positions: LooperPosition[],
+  enabled = true,
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  return useQueries({
+    queries: positions.map((position) => ({
+      ...positionPrincipalHistoryQuery(
+        evm,
+        toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+        market.addresses.POOL,
+        position.principal,
+      ),
+      enabled: isReady && enabled,
+    })),
+    combine: toHistoryReads,
+  })
+}
+
+export const useClosedPositionResults = (
+  positions: ClosedLooperPosition[],
+  { enabled, canRead }: { enabled: boolean; canRead: boolean },
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  const saved = useLooperStore((s) => s.closedPositions)
+  return useQueries({
+    queries: positions.map((position) => ({
+      ...positionCloseQuery(evm, position, market.addresses),
+      enabled: isReady && enabled && (canRead || !!saved[position.address]),
+    })),
+    combine: toHistoryReads,
+  })
+}
+
+export const usePositionEntryPrice = (
+  position: LooperPosition,
+  side: TradeSide | null,
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  return useQuery({
+    ...positionEntryPriceQuery(
+      evm,
+      toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+      position,
+      side,
+    ),
+    enabled: isReady && !!side,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const usePositionPrincipalChanges = (
+  position: LooperPosition,
+  enabled: boolean,
+) => {
+  const { evm, isReady } = useRpcProvider()
+  const { market } = useMoneyMarket()
+  return useQuery({
+    ...positionPrincipalChangesQuery(
+      evm,
+      toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+      position.principal,
+    ),
+    enabled: isReady && enabled,
+  })
+}

@@ -11,10 +11,8 @@ import { useMyIsolatedPoolsLiquidity } from "@/modules/portfolio/overview/MyLiqu
 import { useMyVaultLiquidity } from "@/modules/portfolio/overview/MyLiquidity/MyVaultLiquidity.data"
 import { useMyJuicerPositions } from "@/modules/portfolio/overview/MyStrategies/MyStrategies.data"
 import { useBilPoolPosition } from "@/modules/strategies/bil/hooks/useBilPoolPosition"
-import {
-  isOmnipoolDepositPosition,
-  useAccountOmnipoolPositionsData,
-} from "@/states/account"
+import { useLooperNetValue } from "@/modules/strategies/looper/hooks/useLooperNetValue"
+import { useAccountOmnipoolPositionsData } from "@/states/account"
 
 const calculateBalancesTotal = (
   balances: Array<{
@@ -49,6 +47,7 @@ export const useWalletBalancesSectionData = () => {
   const mainAccount = useMarketAccount(user, markets.hydration_v3)
   const gigaAccount = useMarketAccount(user, markets.gigahdx_v3)
   const bilPoolPosition = useBilPoolPosition(evmAddress)
+  const looper = useLooperNetValue()
   // Juicer withdrawals in flight: the shares sit in the vault's escrow, so no
   // wallet balance holds them until the claim — count them as assets
   const juicer = useMyJuicerPositions()
@@ -64,43 +63,15 @@ export const useWalletBalancesSectionData = () => {
       AssetType.ERC20,
     ])
 
-  const { liquidityTotal, farmingTotal, assetsTotal } = useMemo(() => {
-    const omnipoolLiquidity = (positions?.all ?? []).reduce(
-      (acc, position) => {
-        acc.liquidity = acc.liquidity.plus(
-          position.data?.currentTotalDisplay ?? 0,
-        )
-
-        if (isOmnipoolDepositPosition(position)) {
-          acc.farming = acc.farming.plus(
-            position.data?.currentTotalDisplay ?? 0,
-          )
-        }
-
-        return acc
-      },
-      {
-        liquidity: Big(0),
-        farming: Big(0),
-      },
+  const { liquidityTotal, assetsTotal } = useMemo(() => {
+    const omnipoolLiquidityTotal = (positions?.all ?? []).reduce(
+      (acc, position) => acc.plus(position.data?.currentTotalDisplay ?? 0),
+      Big(0),
     )
 
-    const isolatedPoolsLiquidityTotals = isolatedPoolsLiquidity.reduce(
-      (acc, asset) => {
-        acc.liquidity = acc.liquidity.plus(asset.currentTotalDisplay ?? 0)
-        acc.farming = acc.farming.plus(
-          asset.positions.reduce((acc, position) => {
-            const displaValue = bigShift(
-              position.shares.toString(),
-              -position.meta.decimals,
-            ).times(position.price)
-
-            return acc.plus(displaValue ?? 0)
-          }, Big(0)),
-        )
-        return acc
-      },
-      { liquidity: Big(0), farming: Big(0) },
+    const isolatedPoolsLiquidityTotal = isolatedPoolsLiquidity.reduce(
+      (acc, asset) => acc.plus(asset.currentTotalDisplay ?? 0),
+      Big(0),
     )
 
     const vaultLiquidityTotal = vaultLiquidity.reduce(
@@ -122,16 +93,12 @@ export const useWalletBalancesSectionData = () => {
 
     const assetsTotal = tokensTotal.plus(erc20Total)
 
-    const liquidityTotal = omnipoolLiquidity.liquidity
+    const liquidityTotal = omnipoolLiquidityTotal
       .plus(stableSwapTotal)
-      .plus(isolatedPoolsLiquidityTotals.liquidity)
+      .plus(isolatedPoolsLiquidityTotal)
       .plus(vaultLiquidityTotal)
 
-    const farmingTotal = omnipoolLiquidity.farming.plus(
-      isolatedPoolsLiquidityTotals.farming,
-    )
-
-    return { omnipoolLiquidity, assetsTotal, liquidityTotal, farmingTotal }
+    return { assetsTotal, liquidityTotal }
   }, [
     balancesWithPrice,
     isolatedPoolsLiquidity,
@@ -153,28 +120,47 @@ export const useWalletBalancesSectionData = () => {
     bil: String(bil?.totalDebtUsd ?? 0),
   }
 
+  const assets = assetsTotal.plus(juicerPendingUsd)
+  const borrow = Big(borrowByMarket.main)
+    .plus(borrowByMarket.giga)
+    .plus(borrowByMarket.bil)
+
+  const isAssetsLoading = !isBalanceSettled || juicer.isLoading
+  const isLiquidityLoading =
+    isLoadingIsolatedPoolsLiquidity ||
+    isLoadingPositions ||
+    isLoadingVaultLiquidity
+  const isBorrowLoading =
+    mainAccount.isLoading ||
+    gigaAccount.isLoading ||
+    (!!evmAddress && bilPoolPosition.isPending)
+
   return {
-    assets: assetsTotal.plus(juicerPendingUsd).toString(),
-    isAssetsLoading: !isBalanceSettled || juicer.isLoading,
+    // Looper collateral and debt sit in the position contracts, so no balance
+    // or market account above holds them
+    netWorth: assets
+      .plus(liquidityTotal)
+      .minus(borrow)
+      .plus(looper.netValueUsd ?? 0)
+      .toString(),
+    isNetWorthMissingLooper: !looper.isLoading && looper.netValueUsd === null,
+    isNetWorthLoading:
+      isAssetsLoading ||
+      isLiquidityLoading ||
+      isBorrowLoading ||
+      looper.isLoading,
+    looper,
+    assets: assets.toString(),
+    isAssetsLoading,
     liquidity: liquidityTotal.toString(),
-    farms: farmingTotal.toString(),
-    isLiquidityLoading:
-      isLoadingIsolatedPoolsLiquidity ||
-      isLoadingPositions ||
-      isLoadingVaultLiquidity,
+    isLiquidityLoading,
     supply: Big(supplyByMarket.main)
       .plus(supplyByMarket.giga)
       .plus(supplyByMarket.bil)
       .toString(),
-    borrow: Big(borrowByMarket.main)
-      .plus(borrowByMarket.giga)
-      .plus(borrowByMarket.bil)
-      .toString(),
+    borrow: borrow.toString(),
     supplyByMarket,
     borrowByMarket,
-    isBorrowLoading:
-      mainAccount.isLoading ||
-      gigaAccount.isLoading ||
-      (!!evmAddress && bilPoolPosition.isPending),
+    isBorrowLoading,
   }
 }

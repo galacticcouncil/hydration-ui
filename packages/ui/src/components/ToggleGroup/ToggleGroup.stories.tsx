@@ -101,6 +101,28 @@ const SingleSelectTemplate = (
   )
 }
 
+const TonesTemplate = (
+  args: Omit<
+    ToggleGroupRootProps<string>,
+    "type" | "value" | "onValueChange" | "defaultValue"
+  >,
+) => {
+  const [value, setValue] = useState<string>("long")
+  return (
+    <ToggleGroup type="single" value={value} onValueChange={setValue} {...args}>
+      <ToggleGroupItem value="all" tone="neutral">
+        All
+      </ToggleGroupItem>
+      <ToggleGroupItem value="long" tone="success">
+        Long
+      </ToggleGroupItem>
+      <ToggleGroupItem value="short" tone="danger">
+        Short
+      </ToggleGroupItem>
+    </ToggleGroup>
+  )
+}
+
 export const Default: Story = {
   render: SingleSelectTemplate,
 }
@@ -133,6 +155,14 @@ export const Multiple: Story = {
 export const FullWidth: Story = {
   render: SingleSelectTemplate,
   args: {
+    fullWidth: true,
+  },
+}
+
+export const Tones: Story = {
+  render: TonesTemplate,
+  args: {
+    size: "large",
     fullWidth: true,
   },
 }

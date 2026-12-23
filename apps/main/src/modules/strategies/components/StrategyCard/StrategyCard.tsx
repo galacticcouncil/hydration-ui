@@ -8,7 +8,7 @@ import {
   ValueStatsProps,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { FileRouteTypes, Link } from "@tanstack/react-router"
+import { FileRouteTypes, Link, LinkProps } from "@tanstack/react-router"
 import { type ReactNode } from "react"
 
 import { AssetLogo } from "@/components/AssetLogo"
@@ -26,6 +26,7 @@ export type StrategyCardProps = (
   title: string
   description: string
   link?: FileRouteTypes["to"]
+  linkParams?: LinkProps["params"]
 }
 
 export const StrategyCard: React.FC<StrategyCardProps> = ({
@@ -35,24 +36,11 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
   title,
   description,
   link,
+  linkParams,
   badges = [],
 }) => {
   return (
-    <Paper
-      p="xl"
-      position="relative"
-      sx={{
-        transition: getToken("transitions.colors"),
-        transitionDuration: "300ms",
-        transitionTimingFunction: "ease-in-out",
-        "&:hover, &:focus-within": {
-          backgroundColor: getToken("surfaces.containers.high.hover"),
-        },
-        "@media (prefers-reduced-motion: reduce)": {
-          transition: "none",
-        },
-      }}
-    >
+    <Paper p="xl" position="relative" hoverable>
       <Stack gap="l">
         <Flex
           justify="space-between"
@@ -112,6 +100,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
       </Stack>
       <Link
         to={link}
+        params={linkParams}
         sx={{ "&::before": { content: "''", position: "absolute", inset: 0 } }}
       />
     </Paper>

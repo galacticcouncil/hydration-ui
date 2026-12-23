@@ -19,11 +19,12 @@ import { getToken } from "@/utils"
 import {
   SContent,
   STrigger,
+  TooltipMaxWidth,
   TooltipSize,
   tooltipTextFontSize,
 } from "./Tooltip.styled"
 
-export type { TooltipSize }
+export type { TooltipMaxWidth, TooltipSize }
 
 export type InfoTooltipProps = {
   text: ReactNode | string
@@ -39,6 +40,8 @@ export type InfoTooltipProps = {
   iconColor?: BoxProps["color"]
   /** The surface, border and shadow of a `Paper`, for rich content. */
   paper?: boolean
+  /** A theme size or any CSS length; the default 4xl fits a sentence or two. */
+  maxWidth?: TooltipMaxWidth
 }
 
 export const Tooltip = ({
@@ -54,6 +57,7 @@ export const Tooltip = ({
   preventDefault,
   iconColor,
   paper,
+  maxWidth,
 }: InfoTooltipProps) => {
   const [open, setOpen] = useState(false)
   const { isMobile } = useBreakpoints()
@@ -69,12 +73,16 @@ export const Tooltip = ({
   )
 
   if (isMobile && size !== "small") {
-    const openDrawer = (e: React.MouseEvent | React.PointerEvent) => {
+    const swallow = (e: React.MouseEvent | React.PointerEvent) => {
       if (preventDefault) {
         e.preventDefault()
         e.stopPropagation()
       }
-
+    }
+    // not on pointer down: the same tap's click would land on the overlay and
+    // close the drawer again
+    const openDrawer = (e: React.MouseEvent) => {
+      swallow(e)
       setOpen(true)
     }
 
@@ -97,7 +105,7 @@ export const Tooltip = ({
             gap="xs"
             asChild
             onClick={openDrawer}
-            onPointerDown={openDrawer}
+            onPointerDown={swallow}
           >
             {children || <TooltipIcon color={iconColor} />}
           </Flex>
@@ -110,7 +118,7 @@ export const Tooltip = ({
       <>
         <ButtonTransparent
           onClick={openDrawer}
-          onPointerDown={openDrawer}
+          onPointerDown={swallow}
           sx={{ justifyContent: "start", color: iconColor }}
         >
           {children || <TooltipIcon color={iconColor} />}
@@ -154,6 +162,7 @@ export const Tooltip = ({
         <SContent
           size={size}
           paper={paper}
+          maxWidth={maxWidth}
           side={side}
           align={align}
           sideOffset={sideOffset}
