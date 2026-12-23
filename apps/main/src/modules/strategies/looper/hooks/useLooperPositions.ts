@@ -57,6 +57,8 @@ export type LooperPosition = {
   // collateral base units
   nav: bigint
   principal: bigint
+  // debt base units
+  debt: bigint
   // WAD
   leverage: bigint
   targetLeverage: bigint
@@ -201,6 +203,7 @@ const readPosition = async (
     pending,
     nav,
     principal,
+    debt,
     leverage,
     targetLeverage,
     healthFactor,
@@ -213,6 +216,12 @@ const readPosition = async (
     read("pending"),
     read("nav"),
     read("principal"),
+    evm.readContract({
+      address: pair.variableDebt,
+      abi: ERC20_ABI,
+      functionName: "balanceOf",
+      args: [address],
+    }),
     read("leverage"),
     read("targetLeverage"),
     read("effectiveHealthFactor"),
@@ -240,6 +249,7 @@ const readPosition = async (
     minIntentDebt: params.minIntentDebt,
     nav,
     principal,
+    debt,
     leverage,
     targetLeverage,
     healthFactor,

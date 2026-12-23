@@ -50,13 +50,13 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
     collateralPriceUsd,
     debtPriceUsd,
     size,
+    debtAmount,
     deposited,
   } = row
   const isPage = variant === "page"
   const isProgressShown =
     isPage && (row.status === "building" || row.status === "closing")
   const feeAsset = display(pair.feeAssetId)
-  const debtAmount = row.debtAmount ?? 0
   const target = t("looper.positions.target", {
     value: t("cards.looper.leverage", {
       value: getShownLeverage(

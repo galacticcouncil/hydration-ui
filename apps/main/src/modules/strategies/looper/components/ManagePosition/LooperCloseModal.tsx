@@ -54,7 +54,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const { pnl } = row
+  const { pnl, debtAmount } = row
   const formatPnl = useFormatPnl()
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
@@ -69,8 +69,6 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   const nav = Number(formatUnits(position.nav, collateral.decimals))
   const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
   const size = nav * leverage
-  const debtAmount =
-    debtPriceUsd > 0 ? ((size - nav) * collateralPriceUsd) / debtPriceUsd : 0
   const hf =
     position.healthFactor >= 2n ** 255n
       ? HF_UNBOUNDED

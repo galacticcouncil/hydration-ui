@@ -109,6 +109,7 @@ const position = (
   minIntentDebt: 0n,
   nav: units("100"),
   principal: units("80"),
+  debt: units("400"),
   leverage: wad("3"),
   targetLeverage: wad("3"),
   healthFactor: wad("1.5"),
@@ -266,11 +267,31 @@ describe("size and leverage", () => {
     expect(row).toMatchObject({
       nav: 100,
       navUsd: null,
-      debtAmount: null,
+      debtAmount: 400,
       shownSize: { amount: 300, usd: null },
       pnl: null,
       isPnlLoading: false,
     })
+  })
+})
+
+describe("debt", () => {
+  it("is what a building position already owes, ahead of its size", () => {
+    const row = onlyRow([
+      position(1, YIELD, {
+        ladder: Ladder.Ramp,
+        leverage: wad("1"),
+        debt: units("40"),
+      }),
+    ])
+
+    expect(row).toMatchObject({ status: "building", debtAmount: 40, size: 100 })
+  })
+
+  it("is zero once repaid, whatever leverage still says", () => {
+    const row = onlyRow([position(1, YIELD, { closing: true, debt: 0n })])
+
+    expect(row).toMatchObject({ debtAmount: 0, size: 300 })
   })
 })
 

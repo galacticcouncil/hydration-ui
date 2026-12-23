@@ -119,23 +119,15 @@ type SizeInput = {
   debtPriceUsd: number
 }
 
-/** In the debt asset. */
-const getDebtAmount = ({
-  nav,
-  leverage,
-  collateralPriceUsd,
-  debtPriceUsd,
-}: SizeInput) =>
-  collateralPriceUsd > 0 && debtPriceUsd > 0
-    ? ((nav * leverage - nav) * collateralPriceUsd) / debtPriceUsd
-    : null
-
 /** A short is sized perps-style, in the asset it owes; other loops in the collateral. */
 export const getShownSize = (pair: LooperPair, input: SizeInput) => {
   const { nav, leverage, collateral, debt, collateralPriceUsd, debtPriceUsd } =
     input
   if (getTradeSide(pair) === "short") {
-    const amount = getDebtAmount(input)
+    const amount =
+      collateralPriceUsd > 0 && debtPriceUsd > 0
+        ? ((nav * leverage - nav) * collateralPriceUsd) / debtPriceUsd
+        : null
     return {
       amount,
       usd: amount === null ? null : amount * debtPriceUsd,
@@ -284,7 +276,7 @@ const getPositionRow = (
     navUsd,
     size,
     closeValue,
-    debtAmount: getDebtAmount(sizeInput),
+    debtAmount: Number(formatUnits(position.debt, debt.decimals)),
     shownSize: getShownSize(pair, sizeInput),
     pnl: pnl && flattenDustPnl(pnl),
     isPnlLoading: isLoading,
