@@ -1,12 +1,9 @@
 import { useTranslation } from "react-i18next"
-import { formatUnits } from "viem"
 
-import { LooperAmountModal } from "@/modules/strategies/looper/components/ManagePosition/LooperAmountModal"
 import { LooperCloseModal } from "@/modules/strategies/looper/components/ManagePosition/LooperCloseModal"
 import { LooperPositionDepositModal } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionDepositModal"
 import { LooperTradeLimitModal } from "@/modules/strategies/looper/components/ManagePosition/LooperTradeLimitModal"
-import { LooperWithdrawSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawSummary"
-import { LooperPositionTitle } from "@/modules/strategies/looper/components/Shared/LooperPositionTitle"
+import { LooperWithdrawModal } from "@/modules/strategies/looper/components/ManagePosition/LooperWithdrawModal"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { type LooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
@@ -55,37 +52,16 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
       )
     case "withdraw":
       return (
-        <LooperAmountModal
+        <LooperWithdrawModal
+          pair={pair}
+          position={positionAtOpen}
+          row={row}
           title={t("looper.withdraw.title", { pair: pairLabel })}
-          customTitle={
-            <LooperPositionTitle
-              row={row}
-              title={t("looper.withdraw.title", { pair: symbols })}
-            />
-          }
-          cta={t("common:withdraw")}
-          maxCta={t("looper.withdraw.maxCta")}
-          note={t("looper.withdraw.note", { symbol: collateral.symbol })}
-          maxNote={t("looper.withdraw.maxNote", { debt: debt.symbol })}
-          summary={(value, isMax) => (
-            <LooperWithdrawSummary
-              pair={pair}
-              position={positionAtOpen}
-              amount={value}
-              isMax={isMax}
-              collateralPriceUsd={collateralPriceUsd}
-              debtPriceUsd={debtPriceUsd}
-            />
-          )}
-          asset={collateral}
-          max={formatUnits(positionAtOpen.nav, collateral.decimals)}
-          maxLabel={t("looper.positions.netValue")}
-          priceUsd={collateralPriceUsd}
+          collateralPriceUsd={collateralPriceUsd}
+          debtPriceUsd={debtPriceUsd}
           isPending={writes.withdraw.isPending || writes.close.isPending}
-          onSubmit={(amount, isMax) => {
-            // max is the net value as last read; once interest accrues, a withdraw of it
-            // could leave dust
-            if (isMax) writes.close.mutate(positionAtOpen)
+          onSubmit={(amount, isClose) => {
+            if (isClose) writes.close.mutate(positionAtOpen)
             else writes.withdraw.mutate({ position: positionAtOpen, amount })
             onClose()
           }}

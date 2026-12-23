@@ -6,29 +6,25 @@ import {
 import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
-import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LooperSwapResult } from "@/modules/strategies/looper/components/Shared/LooperSwapResult"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
-import {
-  toTradeLimit,
-  useExitQuote,
-} from "@/modules/strategies/looper/hooks/useExitQuotes"
+import { useExitQuote } from "@/modules/strategies/looper/hooks/useExitQuotes"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import {
-  getCloseSale,
   getCloseValue,
   getExitCost,
-  getWithdrawSale,
 } from "@/modules/strategies/looper/utils/projection"
 
 type LooperWithdrawSummaryProps = {
   pair: LooperPair
   position: LooperPosition
-  // human units
-  amount: string
-  isMax: boolean
+  // collateral
+  withdrawn: number
+  // collateral
+  sale: number
+  isClose: boolean
   collateralPriceUsd: number
   debtPriceUsd: number
 }
@@ -36,8 +32,9 @@ type LooperWithdrawSummaryProps = {
 export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   pair,
   position,
-  amount,
-  isMax,
+  withdrawn,
+  sale,
+  isClose,
   collateralPriceUsd,
   debtPriceUsd,
 }) => {
@@ -51,23 +48,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
   const priceInDebt = debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
 
-  const withdrawn = isMax ? nav : Math.min(Number(amount || 0), nav)
-  const [debouncedWithdrawn] = useDebouncedValue(withdrawn)
-  const sale = isMax
-    ? getCloseSale({ nav, leverage })
-    : getWithdrawSale({
-        amount: debouncedWithdrawn,
-        nav,
-        leverage,
-        tradeLimit: toTradeLimit(position),
-      })
-  const {
-    data: quote,
-    isLoading: isQuoteLoading,
-    isFetched,
-  } = useExitQuote(pair, sale)
-  // TanStack reports isLoading again on every refetch while the query has no data
-  const isLoading = isQuoteLoading && !isFetched
+  const { quote, isLoading } = useExitQuote(pair, sale)
   const exitCost = getExitCost({
     sale,
     quote,
@@ -93,7 +74,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
     quote,
     collateralPriceInDebt: priceInDebt,
   })
-  const received = isMax ? (closeValue ?? nav) : withdrawn
+  const received = isClose ? (closeValue ?? nav) : withdrawn
   const remainingNav = Math.max(0, nav - withdrawn - (exitCost ?? 0))
   const isExitCostMissing = exitCost === null && !isLoading
 
@@ -104,7 +85,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
         <SummaryRow
           label={t("looper.withdraw.receive")}
           tooltip={
-            isMax
+            isClose
               ? t("looper.withdraw.leftoverTooltip", {
                   collateral: collateral.symbol,
                   debt: debt.symbol,
@@ -112,13 +93,13 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
               : undefined
           }
           content={
-            isMax
+            isClose
               ? approx(received, collateral.symbol)
               : cur(received, collateral.symbol)
           }
-          loading={isMax && isLoading}
+          loading={isClose && isLoading}
         />
-        {isMax && (
+        {isClose && (
           <SummaryRow
             label={t("looper.withdraw.feeBudgetBack")}
             content={cur(
@@ -151,14 +132,14 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
           }
           loading={isLoading}
         />
-        {!isMax && (
+        {!isClose && (
           <SummaryRow
             label={t("looper.withdraw.remainingNetValue")}
             content={approx(remainingNav, collateral.symbol)}
             loading={isLoading}
           />
         )}
-        {!isMax && (
+        {!isClose && (
           <SummaryRow
             label={t("looper.withdraw.remainingSize")}
             content={approx(remainingNav * leverage, collateral.symbol)}

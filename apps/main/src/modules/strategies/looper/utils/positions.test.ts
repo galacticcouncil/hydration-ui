@@ -105,6 +105,8 @@ const position = (
   pendingDeadline: 0,
   pendingSubmittedAt: 0,
   slippageBps: 100,
+  minIntentAToken: 0n,
+  minIntentDebt: 0n,
   nav: units("100"),
   principal: units("80"),
   leverage: wad("3"),

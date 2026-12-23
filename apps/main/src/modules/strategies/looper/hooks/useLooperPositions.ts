@@ -51,6 +51,10 @@ export type LooperPosition = {
   pendingSubmittedAt: number
   slippageBps: number
   // collateral base units
+  minIntentAToken: bigint
+  // debt base units
+  minIntentDebt: bigint
+  // collateral base units
   nav: bigint
   principal: bigint
   // WAD
@@ -232,6 +236,8 @@ const readPosition = async (
     pendingDeadline: Number(pending.deadline),
     pendingSubmittedAt: Number(pending.submittedAt),
     slippageBps,
+    minIntentAToken: params.minIntentAToken,
+    minIntentDebt: params.minIntentDebt,
     nav,
     principal,
     leverage,

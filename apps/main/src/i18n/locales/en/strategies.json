@@ -218,6 +218,7 @@
   "looper.withdraw.maxCta": "Withdraw & Close",
   "looper.withdraw.note": "The position unwinds step by step; your {{ symbol }} arrives when it finishes. Withdrawing everything closes the position.",
   "looper.withdraw.maxNote": "This closes the position. A few percent of what you receive arrives in {{ debt }}.",
+  "looper.withdraw.remainderNote": "This would leave too little to close later, so the whole position will be closed. A few percent of what you receive arrives in {{ debt }}.",
   "looper.withdraw.receive": "You receive",
   "looper.withdraw.leftoverTooltip": "An estimate of everything the close pays, valued in {{ collateral }}. A few percent of it arrives in {{ debt }}, left over from repaying the debt.",
   "looper.withdraw.feeBudgetBack": "Fee budget returned",

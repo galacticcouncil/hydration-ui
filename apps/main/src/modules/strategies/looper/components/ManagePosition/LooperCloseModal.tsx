@@ -29,6 +29,7 @@ import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperRewards } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
+import { getCloseSale } from "@/modules/strategies/looper/utils/projection"
 import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
 
 type LooperCloseModalProps = {
@@ -149,8 +150,9 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
         <LooperWithdrawSummary
           pair={pair}
           position={position}
-          amount={formatUnits(position.nav, collateral.decimals)}
-          isMax
+          withdrawn={nav}
+          sale={getCloseSale({ nav, leverage })}
+          isClose
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
         />

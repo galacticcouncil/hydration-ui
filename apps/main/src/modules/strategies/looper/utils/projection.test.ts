@@ -11,6 +11,7 @@ import {
   getMaxLeverage,
   getSliderMaxLeverage,
   getWithdrawSale,
+  isClosingWithdraw,
   projectLooperPosition,
 } from "@/modules/strategies/looper/utils/projection"
 
@@ -267,6 +268,159 @@ describe("getCloseValue", () => {
         collateralPriceInDebt: 1,
       }),
     ).toBeNull()
+  })
+})
+
+// Mainnet positions on 2026-12-23. `limit`: the least net value a simulation of the
+// contract's unwind lets a withdraw leave, 1.5x what a later close needs.
+const VDOT_DOT = {
+  nav: 45.4651811047,
+  leverage: 7.288353997519458,
+  healthFactor: 1.1010729199480054,
+  targetLeverage: 7.3,
+  minHf: 1.1,
+  stepHf: 1.05,
+  tradeLimit: 0.05,
+  minIntentAToken: 0.504998724,
+  minIntentDebt: 0.8457593877,
+  collateralPriceInDebt: 1.67576,
+}
+const PRIME_HOLLAR = {
+  nav: 17847.810864,
+  leverage: 2.9765704446428076,
+  healthFactor: 1.3252156017941124,
+  targetLeverage: 3,
+  minHf: 1.1,
+  stepHf: 1.05,
+  tradeLimit: 0.02,
+  minIntentAToken: 180,
+  minIntentDebt: 193.8599676,
+  collateralPriceInDebt: 1.0781,
+}
+const USDT_SOL = {
+  nav: 38.771808,
+  leverage: 4.366287675151027,
+  healthFactor: 1.1673568295267316,
+  targetLeverage: 4,
+  minHf: 1.1,
+  stepHf: 1.05,
+  tradeLimit: 0.02,
+  minIntentAToken: 0.1,
+  minIntentDebt: 0.001805466,
+  collateralPriceInDebt: 0.0169433,
+}
+const TBTC_HOLLAR = {
+  nav: 0.02074588021291031,
+  leverage: 1.9032983530315222,
+  healthFactor: 1.7909958483284512,
+  targetLeverage: 2,
+  minHf: 1.1,
+  stepHf: 1.05,
+  tradeLimit: 0.02,
+  minIntentAToken: 0.0001,
+  minIntentDebt: 4.52776850469,
+  collateralPriceInDebt: 47257,
+}
+
+describe("isClosingWithdraw", () => {
+  // out at the oracle price, or `loss` below it
+  const quoteAt = (collateralPriceInDebt: number, loss = 0) => ({
+    sold: 1,
+    out: collateralPriceInDebt * (1 - loss),
+  })
+
+  it.each([
+    { pair: "#3 vDOT/DOT", position: VDOT_DOT, limit: 2.629 },
+    { pair: "#9 PRIME/HOLLAR", position: PRIME_HOLLAR, limit: 498.4 },
+    { pair: "#10 USDT/SOL", position: USDT_SOL, limit: 0.3624 },
+    { pair: "#12 tBTC/HOLLAR", position: TBTC_HOLLAR, limit: 0.0002179 },
+  ])(
+    "keeps $pair open just above $limit left and closes it just below",
+    ({ position, limit }) => {
+      const leaving = (left: number) =>
+        isClosingWithdraw({
+          ...position,
+          amount: position.nav - left,
+          quote: quoteAt(position.collateralPriceInDebt),
+        })
+
+      expect(leaving(limit * 1.001)).toBe(false)
+      expect(leaving(limit * 0.999)).toBe(true)
+    },
+  )
+
+  it("closes on Max, even when the swaps beat the oracle by more than the limit", () => {
+    expect(
+      isClosingWithdraw({
+        ...VDOT_DOT,
+        amount: VDOT_DOT.nav,
+        quote: quoteAt(VDOT_DOT.collateralPriceInDebt, -0.01),
+      }),
+    ).toBe(true)
+  })
+
+  // 17,248 of #9 leaves 600 and sells 34,787 PRIME: 0.2% of that leaves 530, 0.4% 461
+  it("counts the exit cost as gone", () => {
+    const withdraw = { ...PRIME_HOLLAR, amount: PRIME_HOLLAR.nav - 600 }
+
+    expect(isClosingWithdraw({ ...withdraw, quote: quoteAt(1.0781) })).toBe(
+      false,
+    )
+    expect(
+      isClosingWithdraw({ ...withdraw, quote: quoteAt(1.0781, 0.002) }),
+    ).toBe(false)
+    expect(
+      isClosingWithdraw({ ...withdraw, quote: quoteAt(1.0781, 0.004) }),
+    ).toBe(true)
+  })
+
+  // #9 sells 2.0169 PRIME per PRIME withdrawn, so its 2% limit costs 0.0403 at worst:
+  // 16,600 leaves 578 and 16,700 leaves 474, against a limit of 498.4
+  it("takes the whole trade limit as the cost when the quote can't be read", () => {
+    const withdrawing = (amount: number) =>
+      isClosingWithdraw({ ...PRIME_HOLLAR, amount, quote: undefined })
+
+    expect(withdrawing(16_600)).toBe(false)
+    expect(withdrawing(16_700)).toBe(true)
+  })
+
+  // the debt floor can't be converted, which leaves #3's aToken floor of 0.505 vDOT:
+  // a limit of 2.499 instead of 2.629, with the 5% trade limit as the cost
+  it("goes by the collateral floor alone without a price", () => {
+    const withdrawing = (amount: number) =>
+      isClosingWithdraw({
+        ...VDOT_DOT,
+        collateralPriceInDebt: 0,
+        amount,
+        quote: undefined,
+      })
+
+    expect(withdrawing(VDOT_DOT.nav / 2)).toBe(false)
+    // each vDOT withdrawn costs 0.33097 at worst: 32.2 leaves 2.608, 32.4 2.342
+    expect(withdrawing(32.2)).toBe(false)
+    expect(withdrawing(32.4)).toBe(true)
+  })
+
+  describe("without debt", () => {
+    // what the contract reports: 1x, and the largest uint256 as the health factor
+    const debtFree = {
+      ...PRIME_HOLLAR,
+      leverage: 1,
+      healthFactor: Number(2n ** 256n - 1n) / 1e18,
+      quote: undefined,
+    }
+
+    it("keeps the position for any part of it", () => {
+      const { nav } = debtFree
+      expect(isClosingWithdraw({ ...debtFree, amount: 1 })).toBe(false)
+      expect(isClosingWithdraw({ ...debtFree, amount: nav - 0.01 })).toBe(false)
+    })
+
+    it("closes on Max", () => {
+      expect(isClosingWithdraw({ ...debtFree, amount: debtFree.nav })).toBe(
+        true,
+      )
+    })
   })
 })
 

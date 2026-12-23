@@ -232,6 +232,74 @@ export const getCloseValue = ({
   return exitCost === null ? null : nav - exitCost
 }
 
+// LooperLogic.CAP_BPS: the share of the free collateral one unwind step may sell.
+const UNWIND_CAP = 0.9
+// Room for the price to move between the withdraw and a later close.
+const CLOSE_MARGIN = 1.5
+
+/**
+ * Whether a withdraw has to close the position, because a later close of what it
+ * leaves would stall: its first step couldn't sell the position's minimum.
+ */
+export const isClosingWithdraw = ({
+  amount,
+  nav,
+  leverage,
+  healthFactor,
+  targetLeverage,
+  minHf,
+  stepHf,
+  tradeLimit,
+  minIntentAToken,
+  minIntentDebt,
+  collateralPriceInDebt,
+  quote,
+}: {
+  // collateral
+  amount: number
+  nav: number
+  leverage: number
+  healthFactor: number
+  targetLeverage: number
+  minHf: number
+  stepHf: number
+  // fraction: 0.05 is 5%
+  tradeLimit: number
+  // collateral
+  minIntentAToken: number
+  // debt
+  minIntentDebt: number
+  collateralPriceInDebt: number
+  // of this withdraw's sale, not of a close
+  quote: ExitQuote | undefined
+}) => {
+  // nav is as last read; once interest accrues, a withdraw of all of it could leave dust
+  if (amount >= nav) return true
+  // no debt, nothing to unwind
+  if (leverage <= 1) return false
+
+  const sale = getWithdrawSale({ amount, nav, leverage, tradeLimit })
+  // an unreadable quote costs the worst fill the trade limit allows
+  const exitCost =
+    getExitCost({ sale, quote, collateralPriceInDebt }) ?? sale * tradeLimit
+  const left = nav - amount - exitCost
+
+  // the position's own, eMode included
+  const lt = (healthFactor * (leverage - 1)) / leverage
+  const deployHf = getDeployHealthFactor(lt, minHf, targetLeverage)
+  const deployLeverage = deployHf / (deployHf - lt)
+  const room =
+    UNWIND_CAP * (deployLeverage - (stepHf * (deployLeverage - 1)) / lt)
+  // without a price the debt floor can't be converted
+  const debtFloor =
+    collateralPriceInDebt > 0
+      ? minIntentDebt / collateralPriceInDebt / (1 - tradeLimit)
+      : 0
+  const floor = Math.max(minIntentAToken, debtFloor)
+
+  return left * room < CLOSE_MARGIN * floor
+}
+
 /** Aave treats a cap of 0 as uncapped. */
 export const getCapRoom = (cap: string, used: string) =>
   Number(cap) > 0 ? Number(cap) - Number(used) : null

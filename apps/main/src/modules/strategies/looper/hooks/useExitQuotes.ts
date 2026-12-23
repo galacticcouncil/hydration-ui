@@ -67,7 +67,11 @@ const exitQuoteQuery = (
 export const useExitQuote = (pair: LooperPair, sale: number) => {
   const rpc = useRpcProvider()
   const display = useResolveAssetDisplay()
-  return useQuery(exitQuoteQuery(rpc, display, pair, sale))
+  const { data, isLoading, isFetched } = useQuery(
+    exitQuoteQuery(rpc, display, pair, sale),
+  )
+  // TanStack reports isLoading again on every refetch while the query has no data
+  return { quote: data, isLoading: isLoading && !isFetched }
 }
 
 export const toTradeLimit = (position: LooperPosition) =>

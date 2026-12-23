@@ -24,10 +24,10 @@ type LooperAmountModalProps = {
   title: string
   customTitle?: React.ReactNode
   cta: string
-  maxCta?: string
   note?: string
-  maxNote?: string
-  summary?: (amount: string, isMax: boolean) => React.ReactNode
+  // shown in place of the note
+  alert?: string
+  summary?: (amount: string) => React.ReactNode
   intro?: React.ReactNode
   asset: AssetDisplay
   label?: React.ReactNode
@@ -42,7 +42,7 @@ type LooperAmountModalProps = {
   isBlocked?: boolean
   isMaxDisabled?: boolean
   onAmountChange?: (amount: string) => void
-  onSubmit: (amount: string, isMax: boolean) => void
+  onSubmit: (amount: string) => void
   onClose: () => void
 }
 
@@ -50,9 +50,8 @@ export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
   title,
   customTitle,
   cta,
-  maxCta,
   note,
-  maxNote,
+  alert,
   summary,
   intro,
   asset,
@@ -79,19 +78,13 @@ export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
     if (presetAmount) setValue("amount", presetAmount, { shouldValidate: true })
   }, [presetAmount, setValue])
   useEffect(() => onAmountChange?.(amount), [amount, onAmountChange])
-  const isMax = amount === max
-  const showMaxNote = isMax && !!maxNote
 
   return (
     <Modal variant="popup" open onOpenChange={onClose} disableInteractOutside>
       {step ?? (
         <>
           <ModalHeader title={title} customTitle={customTitle} />
-          <form
-            onSubmit={handleSubmit(({ amount }) =>
-              onSubmit(amount, amount === max),
-            )}
-          >
+          <form onSubmit={handleSubmit(({ amount }) => onSubmit(amount))}>
             <ModalBody>
               {intro && <Box pb="m">{intro}</Box>}
               <Box pb="l">
@@ -121,10 +114,10 @@ export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
                   )}
                 />
               </Box>
-              {summary?.(amount, isMax)}
-              {showMaxNote ? (
+              {summary?.(amount)}
+              {alert ? (
                 <Box pt="l">
-                  <Alert variant="info" description={maxNote} />
+                  <Alert variant="info" description={alert} />
                 </Box>
               ) : (
                 note && (
@@ -146,7 +139,7 @@ export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
                 isLoading={isPending}
                 disabled={!formState.isValid || isBlocked || isPending}
               >
-                {isMax && maxCta ? maxCta : cta}
+                {cta}
               </LoadingButton>
             </ModalFooter>
           </form>
