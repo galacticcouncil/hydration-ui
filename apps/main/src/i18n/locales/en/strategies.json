@@ -154,7 +154,6 @@
   "looper.positions.exposure": "Exposure",
   "looper.positions.hide": "Hide positions",
   "looper.positions.show": "Show positions",
-  "looper.positions.viewDetails": "View full details",
   "looper.positions.deposited": "Deposited",
   "looper.positions.debt": "Debt",
   "looper.positions.target": "target {{ value }}",

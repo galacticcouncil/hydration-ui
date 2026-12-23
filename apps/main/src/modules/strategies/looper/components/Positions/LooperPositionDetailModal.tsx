@@ -9,10 +9,7 @@ import {
   ModalFooter,
   ModalHeader,
   Separator,
-  Text,
 } from "@galacticcouncil/ui/components"
-import { getToken } from "@galacticcouncil/ui/utils"
-import { Link } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -97,24 +94,6 @@ export const LooperPositionDetailModal: React.FC<
             variant="modal"
             onEditTradeLimit={() => openAction("tradeLimit")}
           />
-          <Separator />
-          <Flex justify="center" p="l">
-            <Text
-              fs="p5"
-              fw={500}
-              color={getToken("textButtons.small.rest")}
-              decoration="underline"
-              asChild
-            >
-              <Link
-                to="/strategies/looper/positions/$id"
-                params={{ id: position.id.toString() }}
-                onClick={onClose}
-              >
-                {t("looper.positions.viewDetails")}
-              </Link>
-            </Text>
-          </Flex>
         </ModalBody>
         {!isBusy && (
           <ModalFooter>
