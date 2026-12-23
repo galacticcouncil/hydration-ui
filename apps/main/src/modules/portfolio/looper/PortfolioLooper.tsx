@@ -15,14 +15,15 @@ import { useTranslation } from "react-i18next"
 import { EmptyState } from "@/components/EmptyState"
 import { LINKS } from "@/config/navigation"
 import { SortingProps } from "@/hooks/useDataTableUrlSorting"
-import { type PortfolioLooperAction } from "@/modules/portfolio/looper/PortfolioLooperActions"
 import { PortfolioLooperSkeleton } from "@/modules/portfolio/looper/PortfolioLooperSkeleton"
 import { PortfolioLooperTable } from "@/modules/portfolio/looper/PortfolioLooperTable"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
 import { SPortfolioChainsList } from "@/modules/portfolio/overview/PortfolioOverview.styled"
-import { LooperPositionModals } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
+import {
+  type LooperPositionAction,
+  LooperPositionModals,
+} from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
 import { LooperClosedPositions } from "@/modules/strategies/looper/components/Positions/LooperClosedPositions"
-import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionSections } from "@/modules/strategies/looper/hooks/useLooperPositionSections"
 import { useLooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
@@ -38,7 +39,7 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
     const { sections, closed, isSettled } = useLooperPositionSections()
     const writes = useLooperPositionWrites()
     const [modal, setModal] = useState<{
-      action: PortfolioLooperAction
+      action: LooperPositionAction
       position: LooperPosition
     } | null>(null)
 
@@ -77,7 +78,6 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
                 >
                   <Box sx={{ minHeight: 0 }}>
                     <PortfolioLooperTable
-                      kind={kind}
                       rows={rows}
                       sortingProps={sortingProps}
                       isExiting={
@@ -91,13 +91,14 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
             ))}
             <LooperClosedPositions
               rows={closed}
+              withDetails
               trigger={
                 <PortfolioChainHeader
                   isExpandable
                   isLoading={false}
                   name={t("strategies:looper.positions.closed")}
                   badge={
-                    <Chip size="extra-small" rounded>
+                    <Chip variant="slate" size="extra-small" rounded>
                       {closed.length}
                     </Chip>
                   }
@@ -121,15 +122,7 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
           />
         )}
 
-        {modal?.action === "detail" && modalRow && (
-          <LooperPositionDetailModal
-            row={modalRow}
-            writes={writes}
-            pnlUnit="usd"
-            onClose={() => setModal(null)}
-          />
-        )}
-        {modal && modal.action !== "detail" && modalRow && (
+        {modal && modalRow && (
           <LooperPositionModals
             action={modal.action}
             positionAtOpen={modal.position}

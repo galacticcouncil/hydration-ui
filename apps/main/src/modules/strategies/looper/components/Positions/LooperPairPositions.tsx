@@ -21,7 +21,8 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
-import { ArrowUpFromLine, ChevronRight, X } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
+import { ChevronRight, CircleMinus, CircleX } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -39,7 +40,6 @@ import {
   SPositionValue,
   SStats,
 } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
-import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
 import { LooperLeverageChip } from "@/modules/strategies/looper/components/Shared/LooperLeverageChip"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
@@ -66,7 +66,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
   const formatPnl = useFormatPnl()
   const { isMobile } = useBreakpoints()
   const writes = useLooperPositionWrites()
-  const [detailId, setDetailId] = useState<bigint | null>(null)
+  const navigate = useNavigate()
   const [modal, setModal] = useState<{
     kind: LooperPositionAction
     position: LooperPosition
@@ -77,7 +77,6 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
   const modalRow = rows.find(
     ({ position }) => position.id === modal?.position.id,
   )
-  const detailRow = rows.find(({ position }) => position.id === detailId)
 
   return (
     <>
@@ -101,7 +100,11 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
             value,
             symbol,
           })
-        const openDetail = () => setDetailId(position.id)
+        const openPosition = () =>
+          navigate({
+            to: "/strategies/looper/positions/$id",
+            params: { id: position.id.toString() },
+          })
 
         return (
           <Paper
@@ -112,15 +115,10 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
             hoverable
           >
             <SPositionHeader
-              role="button"
+              role="link"
               tabIndex={0}
-              aria-haspopup="dialog"
-              onClick={openDetail}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" && e.key !== " ") return
-                e.preventDefault()
-                openDetail()
-              }}
+              onClick={openPosition}
+              onKeyDown={(e) => e.key === "Enter" && openPosition()}
             >
               <PositionCard
                 logo={
@@ -300,7 +298,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                                       setModal({ kind: "withdraw", position })
                                     }
                                   >
-                                    <MenuItemIcon component={ArrowUpFromLine} />
+                                    <MenuItemIcon component={CircleMinus} />
                                     <MenuItemLabel>
                                       <SMenuLabelText>
                                         {t("common:withdraw")}
@@ -315,7 +313,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                                       setModal({ kind: "close", position })
                                     }
                                   >
-                                    <MenuItemIcon component={X} />
+                                    <MenuItemIcon component={CircleX} />
                                     <MenuItemLabel>
                                       <SMenuLabelText>
                                         {t("common:close")}
@@ -343,14 +341,6 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
         )
       })}
 
-      {detailRow && (
-        <LooperPositionDetailModal
-          row={detailRow}
-          writes={writes}
-          pnlUnit={pnlUnit}
-          onClose={() => setDetailId(null)}
-        />
-      )}
       {modal && modalRow && (
         <LooperPositionModals
           action={modal.kind}

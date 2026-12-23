@@ -1,7 +1,10 @@
 import { ChartLine, ChartPie } from "@galacticcouncil/ui/assets/icons"
 import {
+  Card,
+  CardBody,
+  CardHeader,
+  CardTitle,
   Icon,
-  Paper,
   Stack,
   ToggleGroup,
   ToggleGroupItem,
@@ -27,12 +30,26 @@ export const LooperPositionLayout: React.FC<LooperPositionLayoutProps> = ({
   details,
   pair,
 }) => {
-  const { t } = useTranslation()
+  const { t } = useTranslation(["common", "strategies"])
   const { gte } = useBreakpoints()
   const [tab, setTab] = useState<"stats" | "chart">("stats")
 
-  const chartCard = <Paper p="l">{chart}</Paper>
-  const detailsCard = <Paper>{details}</Paper>
+  const chartCard = (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("strategies:looper.pnlHistory.title")}</CardTitle>
+      </CardHeader>
+      <CardBody>{chart}</CardBody>
+    </Card>
+  )
+  const detailsCard = (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("strategies:looper.positionPage.details")}</CardTitle>
+      </CardHeader>
+      {details}
+    </Card>
+  )
 
   if (gte("lg")) {
     return (

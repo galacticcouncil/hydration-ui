@@ -1,17 +1,13 @@
 import {
   Amount,
   Button,
-  Flex,
   ModalHeader,
   Text,
 } from "@galacticcouncil/ui/components"
-import { ChartLine } from "lucide-react"
+import { Link } from "@tanstack/react-router"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
-import { type PortfolioLooperActionsProps } from "@/modules/portfolio/looper/PortfolioLooperActions"
-import { getPortfolioLooperActions } from "@/modules/portfolio/looper/PortfolioLooperActions.utils"
-import { PortfolioLooperActionsMenu } from "@/modules/portfolio/looper/PortfolioLooperActionsMenu"
 import { PortfolioLooperNetApy } from "@/modules/portfolio/looper/PortfolioLooperNetApy"
 import { PortfolioLooperNetValue } from "@/modules/portfolio/looper/PortfolioLooperNetValue"
 import { PortfolioLooperPnl } from "@/modules/portfolio/looper/PortfolioLooperPnl"
@@ -21,14 +17,16 @@ import {
   SAssetDetailModalBody,
 } from "@/modules/portfolio/overview/MyAssets/AssetDetailNativeMobileModal.styled"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
+import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
-export const PortfolioLooperDetails: FC<PortfolioLooperActionsProps> = ({
+type PortfolioLooperDetailsProps = {
+  readonly row: LooperPositionRow
+}
+
+export const PortfolioLooperDetails: FC<PortfolioLooperDetailsProps> = ({
   row,
-  isExiting,
-  onAction,
 }) => {
   const { t } = useTranslation(["common", "strategies"])
-  const actions = getPortfolioLooperActions(row)
 
   return (
     <>
@@ -61,37 +59,14 @@ export const PortfolioLooperDetails: FC<PortfolioLooperActionsProps> = ({
             </Text>
           }
         />
-        <Flex gap="base" justify="flex-end">
-          {actions.length > 0 && (
-            <PortfolioLooperActionsMenu
-              row={row}
-              actions={actions}
-              onAction={onAction}
-              size="large"
-            >
-              <Button
-                variant="primary"
-                size="large"
-                sx={{ flex: 1 }}
-                disabled={isExiting}
-              >
-                {t("manage")}
-              </Button>
-            </PortfolioLooperActionsMenu>
-          )}
-          {row.kind === "directional" && (
-            <Button
-              variant="tertiary"
-              outline
-              size="large"
-              icon={ChartLine}
-              aria-label={t("strategies:looper.pnlHistory.show")}
-              onClick={() =>
-                onAction({ action: "detail", position: row.position })
-              }
-            />
-          )}
-        </Flex>
+        <Button variant="primary" size="large" asChild>
+          <Link
+            to="/strategies/looper/positions/$id"
+            params={{ id: row.position.id.toString() }}
+          >
+            {t("manage")}
+          </Link>
+        </Button>
       </SAssetDetailModalBody>
     </>
   )

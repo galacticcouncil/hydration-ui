@@ -3,9 +3,11 @@ import {
   Flex,
   Skeleton,
   Stack,
+  TableRowAction,
   Text,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
@@ -17,17 +19,19 @@ import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/
 
 type LooperClosedPositionProps = {
   row: ClosedLooperPositionRow
+  withDetails?: boolean
 }
 
 export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
   row,
+  withDetails = false,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
   const { side, collateral, debt, closedAt, result, isLoading, total } = row
 
   return (
-    <Flex justify="space-between" align="center" gap="l">
+    <Flex justify="space-between" align="center" gap={["base", "l"]}>
       <Flex align="center" gap="base">
         <AssetLogo
           id={[collateral.logoId, debt.logoId]}
@@ -35,7 +39,7 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
           collapsed
         />
         <Stack gap="xs">
-          <Flex align="center" gap="s">
+          <Flex align="center" gap="s" wrap>
             <Text fs="p4" fw={500} lh={1} color={getToken("text.high")}>
               {collateral.symbol}/{debt.symbol}
             </Text>
@@ -60,28 +64,48 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
           </Text>
         </Stack>
       </Flex>
-      <Stack gap="xs" align="flex-end">
-        <Text as="div" fs="p4" fw={500} lh={1} color={pnlColor(total.usd ?? 0)}>
-          {total.isLoading ? (
-            <Skeleton width="4em" height="1em" />
-          ) : (
-            <BreakdownValue
-              breakdown={
-                result && <LooperClosedPnlBreakdown row={row} result={result} />
-              }
-            >
-              {total.usd === null
-                ? t("common:notAvailable")
-                : formatPnl(total.usd, "usd")}
-            </BreakdownValue>
-          )}
-        </Text>
-        {total.usd !== null && (
-          <Text fs="p6" lh={1} color={pnlColor(total.percent)}>
-            {formatPnl(total.percent, "percent")}
+      <Flex align="center" gap={["base", "l"]}>
+        <Stack gap="xs" align="flex-end">
+          <Text
+            as="div"
+            fs="p4"
+            fw={500}
+            lh={1}
+            color={pnlColor(total.usd ?? 0)}
+          >
+            {total.isLoading ? (
+              <Skeleton width="4em" height="1em" />
+            ) : (
+              <BreakdownValue
+                breakdown={
+                  result && (
+                    <LooperClosedPnlBreakdown row={row} result={result} />
+                  )
+                }
+              >
+                {total.usd === null
+                  ? t("common:notAvailable")
+                  : formatPnl(total.usd, "usd")}
+              </BreakdownValue>
+            )}
           </Text>
+          {total.usd !== null && (
+            <Text fs="p6" lh={1} color={pnlColor(total.percent)}>
+              {formatPnl(total.percent, "percent")}
+            </Text>
+          )}
+        </Stack>
+        {withDetails && (
+          <TableRowAction asChild>
+            <Link
+              to="/strategies/looper/positions/$id"
+              params={{ id: row.position.id.toString() }}
+            >
+              {t("common:details")}
+            </Link>
+          </TableRowAction>
         )}
-      </Stack>
+      </Flex>
     </Flex>
   )
 }

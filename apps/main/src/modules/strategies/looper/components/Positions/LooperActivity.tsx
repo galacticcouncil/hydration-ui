@@ -2,14 +2,18 @@ import {
   Alert,
   Box,
   Button,
+  Card,
+  CardHeader,
+  CardTitle,
   DataTable,
   Flex,
-  Paper,
   Separator,
   TableContainer,
   Text,
   TextButton,
 } from "@galacticcouncil/ui/components"
+import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
+import { isSameDay } from "date-fns"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -29,17 +33,16 @@ type LooperActivityProps = {
 }
 
 export const LooperActivity: React.FC<LooperActivityProps> = ({ row }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation(["strategies", "common"])
   const { data = [], isLoading, isError, refetch } = usePositionActivity(row)
   const columns = useLooperActivityColumns(row)
   const [isExpanded, setIsExpanded] = useState(false)
 
   return (
-    <TableContainer as={Paper}>
-      <Text as="h2" font="primary" fs="h7" fw={500} lh={1} p="l">
-        {t("looper.activity.title")}
-      </Text>
-      <Separator />
+    <TableContainer as={Card}>
+      <CardHeader>
+        <CardTitle>{t("looper.activity.title")}</CardTitle>
+      </CardHeader>
       {isError ? (
         <Box p="l">
           <Alert
@@ -54,11 +57,24 @@ export const LooperActivity: React.FC<LooperActivityProps> = ({ row }) => {
         </Box>
       ) : (
         <DataTable
+          sx={{
+            // the day rows
+            "tr[data-variable-height]:not([data-empty-state]) > td": {
+              height: pxToRem(40),
+            },
+          }}
           data={isExpanded ? data : data.slice(0, COLLAPSED_ROWS)}
           columns={columns}
           isLoading={isLoading}
           skeletonRowCount={SKELETON_ROWS}
           getRowId={({ transactionHash, type }) => `${transactionHash}-${type}`}
+          renderRowBefore={({ time }, previous) =>
+            (!previous || !isSameDay(time * 1000, previous.time * 1000)) && (
+              <Text fs="p5" fw={500} color={getToken("text.medium")}>
+                {t("common:date.long", { value: new Date(time * 1000) })}
+              </Text>
+            )
+          }
           emptyState={
             <EmptyState
               header={t("looper.activity.empty.header")}

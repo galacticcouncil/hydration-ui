@@ -12,7 +12,6 @@ import { formatUnits } from "viem"
 import { LooperPnlChart } from "@/modules/strategies/looper/components/Positions/LooperPnlChart"
 import {
   LooperPnlFigures,
-  type LooperPnlFiguresProps,
   type LooperPnlView,
 } from "@/modules/strategies/looper/components/Positions/LooperPnlFigures"
 import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
@@ -45,15 +44,11 @@ export type LooperPnlHistoryProps = {
   row: LooperPositionRow
   // "usd" is the amount: in the debt asset when that series is shown
   unit: PnlUnit
-  isReady: boolean
-  figuresSize?: LooperPnlFiguresProps["size"]
 }
 
 export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   row,
   unit,
-  isReady,
-  figuresSize,
 }) => {
   const { position, collateral, debt, collateralPriceUsd, debtPriceUsd } = row
   const { t } = useTranslation(["strategies", "common"])
@@ -204,7 +199,6 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
         mode={mode}
         collateralSymbol={collateral.symbol}
         isCostLoading={isCostPending}
-        size={figuresSize}
       />
       <LooperPnlChart
         series={series}
@@ -217,7 +211,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
               })
             : t("looper.pnlHistory.chartLabel")
         }
-        isLoading={isLoading || !isReady}
+        isLoading={isLoading}
         isError={isError}
         isEmpty={!series.length || (history.data?.points.length ?? 0) < 2}
         emptyMessage={t("looper.pnlHistory.empty")}

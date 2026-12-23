@@ -4,20 +4,17 @@ import { Link } from "@tanstack/react-router"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
-import { LINKS } from "@/config/navigation"
 import { getPortfolioLooperActions } from "@/modules/portfolio/looper/PortfolioLooperActions.utils"
 import { PortfolioLooperActionsMenu } from "@/modules/portfolio/looper/PortfolioLooperActionsMenu"
 import { type LooperPositionAction } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
-export type PortfolioLooperAction = LooperPositionAction | "detail"
-
 export type PortfolioLooperActionsProps = {
   readonly row: LooperPositionRow
   readonly isExiting: boolean
   readonly onAction: (modal: {
-    action: PortfolioLooperAction
+    action: LooperPositionAction
     position: LooperPosition
   }) => void
 }
@@ -38,7 +35,12 @@ export const PortfolioLooperActions: FC<PortfolioLooperActionsProps> = ({
       onClick={(e) => e.stopPropagation()}
     >
       <TableRowAction asChild>
-        <Link to={LINKS.strategiesLooper}>{t("manage")}</Link>
+        <Link
+          to="/strategies/looper/positions/$id"
+          params={{ id: row.position.id.toString() }}
+        >
+          {t("manage")}
+        </Link>
       </TableRowAction>
       {actions.length > 0 && (
         <PortfolioLooperActionsMenu

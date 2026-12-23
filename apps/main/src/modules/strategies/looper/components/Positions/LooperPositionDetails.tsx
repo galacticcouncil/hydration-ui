@@ -12,7 +12,6 @@ import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/Br
 import { LooperDetailStat } from "@/modules/strategies/looper/components/Shared/LooperDetailStat"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
-import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
 import { Stall } from "@/modules/strategies/looper/config/abi"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
@@ -31,13 +30,11 @@ import { scaleHuman } from "@/utils/formatting"
 
 type LooperPositionDetailsProps = {
   row: LooperPositionRow
-  variant: "modal" | "page"
   onEditTradeLimit: () => void
 }
 
 export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
   row,
-  variant,
   onEditTradeLimit,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
@@ -55,9 +52,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
     debtAmount,
     deposited,
   } = row
-  const isPage = variant === "page"
-  const isProgressShown =
-    isPage && (row.status === "building" || row.status === "closing")
+  const isProgressShown = row.status === "building" || row.status === "closing"
   const feeAsset = display(pair.feeAssetId)
   const target = t("looper.positions.target", {
     value: t("cards.looper.leverage", {
@@ -195,27 +190,6 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
           }
           bottom={!(isProgressShown && row.status === "closing") && target}
         />
-        {!isPage && (
-          <LooperDetailStat
-            label={t("looper.open.netApy")}
-            value={
-              row.netApy !== null &&
-              row.supplyApy !== null &&
-              row.borrowApy !== null ? (
-                <NetApyValue
-                  leverage={row.leverage}
-                  collateral={collateral}
-                  debt={debt}
-                  supplyApy={row.supplyApy}
-                  borrowApy={row.borrowApy}
-                  netApy={row.netApy}
-                />
-              ) : (
-                t("common:notAvailable")
-              )
-            }
-          />
-        )}
         <LooperDetailStat
           label={t("looper.positions.deposited")}
           value={
@@ -258,19 +232,15 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
           <LooperDetailStat
             label={t("looper.rewards.prime.title", { symbol: prime.symbol })}
             value={
-              isPage ? (
-                <Flex align="center" gap="s" wrap>
-                  {primeStat.value}
-                  <LooperRewardsClaimLink />
-                </Flex>
-              ) : (
-                primeStat.value
-              )
+              <Flex align="center" gap="s" wrap>
+                {primeStat.value}
+                <LooperRewardsClaimLink />
+              </Flex>
             }
             bottom={primeStat.bottom}
           />
         )}
-        {isPage && <LooperPositionOrigin position={position} />}
+        <LooperPositionOrigin position={position} />
       </div>
     </SDetails>
   )

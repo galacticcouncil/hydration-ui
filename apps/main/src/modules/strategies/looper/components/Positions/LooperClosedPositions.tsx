@@ -8,11 +8,13 @@ import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/
 type LooperClosedPositionsProps = {
   rows: ClosedLooperPositionRow[]
   trigger?: React.ReactNode
+  withDetails?: boolean
 }
 
 export const LooperClosedPositions: React.FC<LooperClosedPositionsProps> = ({
   rows,
   trigger,
+  withDetails,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
 
@@ -21,7 +23,11 @@ export const LooperClosedPositions: React.FC<LooperClosedPositionsProps> = ({
   const list = (
     <SClosedList>
       {rows.map((row) => (
-        <LooperClosedPosition key={row.position.address} row={row} />
+        <LooperClosedPosition
+          key={row.position.address}
+          row={row}
+          withDetails={withDetails}
+        />
       ))}
     </SClosedList>
   )

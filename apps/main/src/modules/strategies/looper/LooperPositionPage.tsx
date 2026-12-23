@@ -155,12 +155,11 @@ const LooperPositionPageContent: React.FC<LooperPositionPageProps> = ({
       {row && (
         <LooperPositionLayout
           headline={<LooperPositionHeadline row={row} />}
-          chart={<LooperPnlHistory row={row} unit="usd" isReady />}
+          chart={<LooperPnlHistory row={row} unit="usd" />}
           activity={<LooperActivity row={row} />}
           details={
             <LooperPositionDetails
               row={row}
-              variant="page"
               onEditTradeLimit={() =>
                 setAction({ kind: "tradeLimit", position: row.position })
               }

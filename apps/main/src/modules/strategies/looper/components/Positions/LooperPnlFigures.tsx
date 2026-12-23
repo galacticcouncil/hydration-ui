@@ -2,7 +2,6 @@ import {
   AnimatedValue,
   Grid,
   ValueStats,
-  type ValueStatsProps,
   ValueStatsValue,
 } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
@@ -30,13 +29,12 @@ export type LooperPnlView = {
   format: (value: number) => string
 }
 
-export type LooperPnlFiguresProps = {
+type LooperPnlFiguresProps = {
   view: LooperPnlView
   mode: CostUnit
   collateralSymbol: string
   isCostLoading: boolean
   isNetValueLoading?: boolean
-  size?: ValueStatsProps["size"]
 }
 
 export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
@@ -45,7 +43,6 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
   collateralSymbol,
   isCostLoading,
   isNetValueLoading,
-  size = "medium",
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const { result } = view
@@ -66,13 +63,13 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
     <Grid columns={mode === "debt" ? [2, 3] : 3} columnGap="m" rowGap="l">
       <ValueStats
         wrap
-        size={size}
+        size="medium"
         label={view.label}
         isLoading={isCostLoading}
         value={t("common:notAvailable")}
         customValue={
           result && (
-            <ValueStatsValue size={size} sx={{ color: result.color }}>
+            <ValueStatsValue size="medium" sx={{ color: result.color }}>
               <BreakdownValue font="primary" breakdown={result.breakdown}>
                 <AnimatedValue
                   key={mode}
@@ -90,13 +87,13 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
         <ValueStats
           key={label}
           wrap
-          size={size}
+          size="medium"
           label={label}
           isLoading={isLoading}
           value={t("common:notAvailable")}
           customValue={
             figure && (
-              <ValueStatsValue size={size}>
+              <ValueStatsValue size="medium">
                 <AnimatedValue
                   key={mode}
                   value={Math.abs(figure.value)}

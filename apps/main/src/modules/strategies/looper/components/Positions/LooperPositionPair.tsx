@@ -1,6 +1,8 @@
 import {
+  Card,
+  CardHeader,
+  CardTitle,
   Flex,
-  Paper,
   Separator,
   TextButton,
 } from "@galacticcouncil/ui/components"
@@ -26,14 +28,17 @@ export const LooperPositionPair: React.FC<LooperPositionPairProps> = ({
 
   if (!row?.data || !row.collateralReserve || !row.debtReserve) {
     return (
-      <Paper p="l">
+      <Card p="l">
         <AppSkeleton />
-      </Paper>
+      </Card>
     )
   }
 
   return (
-    <Paper>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("looper.positionPage.pairOverview")}</CardTitle>
+      </CardHeader>
       <PairOverview
         row={row}
         data={row.data}
@@ -50,6 +55,6 @@ export const LooperPositionPair: React.FC<LooperPositionPairProps> = ({
         row={isOpen ? row : null}
         onClose={() => setIsOpen(false)}
       />
-    </Paper>
+    </Card>
   )
 }
