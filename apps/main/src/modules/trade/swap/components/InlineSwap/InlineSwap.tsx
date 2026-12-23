@@ -64,8 +64,8 @@ type InlineSwapProps = {
   lockAssetIn?: boolean
   lockAssetOut?: boolean
   assetOutDisplay?: { symbol: string; logoId: string }
-  /** `amount` in human units */
-  reserveBalance?: { assetId: string; amount: string }
+  /** `amount` in human units, undefined until it is known */
+  reserveBalance?: { assetId: string; amount: string | undefined }
   pendingTitle?: string
   pendingDescription?: string
   onSuccess: (result: InlineSwapResult) => void
@@ -112,8 +112,12 @@ export const InlineSwap: React.FC<InlineSwapProps> = ({
     assetOut,
     enabled: !!assetIn && !!assetOut,
   })
+  const isReserveLoading =
+    reserveBalance?.assetId === assetIn && reserveBalance.amount === undefined
+  const isMaxBalanceLoading = isMaxSwapSellBalanceLoading || isReserveLoading
   const maxBalance = (() => {
     if (reserveBalance?.assetId !== assetIn) return maxSwapSellBalance
+    if (reserveBalance.amount === undefined) return "0"
     const left = Big(maxSwapSellBalance || "0").minus(reserveBalance.amount)
     return left.gt(0) ? left.toString() : "0"
   })()
@@ -129,11 +133,11 @@ export const InlineSwap: React.FC<InlineSwapProps> = ({
   const isBuy = type === TradeType.Buy
 
   useEffect(() => {
-    if (isMaxSwapSellBalanceLoading || !getValues("sellAmount")) return
+    if (isMaxBalanceLoading || !getValues("sellAmount")) return
     void trigger("sellAmount")
   }, [
     maxBalance,
-    isMaxSwapSellBalanceLoading,
+    isMaxBalanceLoading,
     isIceSwap,
     swapSlippage,
     getValues,
@@ -388,7 +392,7 @@ export const InlineSwap: React.FC<InlineSwapProps> = ({
                     amountError={formState.errors.sellAmount?.message}
                     balance={{
                       value: maxBalance,
-                      isLoading: isMaxSwapSellBalanceLoading,
+                      isLoading: isMaxBalanceLoading,
                     }}
                   />
                 </Box>

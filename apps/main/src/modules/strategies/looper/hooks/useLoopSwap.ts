@@ -7,14 +7,13 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
 import { useAssets } from "@/providers/assetsProvider"
-import { scaleHuman } from "@/utils/formatting"
 
 export const useLoopSwap = (pair: LooperPair) => {
   const { t } = useTranslation("strategies")
-  const { tradable, getAssetWithFallback } = useAssets()
-  const { collateralAssetId, feeAssetId, feeBudget } = pair
+  const { tradable } = useAssets()
+  const { collateralAssetId, feeAssetId } = pair
   const collateral = useResolveAssetDisplay()(collateralAssetId)
-  const { maxBalance } = usePayMaxBalance(pair)
+  const { maxBalance, requiredBudget } = usePayMaxBalance(pair)
 
   const payOptions = useMemo(
     () => tradable.filter((a) => a.id !== collateralAssetId),
@@ -42,13 +41,7 @@ export const useLoopSwap = (pair: LooperPair) => {
               symbol: collateral.symbol,
               logoId: collateral.logoId,
             },
-            reserveBalance: {
-              assetId: feeAssetId,
-              amount: scaleHuman(
-                feeBudget,
-                getAssetWithFallback(feeAssetId).decimals,
-              ),
-            },
+            reserveBalance: { assetId: feeAssetId, amount: requiredBudget },
             pendingTitle: t("looper.swap.pending.title", {
               symbol: collateral.symbol,
             }),

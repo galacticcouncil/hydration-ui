@@ -66,7 +66,11 @@ export const LooperPositionDepositModal: React.FC<
     position.slippageBps / 100,
   )
   const slippageCheck = looperSlippageSchema.safeParse({ slippage })
-  const { maxBalance: balance, isResolved } = usePayMaxBalance(pair)
+  const {
+    maxBalance: balance,
+    isResolved,
+    isError: isFeeError,
+  } = usePayMaxBalance(pair)
   const { isBalanceLoading } = useAccountBalances()
   const { swapProps, clampReceived } = useLoopSwap(pair)
   const toAttempt = (value: string) => `${value}:${slippage}`
@@ -149,6 +153,14 @@ export const LooperPositionDepositModal: React.FC<
               slippageCheck.data?.slippage ?? position.slippageBps / 100
             }
           />
+          {isFeeError && (
+            <Box pt="l">
+              <Alert
+                variant="warning"
+                description={t("looper.feeUnavailable")}
+              />
+            </Box>
+          )}
           {refusedAttempt === toAttempt(value) && !isPending && (
             <Box pt="l">
               <Alert variant="error" description={t("looper.dryRunFailed")} />
@@ -163,6 +175,7 @@ export const LooperPositionDepositModal: React.FC<
       priceUsd={collateralPriceUsd}
       isPending={isPending}
       isBlocked={!isResolved || !slippageCheck.success}
+      isMaxDisabled={!isResolved}
       onSubmit={submit}
       onClose={onClose}
     />

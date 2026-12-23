@@ -189,13 +189,21 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   const aCollateral = getAssetWithFallback(pair.aCollateralAssetId.toString())
   const feeAsset = display(pair.feeAssetId)
 
-  const { maxBalance: balance, isResolved: isBalanceResolved } =
-    usePayMaxBalance(pair)
+  const {
+    maxBalance: balance,
+    requiredBudget,
+    isResolved: isBalanceResolved,
+    isError: isFeeError,
+  } = usePayMaxBalance(pair)
   const canSwap = !isBalanceLoading && Big(balance).eq(0)
   const { swapProps, clampReceived } = useLoopSwap(pair)
   const [isSwapModalOpen, setIsSwapModalOpen] = useState(false)
   const setSwapOpen = onSwapStepChange ?? setIsSwapModalOpen
-  const hasFeeBudget = getTransferableBalance(pair.feeAssetId) >= pair.feeBudget
+  const hasFeeBudget =
+    !requiredBudget ||
+    Big(
+      formatUnits(getTransferableBalance(pair.feeAssetId), feeAsset.decimals),
+    ).gte(requiredBudget)
 
   const minLeverage = getMinLeverage(pair)
   const metricsMaxLeverage = metrics?.maxLeverage ?? minLeverage
@@ -356,10 +364,15 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
         blocks: true,
         variant: "warning",
         description: t("looper.open.feeBudgetLow", {
-          amount: feeBudget,
+          amount: requiredBudget,
           symbol: feeAsset.symbol,
         }),
       },
+    isFeeError && {
+      blocks: true,
+      variant: "warning",
+      description: t("looper.feeUnavailable"),
+    },
     overMax && {
       blocks: true,
       variant: "error",

@@ -16,7 +16,7 @@ type DryRunCallArgs = Parameters<
 type RuntimeCall = DryRunCallArgs[1]
 
 /** The review step binds an unlinked account the same way before signing. */
-const withEvmBinding = async (
+export const withEvmBinding = async (
   rpc: TProviderContext,
   address: string,
   tx: AnyPapiTx,

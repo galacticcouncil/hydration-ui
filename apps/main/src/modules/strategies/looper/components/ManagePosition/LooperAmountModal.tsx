@@ -40,6 +40,7 @@ type LooperAmountModalProps = {
   priceUsd: number
   isPending: boolean
   isBlocked?: boolean
+  isMaxDisabled?: boolean
   onAmountChange?: (amount: string) => void
   onSubmit: (amount: string, isMax: boolean) => void
   onClose: () => void
@@ -64,6 +65,7 @@ export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
   priceUsd,
   isPending,
   isBlocked = false,
+  isMaxDisabled = false,
   onAmountChange,
   onSubmit,
   onClose,
@@ -112,7 +114,7 @@ export const LooperAmountModal: React.FC<LooperAmountModalProps> = ({
                         label: maxLabel,
                         value: t("number", { value: balance }),
                         onMax: () => field.onChange(max),
-                        isMaxDisabled: !(Number(max) > 0),
+                        isMaxDisabled: isMaxDisabled || !(Number(max) > 0),
                       }}
                       amountError={fieldState.error?.message}
                     />
