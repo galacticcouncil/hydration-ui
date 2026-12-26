@@ -34,6 +34,7 @@ import {
   BankAccountSubmission,
   classifyCreateBankAccountError,
   isBankAccountSubmissionDone,
+  isSignatureError,
   nextBankAccountSubmission,
 } from "@/modules/onramp/bank/utils/bankAccounts"
 import { HbrApiError } from "@/modules/onramp/bank/utils/hbrErrors"
@@ -75,6 +76,11 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
   // user is told to contact support (API doc 4).
   const refusedAddress = useRef<string | null>(null)
   const [repeatRefused, setRepeatRefused] = useState(false)
+  // The submission whose outcome was not observed: it may have added the
+  // account. A retry the wallet does not sign settles nothing, so the form
+  // keeps saying "not confirmed yet" for it.
+  const [unconfirmedId, setUnconfirmedId] = useState<string | null>(null)
+  const [submittedId, setSubmittedId] = useState<string | null>(null)
   const countries = useMemo(
     () => countryOptions(i18n?.language || "en"),
     [i18n?.language],
@@ -109,6 +115,7 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
         crypto.randomUUID(),
       )
       pending.current = submission
+      setSubmittedId(submission.clientRequestId)
       create.mutate(
         {
           clientRequestId: submission.clientRequestId,
@@ -123,6 +130,8 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
           },
           onError: (error) => {
             if (isBankAccountSubmissionDone(error)) pending.current = null
+            if (classifyCreateBankAccountError(error).kind === "uncertain")
+              setUnconfirmedId(submission.clientRequestId)
             if (
               error instanceof HbrApiError &&
               error.code === "bank_address_invalid"
@@ -143,7 +152,9 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
   const errorView = create.isError
     ? repeatRefused
       ? ({ kind: "contactSupport" } as const)
-      : classifyCreateBankAccountError(create.error)
+      : isSignatureError(create.error) && unconfirmedId === submittedId
+        ? ({ kind: "uncertain" } as const)
+        : classifyCreateBankAccountError(create.error)
     : null
 
   return (

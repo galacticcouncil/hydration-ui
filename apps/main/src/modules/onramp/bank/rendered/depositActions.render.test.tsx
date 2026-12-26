@@ -398,6 +398,7 @@ describe("Q4 remove", () => {
     await clickText("bank.accounts.remove")
     await clickText("bank.accounts.removeConfirm.confirm")
     await flush()
+    expect(alerts()).toContain("bank.accounts.removeConfirmInWallet")
     // While the DELETE is held the row stays and remove is disabled.
     expect(document.body.textContent ?? "").toContain("1234")
     expect(

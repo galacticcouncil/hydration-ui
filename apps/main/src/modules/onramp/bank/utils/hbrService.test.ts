@@ -468,6 +468,12 @@ describe("HBR fixture service, stage 2 walk", () => {
     // Without the wallet's signature for this exact change, nothing changes.
     const other = await api.createBankAccountChallenge(ACH)
     await expect(
+      api.createBankAccount(
+        { ...ACH, accountNumber: "1234567891" },
+        { nonce: other.nonce, signature: SIGNATURE },
+      ),
+    ).rejects.toMatchObject({ code: "bank_account_consent_refused" })
+    await expect(
       api.deleteBankAccount(id, { nonce: other.nonce, signature: SIGNATURE }),
     ).rejects.toMatchObject({ code: "bank_account_consent_refused" })
     expect((await api.listBankAccounts()).bankAccounts).toHaveLength(1)

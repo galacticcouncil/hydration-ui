@@ -656,6 +656,47 @@ describe("bank account changes need the wallet's signature", () => {
     ).rejects.toMatchObject({ name: "WalletSignatureError", declined: false })
     expect(calls.map((c) => c.method)).toEqual(["POST"])
   })
+
+  it("a session that changed to another wallet while signing sends neither the add nor the removal", async () => {
+    const { service, calls } = setUp()
+    const client = appQueryClient()
+    const switching = {
+      signMessage: async (message: string) => {
+        setSession(B, "B".repeat(43))
+        return SIGNER.signMessage(message)
+      },
+    }
+    await expect(
+      runMutation(
+        client,
+        hbrRemoveBankAccountMutation(service, client, A, switching),
+        ID,
+      ),
+    ).rejects.toMatchObject({ code: "no_session" })
+    setSession(A, "A".repeat(43))
+    await expect(
+      runMutation(
+        client,
+        hbrCreateBankAccountMutation(service, client, A, switching),
+        {
+          clientRequestId: ID,
+          rail: "sepa",
+          iban: "DE89370400440532013000",
+          bic: "COBADEFFXXX",
+          address: {
+            streetLine1: "<placeholder> 1",
+            city: "<placeholder>",
+            postalCode: "10115",
+            country: "DEU",
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ code: "no_session" })
+    expect(calls.map((c) => c.url)).toEqual([
+      `/hbr/v1/bank-accounts/${ID}/removal-challenge`,
+      "/hbr/v1/bank-accounts/challenge",
+    ])
+  })
 })
 
 describe("sign-in and bind stay with the wallet they started for", () => {

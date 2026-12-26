@@ -86,6 +86,10 @@ const classifySignature = (error: unknown): SignatureErrorKind | null => {
   return null
 }
 
+/** The attempt ended at the wallet's signature; it says nothing about an earlier attempt. */
+export const isSignatureError = (error: unknown) =>
+  classifySignature(error) !== null
+
 export type BankAccountErrorView =
   | { kind: "uncertain" }
   | { kind: "notSent" }

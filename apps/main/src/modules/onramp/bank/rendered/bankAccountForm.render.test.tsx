@@ -363,6 +363,51 @@ describe("adding an account needs the wallet's signature", () => {
     )
     expect(posts()).toEqual([])
   })
+
+  it("after an unobserved outcome, a declined retry still reads unconfirmed; other details do not", async () => {
+    bankQueue.length = 0
+    bankQueue.push(() => json(502, { error: "outcome_unknown" }))
+    await openForm()
+    await fillAch()
+    await submit()
+    await flush()
+    signOutcome = () => Promise.reject({ code: 4001 })
+    await submit()
+    await flush()
+    expect(document.body.textContent).toContain("bank.accounts.error.uncertain")
+    expect(document.body.textContent).not.toContain("signatureDeclined")
+    // The retry after the decline is the same submission.
+    signOutcome = async () => SIGNATURE
+    await submit()
+    await flush()
+    expect(posts()).toHaveLength(2)
+    expect(new Set(ids()).size).toBe(1)
+    signOutcome = () => Promise.reject({ code: 4001 })
+    await type("accountNumber", "999956789012")
+    await submit()
+    await flush()
+    expect(document.body.textContent).toContain(
+      "bank.accounts.error.signatureDeclined",
+    )
+  })
+
+  it("tells the user to check the wallet while the signature is open", async () => {
+    await openForm()
+    await fillAch()
+    let sign: (signature: string) => void = () => {}
+    signOutcome = () => new Promise((resolve) => (sign = resolve))
+    bankQueue.length = 0
+    bankQueue.push(() => json(422, { error: "bank_account_rejected" }))
+    expect(document.body.textContent).not.toContain("confirmInWallet")
+    await submit()
+    await waitFor(() => expect(signed).toHaveLength(1))
+    expect(document.body.textContent).toContain(
+      "bank.accounts.form.confirmInWallet",
+    )
+    await act(async () => sign(SIGNATURE))
+    await flush()
+    expect(document.body.textContent).not.toContain("confirmInWallet")
+  })
 })
 
 describe("Q2 clientRequestId", () => {

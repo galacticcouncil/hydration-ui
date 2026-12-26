@@ -235,9 +235,7 @@ describe("everything but HBR dehydrates exactly as before (reviewer D2)", () => 
     client.setQueryData(["portfolio", "balances", "0xabc"], balance("2", 7n))
     client.setQueryData(["portfolio", "other"], [1])
     client.setQueryData(["other"], { a: 1 })
-    client.setQueryData(["hbr", "0x1", "onramp-accounts"], {
-      secret: "IBAN-Q",
-    })
+    client.setQueryData(["hbr", "0x1", "onramp-accounts"], { secret: "IBAN-Q" })
     client.setQueryData(["HBR", "x"], { a: 2 })
     await client
       .fetchQuery({
