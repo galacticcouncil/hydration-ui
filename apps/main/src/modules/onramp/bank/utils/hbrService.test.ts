@@ -67,6 +67,17 @@ const jsonResponse = (status: number, body: unknown) =>
 
 beforeEach(() => useHbrSessionStore.getState().clear())
 
+type WalletApi = ReturnType<
+  ReturnType<typeof createHbrFixtureService>["forWallet"]
+>
+const addAccount = async (
+  api: WalletApi,
+  body: Parameters<WalletApi["createBankAccount"]>[0],
+) => {
+  const { nonce } = await api.createBankAccountChallenge(body)
+  return api.createBankAccount(body, { nonce, signature: SIGNATURE })
+}
+
 describe("HBR HTTP client session", () => {
   it("a 401 discards the token and is not repeated", async () => {
     signIn()
@@ -338,7 +349,7 @@ describe("HBR fixture service, stage 2 walk", () => {
 
     it("invariant 2a: the build carries the binding quote and no usable transaction", async () => {
       const api = await signedIn()
-      const account = await api.createBankAccount(ACH)
+      const account = await addAccount(api, ACH)
       const before = Date.now()
       const build = await api.buildRamp({
         bankAccountId: account.bankAccount.id,
@@ -383,7 +394,7 @@ describe("HBR fixture service, stage 2 walk", () => {
 
     it("stays built until Continue reports it, then walks to paid over successive reads; the list shows it first without walking it", async () => {
       const api = await signedIn()
-      const account = await api.createBankAccount(ACH)
+      const account = await addAccount(api, ACH)
       const { ramp } = await api.buildRamp({
         bankAccountId: account.bankAccount.id,
         usdcAmount: "25.5",
@@ -421,7 +432,7 @@ describe("HBR fixture service, stage 2 walk", () => {
 
     it("refuses an account it does not list and an amount below the floor", async () => {
       const api = await signedIn()
-      const account = await api.createBankAccount(ACH)
+      const account = await addAccount(api, ACH)
       await expect(
         api.buildRamp({
           bankAccountId: "00000000-0000-4000-8000-0000000000b9",
@@ -443,17 +454,25 @@ describe("HBR fixture service, stage 2 walk", () => {
   it("adds, lists and removes a bank account; a retry converges", async () => {
     const api = await signedIn()
     expect((await api.listBankAccounts()).bankAccounts).toEqual([])
-    const created = await api.createBankAccount(ACH)
-    expect((await api.createBankAccount(ACH)).bankAccount.id).toBe(
+    const created = await addAccount(api, ACH)
+    expect((await addAccount(api, ACH)).bankAccount.id).toBe(
       created.bankAccount.id,
     )
     await expect(
-      api.createBankAccount({ ...ACH, accountNumber: "1234567891" }),
+      addAccount(api, { ...ACH, accountNumber: "1234567891" }),
     ).rejects.toMatchObject({ code: "client_request_id_reused" })
     const listed = (await api.listBankAccounts()).bankAccounts
     expect(listed).toHaveLength(1)
     expect(listed[0]).toMatchObject({ currency: "usd", last4: "7890" })
-    await api.deleteBankAccount(created.bankAccount.id)
+    const id = created.bankAccount.id
+    // Without the wallet's signature for this exact change, nothing changes.
+    const other = await api.createBankAccountChallenge(ACH)
+    await expect(
+      api.deleteBankAccount(id, { nonce: other.nonce, signature: SIGNATURE }),
+    ).rejects.toMatchObject({ code: "bank_account_consent_refused" })
+    expect((await api.listBankAccounts()).bankAccounts).toHaveLength(1)
+    const { nonce } = await api.createBankAccountRemovalChallenge(id)
+    await api.deleteBankAccount(id, { nonce, signature: SIGNATURE })
     expect((await api.listBankAccounts()).bankAccounts).toEqual([])
   })
 
@@ -536,7 +555,10 @@ describe("HBR HTTP client timeouts", () => {
       .finally(() => (postDone = true))
     const del = service
       .forWallet(H160)
-      .deleteBankAccount("00000000-0000-4000-8000-0000000000b1")
+      .deleteBankAccount("00000000-0000-4000-8000-0000000000b1", {
+        nonce: `0x${"22".repeat(32)}`,
+        signature: SIGNATURE,
+      })
       .catch((e: unknown) => e)
       .finally(() => (delDone = true))
     // Past the read timeout, a write is still waiting.

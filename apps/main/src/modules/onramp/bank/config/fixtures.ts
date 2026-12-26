@@ -73,6 +73,27 @@ export const renderFixtureBindMessage = (args: {
     `Expires at: ${args.expiresAt}`,
   ].join("\n")
 
+/** The shape of hydration-ramp's bankAccountConsent.mjs message, without bank details. */
+export const renderFixtureBankAccountMessage = (args: {
+  action: "add" | "remove"
+  address: string
+  nonce: string
+  issuedAt: string
+  expiresAt: string
+}) =>
+  [
+    `Hydration Ramp: ${args.action} a bank account (v1)`,
+    `URI: ${FIXTURE_APP_ORIGIN}`,
+    "",
+    "Signing this message does not move funds or approve any transaction.",
+    "",
+    "Bank account: <placeholder>",
+    `Wallet address: ${args.address}`,
+    `Nonce: ${args.nonce}`,
+    `Issued at: ${args.issuedAt}`,
+    `Expires at: ${args.expiresAt}`,
+  ].join("\n")
+
 /**
  * Onboarding reads after the bind, in order; the last one repeats. The first
  * and last are the measured local answers (hydration-ramp

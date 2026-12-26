@@ -22,6 +22,7 @@ import { BankAccountSelectField } from "@/modules/onramp/bank/components/BankAcc
 import { BankAccountStateField } from "@/modules/onramp/bank/components/BankAccountStateField"
 import type { CreateBankAccountRequest } from "@/modules/onramp/bank/config/schemas"
 import {
+  MessageSigner,
   useHbrActionInFlight,
   useHbrCreateBankAccount,
 } from "@/modules/onramp/bank/hooks/useHbr"
@@ -39,6 +40,7 @@ import { HbrApiError } from "@/modules/onramp/bank/utils/hbrErrors"
 
 type BankAccountFormProps = {
   h160: string
+  signer: MessageSigner
   /** The rail picked on the step before (only an open one is offered there). */
   rail: BankRail
   onDone: () => void
@@ -58,12 +60,13 @@ type BankAccountFormProps = {
  */
 export const BankAccountForm: FC<BankAccountFormProps> = ({
   h160,
+  signer,
   rail,
   onDone,
 }) => {
   const { t, i18n } = useTranslation(["onramp"])
   const form = useBankAccountForm(rail)
-  const create = useHbrCreateBankAccount(h160)
+  const create = useHbrCreateBankAccount(h160, signer)
   const inFlight = useHbrActionInFlight(h160, "createBankAccount")
   const pending = useRef<BankAccountSubmission | null>(null)
   // The body Bridge last refused with `bank_address_invalid`. A corrected
@@ -171,6 +174,12 @@ export const BankAccountForm: FC<BankAccountFormProps> = ({
               }
             />
             <BankAccountSelectField name="country" options={countries} />
+            {inFlight.pending && (
+              <Alert
+                variant="info"
+                description={t("bank.accounts.form.confirmInWallet")}
+              />
+            )}
             {invalid && (
               <Alert
                 variant="warning"

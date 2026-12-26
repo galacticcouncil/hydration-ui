@@ -5,6 +5,7 @@ import {
   HbrApiError,
   HbrNetworkError,
   HbrResponseError,
+  WalletSignatureError,
 } from "@/modules/onramp/bank/utils/hbrErrors"
 import {
   BankErrorKind,
@@ -68,6 +69,23 @@ const refusalBodySchema = z.object({
   detail: z.string().optional(),
 })
 
+/** The wallet's signature is missing or was not accepted: this request changed nothing. */
+type SignatureErrorKind =
+  | "signatureDeclined"
+  | "signatureFailed"
+  | "signatureRefused"
+
+const classifySignature = (error: unknown): SignatureErrorKind | null => {
+  if (error instanceof WalletSignatureError)
+    return error.declined ? "signatureDeclined" : "signatureFailed"
+  if (
+    error instanceof HbrApiError &&
+    error.code === "bank_account_consent_refused"
+  )
+    return "signatureRefused"
+  return null
+}
+
 export type BankAccountErrorView =
   | { kind: "uncertain" }
   | { kind: "notSent" }
@@ -82,6 +100,7 @@ export type BankAccountErrorView =
         | "rejected"
         | "invalid"
         | "notReady"
+        | SignatureErrorKind
     }
   | { kind: BankErrorKind }
 
@@ -91,6 +110,8 @@ export const classifyCreateBankAccountError = (
 ): BankAccountErrorView => {
   if (error instanceof HbrNetworkError || error instanceof HbrResponseError)
     return { kind: "uncertain" }
+  const signature = classifySignature(error)
+  if (signature) return { kind: signature }
   if (!(error instanceof HbrApiError)) return { kind: classifyBankError(error) }
   const body = refusalBodySchema.safeParse(error.body).data
   switch (error.code) {
@@ -143,6 +164,7 @@ export type RemoveBankAccountView =
   | "inFlight"
   | "conflict"
   | "notFound"
+  | SignatureErrorKind
   | BankErrorKind
 
 /** The outcome of `DELETE /v1/bank-accounts/:id`. The list is re-read after every outcome. */
@@ -157,6 +179,8 @@ export const classifyRemoveBankAccount = (
   const { error } = outcome
   // No answer (network or timeout) to the DELETE: it may have been carried out.
   if (error instanceof HbrNetworkError) return "unconfirmed"
+  const signature = classifySignature(error)
+  if (signature) return signature
   if (error instanceof HbrApiError) {
     if (error.code === "ramp_in_flight") return "inFlight"
     if (error.status === 409 && error.code === "conflict") return "conflict"

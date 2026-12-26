@@ -205,6 +205,16 @@ export const createBankAccountRequestSchema = z.discriminatedUnion("rail", [
   }),
 ])
 
+/**
+ * Adding and removing an account each need the wallet's signature over the
+ * message of their challenge (API doc 4), on top of the session.
+ */
+export const bankAccountChallengeResponseSchema = z.object({
+  nonce: hex32,
+  message: z.string().min(1),
+})
+export const bankAccountAuthorizationSchema = sessionRequestSchema
+
 export const createBankAccountResponseSchema = z.object({
   bankAccount: z.object({ id: uuid, externalAccountId: z.string() }),
 })

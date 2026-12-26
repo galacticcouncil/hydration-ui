@@ -169,6 +169,6 @@ export const BankOnboarding: FC<BankOnboardingProps> = ({
   return direction === "deposit" ? (
     <BankDeposit h160={h160} />
   ) : (
-    <BankAccounts h160={h160} rails={step.rails} />
+    <BankAccounts h160={h160} signer={signer} rails={step.rails} />
   )
 }

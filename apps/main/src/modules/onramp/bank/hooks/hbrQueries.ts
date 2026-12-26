@@ -1,4 +1,8 @@
 import {
+  EIP1193_USER_REJECTED,
+  getEip1193ErrorCode,
+} from "@galacticcouncil/web3-connect"
+import {
   MutationFilters,
   mutationOptions,
   QueryClient,
@@ -22,6 +26,7 @@ import {
 import {
   HbrApiError,
   HbrResponseError,
+  WalletSignatureError,
 } from "@/modules/onramp/bank/utils/hbrErrors"
 import type { HbrService } from "@/modules/onramp/bank/utils/hbrService"
 import { isRailOpen } from "@/modules/onramp/bank/utils/onboarding"
@@ -220,33 +225,60 @@ export const hbrBankAccountsQuery = (service: HbrService, h160: string) =>
     gcTime: 0,
   })
 
-/** POST /v1/bank-accounts. Variables are bank details: the key keeps them out of the log. */
+const signConsent = async (
+  signer: MessageSigner,
+  challenge: { nonce: string; message: string },
+) => {
+  try {
+    const signature = await signer.signMessage(challenge.message)
+    return { nonce: challenge.nonce, signature }
+  } catch (error) {
+    throw new WalletSignatureError(
+      getEip1193ErrorCode(error) === EIP1193_USER_REJECTED,
+    )
+  }
+}
+
+/**
+ * challenge -> personal_sign -> POST /v1/bank-accounts (API doc 2 step 6): the
+ * session alone cannot add an account. Every attempt signs a new challenge.
+ * Variables are bank details: the key keeps them out of the log.
+ */
 export const hbrCreateBankAccountMutation = (
   service: HbrService,
   queryClient: QueryClient,
   h160: string,
+  signer: MessageSigner,
 ) =>
   mutationOptions({
     networkMode: HBR_NETWORK_MODE,
     mutationKey: hbrQueryKeys.mutation(h160, "createBankAccount"),
-    mutationFn: (body: CreateBankAccountRequest) =>
-      service.forWallet(h160).createBankAccount(body),
+    mutationFn: async (body: CreateBankAccountRequest) => {
+      const api = service.forWallet(h160)
+      const challenge = await api.createBankAccountChallenge(body)
+      return api.createBankAccount(body, await signConsent(signer, challenge))
+    },
     onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: hbrQueryKeys.bankAccounts(h160),
       }),
   })
 
-/** DELETE /v1/bank-accounts/:id, then the list is read again; nothing is removed locally first. */
+/** challenge -> personal_sign -> DELETE /v1/bank-accounts/:id, then the list is read again; nothing is removed locally first. */
 export const hbrRemoveBankAccountMutation = (
   service: HbrService,
   queryClient: QueryClient,
   h160: string,
+  signer: MessageSigner,
 ) =>
   mutationOptions({
     networkMode: HBR_NETWORK_MODE,
     mutationKey: hbrQueryKeys.mutation(h160, "removeBankAccount"),
-    mutationFn: (id: string) => service.forWallet(h160).deleteBankAccount(id),
+    mutationFn: async (id: string) => {
+      const api = service.forWallet(h160)
+      const challenge = await api.createBankAccountRemovalChallenge(id)
+      return api.deleteBankAccount(id, await signConsent(signer, challenge))
+    },
     onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: hbrQueryKeys.bankAccounts(h160),

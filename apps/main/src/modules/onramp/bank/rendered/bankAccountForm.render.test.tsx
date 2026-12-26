@@ -39,11 +39,19 @@ const subscribe = (l: () => void) => {
   walletState.listeners.add(l)
   return () => walletState.listeners.delete(l)
 }
+const SIGNATURE = `0x${"11".repeat(65)}`
+const CHALLENGE = {
+  nonce: `0x${"22".repeat(32)}`,
+  message: "add this account",
+}
+const signed: string[] = []
+let signOutcome: () => Promise<string> = async () => SIGNATURE
 class FakeEthSigner {
   __eth = true
   constructor(public address: string) {}
-  signMessage() {
-    return new Promise<string>(() => {})
+  signMessage(message: string) {
+    signed.push(message)
+    return signOutcome()
   }
 }
 vi.mock("@galacticcouncil/web3-connect", () => ({
@@ -55,7 +63,7 @@ vi.mock("@galacticcouncil/web3-connect", () => ({
   }),
   isEthereumSigner: (s: unknown) =>
     !!s && (s as { __eth?: boolean }).__eth === true,
-  getEip1193ErrorCode: () => null,
+  getEip1193ErrorCode: (e: unknown) => (e as { code?: number })?.code ?? null,
   EIP1193_USER_REJECTED: 4001,
   useWeb3ConnectModal: () => ({ toggle: () => {} }),
   WalletMode: { EVM: "evm" },
@@ -172,6 +180,8 @@ const fakeFetch = async (url: string, init: RequestInit) => {
     }
     case "GET /v1/bank-accounts":
       return json(200, { bankAccounts: [] })
+    case "POST /v1/bank-accounts/challenge":
+      return json(200, CHALLENGE)
     case "POST /v1/bank-accounts": {
       const next = bankQueue.length > 1 ? bankQueue.shift()! : bankQueue[0]!
       return next()
@@ -226,6 +236,8 @@ beforeEach(() => {
     logs.push(a)
   })
   sent.length = 0
+  signed.length = 0
+  signOutcome = async () => SIGNATURE
   held = []
   logs.length = 0
   for (const k of Object.keys(onrampQueue)) delete onrampQueue[k]
@@ -310,6 +322,49 @@ const openForm = async () => {
 const ids = () =>
   posts().map((p) => (p.body as { clientRequestId: string }).clientRequestId)
 
+describe("adding an account needs the wallet's signature", () => {
+  it("signs the server's message for the same body, then sends both", async () => {
+    bankQueue.length = 0
+    bankQueue.push(() => json(502, { error: "outcome_unknown" }))
+    await openForm()
+    await fillAch()
+    await submit()
+    await flush()
+    const challenge = sent.find((s) => s.path.endsWith("/challenge"))
+    expect(signed).toEqual([CHALLENGE.message])
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0]!.body).toEqual({
+      ...(challenge!.body as object),
+      authorization: { nonce: CHALLENGE.nonce, signature: SIGNATURE },
+    })
+    // A retry signs again and keeps its clientRequestId.
+    await submit()
+    await flush()
+    expect(signed).toHaveLength(2)
+    expect(new Set(ids()).size).toBe(1)
+  })
+
+  it("a declined or failed signature sends no account and says so", async () => {
+    bankQueue.length = 0
+    await openForm()
+    await fillAch()
+    signOutcome = () =>
+      Promise.reject(Object.assign(new Error(), { code: 4001 }))
+    await submit()
+    await flush()
+    expect(document.body.textContent).toContain(
+      "bank.accounts.error.signatureDeclined",
+    )
+    signOutcome = () => Promise.reject(new Error("locked"))
+    await submit()
+    await flush()
+    expect(document.body.textContent).toContain(
+      "bank.accounts.error.signatureFailed",
+    )
+    expect(posts()).toEqual([])
+  })
+})
+
 describe("Q2 clientRequestId", () => {
   beforeEach(() => {
     bankQueue.length = 0
@@ -369,14 +424,18 @@ describe("Q2 clientRequestId", () => {
     await flush()
     const byBody = new Map<string, Set<string>>()
     for (const p of posts()) {
-      const { clientRequestId, ...rest } = p.body as { clientRequestId: string }
+      const { clientRequestId, ...rest } = p.body as {
+        clientRequestId: string
+      }
       const k = JSON.stringify(rest)
       if (!byBody.has(k)) byBody.set(k, new Set())
       byBody.get(k)!.add(clientRequestId)
     }
     const byId = new Map<string, Set<string>>()
     for (const p of posts()) {
-      const { clientRequestId, ...rest } = p.body as { clientRequestId: string }
+      const { clientRequestId, ...rest } = p.body as {
+        clientRequestId: string
+      }
       if (!byId.has(clientRequestId)) byId.set(clientRequestId, new Set())
       byId.get(clientRequestId)!.add(JSON.stringify(rest))
     }
@@ -398,7 +457,9 @@ describe("Q2 clientRequestId", () => {
     // R5: the id itself is not kept across Cancel or a remount).
     const bodiesPerId = new Map<string, Set<string>>()
     for (const p of posts()) {
-      const { clientRequestId, ...rest } = p.body as { clientRequestId: string }
+      const { clientRequestId, ...rest } = p.body as {
+        clientRequestId: string
+      }
       const set = bodiesPerId.get(clientRequestId) ?? new Set<string>()
       set.add(JSON.stringify(rest))
       bodiesPerId.set(clientRequestId, set)
@@ -428,7 +489,9 @@ describe("Q2 clientRequestId", () => {
     // R5: the id itself is not kept across Cancel or a remount).
     const bodiesPerId = new Map<string, Set<string>>()
     for (const p of posts()) {
-      const { clientRequestId, ...rest } = p.body as { clientRequestId: string }
+      const { clientRequestId, ...rest } = p.body as {
+        clientRequestId: string
+      }
       const set = bodiesPerId.get(clientRequestId) ?? new Set<string>()
       set.add(JSON.stringify(rest))
       bodiesPerId.set(clientRequestId, set)
@@ -494,7 +557,7 @@ describe("rail switches (E2E-1)", () => {
     expect(posts()).toHaveLength(1)
     const body = posts()[0]!.body as Record<string, unknown>
     expect(Object.keys(body).sort()).toEqual(
-      ["address", "bic", "clientRequestId", "iban", "rail"]
+      ["address", "authorization", "bic", "clientRequestId", "iban", "rail"]
         .concat("bankName" in body ? ["bankName"] : [])
         .sort(),
     )
@@ -551,6 +614,7 @@ describe("rail switches (E2E-1)", () => {
       [
         "accountNumber",
         "address",
+        "authorization",
         "bankName",
         "checkingOrSavings",
         "clientRequestId",

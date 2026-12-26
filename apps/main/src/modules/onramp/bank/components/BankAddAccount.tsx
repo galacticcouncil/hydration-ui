@@ -6,9 +6,11 @@ import { useTranslation } from "react-i18next"
 import { BankAccountForm } from "@/modules/onramp/bank/components/BankAccountForm"
 import { BankRail } from "@/modules/onramp/bank/components/BankAccountForm.form"
 import { BankStepShell } from "@/modules/onramp/bank/components/BankStepShell"
+import type { MessageSigner } from "@/modules/onramp/bank/hooks/useHbr"
 
 type BankAddAccountProps = {
   h160: string
+  signer: MessageSigner
   /** Rails whose off-ramp is open (`rails` only); only these can be picked. */
   rails: { usd: boolean; eur: boolean }
   onDone: () => void
@@ -22,6 +24,7 @@ type BankAddAccountProps = {
  */
 export const BankAddAccount: FC<BankAddAccountProps> = ({
   h160,
+  signer,
   rails,
   onDone,
   onBack,
@@ -37,7 +40,12 @@ export const BankAddAccount: FC<BankAddAccountProps> = ({
         step="bankAccount"
         onBack={() => setRail(null)}
       >
-        <BankAccountForm h160={h160} rail={rail} onDone={onDone} />
+        <BankAccountForm
+          h160={h160}
+          signer={signer}
+          rail={rail}
+          onDone={onDone}
+        />
       </BankStepShell>
     )
 

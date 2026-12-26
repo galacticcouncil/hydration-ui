@@ -17,10 +17,12 @@ import {
   FIXTURE_UNBOUND_ONBOARDING,
   fixtureDemoRampId,
   fixtureDemoTx,
+  renderFixtureBankAccountMessage,
   renderFixtureBindMessage,
   renderFixtureLoginMessage,
 } from "@/modules/onramp/bank/config/fixtures"
 import {
+  bankAccountChallengeResponseSchema,
   bindChallengeResponseSchema,
   bindVerifyResponseSchema,
   challengeRequestSchema,
@@ -61,6 +63,9 @@ import { isValidEmail } from "@/modules/onramp/bank/utils/onboarding"
 
 const LOGIN_TTL_MS = 10 * 60_000 // DEFAULT_LOGIN_TTL_MS (walletSession.mjs)
 const SESSION_TTL_MS = 12 * 60 * 60_000 // SESSION_ABSOLUTE_TTL_MS (walletSession.mjs)
+
+// A bank account challenge is for one exact request: its kind names it.
+type ChallengeKind = "login" | "bind" | `add:${string}` | `remove:${string}`
 
 type FixtureBankAccount = {
   id: string
@@ -178,7 +183,7 @@ export const createHbrFixtureService = (args: {
   const linkGrants = new Map<string, number>()
   const challenges = new Map<
     string,
-    { h160: string; kind: "login" | "bind"; expiresAt: number }
+    { h160: string; kind: ChallengeKind; expiresAt: number }
   >()
 
   const settle = () =>
@@ -228,11 +233,7 @@ export const createHbrFixtureService = (args: {
     return ctx
   }
 
-  const takeChallenge = (
-    nonce: string,
-    kind: "login" | "bind",
-    h160?: string,
-  ) => {
+  const takeChallenge = (nonce: string, kind: ChallengeKind, h160?: string) => {
     const challenge = challenges.get(nonce)
     challenges.delete(nonce)
     if (
@@ -252,6 +253,22 @@ export const createHbrFixtureService = (args: {
       expiresAtMs: now + LOGIN_TTL_MS,
       expiresAt: new Date(now + LOGIN_TTL_MS).toISOString(),
     }
+  }
+
+  const bankAccountChallenge = (h160: string, kind: ChallengeKind) => {
+    const nonce = randomHex32()
+    const w = challengeWindow()
+    challenges.set(nonce, { h160, kind, expiresAt: w.expiresAtMs })
+    return bankAccountChallengeResponseSchema.parse({
+      nonce,
+      message: renderFixtureBankAccountMessage({
+        action: kind.startsWith("add") ? "add" : "remove",
+        address: h160,
+        nonce,
+        issuedAt: w.issuedAt,
+        expiresAt: w.expiresAt,
+      }),
+    })
   }
 
   return {
@@ -403,11 +420,24 @@ export const createHbrFixtureService = (args: {
           },
         })
       },
-      createBankAccount: async (body) => {
-        const { wallet } = await withCustomer(forH160)
+      createBankAccountChallenge: async (body) => {
+        const { h160, wallet } = await withCustomer(forH160)
         if (!createBankAccountRequestSchema.safeParse(body).success)
           return refuse(400, "bad_request")
         if (!wallet.bound) return refuse(409, "wallet_not_bound")
+        return bankAccountChallenge(h160, `add:${JSON.stringify(body)}`)
+      },
+      createBankAccount: async (body, authorization) => {
+        const { h160, wallet } = await withCustomer(forH160)
+        if (
+          !createBankAccountRequestSchema.safeParse(body).success ||
+          !sessionRequestSchema.safeParse(authorization).success
+        )
+          return refuse(400, "bad_request")
+        if (!wallet.bound) return refuse(409, "wallet_not_bound")
+        const kind = `add:${JSON.stringify(body)}` as const
+        if (!takeChallenge(authorization.nonce, kind, h160))
+          return refuse(422, "bank_account_consent_refused")
         const { clientRequestId, ...rest } = body
         const key = JSON.stringify(rest)
         const earlier = wallet.bankAccounts.find(
@@ -446,10 +476,20 @@ export const createHbrFixtureService = (args: {
           bankAccounts: wallet.bankAccounts.map(buildFixtureBankAccount),
         })
       },
-      deleteBankAccount: async (id) => {
-        const { wallet } = await withCustomer(forH160)
+      createBankAccountRemovalChallenge: async (id) => {
+        const { h160, wallet } = await withCustomer(forH160)
+        if (!wallet.bankAccounts.some((a) => a.id === id))
+          return refuse(404, "bank_account_not_found")
+        return bankAccountChallenge(h160, `remove:${id}`)
+      },
+      deleteBankAccount: async (id, authorization) => {
+        const { h160, wallet } = await withCustomer(forH160)
         const index = wallet.bankAccounts.findIndex((a) => a.id === id)
         if (index < 0) return refuse(404, "bank_account_not_found")
+        if (!sessionRequestSchema.safeParse(authorization).success)
+          return refuse(400, "bad_request")
+        if (!takeChallenge(authorization.nonce, `remove:${id}`, h160))
+          return refuse(422, "bank_account_consent_refused")
         wallet.bankAccounts.splice(index, 1)
         return deleteBankAccountResponseSchema.parse({
           ...FIXTURE_DELETE_BANK_ACCOUNT,

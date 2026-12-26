@@ -137,14 +137,24 @@ export const useHbrBindWallet = (h160: string, signer: MessageSigner) =>
 export const useHbrBankAccounts = (h160: string) =>
   useQuery(hbrBankAccountsQuery(useHbrService(), h160))
 
-export const useHbrCreateBankAccount = (h160: string) =>
+export const useHbrCreateBankAccount = (h160: string, signer: MessageSigner) =>
   useMutation(
-    hbrCreateBankAccountMutation(useHbrService(), useQueryClient(), h160),
+    hbrCreateBankAccountMutation(
+      useHbrService(),
+      useQueryClient(),
+      h160,
+      signer,
+    ),
   )
 
-export const useHbrRemoveBankAccount = (h160: string) =>
+export const useHbrRemoveBankAccount = (h160: string, signer: MessageSigner) =>
   useMutation(
-    hbrRemoveBankAccountMutation(useHbrService(), useQueryClient(), h160),
+    hbrRemoveBankAccountMutation(
+      useHbrService(),
+      useQueryClient(),
+      h160,
+      signer,
+    ),
   )
 
 export const useHbrOnrampAccounts = (h160: string) =>

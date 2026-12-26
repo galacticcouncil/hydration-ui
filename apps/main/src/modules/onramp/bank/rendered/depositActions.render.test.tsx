@@ -42,8 +42,9 @@ const subscribe = (l: () => void) => {
 class FakeEthSigner {
   __eth = true
   constructor(public address: string) {}
+  // A removal needs the wallet's signature; this wallet gives it at once.
   signMessage() {
-    return new Promise<string>(() => {})
+    return Promise.resolve(`0x${"11".repeat(65)}`)
   }
 }
 vi.mock("@galacticcouncil/web3-connect", () => ({
@@ -199,6 +200,8 @@ const fakeFetch = async (url: string, init: RequestInit) => {
       return next()
     }
     default:
+      if (method === "POST" && path.endsWith("/removal-challenge"))
+        return json(200, { nonce: `0x${"22".repeat(32)}`, message: "remove" })
       if (method === "DELETE" && path.startsWith("/v1/bank-accounts/")) {
         const next = delQueue.length > 1 ? delQueue.shift()! : delQueue[0]!
         return next()

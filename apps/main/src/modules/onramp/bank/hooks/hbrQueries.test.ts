@@ -19,6 +19,7 @@ import {
   hbrOnboardingQuery,
   hbrOnrampAccountsQuery,
   hbrPendingFilter,
+  hbrRemoveBankAccountMutation,
   hbrRequestOnrampAccountMutation,
   hbrRetryOnrampAccountMutation,
   hbrSignInMutation,
@@ -118,6 +119,10 @@ afterEach(() => {
   consoleError.mockRestore()
   vi.useRealTimers()
 })
+
+const SIGNER = {
+  signMessage: async (_message: string) => `0x${"11".repeat(65)}`,
+}
 
 describe("the global react-query error log never prints HBR data", () => {
   it("a failed onboarding poll after a good read logs key and error, not the bearer links", async () => {
@@ -238,19 +243,21 @@ describe("the global react-query error log never prints HBR data", () => {
 
   it("a failed bank account create logs no bank detail", async () => {
     setSession(A, "A".repeat(43))
-    const fetchFn = vi.fn(async () =>
-      jsonResponse(502, { error: "outcome_unknown" }),
+    const fetchFn = vi.fn(async (url: unknown) =>
+      String(url).endsWith("/challenge")
+        ? jsonResponse(200, { nonce: `0x${"22".repeat(32)}`, message: "m" })
+        : jsonResponse(502, { error: "outcome_unknown" }),
     )
     const service = createHbrService({
       baseUrl: "/hbr",
       session: hbrSessionAccess,
-      fetchFn,
+      fetchFn: fetchFn as typeof fetch,
     })
     const client = appQueryClient()
 
     await runMutation(
       client,
-      hbrCreateBankAccountMutation(service, client, A),
+      hbrCreateBankAccountMutation(service, client, A, SIGNER),
       {
         clientRequestId: "00000000-0000-4000-8000-0000000000a1",
         rail: "sepa",
@@ -286,7 +293,7 @@ describe("the global react-query error log never prints HBR data", () => {
     const client = appQueryClient()
     await runMutation(
       client,
-      hbrCreateBankAccountMutation(service, client, A),
+      hbrCreateBankAccountMutation(service, client, A, SIGNER),
       {
         clientRequestId: "00000000-0000-4000-8000-0000000000a1",
         rail: "sepa",
@@ -578,9 +585,76 @@ describe("one in-flight on-ramp action per currency, across a remount", () => {
       [hbrRequestOnrampAccountMutation, "requestOnrampAccount"],
       [hbrCreateBankAccountMutation, "createBankAccount"],
     ] as const)
-      expect(factory(service, client, A).mutationKey).toEqual(
+      expect(factory(service, client, A, SIGNER).mutationKey).toEqual(
         hbrPendingFilter(A, action).mutationKey,
       )
+  })
+})
+
+describe("bank account changes need the wallet's signature", () => {
+  const ID = "00000000-0000-4000-8000-0000000000b1"
+  const challenge = { nonce: `0x${"22".repeat(32)}`, message: "remove it" }
+  const setUp = () => {
+    setSession(A, "A".repeat(43))
+    const calls: { method: string; url: string; body: unknown }[] = []
+    const fetchFn = vi.fn(async (url: unknown, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(init.body as string) : undefined
+      calls.push({ method: init?.method ?? "GET", url: String(url), body })
+      return init?.method === "DELETE"
+        ? jsonResponse(200, {
+            status: "deactivated",
+            bankAccount: { id: ID, state: "revoked" },
+          })
+        : jsonResponse(200, challenge)
+    })
+    const service = createHbrService({
+      baseUrl: "/hbr",
+      session: hbrSessionAccess,
+      fetchFn: fetchFn as typeof fetch,
+    })
+    return { service, calls }
+  }
+
+  it("a removal signs the server's message, then sends the DELETE with it", async () => {
+    const { service, calls } = setUp()
+    const client = appQueryClient()
+    const signMessage = vi.fn(SIGNER.signMessage)
+    await runMutation(
+      client,
+      hbrRemoveBankAccountMutation(service, client, A, { signMessage }),
+      ID,
+    )
+    expect(signMessage).toHaveBeenCalledWith(challenge.message)
+    expect(calls).toEqual([
+      {
+        method: "POST",
+        url: `/hbr/v1/bank-accounts/${ID}/removal-challenge`,
+        body: undefined,
+      },
+      {
+        method: "DELETE",
+        url: `/hbr/v1/bank-accounts/${ID}`,
+        body: {
+          nonce: challenge.nonce,
+          signature: await SIGNER.signMessage(""),
+        },
+      },
+    ])
+  })
+
+  it("no signature, no DELETE", async () => {
+    const { service, calls } = setUp()
+    const client = appQueryClient()
+    await expect(
+      runMutation(
+        client,
+        hbrRemoveBankAccountMutation(service, client, A, {
+          signMessage: () => Promise.reject(new Error("no")),
+        }),
+        ID,
+      ),
+    ).rejects.toMatchObject({ name: "WalletSignatureError", declined: false })
+    expect(calls.map((c) => c.method)).toEqual(["POST"])
   })
 })
 

@@ -60,3 +60,17 @@ export const isHbrApiError = (
   error instanceof HbrApiError &&
   (status === undefined || error.status === status) &&
   (code === undefined || error.code === code)
+
+/**
+ * The wallet did not sign a message, so the request that needs the signature
+ * was not sent. Carries no provider text (it goes to the error log).
+ */
+export class WalletSignatureError extends Error {
+  readonly declined: boolean
+
+  constructor(declined: boolean) {
+    super(declined ? "wallet_signature_declined" : "wallet_signature_failed")
+    this.name = "WalletSignatureError"
+    this.declined = declined
+  }
+}

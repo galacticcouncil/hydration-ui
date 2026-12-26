@@ -1,6 +1,8 @@
 import z from "zod/v4"
 
 import {
+  bankAccountAuthorizationSchema,
+  bankAccountChallengeResponseSchema,
   bindChallengeResponseSchema,
   bindVerifyRequestSchema,
   bindVerifyResponseSchema,
@@ -73,12 +75,22 @@ export type HbrWalletApi = {
   getOnboarding: () => Promise<Out<typeof onboardingResponseSchema>>
   /** The email goes to Bridge; the app keeps it in the form's state only. */
   setEmail: (email: string) => Promise<Out<typeof setEmailResponseSchema>>
+  /** The message the wallet signs before `createBankAccount` of the same body. */
+  createBankAccountChallenge: (
+    body: In<typeof createBankAccountRequestSchema>,
+  ) => Promise<Out<typeof bankAccountChallengeResponseSchema>>
   createBankAccount: (
     body: In<typeof createBankAccountRequestSchema>,
+    authorization: Signed,
   ) => Promise<Out<typeof createBankAccountResponseSchema>>
   listBankAccounts: () => Promise<Out<typeof listBankAccountsResponseSchema>>
+  /** The message the wallet signs before `deleteBankAccount` of the same id. */
+  createBankAccountRemovalChallenge: (
+    id: string,
+  ) => Promise<Out<typeof bankAccountChallengeResponseSchema>>
   deleteBankAccount: (
     id: string,
+    authorization: Signed,
   ) => Promise<Out<typeof deleteBankAccountResponseSchema>>
   quoteRamp: (
     body: In<typeof rampRequestSchema>,
@@ -287,10 +299,19 @@ export const createHbrHttpService = (args: {
           body: setEmailRequestSchema.parse({ email }),
           schema: setEmailResponseSchema,
         }),
-      createBankAccount: (body) =>
-        request("POST", "/v1/bank-accounts", {
+      createBankAccountChallenge: (body) =>
+        request("POST", "/v1/bank-accounts/challenge", {
           auth: wallet,
           body: createBankAccountRequestSchema.parse(body),
+          schema: bankAccountChallengeResponseSchema,
+        }),
+      createBankAccount: (body, authorization) =>
+        request("POST", "/v1/bank-accounts", {
+          auth: wallet,
+          body: {
+            ...createBankAccountRequestSchema.parse(body),
+            authorization: bankAccountAuthorizationSchema.parse(authorization),
+          },
           schema: createBankAccountResponseSchema,
         }),
       listBankAccounts: () =>
@@ -298,9 +319,15 @@ export const createHbrHttpService = (args: {
           auth: wallet,
           schema: listBankAccountsResponseSchema,
         }),
-      deleteBankAccount: (id) =>
+      createBankAccountRemovalChallenge: (id) =>
+        request("POST", `/v1/bank-accounts/${segment(id)}/removal-challenge`, {
+          auth: wallet,
+          schema: bankAccountChallengeResponseSchema,
+        }),
+      deleteBankAccount: (id, authorization) =>
         request("DELETE", `/v1/bank-accounts/${segment(id)}`, {
           auth: wallet,
+          body: bankAccountAuthorizationSchema.parse(authorization),
           schema: deleteBankAccountResponseSchema,
         }),
       quoteRamp: (body) =>

@@ -15,6 +15,7 @@ import { BankStepShell } from "@/modules/onramp/bank/components/BankStepShell"
 import type { BankAccountView } from "@/modules/onramp/bank/config/schemas"
 import { useBankFlow } from "@/modules/onramp/bank/hooks/useBankFlow"
 import {
+  MessageSigner,
   useHbrBankAccounts,
   useHbrRemoveBankAccount,
 } from "@/modules/onramp/bank/hooks/useHbr"
@@ -24,6 +25,7 @@ import { classifyBankError } from "@/modules/onramp/bank/utils/onboarding"
 
 type BankAccountsProps = {
   h160: string
+  signer: MessageSigner
   rails: { usd: boolean; eur: boolean }
 }
 
@@ -44,7 +46,11 @@ type View =
  * steps (W05/W06, BankCashOut), then the cash-out's status (W10-W15) and the
  * list of cash-outs, each opening in place of the list (R01).
  */
-export const BankAccounts: FC<BankAccountsProps> = ({ h160, rails }) => {
+export const BankAccounts: FC<BankAccountsProps> = ({
+  h160,
+  signer,
+  rails,
+}) => {
   const { t } = useTranslation(["onramp"])
   const { entry } = useBankFlow()
   const [view, setView] = useState<View>(
@@ -61,7 +67,7 @@ export const BankAccounts: FC<BankAccountsProps> = ({ h160, rails }) => {
   const [typedAmount, setTypedAmount] = useState("")
   const [chosenId, setChosenId] = useState<string | undefined>()
   const list = useHbrBankAccounts(h160)
-  const remove = useHbrRemoveBankAccount(h160)
+  const remove = useHbrRemoveBankAccount(h160, signer)
   const line = useBankAccountLine()
   const accounts = list.data?.bankAccounts ?? []
   const usable = getCashOutAccounts(accounts)
@@ -75,6 +81,14 @@ export const BankAccounts: FC<BankAccountsProps> = ({ h160, rails }) => {
       ? classifyRemoveBankAccount({ error: remove.error })
       : null
   const notices = [
+    ...(remove.isPending
+      ? [
+          {
+            variant: "info" as const,
+            text: t("bank.accounts.removeConfirmInWallet"),
+          },
+        ]
+      : []),
     ...(list.isError
       ? [
           {
@@ -105,6 +119,7 @@ export const BankAccounts: FC<BankAccountsProps> = ({ h160, rails }) => {
       return (
         <BankAddAccount
           h160={h160}
+          signer={signer}
           rails={rails}
           onDone={() => setView({ kind: "pick" })}
           onBack={() => setView({ kind: "pick" })}

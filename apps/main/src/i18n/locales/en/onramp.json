@@ -687,5 +687,13 @@
   "deposit.recovery.wait": "We will check the submitted transaction before allowing you to continue.",
   "deposit.recovery.unknown": "Transfer signing was started. Check your wallet and transaction history before starting another deposit.",
   "deposit.recovery.failed": "Deposit needs attention",
-  "deposit.recovery.uncertain": "Check deposit transaction status"
+  "deposit.recovery.uncertain": "Check deposit transaction status",
+  "bank.accounts.form.confirmInWallet": "Confirm in your wallet. The message shows the bank account your cash-outs will go to. This does not move funds.",
+  "bank.accounts.removeConfirmInWallet": "Confirm the removal in your wallet. This does not move funds.",
+  "bank.accounts.error.signatureDeclined": "You declined the signature in your wallet, so the request was not sent.",
+  "bank.accounts.removeResult.signatureDeclined": "You declined the signature in your wallet, so the request was not sent.",
+  "bank.accounts.error.signatureFailed": "Your wallet did not sign the message, so the request was not sent.",
+  "bank.accounts.removeResult.signatureFailed": "Your wallet did not sign the message, so the request was not sent.",
+  "bank.accounts.error.signatureRefused": "The signature was not accepted. Try again.",
+  "bank.accounts.removeResult.signatureRefused": "The signature was not accepted. Try again."
 }

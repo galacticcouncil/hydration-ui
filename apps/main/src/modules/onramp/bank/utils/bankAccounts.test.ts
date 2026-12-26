@@ -10,6 +10,7 @@ import {
 import {
   HbrApiError,
   HbrNetworkError,
+  WalletSignatureError,
 } from "@/modules/onramp/bank/utils/hbrErrors"
 
 const ACH: BankAccountBody = {
@@ -140,6 +141,23 @@ describe("bank account remove", () => {
         error: new HbrApiError(409, "ramp_in_flight"),
       }),
     ).toBe("inFlight")
+  })
+})
+
+describe("the wallet's signature", () => {
+  it("declined, failed and refused each say so, for an add and a removal", () => {
+    for (const [error, kind] of [
+      [new WalletSignatureError(true), "signatureDeclined"],
+      [new WalletSignatureError(false), "signatureFailed"],
+      [
+        new HbrApiError(422, "bank_account_consent_refused"),
+        "signatureRefused",
+      ],
+    ] as const) {
+      expect(classifyCreateBankAccountError(error)).toEqual({ kind })
+      expect(classifyRemoveBankAccount({ error })).toBe(kind)
+      expect(isBankAccountSubmissionDone(error)).toBe(false)
+    }
   })
 })
 

@@ -17,6 +17,11 @@ import { createHbrFixtureService } from "@/modules/onramp/bank/utils/hbrFixtureS
 import type { HbrService } from "@/modules/onramp/bank/utils/hbrService"
 import { logMutationError, logQueryError } from "@/utils/queryErrorLog"
 
+vi.mock("@galacticcouncil/web3-connect", () => ({
+  EIP1193_USER_REJECTED: 4001,
+  getEip1193ErrorCode: () => null,
+}))
+
 const A = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed"
 const B = "0x0000000000000000000000000000000000000b0b"
 const TOKEN_A = "A".repeat(43)

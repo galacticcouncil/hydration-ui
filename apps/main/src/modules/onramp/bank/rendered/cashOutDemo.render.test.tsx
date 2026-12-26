@@ -203,7 +203,11 @@ beforeAll(async () => {
   // the fixture's onboarding reads: tos_pending, under review, then active
   await api.getOnboarding()
   await api.getOnboarding()
-  await api.createBankAccount(ACH)
+  const consent = await api.createBankAccountChallenge(ACH)
+  await api.createBankAccount(ACH, {
+    nonce: consent.nonce,
+    signature: `0x${"11".repeat(65)}`,
+  })
 })
 
 const setUp = () => {
