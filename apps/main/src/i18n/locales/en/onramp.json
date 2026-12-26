@@ -321,7 +321,7 @@
   "bank.accounts.add": "Add a bank account",
   "bank.accounts.remove": "Remove",
   "bank.accounts.removeConfirm.title": "Remove this bank account?",
-  "bank.accounts.removeConfirm.description": "You will not be able to add it again without help from support.",
+  "bank.accounts.removeConfirm.description": "You may need help from support to add it again.",
   "bank.accounts.removeConfirm.confirm": "Remove account",
   "bank.accounts.actions": "Account actions",
   "bank.accounts.row.last4": "••{{ last4 }}",

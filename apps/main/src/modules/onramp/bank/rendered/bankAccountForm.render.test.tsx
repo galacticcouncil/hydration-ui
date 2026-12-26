@@ -391,6 +391,22 @@ describe("adding an account needs the wallet's signature", () => {
     )
   })
 
+  it("after an unobserved outcome, the server's refusal of the retry is shown", async () => {
+    bankQueue.length = 0
+    bankQueue.push(
+      () => json(502, { error: "outcome_unknown" }),
+      () => json(422, { error: "bank_account_rejected" }),
+    )
+    await openForm()
+    await fillAch()
+    await submit()
+    await flush()
+    await submit()
+    await flush()
+    expect(document.body.textContent).toContain("bank.accounts.error.rejected")
+    expect(document.body.textContent).not.toContain("error.uncertain")
+  })
+
   it("tells the user to check the wallet while the signature is open", async () => {
     await openForm()
     await fillAch()
