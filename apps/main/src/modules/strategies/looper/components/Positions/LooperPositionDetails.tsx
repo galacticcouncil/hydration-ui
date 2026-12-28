@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { formatUnits } from "viem"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
+import { LooperFeeBudgetAlert } from "@/modules/strategies/looper/components/Positions/LooperFeeBudgetAlert"
 import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
 import { LooperPositionOrigin } from "@/modules/strategies/looper/components/Positions/LooperPositionOrigin"
 import { LooperPositionTotals } from "@/modules/strategies/looper/components/Positions/LooperPositionTotals"
@@ -12,6 +13,7 @@ import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/Br
 import { LooperDetailStat } from "@/modules/strategies/looper/components/Shared/LooperDetailStat"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
+import { Stall } from "@/modules/strategies/looper/config/abi"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
   type PositionPrime,
@@ -137,6 +139,11 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
         {isDebtStall(position.stalled) && debtAmount > 0 && (
           <Box sx={{ gridColumn: "1/-1" }}>
             <LooperStalledDebtAlert row={row} />
+          </Box>
+        )}
+        {position.stalled === Stall.FeeBudgetLow && (
+          <Box sx={{ gridColumn: "1/-1" }}>
+            <LooperFeeBudgetAlert position={position} />
           </Box>
         )}
         <LooperDetailStat
