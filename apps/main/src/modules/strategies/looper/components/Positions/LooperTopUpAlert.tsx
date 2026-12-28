@@ -1,4 +1,10 @@
-import { Alert, Flex, Stack, Text } from "@galacticcouncil/ui/components"
+import {
+  Alert,
+  type AlertProps,
+  Flex,
+  Stack,
+  Text,
+} from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -9,15 +15,18 @@ import { AssetLogo } from "@/components/AssetLogo"
 import { type useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 
 type LooperTopUpAlertProps = {
+  variant?: AlertProps["variant"]
   title: string
   asset: ReturnType<ReturnType<typeof useResolveAssetDisplay>>
   steps: string
-  address: Hex
+  // left out once nothing more has to be sent
+  address?: Hex
   // shown under the address, falsy ones left out
   notes: ReactNode[]
 }
 
 export const LooperTopUpAlert: React.FC<LooperTopUpAlertProps> = ({
+  variant = "warning",
   title,
   asset,
   steps,
@@ -28,7 +37,7 @@ export const LooperTopUpAlert: React.FC<LooperTopUpAlertProps> = ({
 
   return (
     <Alert
-      variant="warning"
+      variant={variant}
       title={title}
       description={
         <Stack gap="base">
@@ -41,11 +50,13 @@ export const LooperTopUpAlert: React.FC<LooperTopUpAlertProps> = ({
           <Text fs="p4" fw={500} lh={1.3} color={getToken("text.high")}>
             {steps}
           </Text>
-          <AddressTag
-            label={t("looper.stalledDebt.address")}
-            address={address}
-            fs="p4"
-          />
+          {address && (
+            <AddressTag
+              label={t("looper.stalledDebt.address")}
+              address={address}
+              fs="p4"
+            />
+          )}
           {notes.filter(Boolean).map((note, i) => (
             <Text
               key={i}

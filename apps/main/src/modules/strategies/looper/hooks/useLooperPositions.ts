@@ -59,6 +59,8 @@ export type LooperPosition = {
   principal: bigint
   // debt base units
   debt: bigint
+  // what it holds of the debt asset, not yet used to repay
+  debtAssetBalance: bigint
   // WAD
   leverage: bigint
   targetLeverage: bigint
@@ -204,6 +206,7 @@ const readPosition = async (
     nav,
     principal,
     debt,
+    debtAssetBalance,
     leverage,
     targetLeverage,
     healthFactor,
@@ -218,6 +221,12 @@ const readPosition = async (
     read("principal"),
     evm.readContract({
       address: pair.variableDebt,
+      abi: ERC20_ABI,
+      functionName: "balanceOf",
+      args: [address],
+    }),
+    evm.readContract({
+      address: pair.debt,
       abi: ERC20_ABI,
       functionName: "balanceOf",
       args: [address],
@@ -250,6 +259,7 @@ const readPosition = async (
     nav,
     principal,
     debt,
+    debtAssetBalance,
     leverage,
     targetLeverage,
     healthFactor,

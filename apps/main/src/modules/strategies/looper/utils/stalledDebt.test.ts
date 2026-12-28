@@ -12,6 +12,7 @@ const LARGE = {
   minIntentAToken: 180,
   collateralPriceUsd: 1.0789,
   debtPriceUsd: 1,
+  received: 0,
 }
 
 describe("getStallTopUp", () => {
@@ -44,6 +45,25 @@ describe("getStallTopUp", () => {
   it("falls back to the debt's smallest swap without a price", () => {
     const input = { ...LARGE, debtPriceUsd: 0 }
     expect(getStallTopUp(input)).toBeCloseTo(193.86 * 1.1)
+  })
+})
+
+describe("getStallTopUp after a transfer", () => {
+  const needed = getStallTopUp(LARGE)
+
+  it("asks only for what is missing", () => {
+    expect(getStallTopUp({ ...LARGE, received: 100 })).toBeCloseTo(needed - 100)
+  })
+
+  it("asks for nothing once the amount shown has arrived, rounded down", () => {
+    const received = Math.floor(needed)
+    expect(getStallTopUp({ ...LARGE, received })).toBe(0)
+  })
+
+  it("never takes less than the whole debt for all of it", () => {
+    const input = { ...LARGE, debtAmount: 5 }
+    expect(getStallTopUp({ ...input, received: 5 })).toBeGreaterThan(0)
+    expect(getStallTopUp({ ...input, received: 5.05 })).toBe(0)
   })
 })
 

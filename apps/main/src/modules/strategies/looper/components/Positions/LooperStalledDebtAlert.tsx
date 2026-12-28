@@ -17,6 +17,7 @@ export const LooperStalledDebtAlert: React.FC<LooperStalledDebtAlertProps> = ({
   const { t } = useTranslation("strategies")
   const { position, collateral, debt, debtAmount, healthFactor } = row
   const { closing } = position
+  const received = Number(formatUnits(position.debtAssetBalance, debt.decimals))
   const amount = getStallTopUp({
     debtAmount,
     healthFactor,
@@ -26,24 +27,40 @@ export const LooperStalledDebtAlert: React.FC<LooperStalledDebtAlertProps> = ({
     ),
     collateralPriceUsd: row.collateralPriceUsd,
     debtPriceUsd: row.debtPriceUsd,
+    received,
   })
   const { symbol } = debt
+  const isReceived = amount === 0
+  const remainingDebt = debtAmount - received
 
   return (
     <LooperTopUpAlert
-      title={t(
-        closing
-          ? "looper.stalledDebt.title"
-          : "looper.stalledDebt.withdrawTitle",
-        { amount, symbol },
-      )}
+      variant={isReceived ? "success" : "warning"}
+      title={
+        isReceived
+          ? t("looper.stalledDebt.receivedTitle", { amount: received, symbol })
+          : t(
+              closing
+                ? "looper.stalledDebt.title"
+                : "looper.stalledDebt.withdrawTitle",
+              { amount, symbol },
+            )
+      }
       asset={debt}
-      steps={t("looper.stalledDebt.steps", { symbol })}
-      address={position.address}
+      steps={
+        isReceived
+          ? t("looper.stalledDebt.receivedSteps")
+          : t("looper.stalledDebt.steps", { symbol })
+      }
+      address={isReceived ? undefined : position.address}
       notes={[
         closing &&
-          amount < debtAmount &&
-          t("looper.stalledDebt.closeAtOnce", { amount: debtAmount, symbol }),
+          !isReceived &&
+          amount < remainingDebt &&
+          t("looper.stalledDebt.closeAtOnce", {
+            amount: remainingDebt,
+            symbol,
+          }),
         t(
           closing
             ? "looper.stalledDebt.leftover"

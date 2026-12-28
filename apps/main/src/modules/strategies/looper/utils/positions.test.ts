@@ -114,6 +114,7 @@ const position = (
   targetLeverage: wad("3"),
   healthFactor: wad("1.5"),
   feeBudget: 0n,
+  debtAssetBalance: 0n,
   ...overrides,
 })
 
