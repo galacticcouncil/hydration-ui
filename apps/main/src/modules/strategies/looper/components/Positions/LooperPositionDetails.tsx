@@ -12,7 +12,6 @@ import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/Br
 import { LooperDetailStat } from "@/modules/strategies/looper/components/Shared/LooperDetailStat"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
-import { Stall } from "@/modules/strategies/looper/config/abi"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import {
   type PositionPrime,
@@ -20,6 +19,7 @@ import {
 } from "@/modules/strategies/looper/hooks/useLooperRewards"
 import { usePositionEntryPrice } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
+import { isDebtStall } from "@/modules/strategies/looper/utils/stalledDebt"
 import { hasOtherParts } from "@/modules/strategies/looper/utils/totalPnl"
 import {
   getLiquidationPrice,
@@ -134,7 +134,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
   return (
     <SDetails>
       <div>
-        {position.stalled === Stall.TailUnfunded && debtAmount > 0 && (
+        {isDebtStall(position.stalled) && debtAmount > 0 && (
           <Box sx={{ gridColumn: "1/-1" }}>
             <LooperStalledDebtAlert row={row} />
           </Box>
