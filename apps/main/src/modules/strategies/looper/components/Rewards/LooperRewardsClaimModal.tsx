@@ -30,5 +30,6 @@ export const LooperRewardsClaimModal: React.FC<
     positions={rewards.earning}
     prime={rewards.prime}
     priceUsd={rewards.primePriceUsd}
+    hasBlockedPrime={rewards.hasBlockedPrime}
   />
 )

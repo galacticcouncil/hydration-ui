@@ -74,6 +74,7 @@ export const PortfolioRewardsModal: FC<PortfolioRewardsModalProps> = ({
                 positions={looper.earning}
                 prime={looper.prime}
                 priceUsd={looper.primePriceUsd}
+                hasBlockedPrime={looper.hasBlockedPrime}
               />
               {looper.isNothingClaimable && (
                 <Text

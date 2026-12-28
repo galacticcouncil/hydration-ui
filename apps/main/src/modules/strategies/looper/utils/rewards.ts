@@ -10,6 +10,7 @@ import {
   erc20Abi,
   formatUnits,
   type Hex,
+  isAddressEqual,
   parseAbi,
 } from "viem"
 
@@ -64,11 +65,22 @@ export type PositionPrimeClaim = {
   heldInPosition: bigint
   ownerPrimeBalance: bigint
   existentialDeposit: bigint
+  isBlocked: boolean
 }
+
+/** A position's `execute` refuses calls to its own collateral and debt tokens. */
+export const isPrimeBlocked = (
+  prime: Hex,
+  loop: { collateral: Hex; debt: Hex },
+) => isAddressEqual(prime, loop.collateral) || isAddressEqual(prime, loop.debt)
 
 type PrimeAmounts = Pick<
   PositionPrimeClaim,
-  "owed" | "heldInPosition" | "ownerPrimeBalance" | "existentialDeposit"
+  | "owed"
+  | "heldInPosition"
+  | "ownerPrimeBalance"
+  | "existentialDeposit"
+  | "isBlocked"
 >
 
 // An empty account can't receive less than the existential deposit.
@@ -76,13 +88,15 @@ const isPrimeClaimed = ({
   owed,
   heldInPosition,
   existentialDeposit,
+  isBlocked,
 }: PrimeAmounts) =>
-  owed > 0n && (owed >= existentialDeposit || heldInPosition > 0n)
+  !isBlocked && owed > 0n && (owed >= existentialDeposit || heldInPosition > 0n)
 
 export const getPrimeForwardAmount = (amounts: PrimeAmounts): bigint => {
   const total =
     amounts.heldInPosition + (isPrimeClaimed(amounts) ? amounts.owed : 0n)
   const forwards =
+    !amounts.isBlocked &&
     total > 0n &&
     (total >= amounts.existentialDeposit || amounts.ownerPrimeBalance > 0n)
 
@@ -197,8 +211,18 @@ type LooperClaimPosition = {
   rewards: ClaimableReward[]
   usd: number
   /** Raw PRIME amounts. */
-  prime?: { forward: bigint; forwardUsd: string; pending: bigint }
+  prime?: {
+    forward: bigint
+    forwardUsd: string
+    pending: bigint
+    owed: bigint
+    isBlocked: boolean
+  }
 }
+
+/** Whether it earned PRIME that it can't pass on to its owner. */
+export const hasBlockedPrime = (prime: LooperClaimPosition["prime"]) =>
+  !!prime?.isBlocked && (prime.owed > 0n || prime.pending > 0n)
 
 type LooperClaimPrime = { id: string; symbol: string; decimals: number }
 
@@ -250,6 +274,7 @@ export const getLooperClaimSummary = <P extends LooperClaimPosition>({
       (sum, p) => sum + (p.prime?.pending ?? 0n),
       0n,
     ),
+    hasBlockedPrime: positions.some(({ prime }) => hasBlockedPrime(prime)),
   }
 }
 

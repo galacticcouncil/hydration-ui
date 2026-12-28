@@ -54,6 +54,8 @@ import {
   getLooperClaimSummary,
   getPositionRewardsListing,
   getPrimeForwardAmount,
+  hasBlockedPrime,
+  isPrimeBlocked,
   type PrimeProgram,
   sumRewardsUsd,
 } from "@/modules/strategies/looper/utils/rewards"
@@ -74,6 +76,8 @@ export type PositionPrime = PositionRewardsProgram & {
   /** Raw PRIME. */
   forward: bigint
   forwardUsd: string
+  /** It can't be passed on, as the position holds or borrows PRIME itself. */
+  isBlocked: boolean
   /** Raw PRIME. */
   pending: bigint
 }
@@ -134,6 +138,7 @@ const useLooperRewardsValue = () => {
                 positions,
                 userIncentives,
                 collateral: params.collateral,
+                debt: params.debt,
                 collateralAssetId: getAssetIdFromAddress(params.collateral),
                 debtAssetId: String(params.debtAssetId),
               }
@@ -190,7 +195,7 @@ const useLooperRewardsValue = () => {
     const summaries = summarizeReserves({ ...reserves, currentTimestamp })
     const now = getRewardsReadTime(pendingReadAt, dataUpdatedAt)
 
-    return data.map(({ positions, collateral, ...position }) => {
+    return data.map(({ positions, collateral, debt, ...position }) => {
       const rewards = summarizeRewards({
         reserves,
         positions,
@@ -238,15 +243,19 @@ const useLooperRewardsValue = () => {
           heldInPosition: account.balance ?? 0n,
           suppliedUsd: supplied?.underlyingBalanceUsd,
         })
+        const isBlocked =
+          !!reward && isPrimeBlocked(reward, { collateral, debt })
         const forward = getPrimeForwardAmount({
           owed: program.owed,
           heldInPosition: program.heldInPosition,
           ownerPrimeBalance: ownerState?.accountBalance ?? 0n,
           existentialDeposit: BigInt(prime.existentialDeposit),
+          isBlocked,
         })
 
         return {
           ...program,
+          isBlocked,
           forward,
           forwardUsd: primePriceUsd
             ? Big(scaleHuman(forward, prime.decimals))
@@ -264,7 +273,8 @@ const useLooperRewardsValue = () => {
       const listing = getPositionRewardsListing({
         rewardsUsd: sumRewardsUsd(rewards),
         primeUsd: positionPrime?.forwardUsd ?? "0",
-        hasPendingPrime: !!positionPrime?.pending,
+        hasPendingPrime:
+          !!positionPrime?.pending || hasBlockedPrime(positionPrime),
       })
 
       return { ...position, rewards, prime: positionPrime, ...listing }
@@ -284,6 +294,7 @@ const useLooperRewardsValue = () => {
     prime,
     primePriceUsd,
     reserves,
+    reward,
     root,
     timelock,
   ])
@@ -388,6 +399,7 @@ const getPrimeCalls = (
     proof: prime.claim?.proof ?? [],
     owed: heldOnly ? 0n : prime.owed,
     heldInPosition: prime.heldInPosition,
+    isBlocked: prime.isBlocked,
   })
 }
 

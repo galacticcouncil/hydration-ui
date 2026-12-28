@@ -13,6 +13,7 @@ import {
   fitsClaimBatch,
   getLooperClaimSummary,
   getPositionRewardsListing,
+  isPrimeBlocked,
   mergeRewards,
   sumRewardsUsd,
 } from "@/modules/strategies/looper/utils/rewards"
@@ -109,6 +110,7 @@ describe("buildPositionPrimeClaimCalls", () => {
     owed: bigint
     heldInPosition?: bigint
     ownerPrimeBalance?: bigint
+    isBlocked?: boolean
   }) =>
     buildPositionPrimeClaimCalls({
       position: POSITION,
@@ -120,6 +122,7 @@ describe("buildPositionPrimeClaimCalls", () => {
       heldInPosition: 0n,
       ownerPrimeBalance: 0n,
       existentialDeposit: ED,
+      isBlocked: false,
       ...amounts,
     })
 
@@ -161,6 +164,16 @@ describe("buildPositionPrimeClaimCalls", () => {
     const calls = build({ owed: 0n, heldInPosition: 12_000n })
     expect(calls).toHaveLength(1)
     expect(forwarded(calls[0]!)).toBe(12_000n)
+  })
+
+  it("is empty for a loop of PRIME itself, whose transfer would fail the batch", () => {
+    const isBlocked = isPrimeBlocked(PRIME, {
+      collateral: address(6),
+      debt: PRIME,
+    })
+    expect(build({ owed: 20_000n, heldInPosition: 3_000n, isBlocked })).toEqual(
+      [],
+    )
   })
 
   it("is empty when nothing is owed or held", () => {
@@ -263,6 +276,14 @@ describe("getLooperClaimSummary", () => {
     addresses: { HOLLAR_TOKEN: address(99) },
   } as unknown as MarketDescriptor
 
+  const primeOf = (forward: bigint, forwardUsd: string, pending = 0n) => ({
+    forward,
+    forwardUsd,
+    pending,
+    owed: forward,
+    isBlocked: false,
+  })
+
   const position = ({
     rewards = [],
     usd,
@@ -272,7 +293,7 @@ describe("getLooperClaimSummary", () => {
     rewards?: ClaimableReward[]
     usd: number
     isClaimable?: boolean
-    prime?: { forward: bigint; forwardUsd: string; pending: bigint }
+    prime?: ReturnType<typeof primeOf>
   }) => ({ rewards, usd, isClaimable, prime })
 
   it("merges GDOT of the same token across claimable positions", () => {
@@ -298,11 +319,6 @@ describe("getLooperClaimSummary", () => {
   })
 
   const PRIME = { id: "1000", symbol: "PRIME", decimals: 12 }
-  const primeOf = (forward: bigint, forwardUsd: string, pending = 0n) => ({
-    forward,
-    forwardUsd,
-    pending,
-  })
 
   it("adds forwarded PRIME as its own row", () => {
     const summary = getLooperClaimSummary({
@@ -389,6 +405,29 @@ describe("getLooperClaimSummary", () => {
       rows: [],
       claimableUsd: 0,
       primePending: 1_000_000_000_000n,
+      hasBlockedPrime: false,
     })
+  })
+
+  it("tells of PRIME that its position can't pass on", () => {
+    const summaryOf = (owed: bigint, pending = 0n) =>
+      getLooperClaimSummary({
+        positions: [
+          position({
+            usd: 1.5,
+            rewards: [reward(20, "0.1", "1.5")],
+            prime: { ...primeOf(0n, "0", pending), owed, isBlocked: true },
+          }),
+        ],
+        prime: PRIME,
+        market: MARKET,
+      })
+
+    expect(summaryOf(5n)).toMatchObject({
+      hasBlockedPrime: true,
+      rows: [{ symbol: "T20" }],
+    })
+    expect(summaryOf(0n, 5n).hasBlockedPrime).toBe(true)
+    expect(summaryOf(0n).hasBlockedPrime).toBe(false)
   })
 })

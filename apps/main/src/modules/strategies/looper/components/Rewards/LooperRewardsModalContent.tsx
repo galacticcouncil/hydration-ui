@@ -32,6 +32,7 @@ export type LooperRewardsModalContentProps = {
   positions: EarningPosition[]
   prime: { symbol: string; decimals: number } | undefined
   priceUsd: string | undefined
+  hasBlockedPrime: boolean
 }
 
 type Tab = "claimable" | "overview"
@@ -44,6 +45,7 @@ export const LooperRewardsModalContent: FC<LooperRewardsModalContentProps> = ({
   positions,
   prime,
   priceUsd,
+  hasBlockedPrime,
 }) => {
   const { t } = useTranslation(["strategies", "common", "borrow"])
   const display = useResolveAssetDisplay()
@@ -173,8 +175,15 @@ export const LooperRewardsModalContent: FC<LooperRewardsModalContentProps> = ({
           </AuthorizedAction>
         </Stack>
       ) : (
+        !hasBlockedPrime && (
+          <Text fs="p6" color={getToken("text.medium")}>
+            {t("looper.rewards.nothingClaimable")}
+          </Text>
+        )
+      )}
+      {prime && hasBlockedPrime && (
         <Text fs="p6" color={getToken("text.medium")}>
-          {t("looper.rewards.nothingClaimable")}
+          {t("looper.rewards.prime.blocked", { symbol: prime.symbol })}
         </Text>
       )}
     </Stack>

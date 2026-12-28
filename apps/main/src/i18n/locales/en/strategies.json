@@ -276,6 +276,7 @@
   "looper.rewards.prime.title": "{{ symbol }} rewards",
   "looper.rewards.prime.perDay": "≈ {{ value, currency }} a day",
   "looper.rewards.prime.claimable": "{{ value, currency }} claimable",
+  "looper.rewards.prime.blocked": "{{ symbol }} earned by a loop that supplies or borrows {{ symbol }} can't be claimed here. Your other rewards aren't affected.",
   "looper.rewards.prime.pendingSnapshot": "Eligible, waiting for the first hourly snapshot",
   "looper.rewards.prime.notEarning": "Not earning",
   "looper.rewards.prime.reason.hollarDebt": "The position has HOLLAR debt",
