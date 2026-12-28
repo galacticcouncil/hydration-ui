@@ -377,6 +377,23 @@ describe("Creation block", () => {
     expect((await history(fork(), 24n)).creationBlock).toBe(400n)
   })
 
+  it("is found through a node whose latest block is behind it", async () => {
+    const created = D + 990n
+    const evm = fakeChain({ times, created })
+    const { getBlock } = evm
+    evm.getBlock = (async (args?: { blockNumber?: bigint }) =>
+      getBlock({ blockNumber: args?.blockNumber ?? D + 980n })) as never
+    expect((await history(evm, 25n)).creationBlock).toBe(created)
+  })
+
+  it("is not guessed, or saved, while the node doesn't have the position", async () => {
+    const created = D + 990n
+    const behind = fakeChain({ times: times.slice(0, 980), created })
+    await expect(history(behind, 26n)).rejects.toThrow("isn't there")
+    const evm = fakeChain({ times, created })
+    expect((await history(evm, 26n)).creationBlock).toBe(created)
+  })
+
   it("is found for a clone created at head", async () => {
     const result = await history(fakeChain({ times, created: D + 999n }), 21n)
     expect(result.creationBlock).toBe(D + 999n)
@@ -1045,6 +1062,17 @@ describe("A closed position", () => {
     ])
   })
 
+  it("isn't saved without a deposit, which an empty history would hide", async () => {
+    const evm = fakeChain({
+      times,
+      created,
+      values: (b) => ({ ...values(b), principal: 0n }),
+    })
+    await expect(readClose(evm, 129n)).rejects.toThrow("deposit")
+    const { address } = position(129n)
+    expect(await readSavedClose(evm, address)).toBeUndefined()
+  })
+
   it("isn't saved when its payout couldn't be read", async () => {
     const chain = (logs: Log[]) => fakeChain({ times, created, values, logs })
     await expect(readClose(chain([]), 106n)).rejects.toThrow("wasn't found")
@@ -1189,8 +1217,8 @@ describe("A read that failed", () => {
           },
         ],
       })
-      const getBlock = vi
-        .spyOn(evm, "getBlock")
+      const getHead = vi
+        .spyOn(evm, "getBlockNumber")
         .mockRejectedValue(new Error("timed out"))
       const observer = new QueryObserver(new QueryClient(), toQuery(evm))
       const read = () => toHistoryReads([observer.getCurrentResult()])[0]!
@@ -1203,12 +1231,12 @@ describe("A read that failed", () => {
       expect(read()).toEqual({ data: undefined, isPending: false })
 
       isPending.length = 0
-      getBlock.mockClear()
+      getHead.mockClear()
       await vi.advanceTimersByTimeAsync(120_000)
-      expect(getBlock).toHaveBeenCalled()
+      expect(getHead).toHaveBeenCalled()
       expect(isPending).not.toContain(true)
 
-      getBlock.mockRestore()
+      getHead.mockRestore()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(read().data).toHaveLength(changes)
       expect(isPending).not.toContain(true)

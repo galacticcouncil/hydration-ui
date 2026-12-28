@@ -95,12 +95,15 @@ export const useLooperStore = create<
     }),
     createZustandStorage({
       name: "looper",
-      version: 4,
+      version: 5,
       schema: looperSchema,
       defaultState,
       migrate: (persisted) => ({
         ...defaultState,
         ...(persisted as Partial<LooperState>),
+        // some were read from a node that was behind
+        creationBlocks: {},
+        closedPositions: {},
       }),
     }),
   ),

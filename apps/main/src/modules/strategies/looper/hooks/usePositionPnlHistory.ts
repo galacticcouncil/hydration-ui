@@ -162,6 +162,10 @@ const readAnchor = async (evm: Evm, block: bigint): Promise<Anchor> => {
   return { block, time }
 }
 
+// getBlock's latest can be dozens of blocks behind on a load-balanced node, before a
+// new position's creation; viem would cache the number for a few seconds
+const readHead = (evm: Evm) => evm.getBlockNumber({ cacheTime: 0 })
+
 // a fork such as lark starts its blocks over, with the factory already there; it
 // can reuse a mainnet position's address, so nothing read from it is saved
 const isForkAt = (head: bigint) => head < LOOPER_FACTORY_DEPLOY_BLOCK
@@ -176,12 +180,18 @@ const findCreationBlock = async (evm: Evm, address: Hex, head: bigint) => {
   if (saved !== undefined) return BigInt(saved)
   let lo = isFork ? 0n : LOOPER_FACTORY_DEPLOY_BLOCK
   let hi = head
+  const hasCode = async (blockNumber: bigint) => {
+    const code = await evm.getCode({ address, blockNumber })
+    return !!code && code !== "0x"
+  }
   while (lo < hi) {
     const mid = (lo + hi) / 2n
-    const code = await evm.getCode({ address, blockNumber: mid })
-    if (code && code !== "0x") hi = mid
+    if (await hasCode(mid)) hi = mid
     else lo = mid + 1n
   }
+  // no block before the head had it, so the node may not have the position yet
+  if (lo === head && !(await hasCode(head)))
+    throw new Error(`The position isn't there at ${head}`)
   creationBlocks.set(address, lo)
   if (!isFork) store.saveCreationBlock(address, Number(lo))
   return lo
@@ -323,8 +333,8 @@ const readWindowLogs = (
 
 const scanPositionEvents = async (evm: Evm, position: PositionRef) => {
   const { eventScans } = cacheOf(evm)
-  const [{ number: head }, oracle] = await Promise.all([
-    evm.getBlock(),
+  const [head, oracle] = await Promise.all([
+    readHead(evm),
     readOracle(evm, position.addressesProvider),
   ])
   const read = (block: bigint) => readPoint(evm, position, oracle, block)
@@ -410,7 +420,7 @@ const readPrimeClaims = async (
 ): Promise<PrimeClaim[]> => {
   const { claimScans } = cacheOf(evm)
   const key = `${distributor}:${address}`
-  const head = await evm.getBlockNumber()
+  const head = await readHead(evm)
   const scanned = claimScans.get(key)
   if (scanned && scanned.to.block >= head) return scanned.claims
 
@@ -581,6 +591,9 @@ const retryUnread = ({
   state: { data?: PrincipalStep[] }
 }) => (data && !hasUnreadClose(data) ? false : millisecondsInMinute)
 
+const retryFailed = ({ state: { data } }: { state: { data?: unknown } }) =>
+  data === undefined ? millisecondsInMinute : false
+
 export const positionPrincipalHistoryQuery = (
   evm: Evm,
   position: PositionRef,
@@ -652,6 +665,8 @@ const readClose = async (
   const steps = await addPayouts(changes, events, (hash) =>
     readReceiptPayout(evm, position, pool, hash),
   )
+  if (!steps[0]?.principal)
+    throw new Error("The deposit of a closed position wasn't found")
   return { steps, head: latest.block }
 }
 
@@ -812,6 +827,7 @@ export const positionEntryPriceQuery = (
       )
     },
     staleTime: Infinity,
+    refetchInterval: retryFailed,
   })
 
 /** Holds once the position is settled: a running ramp still moves its last state. */
@@ -829,6 +845,7 @@ export const positionPrincipalChangesQuery = (
     ],
     queryFn: () => readEntryChanges(evm, position, principal),
     staleTime: Infinity,
+    refetchInterval: retryFailed,
   })
 
 export const positionPnlHistoryQuery = (
@@ -845,7 +862,7 @@ export const positionPnlHistoryQuery = (
     ],
     queryFn: async (): Promise<PnlHistory> => {
       const [latest, oracle] = await Promise.all([
-        evm.getBlock(until === undefined ? undefined : { blockNumber: until }),
+        evm.getBlock({ blockNumber: until ?? (await readHead(evm)) }),
         readOracle(evm, position.addressesProvider),
       ])
       const head = { block: latest.number, time: Number(latest.timestamp) }
@@ -892,6 +909,7 @@ export const positionPnlHistoryQuery = (
       }
     },
     staleTime: Infinity,
+    refetchInterval: retryFailed,
   })
 
 const toRef = (
