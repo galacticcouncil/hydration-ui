@@ -16,9 +16,14 @@ import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { getShownSize } from "@/modules/strategies/looper/utils/positions"
-import { getEntryCost } from "@/modules/strategies/looper/utils/projection"
+import {
+  getBuildBorrow,
+  getEntryCost,
+} from "@/modules/strategies/looper/utils/projection"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { toLooperBps } from "@/states/looperSettings"
+
+const QUOTED_DIGITS = 4
 
 type LooperDepositSummaryProps = {
   pair: LooperPair
@@ -46,13 +51,34 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
   const debt = display(pair.debtAssetId)
 
   const nav = Number(formatUnits(position.nav, collateral.decimals))
-  const leverage = Number(formatUnits(position.targetLeverage, WAD_DECIMALS))
+  const size = nav * Number(formatUnits(position.leverage, WAD_DECIMALS))
   const priceInDebt = debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
   const deposited = Number(amount || 0)
-  const borrowed = deposited * (leverage - 1) * priceInDebt
+  const borrowed =
+    deposited > 0 && priceInDebt > 0
+      ? getBuildBorrow({
+          amount: deposited,
+          size,
+          debt: Number(formatUnits(position.debt, debt.decimals)),
+          targetLeverage: Number(
+            formatUnits(position.targetLeverage, WAD_DECIMALS),
+          ),
+          tradeLimit: slippage / 100,
+          minIntentDebt: Number(
+            formatUnits(position.minIntentDebt, debt.decimals),
+          ),
+          minIntentAToken: Number(
+            formatUnits(position.minIntentAToken, collateral.decimals),
+          ),
+          collateralPriceInDebt: priceInDebt,
+        })
+      : 0
 
   const [debouncedBorrowed] = useDebouncedValue(
-    borrowed > 0 ? borrowed.toFixed(debt.decimals) : "",
+    // interest changes it every block; a few digits keep the quote's key stable
+    borrowed > 0
+      ? Number(borrowed.toPrecision(QUOTED_DIGITS)).toFixed(debt.decimals)
+      : "",
   )
   const { data: quote, isLoading } = useQuery(
     bestSellQuery(rpc, {
@@ -61,14 +87,15 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
       amountIn: debouncedBorrowed,
     }),
   )
-  const entryCost = quote
-    ? getEntryCost({
-        amount: deposited,
-        debt: Number(debouncedBorrowed),
-        quotedOut: Number(formatUnits(quote.amountOut, collateral.decimals)),
-        collateralPriceInDebt: priceInDebt,
-      }).cost
-    : 0
+  const entryCost =
+    quote && borrowed > 0
+      ? getEntryCost({
+          amount: deposited,
+          debt: Number(debouncedBorrowed),
+          quotedOut: Number(formatUnits(quote.amountOut, collateral.decimals)),
+          collateralPriceInDebt: priceInDebt,
+        }).cost
+      : 0
 
   if (!(deposited > 0)) return null
 
@@ -80,9 +107,10 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
     })
 
   const newNav = nav + deposited - entryCost
+  const bought = borrowed > 0 ? borrowed / priceInDebt - entryCost : 0
   const newSize = getShownSize(pair, {
     nav: newNav,
-    leverage,
+    leverage: (size + deposited + bought) / newNav,
     collateral,
     debt,
     collateralPriceUsd,
@@ -102,7 +130,8 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
           tooltip={t("looper.open.entryTooltip")}
           content={
             <LooperSwapResult
-              value={-entryCost}
+              // not -0, which would show its sign
+              value={0 - entryCost}
               base={deposited}
               symbol={collateral.symbol}
             />

@@ -125,6 +125,49 @@ export const getIntentFloors = ({
   }
 }
 
+/**
+ * In the debt asset: what the build after a deposit borrows, as LooperLogic._rung does.
+ * It re-levers the whole position, and stops at the first swap under the minimum.
+ */
+export const getBuildBorrow = ({
+  amount,
+  size,
+  debt,
+  targetLeverage,
+  tradeLimit,
+  minIntentDebt,
+  minIntentAToken,
+  collateralPriceInDebt,
+}: {
+  // collateral
+  amount: number
+  size: number
+  // debt
+  debt: number
+  targetLeverage: number
+  // fraction: 0.05 is 5%
+  tradeLimit: number
+  // debt
+  minIntentDebt: number
+  // collateral
+  minIntentAToken: number
+  collateralPriceInDebt: number
+}) => {
+  const debtShare = (targetLeverage - 1) / targetLeverage
+  const minSwap = Math.max(
+    minIntentDebt,
+    (minIntentAToken * collateralPriceInDebt) / (1 - tradeLimit),
+  )
+  const firstSwap = (size + amount) * collateralPriceInDebt * debtShare - debt
+  if (firstSwap <= 0 || firstSwap < minSwap) return 0
+  // what a swap buys is collateral for the next one, debtShare times its size
+  const swaps =
+    minSwap > 0
+      ? Math.floor(Math.log(minSwap / firstSwap) / Math.log(debtShare)) + 1
+      : Infinity
+  return (firstSwap * (1 - debtShare ** swaps)) / (1 - debtShare)
+}
+
 // In collateral; negative for a gain. One quote covers the whole debt, so it
 // overstates the price impact on thin pools a little.
 export const getEntryCost = ({

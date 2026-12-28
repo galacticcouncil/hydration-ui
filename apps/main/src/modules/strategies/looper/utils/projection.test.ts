@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   getBestNetApy,
+  getBuildBorrow,
   getCloseValue,
   getEntryCost,
   getExitCost,
@@ -475,6 +476,43 @@ describe("getExitCost", () => {
         collateralPriceInDebt: 0,
       }),
     ).toBeNull()
+  })
+})
+
+describe("getBuildBorrow", () => {
+  // 100 at 3x and $2, $400 owed
+  const base = {
+    size: 300,
+    debt: 400,
+    targetLeverage: 3,
+    tradeLimit: 0.01,
+    minIntentDebt: 0,
+    minIntentAToken: 0,
+    collateralPriceInDebt: 2,
+  }
+
+  it("borrows for the deposit when the position is at its target", () => {
+    expect(getBuildBorrow({ ...base, amount: 10 })).toBeCloseTo(40, 6)
+  })
+
+  it("also re-levers what a price move has moved", () => {
+    // at $2.20 the equity is 260 / 2.2, which 3x takes 2 x $260 of debt for
+    const input = { ...base, amount: 0, collateralPriceInDebt: 2.2 }
+    expect(getBuildBorrow(input)).toBeCloseTo(120, 6)
+    const over = { ...base, amount: 1, collateralPriceInDebt: 1.8 }
+    expect(getBuildBorrow(over)).toBe(0)
+  })
+
+  it("stops at the first swap under either minimum", () => {
+    // the first swap is $13.33, the next $8.89
+    expect(
+      getBuildBorrow({ ...base, amount: 10, minIntentDebt: 10 }),
+    ).toBeCloseTo(13.333, 3)
+    expect(getBuildBorrow({ ...base, amount: 10, minIntentDebt: 14 })).toBe(0)
+    // 6.65 of collateral takes $13.43 at a 1% limit
+    expect(getBuildBorrow({ ...base, amount: 10, minIntentAToken: 6.65 })).toBe(
+      0,
+    )
   })
 })
 
