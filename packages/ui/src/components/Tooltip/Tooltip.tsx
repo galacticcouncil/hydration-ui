@@ -74,17 +74,18 @@ export const Tooltip = ({
 
   if (isMobile && size !== "small") {
     const swallow = (e: React.MouseEvent | React.PointerEvent) => {
-      if (preventDefault) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
+      e.preventDefault()
+      e.stopPropagation()
     }
     // not on pointer down: the same tap's click would land on the overlay and
     // close the drawer again
     const openDrawer = (e: React.MouseEvent) => {
+      // the tap only explains: it must not toggle a label's control or follow
+      // a clickable card
       swallow(e)
       setOpen(true)
     }
+    const onPointerDown = preventDefault ? swallow : undefined
 
     const drawer = (
       <Drawer
@@ -105,7 +106,7 @@ export const Tooltip = ({
             gap="xs"
             asChild
             onClick={openDrawer}
-            onPointerDown={swallow}
+            onPointerDown={onPointerDown}
           >
             {children || <TooltipIcon color={iconColor} />}
           </Flex>
@@ -118,7 +119,7 @@ export const Tooltip = ({
       <>
         <ButtonTransparent
           onClick={openDrawer}
-          onPointerDown={swallow}
+          onPointerDown={onPointerDown}
           sx={{ justifyContent: "start", color: iconColor }}
         >
           {children || <TooltipIcon color={iconColor} />}
