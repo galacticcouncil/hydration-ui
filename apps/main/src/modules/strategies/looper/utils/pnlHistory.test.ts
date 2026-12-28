@@ -46,6 +46,23 @@ describe("toCostSteps", () => {
   })
 })
 
+it("counts a top-up of a stalled unwind as a deposit, not as profit", () => {
+  const base = { principal: 100n, price: 2n * USD, debtPrice: USD }
+  const steps = toCostSteps([
+    { ...base, block: 1n, nav: 100n },
+    { ...base, block: 5n, nav: 130n, topUp: 30n },
+    {
+      ...base,
+      block: 9n,
+      nav: 0n,
+      principal: 0n,
+      payout: { collateral: 130n, debt: 0n },
+    },
+  ])
+  expect(steps.map((step) => toCost(step, 0))).toEqual([200, 260, 0])
+  expect(toRealized(steps[2], 0)).toBe(0)
+})
+
 describe("realized PnL", () => {
   // 3.lark-like stable loop: 100 deposited, 40 withdrawn at an equity of 101.7
   // after the unwind; the contract keeps principal x (equity - payout) / equity

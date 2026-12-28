@@ -18,6 +18,7 @@ import {
   ERC20_TRANSFER_EVENT,
   Ladder,
   LOOPER_POSITION_ABI,
+  Stall,
 } from "@/modules/strategies/looper/config/abi"
 import { LOOPER_FACTORY_DEPLOY_BLOCK } from "@/modules/strategies/looper/config/pairs"
 import { type TProviderContext } from "@/providers/rpcProvider"
@@ -96,6 +97,9 @@ type State = {
   leverage?: bigint
   ladder?: Ladder
   nonce?: bigint
+  stalled?: Stall
+  // the debt asset it holds
+  cash?: bigint
 }
 
 const NOTHING: State = { price: 0n, debtPrice: 0n, nav: 0n, principal: 0n }
@@ -132,6 +136,11 @@ const positionEventsAt = (before: State, after: State) => {
     events.push({
       eventName: "Withdrawn",
       args: { requested: 1n, paid: before.principal - after.principal },
+    })
+  if (after.stalled && after.stalled !== before.stalled)
+    events.push({
+      eventName: "LadderStopped",
+      args: { reason: BigInt(after.stalled), remainder: 0n },
     })
   if (before.ladder === Ladder.Ramp && after.ladder !== Ladder.Ramp)
     events.push({
@@ -246,10 +255,13 @@ const fakeChain = ({
         | "getAssetPrice"
         | "getPriceOracle"
         | "getCurrentBlockTimestamp"
+        | "balanceOf"
+        | "decimals"
       args?: unknown[]
       blockNumber?: bigint
     }) => {
       if (functionName === "getPriceOracle") return "0xoracle"
+      if (functionName === "decimals") return 2
       const b = at(blockNumber)
       if (functionName === "getCurrentBlockTimestamp")
         return BigInt(times[Number(b - first)]!)
@@ -258,6 +270,7 @@ const fakeChain = ({
       if (functionName === "getAssetPrice")
         return values(b)[args?.[0] === DEBT ? "debtPrice" : "price"]
       if (functionName === "nonce") return values(b).nonce ?? 0n
+      if (functionName === "balanceOf") return values(b).cash ?? 0n
       return values(b)[functionName]
     },
   } as unknown as TProviderContext["evm"]
@@ -1081,6 +1094,123 @@ describe("A closed position", () => {
       collateral: 97n,
       debt: 5n,
     })
+  })
+})
+
+describe("A top-up of a stalled unwind", () => {
+  const times = blockTimes(DEC16, 10_000, [3])
+  const created = D + 1000n
+  const requested = D + 4000n
+  const stopped = D + 4100n
+  const sent = D + 5000n
+  const sentAgain = D + 5200n
+  const resumed = D + 6000n
+
+  // each 100 of the debt asset is worth 50 of the collateral
+  const chain = ({
+    left,
+    length = 10_000,
+    logs,
+  }: {
+    left: bigint
+    length?: number
+    logs?: Log[]
+  }) =>
+    fakeChain({
+      times: times.slice(0, length),
+      created,
+      logs,
+      values: (b) => {
+        const isStalled = b >= stopped && b < resumed
+        const cash = !isStalled || b < sent ? 0n : b < sentAgain ? 100n : 140n
+        return {
+          price: 2n,
+          debtPrice: 1n,
+          leverage: 1n,
+          nav: b < resumed ? 200n + cash / 2n : left,
+          principal: b < resumed ? 100n : left,
+          nonce: b < requested ? 1n : b < resumed ? 2n : 3n,
+          ladder: b >= requested && b < resumed ? Ladder.Unwind : Ladder.None,
+          stalled: isStalled ? Stall.TailUnfunded : Stall.None,
+          cash,
+        }
+      },
+    })
+  const topUpsOf = (steps: { block: bigint; topUp?: bigint }[]) =>
+    steps.map(({ block, topUp }) => [block, topUp])
+  const TOP_UPS = [
+    [sent, 50n],
+    [sentAgain, 20n],
+  ]
+
+  it("is in the history before Resume is pressed, and after", async () => {
+    expect(
+      topUpsOf(
+        await principalHistory(chain({ left: 60n, length: 5500 }), 100n, 400n),
+      ),
+    ).toEqual([[created, undefined], ...TOP_UPS])
+    expect(
+      topUpsOf(await principalHistory(chain({ left: 60n }), 60n, 401n)),
+    ).toEqual([[created, undefined], ...TOP_UPS, [resumed, undefined]])
+  })
+
+  it("is part of the withdrawal it finished", async () => {
+    const query = positionPrincipalChangesQuery(
+      chain({ left: 60n }),
+      position(402n),
+      60n,
+    )
+    if (typeof query.queryFn !== "function")
+      throw new Error("Expected query function")
+    const [deposit, withdrawal] = await query.queryFn({} as never)
+    expect(deposit!.topUps).toEqual([])
+    expect(topUpsOf(withdrawal!.topUps as never)).toEqual(TOP_UPS)
+  })
+
+  it("is kept with a close, and read back after a reload", async () => {
+    const { address } = position(403n)
+    const query = (evm: TProviderContext["evm"]) =>
+      new QueryClient().fetchQuery(
+        positionCloseQuery(
+          evm,
+          {
+            address,
+            nonce: 3n,
+            pair: {
+              collateralAssetId: "15",
+              debtAssetId: "5",
+              collateral: addressOf(0xc0),
+              debt: DEBT,
+            },
+          },
+          { POOL, POOL_ADDRESSES_PROVIDER: "0xad" },
+        ),
+      )
+    const evm = chain({
+      left: 0n,
+      logs: [
+        {
+          block: resumed,
+          address: POOL,
+          event: "Withdraw",
+          args: {
+            reserve: addressOf(0xc0),
+            user: address,
+            to: addressOf(0x40),
+            amount: 270n,
+          },
+        },
+      ],
+    })
+    const steps = await query(evm)
+    expect(topUpsOf(steps)).toEqual([
+      [created, undefined],
+      ...TOP_UPS,
+      [resumed, undefined],
+    ])
+    const getCode = vi.spyOn(evm, "getCode")
+    expect(await query(evm)).toEqual(steps)
+    expect(getCode).not.toHaveBeenCalled()
   })
 })
 

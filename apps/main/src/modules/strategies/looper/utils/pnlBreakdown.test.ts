@@ -126,6 +126,23 @@ describe("getPnlParts", () => {
     expect(sum(values(parts))).toBeCloseTo(kept * 50_000 - 20_000, 1)
   })
 
+  it("doesn't count what was sent to a stalled withdrawal as its gain", () => {
+    // $10k sent at $50k repays debt, then half of everything is paid out
+    const kept = (Number(later.nav) / 1e8 + 0.2) / 2
+    const withdrawn: PrincipalChange = {
+      held: units(1),
+      principal: units(0.5),
+      price: usd(50_000),
+      debtPrice: usd(1),
+      before: later,
+      after: state(kept + 0.8, 40_000, 50_000),
+      topUps: [{ topUp: units(0.2), price: usd(50_000), debtPrice: usd(1) }],
+    }
+    const parts = partsOf([opened, withdrawn], live(withdrawn.after))
+    expect(parts.withdrawal).toBeCloseTo(0, 0)
+    expect(sum(values(parts))).toBeCloseTo(kept * 50_000 - 25_000, 1)
+  })
+
   const vdot: PrincipalChange = {
     held: 0n,
     principal: units(100),

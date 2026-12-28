@@ -1,4 +1,4 @@
-import { mapValues } from "remeda"
+import { mapValues, sumBy } from "remeda"
 
 import {
   type EntryState,
@@ -22,6 +22,8 @@ export type PrincipalChange = {
   debtPrice: bigint
   before: EntryState | null
   after: EntryState
+  // what was sent to its unwind when that stalled, in collateral base units
+  topUps?: ({ topUp: bigint } & Prices)[]
 }
 
 export const PNL_PARTS = [
@@ -113,9 +115,17 @@ export const getPnlParts = (
       }
     } else if (principal > 0n) {
       const kept = Number(principal) / Number(held)
+      const sent = (unit: CostUnit) =>
+        sumBy(
+          change.topUps ?? [],
+          ({ topUp, ...prices }) =>
+            Number(topUp) * toUnitPrices(prices, unit).price,
+        )
+      cost = { usd: cost.usd + sent("usd"), debt: cost.debt + sent("debt") }
       const unwound = {
         ...parts,
-        withdrawal: parts.withdrawal + after.equity / kept - equity,
+        withdrawal:
+          parts.withdrawal + after.equity / kept - equity - sent(unit),
       }
       parts = mapValues(unwound, (value) => value * kept)
       cost = mapValues(cost, (value) => value * kept)

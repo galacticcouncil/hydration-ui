@@ -12,10 +12,11 @@ import {
   secondsInDay,
   secondsInHour,
 } from "date-fns/constants"
-import { mapValues, pick, unique } from "remeda"
+import { mapValues, pick, sortBy, unique } from "remeda"
 import {
   createPublicClient,
   custom,
+  erc20Abi,
   fallback,
   getAbiItem,
   type Hex,
@@ -57,6 +58,7 @@ import {
 } from "@/modules/strategies/looper/utils/closePayout"
 import {
   type CounterPoint,
+  type CounterStep,
   findCounterSteps,
 } from "@/modules/strategies/looper/utils/counterSteps"
 import { getEntryPrice } from "@/modules/strategies/looper/utils/entryPrice"
@@ -69,6 +71,7 @@ import {
   decodePositionEvents,
   type PositionEvent,
 } from "@/modules/strategies/looper/utils/positionEvents"
+import { isDebtStall } from "@/modules/strategies/looper/utils/stalledDebt"
 import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { type SavedClosedPosition, useLooperStore } from "@/states/looper"
 
@@ -101,6 +104,8 @@ type ScanPoint = PnlHistoryPoint & StatePoint
 export type PrincipalStep = PnlHistoryPoint & {
   // base units of each asset
   payout?: { collateral: bigint; debt: bigint }
+  // the debt asset sent to a stalled unwind, in collateral base units at this block
+  topUp?: bigint
 }
 
 export type PnlHistory = {
@@ -389,6 +394,80 @@ const isPrincipalEvent = ({ eventName }: PositionEvent) =>
   eventName === "Withdrawn" ||
   eventName === "Closed"
 
+/**
+ * A stop for want of the debt asset leaves none of it in the position, so what it
+ * holds before its next event was sent to it.
+ * ponytail: misses a top-up in the same block as its Resume; read the transfers then.
+ */
+const findTopUps = async (
+  evm: Evm,
+  { address, debt }: PositionRef,
+  events: PositionEvent[],
+  head: bigint,
+): Promise<CounterStep[]> => {
+  const read = async (block: bigint): Promise<CounterPoint> => ({
+    block,
+    value: await evm.readContract({
+      address: debt,
+      abi: erc20Abi,
+      functionName: "balanceOf",
+      args: [address],
+      blockNumber: block,
+    }),
+  })
+  const topUps = await Promise.all(
+    events.map(async (event, i) => {
+      if (
+        event.eventName !== "LadderStopped" ||
+        !isDebtStall(event.args.reason)
+      )
+        return []
+      const last = (events[i + 1]?.blockNumber ?? head + 1n) - 1n
+      if (last < event.blockNumber) return []
+      return findCounterSteps(
+        { block: event.blockNumber - 1n, value: 0n },
+        await read(last),
+        read,
+      )
+    }),
+  )
+  return topUps.flat()
+}
+
+const readTopUps = async (
+  evm: Evm,
+  position: PositionRef,
+  events: PositionEvent[],
+  head: bigint,
+  read: (block: bigint) => Promise<PnlHistoryPoint>,
+) => {
+  const topUps = await findTopUps(evm, position, events, head)
+  if (!topUps.length) return []
+  const readUnit = async (address: Hex) =>
+    10n **
+    BigInt(
+      await evm.readContract({
+        address,
+        abi: erc20Abi,
+        functionName: "decimals",
+      }),
+    )
+  const [collateralUnit, debtUnit] = await Promise.all([
+    readUnit(position.collateral),
+    readUnit(position.debt),
+  ])
+  return Promise.all(
+    topUps.map(async ({ block, amount }) => {
+      const point = await read(block)
+      const { price, debtPrice } = point
+      if (!price || !debtPrice)
+        throw new Error(`The top-up at ${block} has no price`)
+      const topUp = (amount * debtPrice * collateralUnit) / (price * debtUnit)
+      return { ...point, topUp }
+    }),
+  )
+}
+
 const readPrincipalHistory = async (
   evm: Evm,
   position: PositionRef,
@@ -400,8 +479,11 @@ const readPrincipalHistory = async (
   const blocks = unique(
     events.filter(isPrincipalEvent).map(({ blockNumber }) => blockNumber),
   )
-  const changes = await Promise.all(blocks.map(read))
-  return { changes, events, latest, read }
+  const [changes, topUps] = await Promise.all([
+    Promise.all(blocks.map(read)),
+    readTopUps(evm, position, events, latest.block, read),
+  ])
+  return { changes, topUps, events, latest, read }
 }
 
 export type PrimeClaim = {
@@ -488,12 +570,19 @@ const readReceiptPayout = async (
   ...args: Parameters<typeof readCloseReceipt>
 ) => pick(await readCloseReceipt(...args), ["collateral", "debt"])
 
-const addPayouts = (
-  changes: PnlHistoryPoint[],
-  events: PositionEvent[],
+const toPrincipalSteps = async (
+  {
+    changes,
+    topUps,
+    events,
+  }: {
+    changes: PnlHistoryPoint[]
+    topUps: PrincipalStep[]
+    events: PositionEvent[]
+  },
   readPayout: (hash: Hex) => Promise<PrincipalStep["payout"]>,
-): Promise<PrincipalStep[]> =>
-  Promise.all(
+): Promise<PrincipalStep[]> => {
+  const paid = await Promise.all(
     // the contract lets a closed position be opened again, so there can be more
     // than one
     changes.map(async (change) => {
@@ -514,6 +603,8 @@ const addPayouts = (
       }
     }),
   )
+  return sortBy([...paid, ...topUps], ({ block }) => block)
+}
 
 const isLadderEnd = ({ eventName }: PositionEvent) =>
   eventName === "LadderCompleted" || eventName === "LadderStopped"
@@ -523,7 +614,7 @@ const readEntryChanges = async (
   position: PositionRef,
   principal: bigint,
 ): Promise<PrincipalChange[]> => {
-  const { changes, events, latest, read } = await readPrincipalHistory(
+  const { changes, topUps, events, latest, read } = await readPrincipalHistory(
     evm,
     position,
     principal,
@@ -572,7 +663,8 @@ const readEntryChanges = async (
         if (!previous) return null
         if (isDeposit) return readState(block - 1n)
         // the contract changes the principal only once the unwind is done
-        const request = events.findLast(
+        // and a stalled one can be requested again
+        const request = events.find(
           (event) =>
             event.blockNumber > previous.block &&
             event.blockNumber <= block &&
@@ -580,7 +672,15 @@ const readEntryChanges = async (
         )
         return request ? readState(request.blockNumber - 1n) : previous
       }
-      return { ...step, before: await readBefore(), after: after[i]! }
+      return {
+        ...step,
+        before: await readBefore(),
+        after: after[i]!,
+        topUps: topUps.filter(
+          (topUp) =>
+            topUp.block <= block && topUp.block > (changes[i - 1]?.block ?? 0n),
+        ),
+      }
     }),
   )
 }
@@ -594,11 +694,14 @@ const retryUnread = ({
 const retryFailed = ({ state: { data } }: { state: { data?: unknown } }) =>
   data === undefined ? millisecondsInMinute : false
 
+const LADDER_REFETCH_MS = 15_000
+
 export const positionPrincipalHistoryQuery = (
   evm: Evm,
   position: PositionRef,
   pool: Hex,
   principal: bigint,
+  isUnwinding = false,
 ) =>
   queryOptions({
     queryKey: [
@@ -608,12 +711,8 @@ export const positionPrincipalHistoryQuery = (
       principal.toString(),
     ],
     queryFn: async (): Promise<PrincipalStep[]> => {
-      const { changes, events } = await readPrincipalHistory(
-        evm,
-        position,
-        principal,
-      )
-      return addPayouts(changes, events, (hash) =>
+      const history = await readPrincipalHistory(evm, position, principal)
+      return toPrincipalSteps(history, (hash) =>
         readReceiptPayout(evm, position, pool, hash).catch((error) => {
           console.error(`The payout of ${hash} couldn't be read`, error)
           return undefined
@@ -621,24 +720,33 @@ export const positionPrincipalHistoryQuery = (
       )
     },
     staleTime: Infinity,
-    refetchInterval: retryUnread,
+    // a top-up of a stalled unwind leaves the principal, and so the key, as it was
+    refetchInterval: isUnwinding ? LADDER_REFETCH_MS : retryUnread,
   })
 
 type SavedStep = SavedClosedPosition["steps"][number]
 
-const toSavedStep = ({ time, payout, ...step }: PrincipalStep): SavedStep => ({
+const toSavedStep = ({
+  time,
+  payout,
+  topUp,
+  ...step
+}: PrincipalStep): SavedStep => ({
   time,
   ...mapValues(step, String),
+  ...(topUp && { topUp: topUp.toString() }),
   ...(payout && { payout: mapValues(payout, String) }),
 })
 
 const fromSavedStep = ({
   time,
   payout,
+  topUp,
   ...step
 }: SavedStep): PrincipalStep => ({
   time,
   ...mapValues(step, BigInt),
+  ...(topUp && { topUp: BigInt(topUp) }),
   ...(payout && { payout: mapValues(payout, BigInt) }),
 })
 
@@ -657,17 +765,13 @@ const readClose = async (
   position: PositionRef,
   pool: Hex,
 ): Promise<{ steps: PrincipalStep[]; head: bigint }> => {
-  const { changes, events, latest } = await readPrincipalHistory(
-    evm,
-    position,
-    0n,
-  )
-  const steps = await addPayouts(changes, events, (hash) =>
+  const history = await readPrincipalHistory(evm, position, 0n)
+  const steps = await toPrincipalSteps(history, (hash) =>
     readReceiptPayout(evm, position, pool, hash),
   )
   if (!steps[0]?.principal)
     throw new Error("The deposit of a closed position wasn't found")
-  return { steps, head: latest.block }
+  return { steps, head: history.latest.block }
 }
 
 export const positionCloseQuery = (
@@ -770,8 +874,6 @@ const readPositionActivity = async (
   )
 }
 
-const ACTIVITY_REFETCH_MS = 15_000
-
 /** @param decimals the collateral's */
 export const positionActivityQuery = (
   evm: Evm,
@@ -793,7 +895,7 @@ export const positionActivityQuery = (
     staleTime: millisecondsInMinute,
     // a ladder finishes on its own, without a transaction from this app
     refetchInterval: ({ state: { data } }) =>
-      data?.some(isUnfinished) ? ACTIVITY_REFETCH_MS : false,
+      data?.some(isUnfinished) ? LADDER_REFETCH_MS : false,
   })
 
 export const positionEntryPriceQuery = (
@@ -961,6 +1063,7 @@ export const usePositionPrincipalHistories = (
         toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
         market.addresses.POOL,
         position.principal,
+        position.ladder === Ladder.Unwind,
       ),
       enabled: isReady && enabled,
     })),

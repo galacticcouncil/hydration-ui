@@ -83,7 +83,7 @@ type StepDecimals = { collateral: number; debt: number }
 export const toCostSteps = (
   changes: Pick<
     PrincipalStep,
-    "block" | "nav" | "principal" | "price" | "debtPrice" | "payout"
+    "block" | "nav" | "principal" | "price" | "debtPrice" | "payout" | "topUp"
   >[],
   unit: CostUnit = "usd",
   // only a payout in the debt asset needs them
@@ -100,10 +100,11 @@ export const toCostSteps = (
     const { block, nav, principal } = change
     const price = toStepPrice(change, unit)
     if (principal >= held) {
-      const worth = toWorth(principal - held, price)
+      const added = principal - held + (change.topUp ?? 0n)
+      const worth = toWorth(added, price)
       cost = add(cost, worth)
       depositedCost = add(depositedCost, worth)
-      deposited += principal - held
+      deposited += added
     } else {
       const kept: bigint | null =
         principal === 0n ? 0n : cost && (cost * principal) / held

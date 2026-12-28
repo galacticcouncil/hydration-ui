@@ -32,6 +32,7 @@ const closedPositionSchema = z.object({
       payout: z
         .object({ collateral: bigintSchema, debt: bigintSchema })
         .optional(),
+      topUp: bigintSchema.optional(),
     }),
   ),
 })
