@@ -26,10 +26,12 @@ import {
 } from "viem"
 
 import {
+  AAVE_LIQUIDATION_EVENT,
   AAVE_ORACLE_ABI,
   DISTRIBUTOR_CLAIMS_ABI,
   Ladder,
   LOOPER_POSITION_ABI,
+  SCALED_BALANCE_ABI,
   Stall,
 } from "@/modules/strategies/looper/config/abi"
 import { LOOPER_QUERY_KEY_PREFIX } from "@/modules/strategies/looper/config/constants"
@@ -540,6 +542,79 @@ const readPrimeClaims = async (
   return all
 }
 
+export type Liquidation = {
+  block: bigint
+  transactionHash: Hex
+  // collateral base units
+  amount: bigint
+  // debt base units
+  repaid: bigint
+}
+
+// about 4 minutes; swaps of a running ladder are closer together
+const MIN_QUIET_BLOCKS = 100n
+
+/**
+ * The position lowers its debt only together with an event of its own, so in between
+ * either a liquidation did, or someone who repaid it.
+ * ponytail: misses one between two swaps of a running ladder; drop the minimum then.
+ */
+const findOutsideRepayments = async (
+  evm: Evm,
+  { address }: PositionRef,
+  pool: Hex,
+  events: PositionEvent[],
+  head: bigint,
+): Promise<{ block: bigint; liquidation?: Liquidation }[]> => {
+  const quiet = events.flatMap(({ blockNumber: from }, i) => {
+    const to = (events[i + 1]?.blockNumber ?? head + 1n) - 1n
+    return to - from >= MIN_QUIET_BLOCKS ? [{ from, to }] : []
+  })
+  if (!quiet.length) return []
+  const { variableDebt } = await evm.readContract({
+    address,
+    abi: LOOPER_POSITION_ABI,
+    functionName: "params",
+  })
+  // interest doesn't change it, and negated it only grows, as a counter does
+  const read = async (block: bigint): Promise<CounterPoint> => ({
+    block,
+    value: -(await evm.readContract({
+      address: variableDebt,
+      abi: SCALED_BALANCE_ABI,
+      functionName: "scaledBalanceOf",
+      args: [address],
+      blockNumber: block,
+    })),
+  })
+  const steps = await Promise.all(
+    quiet.map(async ({ from, to }) =>
+      findCounterSteps(...(await Promise.all([read(from), read(to)])), read),
+    ),
+  )
+  return Promise.all(
+    steps.flat().map(async ({ block }) => {
+      const [log] = await evm.getLogs({
+        address: pool,
+        event: AAVE_LIQUIDATION_EVENT,
+        args: { user: address },
+        fromBlock: block,
+        toBlock: block,
+        strict: true,
+      })
+      return {
+        block,
+        liquidation: log && {
+          block,
+          transactionHash: log.transactionHash,
+          amount: log.args.liquidatedCollateralAmount,
+          repaid: log.args.debtToCover,
+        },
+      }
+    }),
+  )
+}
+
 // each history takes some twenty reads in a row; a wallet with dozens of closed
 // positions would otherwise crowd out what its open ones need
 const CLOSE_LANES = 3
@@ -613,6 +688,8 @@ const readEntryChanges = async (
   evm: Evm,
   position: PositionRef,
   principal: bigint,
+  // to also find the repayments from outside, which no deposit's price needs
+  pool?: Hex,
 ): Promise<PrincipalChange[]> => {
   const { changes, topUps, events, latest, read } = await readPrincipalHistory(
     evm,
@@ -660,7 +737,7 @@ const readEntryChanges = async (
       return readState((!isRunning && ramp[end]?.blockNumber) || last)
     }),
   )
-  return Promise.all(
+  const entries = await Promise.all(
     steps.map(async ({ block, isDeposit, ...step }, i) => {
       const previous = after[i - 1]
       const readBefore = () => {
@@ -687,6 +764,45 @@ const readEntryChanges = async (
       }
     }),
   )
+  if (!pool) return entries
+
+  const repayments = await findOutsideRepayments(
+    evm,
+    position,
+    pool,
+    events,
+    latest.block,
+  )
+  const outside = await Promise.all(
+    repayments
+      // one during a paused ramp or unwind is part of what that cost
+      .filter(
+        ({ block }) =>
+          !entries.some(
+            ({ before, after }) =>
+              block > (before?.block ?? 0n) && block <= after.block,
+          ),
+      )
+      .map(async ({ block, liquidation }) => {
+        const [before, after] = await Promise.all([
+          readState(block - 1n),
+          readState(block),
+        ])
+        const { principal, price, debtPrice } = after
+        return {
+          held: principal,
+          principal,
+          price,
+          debtPrice,
+          before,
+          after,
+          repaidBy: liquidation
+            ? ("liquidation" as const)
+            : ("repayment" as const),
+        }
+      }),
+  )
+  return sortBy([...entries, ...outside], ({ after }) => after.block)
 }
 
 const retryUnread = ({
@@ -827,8 +943,8 @@ const readPositionActivity = async (
   decimals: number,
   rewards: PrimeRewards | null,
 ): Promise<PositionActivityRow[]> => {
-  const [{ events, read }, claims, oracle] = await Promise.all([
-    scanPositionEvents(evm, position),
+  const { events, latest, read } = await scanPositionEvents(evm, position)
+  const [claims, repayments, oracle] = await Promise.all([
     rewards
       ? readPrimeClaims(
           evm,
@@ -837,8 +953,12 @@ const readPositionActivity = async (
           rewards.prime,
         )
       : [],
+    findOutsideRepayments(evm, position, pool, events, latest.block),
     readOracle(evm, position.addressesProvider),
   ])
+  const liquidations = repayments.flatMap(({ liquidation }) =>
+    liquidation ? [liquidation] : [],
+  )
   const payouts = await Promise.all(
     events
       .filter(({ eventName }) => eventName === "Closed")
@@ -860,21 +980,23 @@ const readPositionActivity = async (
       blockNumber,
     })
   return Promise.all(
-    toActivityRows(events, claims, new Map(payouts)).map(async (row) => {
-      if (row.type === "PrimeClaimed" && rewards) {
-        const [{ time }, price] = await Promise.all([
-          read(row.block),
-          readPrimePrice(rewards.prime, row.block),
-        ])
-        return {
-          ...row,
-          time,
-          usd: toAmountUsd(row.amount, rewards.decimals, price),
+    toActivityRows(events, claims, new Map(payouts), liquidations).map(
+      async (row) => {
+        if (row.type === "PrimeClaimed" && rewards) {
+          const [{ time }, price] = await Promise.all([
+            read(row.block),
+            readPrimePrice(rewards.prime, row.block),
+          ])
+          return {
+            ...row,
+            time,
+            usd: toAmountUsd(row.amount, rewards.decimals, price),
+          }
         }
-      }
-      const { time, price } = await read(row.block)
-      return { ...row, time, usd: toAmountUsd(row.amount, decimals, price) }
-    }),
+        const { time, price } = await read(row.block)
+        return { ...row, time, usd: toAmountUsd(row.amount, decimals, price) }
+      },
+    ),
   )
 }
 
@@ -936,10 +1058,11 @@ export const positionEntryPriceQuery = (
     refetchInterval: retryFailed,
   })
 
-/** Holds once the position is settled: a running ramp still moves its last state. */
+/** For a settled position: a running ramp still moves its last state. */
 export const positionPrincipalChangesQuery = (
   evm: Evm,
   position: PositionRef,
+  pool: Hex,
   principal: bigint,
 ) =>
   queryOptions({
@@ -949,8 +1072,9 @@ export const positionPrincipalChangesQuery = (
       position.address,
       principal.toString(),
     ],
-    queryFn: () => readEntryChanges(evm, position, principal),
-    staleTime: Infinity,
+    queryFn: () => readEntryChanges(evm, position, principal, pool),
+    // a liquidation leaves the principal, and so the key, as it was
+    staleTime: millisecondsInMinute,
     refetchInterval: retryFailed,
   })
 
@@ -1119,6 +1243,7 @@ export const usePositionPrincipalChanges = (
     ...positionPrincipalChangesQuery(
       evm,
       toRef(position, market.addresses.POOL_ADDRESSES_PROVIDER),
+      market.addresses.POOL,
       position.principal,
     ),
     enabled: isReady && enabled,

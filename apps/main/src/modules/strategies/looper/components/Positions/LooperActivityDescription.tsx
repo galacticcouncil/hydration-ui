@@ -86,6 +86,10 @@ export const LooperActivityDescription: React.FC<
       }
       case "Paused":
         return t(`looper.stall.${stallKey(activity.reason)}`)
+      case "Liquidated":
+        return t("looper.activity.liquidation", {
+          amount: formatAmount(activity.repaid, debt),
+        })
       case "Cancelled":
       case "Resumed":
       case "PrimeClaimed":

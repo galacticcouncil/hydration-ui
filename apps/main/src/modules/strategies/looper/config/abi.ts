@@ -240,6 +240,13 @@ export const AAVE_ORACLE_ABI = parseAbi([
 export const AAVE_WITHDRAW_EVENT = parseAbiItem(
   "event Withdraw(address indexed reserve, address indexed user, address indexed to, uint256 amount)",
 )
+export const AAVE_LIQUIDATION_EVENT = parseAbiItem(
+  "event LiquidationCall(address indexed collateralAsset, address indexed debtAsset, address indexed user, uint256 debtToCover, uint256 liquidatedCollateralAmount, address liquidator, bool receiveAToken)",
+)
+// an Aave debt token's balance before interest
+export const SCALED_BALANCE_ABI = parseAbi([
+  "function scaledBalanceOf(address user) view returns (uint256)",
+])
 export const ERC20_TRANSFER_EVENT = parseAbiItem(
   "event Transfer(address indexed from, address indexed to, uint256 value)",
 )

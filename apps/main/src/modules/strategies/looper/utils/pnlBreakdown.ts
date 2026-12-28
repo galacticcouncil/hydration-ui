@@ -24,6 +24,8 @@ export type PrincipalChange = {
   after: EntryState
   // what was sent to its unwind when that stalled, in collateral base units
   topUps?: ({ topUp: bigint } & Prices)[]
+  // the debt was repaid from outside, which leaves the principal as it was
+  repaidBy?: "liquidation" | "repayment"
 }
 
 export const PNL_PARTS = [
@@ -33,6 +35,8 @@ export const PNL_PARTS = [
   "borrowInterest",
   "entry",
   "withdrawal",
+  "liquidation",
+  "repayment",
   "exit",
 ] as const
 export type PnlPart = (typeof PNL_PARTS)[number]
@@ -45,6 +49,8 @@ const NO_PARTS: PnlParts = {
   borrowInterest: 0,
   entry: 0,
   withdrawal: 0,
+  liquidation: 0,
+  repayment: 0,
   exit: 0,
 }
 
@@ -70,7 +76,7 @@ const toValued = (state: EntryState, unit: CostUnit) => {
 }
 type Valued = ReturnType<typeof toValued>
 
-/** Between swaps only prices and interest move a position. */
+/** Between swaps and liquidations only prices and interest move a position. */
 const addHold = (parts: PnlParts, from: Valued, to: Valued): PnlParts => ({
   ...parts,
   collateralPrice: parts.collateralPrice + from.size * (to.price - from.price),
@@ -102,7 +108,20 @@ export const getPnlParts = (
     if (last && before) parts = addHold(parts, last, before)
     const equity = before?.equity ?? 0
 
-    if (principal > held) {
+    if (change.repaidBy && before) {
+      // the price move that set off a liquidation is often in its block
+      const moved = {
+        ...before,
+        ...toUnitPrices(change.after, unit),
+      }
+      const movedEquity =
+        moved.size * moved.price - moved.debt * moved.debtPrice
+      parts = addHold(parts, before, moved)
+      parts = {
+        ...parts,
+        [change.repaidBy]: parts[change.repaidBy] + after.equity - movedEquity,
+      }
+    } else if (principal > held) {
       const amount = Number(principal - held)
       const deposit = amount * toUnitPrices(change, unit).price
       cost = {

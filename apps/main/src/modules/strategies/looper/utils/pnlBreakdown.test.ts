@@ -239,6 +239,39 @@ describe("getPnlParts", () => {
   })
 })
 
+describe("getPnlParts of a liquidation", () => {
+  // at $32k, $40k is repaid for 5% more in collateral
+  const after = state(1.6775, 40_000, 32_000)
+  const liquidated = (beforePrice: number): PrincipalChange => ({
+    ...opened,
+    held: opened.principal,
+    before: state(2.99, 80_000, beforePrice),
+    after,
+    repaidBy: "liquidation",
+  })
+  const expected = { collateralPrice: -23_920, entry: -400, liquidation: -2000 }
+
+  it("has its cost apart from interest", () => {
+    expectParts(partsOf([opened, liquidated(32_000)], live(after)), expected)
+  })
+
+  it("leaves out the price move in its own block", () => {
+    expectParts(partsOf([opened, liquidated(33_000)], live(after)), expected)
+  })
+
+  it("counts a repayment by someone else as a gain", () => {
+    const repaid: PrincipalChange = {
+      ...liquidated(40_000),
+      after: state(2.99, 79_000, 40_000),
+      repaidBy: "repayment",
+    }
+    expectParts(partsOf([opened, repaid], live(repaid.after)), {
+      entry: -400,
+      repayment: 1000,
+    })
+  })
+})
+
 describe("getPnlBreakdown", () => {
   type Row = Parameters<typeof getPnlBreakdown>[0]
   const now = state(2.99, 80_000, 40_010)

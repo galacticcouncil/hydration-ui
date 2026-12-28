@@ -55,6 +55,10 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
         return isGain
           ? t("looper.pnlBreakdown.withdrawalGain")
           : t("looper.pnlBreakdown.withdrawalCost")
+      case "liquidation":
+        return t("looper.pnlBreakdown.liquidation")
+      case "repayment":
+        return t("looper.pnlBreakdown.repayment")
       case "exit":
         return isGain
           ? t("looper.withdraw.exitGain")

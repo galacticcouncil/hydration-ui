@@ -20,6 +20,7 @@ const typeKeys = {
   Paused: "paused",
   Cancelled: "cancelled",
   Resumed: "resumed",
+  Liquidated: "liquidated",
   PrimeClaimed: "primeClaimed",
 } as const satisfies Record<ActivityRowType, string>
 

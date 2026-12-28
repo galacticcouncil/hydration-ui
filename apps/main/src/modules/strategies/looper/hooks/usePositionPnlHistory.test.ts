@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
+  AAVE_LIQUIDATION_EVENT,
   AAVE_WITHDRAW_EVENT,
   ERC20_TRANSFER_EVENT,
   Ladder,
@@ -51,8 +52,8 @@ const DEC16 = 1_797_379_200
 type Log = {
   block: bigint
   address: string
-  event: "Withdraw" | "Transfer"
-  args: Record<string, string | bigint>
+  event: "Withdraw" | "Transfer" | "LiquidationCall"
+  args: Record<string, string | bigint | boolean>
 }
 
 const addressOf = (n: number) => pad(toHex(n), { size: 20 })
@@ -62,6 +63,7 @@ const txOf = (block: bigint) => pad(toHex(block), { size: 32 })
 const EVENTS = {
   Withdraw: AAVE_WITHDRAW_EVENT,
   Transfer: ERC20_TRANSFER_EVENT,
+  LiquidationCall: AAVE_LIQUIDATION_EVENT,
 }
 
 const toRpcLog = ({ block, address, event, args }: Log, logIndex: number) => {
@@ -100,6 +102,7 @@ type State = {
   stalled?: Stall
   // the debt asset it holds
   cash?: bigint
+  scaledDebt?: bigint
 }
 
 const NOTHING: State = { price: 0n, debtPrice: 0n, nav: 0n, principal: 0n }
@@ -235,7 +238,7 @@ const fakeChain = ({
               ([key, value]) => log.args[key] === value,
             ),
         )
-        .map(({ block }) => ({ transactionHash: txOf(block) })),
+        .map(({ block, args }) => ({ transactionHash: txOf(block), args })),
     getTransactionReceipt: async ({ hash }: { hash: Hex }) => ({
       logs: logs.filter(({ block }) => txOf(block) === hash).map(toRpcLog),
     }),
@@ -257,11 +260,14 @@ const fakeChain = ({
         | "getCurrentBlockTimestamp"
         | "balanceOf"
         | "decimals"
+        | "params"
+        | "scaledBalanceOf"
       args?: unknown[]
       blockNumber?: bigint
     }) => {
       if (functionName === "getPriceOracle") return "0xoracle"
       if (functionName === "decimals") return 2
+      if (functionName === "params") return { variableDebt: "0xvariabledebt" }
       const b = at(blockNumber)
       if (functionName === "getCurrentBlockTimestamp")
         return BigInt(times[Number(b - first)]!)
@@ -271,6 +277,7 @@ const fakeChain = ({
         return values(b)[args?.[0] === DEBT ? "debtPrice" : "price"]
       if (functionName === "nonce") return values(b).nonce ?? 0n
       if (functionName === "balanceOf") return values(b).cash ?? 0n
+      if (functionName === "scaledBalanceOf") return values(b).scaledDebt ?? 0n
       return values(b)[functionName]
     },
   } as unknown as TProviderContext["evm"]
@@ -778,6 +785,7 @@ describe("Principal changes", () => {
     const query = positionPrincipalChangesQuery(
       chain(unwindBlocks),
       position(seed),
+      POOL,
       50n,
     )
     if (typeof query.queryFn !== "function")
@@ -797,6 +805,64 @@ describe("Principal changes", () => {
   it("looks past an unwind that was paused for hours", async () => {
     const [, withdrawal] = await read(7000n, 81n)
     expect(withdrawal!.before!.nav).toBe(30_000n - 7001n)
+  })
+
+  it("has a liquidation and a repayment by someone else, but not what swaps repaid", async () => {
+    const liquidated = D + 10_000n
+    const repaid = D + 20_000n
+    const { address } = position(83n)
+    const query = positionPrincipalChangesQuery(
+      fakeChain({
+        times,
+        created,
+        values: (b) => ({
+          price: 1n,
+          debtPrice: 1n,
+          nav: b - D,
+          principal: b < withdrawn ? 100n : 50n,
+          nonce: b < withdrawn - 40n ? 1n : 2n,
+          leverage: 1n,
+          ladder:
+            b < created + 40n
+              ? Ladder.Ramp
+              : b >= withdrawn - 40n && b < withdrawn
+                ? Ladder.Unwind
+                : Ladder.None,
+          scaledDebt:
+            b < liquidated ? 90n : b < repaid ? 60n : b < withdrawn ? 50n : 20n,
+        }),
+        logs: [
+          {
+            block: liquidated,
+            address: POOL,
+            event: "LiquidationCall",
+            args: {
+              user: address,
+              debtToCover: 30n,
+              liquidatedCollateralAmount: 31n,
+            },
+          },
+        ],
+      }),
+      position(83n),
+      POOL,
+      50n,
+    )
+    if (typeof query.queryFn !== "function")
+      throw new Error("Expected query function")
+    const changes = await query.queryFn({} as never)
+    expect(changes.map(({ repaidBy }) => repaidBy)).toEqual([
+      undefined,
+      "liquidation",
+      "repayment",
+      undefined,
+    ])
+    expect(changes[1]).toMatchObject({
+      held: 100n,
+      principal: 100n,
+      before: { nav: 9_999n },
+      after: { nav: 10_000n },
+    })
   })
 
   it("starts from the block before the request, even right after the deposit's ramp", async () => {
@@ -1222,6 +1288,7 @@ describe("A top-up of a stalled unwind", () => {
     const query = positionPrincipalChangesQuery(
       chain({ left: 60n }),
       position(402n),
+      POOL,
       60n,
     )
     if (typeof query.queryFn !== "function")
@@ -1329,6 +1396,36 @@ describe("Activity", () => {
         usd: 3,
       },
     ])
+  })
+
+  it("has a liquidation, with what it took and repaid", async () => {
+    const liquidated = D + 5800n
+    const evm = fakeChain({
+      times,
+      created,
+      values: (b) => ({ ...values(b), scaledDebt: b < liquidated ? 90n : 60n }),
+      logs: [
+        {
+          block: liquidated,
+          address: POOL,
+          event: "LiquidationCall",
+          args: {
+            user: position(302n).address,
+            debtToCover: 30n,
+            liquidatedCollateralAmount: 50n,
+          },
+        },
+      ],
+    })
+    expect((await readActivity(evm, 302n))[0]).toEqual({
+      type: "Liquidated",
+      block: liquidated,
+      transactionHash: txOf(liquidated),
+      amount: 50n,
+      repaid: 30n,
+      time: times[5800],
+      usd: 1.5,
+    })
   })
 
   it("sees a ramp complete between two reads, though the nonce stays", async () => {

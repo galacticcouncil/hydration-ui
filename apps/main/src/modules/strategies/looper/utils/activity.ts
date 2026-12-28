@@ -1,7 +1,10 @@
 import { formatUnits, type Hex, maxUint256 } from "viem"
 
 import { type Stall } from "@/modules/strategies/looper/config/abi"
-import { type PrimeClaim } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
+import {
+  type Liquidation,
+  type PrimeClaim,
+} from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
 import { type ClosePayout } from "@/modules/strategies/looper/utils/closePayout"
 import { toUsd } from "@/modules/strategies/looper/utils/entryPrice"
 import { type PositionEvent } from "@/modules/strategies/looper/utils/positionEvents"
@@ -40,6 +43,12 @@ type PausedRow = ActivityRowBase & {
   remainder: bigint
 }
 
+type LiquidatedRow = ActivityRowBase & {
+  type: "Liquidated"
+  /** Debt base units. */
+  repaid: bigint
+}
+
 type PlainRow = ActivityRowBase & {
   type: "Cancelled" | "Resumed" | "PrimeClaimed"
 }
@@ -49,6 +58,7 @@ export type ActivityRow =
   | WithdrawnRow
   | ClosedRow
   | PausedRow
+  | LiquidatedRow
   | PlainRow
 
 export type ActivityRowType = ActivityRow["type"]
@@ -105,6 +115,7 @@ export const toActivityRows = (
   events: readonly PositionEvent[],
   claims: readonly PrimeClaim[],
   payouts: ReadonlyMap<Hex, ClosePayout>,
+  liquidations: readonly Liquidation[] = [],
 ): ActivityRow[] => {
   const entries: Entry[] = []
   let depositType: DepositRow["type"] = "Opened"
@@ -204,6 +215,9 @@ export const toActivityRows = (
       row: { type: "PrimeClaimed", block, transactionHash, amount },
       logIndex: -1,
     })
+
+  for (const liquidation of liquidations)
+    entries.push({ row: { type: "Liquidated", ...liquidation }, logIndex: -1 })
 
   return entries.sort(compareNewestFirst).map(({ row }) => row)
 }
