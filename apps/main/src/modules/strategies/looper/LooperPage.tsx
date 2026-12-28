@@ -1,5 +1,6 @@
 import {
   Box,
+  Chip,
   Paper,
   Stack,
   ToggleGroup,
@@ -135,6 +136,11 @@ const LooperPageContent: React.FC = () => {
           </ToggleGroupItem>
           <ToggleGroupItem value="positions">
             {t("common:myPositions")}
+            {positions.length > 0 && (
+              <Chip rounded size="extra-small">
+                {positions.length}
+              </Chip>
+            )}
           </ToggleGroupItem>
         </ToggleGroup>
       )}
@@ -144,7 +150,7 @@ const LooperPageContent: React.FC = () => {
           {stacked && isLoaded && !positions.length && (
             <LooperRewardsClaim variant="section" />
           )}
-          {showPositions && <LooperPositionsCard />}
+          {showPositions && <LooperPositionsCard hideHeader={stacked} />}
 
           {showOverview && (
             <>

@@ -326,6 +326,7 @@
   "looper.custom.remove": "Remove from list",
   "looper.custom.removeDisabled": "Close your open positions first",
   "looper.pairDetails.subtitle": "Loop details",
+  "looper.pairDetails.title": "{{ collateral }}/{{ debt }} Details",
   "looper.pairDetails.groupTitle": "{{ group }} Details",
   "looper.pairDetails.largestFall": "Largest 30-day drop",
   "looper.pairDetails.largestFallTooltip": "The biggest fall of {{collateral}} against {{debt}} from a recent peak in the last 30 days. Correlated assets can still drift apart.",

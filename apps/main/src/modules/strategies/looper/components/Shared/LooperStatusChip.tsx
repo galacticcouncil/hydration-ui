@@ -19,16 +19,18 @@ const statusVariant: Record<LooperPositionStatus, ChipProps["variant"]> = {
 type LooperStatusChipProps = {
   status: LooperPositionStatus
   position: LooperPosition
+  size?: ChipProps["size"]
 }
 
 export const LooperStatusChip: React.FC<LooperStatusChipProps> = ({
   status,
   position,
+  size = "small",
 }) => {
   const { t } = useTranslation("strategies")
 
   return (
-    <Chip variant={statusVariant[status]} rounded size="small">
+    <Chip variant={statusVariant[status]} rounded size={size}>
       {t(`looper.status.${status}`)}
       {status === "paused" && (
         <Tooltip

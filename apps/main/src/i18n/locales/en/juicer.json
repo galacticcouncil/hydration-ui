@@ -21,7 +21,6 @@
   "strategy.totalTvl": "Total TVL",
   "strategy.remainingCapacity": "Remaining capacity",
   "strategy.capacityLeft": "{{ pct }} left",
-  "strategy.full": "Vault at capacity",
   "strategy.upToApy": "Est. APY up to",
   "strategy.riskProfile": "Risk profile",
   "strategy.risk.low": "Low",

@@ -31,10 +31,12 @@ const healthFactorVariant: Record<
 
 type LooperPositionBadgesProps = {
   row: LooperPositionRow
+  size?: ChipProps["size"]
 }
 
 export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
   row,
+  size = "small",
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const { netApy, supplyApy, borrowApy, healthFactor, side, shownLeverage } =
@@ -48,7 +50,7 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
   return (
     <Flex gap="xs" borderRadius="xl" sx={{ overflow: "hidden" }}>
       {row.isApyLoading ? (
-        <Chip variant="green" size="small" sx={{ borderRadius: "none" }}>
+        <Chip variant="green" size={size} sx={{ borderRadius: "none" }}>
           <Skeleton width="6em" height="1em" />
         </Chip>
       ) : (
@@ -57,7 +59,7 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
         borrowApy !== null && (
           <Chip
             variant={netApy < 0 ? "red" : "green"}
-            size="small"
+            size={size}
             sx={{ borderRadius: "none" }}
           >
             {t("looper.positionPage.netApy", { value: netApy * 100 })}
@@ -88,7 +90,7 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
       >
         <Chip
           variant={healthFactorVariant[healthFactorLevel]}
-          size="small"
+          size={size}
           sx={{ borderRadius: "none" }}
         >
           <Icon
@@ -118,7 +120,7 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
       >
         <Chip
           variant={!side ? "blue" : side === "short" ? "red" : "green"}
-          size="small"
+          size={size}
           sx={{ borderRadius: "none" }}
         >
           {side

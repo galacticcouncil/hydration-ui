@@ -29,11 +29,19 @@ import { useLooperPositionSections } from "@/modules/strategies/looper/hooks/use
 import { type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
 import { useLooperStore } from "@/states/looper"
 
-export const LooperPositionsCard: React.FC = () => {
+type Props = {
+  // without the header there is no way to unfold the card, so it stays open
+  readonly hideHeader?: boolean
+}
+
+export const LooperPositionsCard: React.FC<Props> = ({
+  hideHeader = false,
+}) => {
   const { t } = useTranslation(["strategies", "common"])
   const evmAddress = useEvmAddress()
   const { saved } = useSavedLooperAccount()
-  const isOpen = useLooperStore((s) => s.positionsExpanded)
+  const isExpanded = useLooperStore((s) => s.positionsExpanded)
+  const isOpen = hideHeader || isExpanded
   const { sections, closed, summary, count, isLoaded } =
     useLooperPositionSections({ readPnl: isOpen })
   const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
@@ -54,38 +62,44 @@ export const LooperPositionsCard: React.FC = () => {
 
   return (
     <Paper>
-      <SFoldArea
-        isTop
-        inactive={!hasPositions}
-        onClick={(e) => {
-          if (!hasPositions || isFromControl(e)) return
-          setIsOpen(!isOpen)
-        }}
-      >
-        <Flex justify="space-between" align="center" gap="m" p="l" wrap>
-          <Flex align="center" gap="base">
-            <Text as="h2" font="primary" fs="base" fw={500}>
-              {t("common:myPositions")}
-            </Text>
-            {hasPositions && hasOpenPositions && (
-              <SCountBadge>{count}</SCountBadge>
-            )}
-          </Flex>
-          {hasPositions && (
-            <SCollapseTrigger
-              type="button"
-              aria-expanded={isOpen}
-              onClick={() => setIsOpen(!isOpen)}
-            >
-              {isOpen ? t("looper.positions.hide") : t("looper.positions.show")}
-              <SChevron isOpen={isOpen}>
-                <Icon component={ChevronDown} size="s" />
-              </SChevron>
-            </SCollapseTrigger>
-          )}
-        </Flex>
-      </SFoldArea>
-      <Separator />
+      {!hideHeader && (
+        <>
+          <SFoldArea
+            isTop
+            inactive={!hasPositions}
+            onClick={(e) => {
+              if (!hasPositions || isFromControl(e)) return
+              setIsOpen(!isOpen)
+            }}
+          >
+            <Flex justify="space-between" align="center" gap="m" p="l" wrap>
+              <Flex align="center" gap="base">
+                <Text as="h2" font="primary" fs="base" fw={500}>
+                  {t("common:myPositions")}
+                </Text>
+                {hasPositions && hasOpenPositions && (
+                  <SCountBadge>{count}</SCountBadge>
+                )}
+              </Flex>
+              {hasPositions && (
+                <SCollapseTrigger
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setIsOpen(!isOpen)}
+                >
+                  {isOpen
+                    ? t("looper.positions.hide")
+                    : t("looper.positions.show")}
+                  <SChevron isOpen={isOpen}>
+                    <Icon component={ChevronDown} size="s" />
+                  </SChevron>
+                </SCollapseTrigger>
+              )}
+            </Flex>
+          </SFoldArea>
+          <Separator />
+        </>
+      )}
       <SFoldArea
         isBottom={!isOpen}
         inactive={isOpen || !hasPositions}
