@@ -1,12 +1,20 @@
-import { buildClaimAllRewards } from "@galacticcouncil/money-market/core"
-import { useUserIncentives } from "@galacticcouncil/money-market/react"
+import {
+  buildClaimAllRewards,
+  buildClaimReward,
+} from "@galacticcouncil/money-market/core"
+import {
+  useClaimableRewards,
+  useUserIncentives,
+} from "@galacticcouncil/money-market/react"
 import { type ActionPlan } from "@galacticcouncil/money-market/types"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useMutation, useQuery } from "@tanstack/react-query"
+import Big from "big.js"
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 
 import { accountOpenGovVotesQuery } from "@/api/democracy"
+import { getDryRunError } from "@/api/dryRun"
 import { useXykPools } from "@/api/pools"
 import {
   rewardsDistributorAccountKey,
@@ -23,13 +31,16 @@ import {
 } from "@/modules/money-market/actions/planToTransaction"
 import { useUserAddress } from "@/modules/money-market/hooks"
 import { useWalletRewardsSectionData } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.data"
+import { selectRewardClaims } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.utils"
 import { getClaimStakingTx } from "@/modules/staking/ClaimStaking.tx"
 import { useProcessedVotes } from "@/modules/staking/Stake.data"
 import { useCreateBatchTx } from "@/modules/transactions/hooks/useBatchTx"
+import { type AnyPapiTx } from "@/modules/transactions/types"
 import { isPapiTransaction } from "@/modules/transactions/utils/polkadot"
 import { transformEvmCallToPapiTx } from "@/modules/transactions/utils/tx"
 import { isEvmCall } from "@/modules/transactions/utils/xcm"
 import { useRpcProvider } from "@/providers/rpcProvider"
+import { useToasts } from "@/states/toasts"
 
 /** Turns a plan into an extrinsic that can be batched with the other claims. */
 const useGetPlanTx = () => {
@@ -53,16 +64,44 @@ const useGetPlanTx = () => {
   )
 }
 
-const useGetClaimBorrowTx = () => {
+/** The money market's claims that would go through, and the rewards left out. */
+const useGetClaimBorrowTxs = () => {
+  const rpc = useRpcProvider()
+  const { account } = useAccount()
+  const address = account?.address
   const user = useUserAddress()
   const { data: userIncentives } = useUserIncentives(user)
+  const { data: rewards } = useClaimableRewards(user)
   const getPlanTx = useGetPlanTx()
 
   return useCallback(async () => {
-    if (!user || !userIncentives) throw new Error("User incentives not found")
+    if (!address || !user || !userIncentives || !rewards)
+      throw new Error("User incentives not found")
 
-    return getPlanTx(buildClaimAllRewards({ userIncentives, to: user }), user)
-  }, [getPlanTx, user, userIncentives])
+    return selectRewardClaims<AnyPapiTx>({
+      all: await getPlanTx(
+        buildClaimAllRewards({ userIncentives, to: user }),
+        user,
+      ),
+      getEach: () =>
+        Promise.all(
+          rewards
+            .filter(({ amount }) => Big(amount).gt(0))
+            .map(async (reward) => ({
+              symbol: reward.rewardTokenSymbol,
+              tx: await getPlanTx(
+                buildClaimReward({ reward, userIncentives, to: user }),
+                user,
+              ),
+            })),
+        ),
+      passes: async (tx) => {
+        const error = await getDryRunError(rpc, address, tx, { at: "best" })
+        if (error) console.error("Rewards claim dry run failed", error)
+        return !error
+      },
+    })
+  }, [address, getPlanTx, rewards, rpc, user, userIncentives])
 }
 
 /** The rewards distributor's claim, or nothing when it has none to make. */
@@ -107,23 +146,25 @@ const useGetClaimStakingTx = () => {
   }, [papi, positionId, newProcessedVotesIds])
 }
 
-export const useWalletRewardsClaimSources = () => {
+const useFormatClaimSources = () => {
   const { t, i18n } = useTranslation("wallet")
   const { incentives, farming, referral } = useWalletRewardsSectionData()
 
-  const sources = [
-    ...(incentives.isEmpty ? [] : [t("rewards.claim.source.incentives")]),
-    ...(farming.isEmpty ? [] : [t("rewards.claim.source.farming")]),
-    ...(referral.isEmpty ? [] : [t("rewards.claim.source.referrals")]),
-  ]
-
-  return new Intl.ListFormat(i18n.language).format(sources)
+  return (hasIncentives = !incentives.isEmpty) =>
+    new Intl.ListFormat(i18n.language).format([
+      ...(hasIncentives ? [t("rewards.claim.source.incentives")] : []),
+      ...(farming.isEmpty ? [] : [t("rewards.claim.source.farming")]),
+      ...(referral.isEmpty ? [] : [t("rewards.claim.source.referrals")]),
+    ])
 }
 
+export const useWalletRewardsClaimSources = () => useFormatClaimSources()()
+
 export const useClaimAllWalletRewards = () => {
-  const { t } = useTranslation("wallet")
+  const { t, i18n } = useTranslation("wallet")
   const rpc = useRpcProvider()
   const { papi } = rpc
+  const toasts = useToasts()
 
   const { data: pools = [] } = useXykPools()
 
@@ -132,11 +173,11 @@ export const useClaimAllWalletRewards = () => {
 
   const createBatch = useCreateBatchTx()
 
-  const getClaimBorrowTx = useGetClaimBorrowTx()
+  const getClaimBorrowTxs = useGetClaimBorrowTxs()
   const getClaimDistributorTx = useGetClaimDistributorTx()
   const walletRewards = useWalletRewardsSectionData()
   const invalidateStakeData = useInvalidateStakeData()
-  const sources = useWalletRewardsClaimSources()
+  const formatSources = useFormatClaimSources()
 
   return useMutation({
     mutationFn: async () => {
@@ -144,25 +185,42 @@ export const useClaimAllWalletRewards = () => {
       const claimReferral = papi.tx.Referrals.claim_rewards()
       const claimDistributor = await getClaimDistributorTx()
 
+      // `isEmpty` covers the distributor too; the controller has its own
+      const borrow = walletRewards.incentives.isControllerEmpty
+        ? { txs: [], skipped: [] }
+        : await getClaimBorrowTxs()
+
       const txs = [
-        // `isEmpty` covers the distributor too; the controller has its own
-        ...(!walletRewards.incentives.isControllerEmpty
-          ? [await getClaimBorrowTx()]
-          : []),
+        ...borrow.txs,
         ...(claimDistributor ? [claimDistributor] : []),
         ...(!walletRewards.farming.isEmpty ? farmRewardsTx : []),
         ...(!walletRewards.referral.isEmpty ? [claimReferral] : []),
       ]
 
-      const toasts = {
-        submitted: t("rewards.claim.toasts.submitted", { sources }),
-        success: t("rewards.claim.toasts.success", { sources }),
+      const symbols = new Intl.ListFormat(i18n.language).format(borrow.skipped)
+      if (!txs.length && symbols) {
+        toasts.error({ title: t("rewards.claim.skipped", { symbols }) })
+        throw new Error("No reward can be claimed")
       }
+
+      const sources = formatSources(!!borrow.txs.length || !!claimDistributor)
 
       const result = await createBatch({
         txs,
         transaction: {
-          toasts,
+          toasts: {
+            submitted: t("rewards.claim.toasts.submitted", { sources }),
+            success: t("rewards.claim.toasts.success", { sources }),
+          },
+          alerts: symbols
+            ? [
+                {
+                  variant: "warning",
+                  title: t("rewards.claim.skipped", { symbols }),
+                  description: t("rewards.claim.skipped.description"),
+                },
+              ]
+            : undefined,
           invalidateQueries: claimDistributor
             ? [rewardsDistributorAccountKey(rpc)]
             : undefined,
