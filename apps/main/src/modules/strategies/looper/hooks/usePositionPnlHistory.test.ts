@@ -677,6 +677,70 @@ describe("Entry price", () => {
     ).toBeCloseTo(AVERAGE, -1)
   })
 
+  // 1 in at $100, stopped at 2x; the price is $120 when it is resumed to 3x
+  const stoppedChain = (isResumed: boolean) => {
+    const stop = { ladder: Ladder.Ramp, stalled: Stall.FeeBudgetLow }
+    const phases = [
+      { from: created, price: 100n, nav: 1_000_000n, leverage: WAD },
+      {
+        from: created + 40n,
+        price: 100n,
+        nav: 1_000_000n,
+        leverage: 2n * WAD,
+        ...stop,
+      },
+      {
+        from: created + 5000n,
+        price: 120n,
+        nav: 1_166_667n,
+        leverage: (12n * WAD) / 7n,
+        ...stop,
+      },
+      ...(isResumed
+        ? [
+            {
+              from: created + 6000n,
+              price: 120n,
+              nav: 1_166_667n,
+              leverage: 3n * WAD,
+              ladder: Ladder.None,
+            },
+          ]
+        : []),
+    ]
+    return fakeChain({
+      times,
+      created,
+      values: (b) => {
+        const index = phases.findLastIndex(({ from }) => from <= b)
+        const { price, ...phase } = phases[index]!
+        return {
+          ladder: Ladder.Ramp,
+          ...phase,
+          price: price * ORACLE,
+          debtPrice: ORACLE,
+          principal: 1_000_000n,
+          nonce: BigInt(index),
+        }
+      },
+    })
+  }
+
+  it("counts what a ramp bought after it stopped and was resumed", async () => {
+    // 2 bought at $100 and 1.5 at $120
+    expect(await entryPrice(stoppedChain(true), 1_000_000n, 74n)).toBeCloseTo(
+      108.57,
+      2,
+    )
+  })
+
+  it("isn't moved by the price after a stop that is never resumed", async () => {
+    expect(await entryPrice(stoppedChain(false), 1_000_000n, 75n)).toBeCloseTo(
+      100,
+      2,
+    )
+  })
+
   it("fails rather than keep the price of another principal", async () => {
     await expect(entryPrice(chain(40n), 999n, 73n)).rejects.toThrow(
       "has changed",

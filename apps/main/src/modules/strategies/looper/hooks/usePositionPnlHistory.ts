@@ -634,16 +634,6 @@ const readEntryChanges = async (
     ])
     return { ...point, leverage, ladder }
   }
-  const findEvent = (
-    from: bigint,
-    to: bigint,
-    is: (event: PositionEvent) => boolean,
-  ) =>
-    events.find(
-      (event) =>
-        event.blockNumber >= from && event.blockNumber <= to && is(event),
-    )
-
   const steps = changes.map((change, i) => {
     const held = changes[i - 1]?.principal ?? 0n
     return { ...change, held, isDeposit: change.principal > held }
@@ -651,9 +641,23 @@ const readEntryChanges = async (
   const after = await Promise.all(
     steps.map(({ block, isDeposit }, i) => {
       if (!isDeposit) return readState(block)
-      // a paused ramp can end long after its deposit
-      const last = (changes[i + 1]?.block ?? latest.block + 1n) - 1n
-      return readState(findEvent(block, last, isLadderEnd)?.blockNumber ?? last)
+      const next = changes[i + 1]?.block ?? latest.block + 1n
+      const request = events.find(
+        (event) =>
+          event.eventName === "WithdrawRequested" &&
+          event.blockNumber > block &&
+          event.blockNumber < next,
+      )
+      const last = (request?.blockNumber ?? next) - 1n
+      const ramp = events.filter(
+        ({ blockNumber }) => blockNumber >= block && blockNumber <= last,
+      )
+      // a ramp that stopped and was resumed ends again, maybe long after its deposit
+      const end = ramp.findLastIndex(isLadderEnd)
+      const isRunning = ramp
+        .slice(end + 1)
+        .some(({ eventName }) => eventName === "RungSubmitted")
+      return readState((!isRunning && ramp[end]?.blockNumber) || last)
     }),
   )
   return Promise.all(
