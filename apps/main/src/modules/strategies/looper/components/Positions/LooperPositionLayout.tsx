@@ -16,7 +16,6 @@ import { useTranslation } from "react-i18next"
 import { TwoColumnGrid } from "@/modules/layout/components/TwoColumnGrid"
 
 type LooperPositionLayoutProps = {
-  headline?: React.ReactNode
   chart: React.ReactNode
   activity: React.ReactNode
   details: React.ReactNode
@@ -24,7 +23,6 @@ type LooperPositionLayoutProps = {
 }
 
 export const LooperPositionLayout: React.FC<LooperPositionLayoutProps> = ({
-  headline,
   chart,
   activity,
   details,
@@ -32,7 +30,7 @@ export const LooperPositionLayout: React.FC<LooperPositionLayoutProps> = ({
 }) => {
   const { t } = useTranslation(["common", "strategies"])
   const { gte } = useBreakpoints()
-  const [tab, setTab] = useState<"stats" | "chart">("stats")
+  const [tab, setTab] = useState<"details" | "chart">("details")
 
   const chartCard = (
     <Card>
@@ -68,20 +66,19 @@ export const LooperPositionLayout: React.FC<LooperPositionLayoutProps> = ({
 
   return (
     <Stack gap="xl">
-      {headline}
       <ToggleGroup
         type="single"
         fullWidth
         value={tab}
         onValueChange={(value) => value && setTab(value)}
       >
-        <ToggleGroupItem value="stats">
+        <ToggleGroupItem value="details">
           <Icon size="s" component={ChartPie} />
-          {t("stats")}
+          {t("details")}
         </ToggleGroupItem>
         <ToggleGroupItem value="chart">
           <Icon size="s" component={ChartLine} />
-          {t("chart")}
+          {t("strategies:looper.positionPage.pnlChart")}
         </ToggleGroupItem>
       </ToggleGroup>
       {tab === "chart" ? (

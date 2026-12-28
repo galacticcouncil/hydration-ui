@@ -40,6 +40,7 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
         <LooperPositionDepositModal
           pair={pair}
           position={positionAtOpen}
+          row={row}
           title={t("looper.deposit.title", { pair: pairLabel })}
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}

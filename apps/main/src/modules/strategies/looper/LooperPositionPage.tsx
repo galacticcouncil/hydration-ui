@@ -27,7 +27,6 @@ import { LooperPnlHistory } from "@/modules/strategies/looper/components/Positio
 import { LooperPositionActions } from "@/modules/strategies/looper/components/Positions/LooperPositionActions"
 import { LooperPositionBadges } from "@/modules/strategies/looper/components/Positions/LooperPositionBadges"
 import { LooperPositionDetails } from "@/modules/strategies/looper/components/Positions/LooperPositionDetails"
-import { LooperPositionHeadline } from "@/modules/strategies/looper/components/Positions/LooperPositionHeadline"
 import { LooperPositionLayout } from "@/modules/strategies/looper/components/Positions/LooperPositionLayout"
 import { LooperPositionPair } from "@/modules/strategies/looper/components/Positions/LooperPositionPair"
 import { LooperStatusChip } from "@/modules/strategies/looper/components/Shared/LooperStatusChip"
@@ -154,7 +153,6 @@ const LooperPositionPageContent: React.FC<LooperPositionPageProps> = ({
       </Flex>
       {row && (
         <LooperPositionLayout
-          headline={<LooperPositionHeadline row={row} />}
           chart={<LooperPnlHistory row={row} unit="usd" />}
           activity={<LooperActivity row={row} />}
           details={

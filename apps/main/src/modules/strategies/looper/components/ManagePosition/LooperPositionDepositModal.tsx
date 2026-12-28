@@ -15,11 +15,13 @@ import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReser
 import { LoopSwapStrip } from "@/modules/strategies/looper/components/LoopSwap/LoopSwapStrip"
 import { LooperAmountModal } from "@/modules/strategies/looper/components/ManagePosition/LooperAmountModal"
 import { LooperDepositSummary } from "@/modules/strategies/looper/components/ManagePosition/LooperDepositSummary"
+import { LooperPositionTitle } from "@/modules/strategies/looper/components/Shared/LooperPositionTitle"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLoopSwap } from "@/modules/strategies/looper/hooks/useLoopSwap"
 import { DryRunRefusedError } from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
 import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
+import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 import { InlineSwap } from "@/modules/trade/swap/components/InlineSwap/InlineSwap"
 import { TradeSlippage } from "@/modules/trade/swap/components/SettingsModal/TradeSlippage"
 import {
@@ -30,6 +32,7 @@ import {
 type LooperPositionDepositModalProps = {
   pair: LooperPair
   position: LooperPosition
+  row: LooperPositionRow
   title: string
   collateralPriceUsd: number
   debtPriceUsd: number
@@ -49,6 +52,7 @@ export const LooperPositionDepositModal: React.FC<
 > = ({
   pair,
   position,
+  row,
   title,
   collateralPriceUsd,
   debtPriceUsd,
@@ -96,6 +100,14 @@ export const LooperPositionDepositModal: React.FC<
   return (
     <LooperAmountModal
       title={title}
+      customTitle={
+        <LooperPositionTitle
+          row={row}
+          title={t("looper.deposit.title", {
+            pair: `${row.collateral.symbol}/${row.debt.symbol}`,
+          })}
+        />
+      }
       cta={t("common:add")}
       step={
         isSwapStep ? (

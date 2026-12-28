@@ -162,7 +162,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
         {side && (
           <>
             <LooperDetailStat
-              label={t("looper.trade.entryPrice")}
+              label={t("looper.positions.avgEntryPrice")}
               value={
                 entryPrice.data
                   ? usd(entryPrice.data)

@@ -37,7 +37,6 @@ export const LooperPositionActions: React.FC<LooperPositionActionsProps> = ({
   const menuActions = getPortfolioLooperActions({
     canDeposit: isPaused && row.canDeposit,
     canExit: row.canExit,
-    canEditTradeLimit: !isPaused,
   })
 
   return (

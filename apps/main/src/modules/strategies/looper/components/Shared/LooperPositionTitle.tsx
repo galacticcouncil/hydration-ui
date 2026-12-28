@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from "@galacticcouncil/ui/components"
+import { Flex, Stack, Text } from "@galacticcouncil/ui/components"
 import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 
 import { AssetLogo } from "@/components/AssetLogo"
@@ -22,27 +22,20 @@ export const LooperPositionTitle: React.FC<LooperPositionTitleProps> = ({
       size="medium"
       collapsed
     />
-    {/* inline, so a long title wraps beside the logos with the chip after it */}
-    <Box>
+    <Stack>
       <Text
-        as="span"
-        fs="h7"
+        fs="p2"
         fw={500}
+        lh={1}
         font="primary"
         color={getToken("text.high")}
       >
         {title}
-      </Text>{" "}
-      <Flex
-        display="inline-flex"
-        align="center"
-        gap="base"
-        wrap
-        sx={{ verticalAlign: "middle" }}
-      >
+      </Text>
+      <Flex align="center" gap="base" wrap>
         <LooperLeverageChip row={row} />
         {children}
       </Flex>
-    </Box>
+    </Stack>
   </Flex>
 )
