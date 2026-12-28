@@ -472,6 +472,8 @@
   "distributorRewards.accrued.pendingAmount": "{{ value, currency }} pending",
   "distributorRewards.accrued.pendingDue": "{{ value, currency }} claimable shortly",
   "distributorRewards.accrued.pendingFrom": "{{ value, currency }} claimable from about {{ date, date(format: 'MMM d, HH:mm') }}",
+  "rewards.claim.skipped": "{{ symbols }} can't be claimed right now",
+  "rewards.claim.skipped.description": "The amount may be too small for this account to receive. It's left out of this claim and stays claimable.",
   "appUpdate.title": "New version available, reload the page to update.",
   "appUpdate.action": "Reload",
   "userMenu.changeAccount": "Change Account",

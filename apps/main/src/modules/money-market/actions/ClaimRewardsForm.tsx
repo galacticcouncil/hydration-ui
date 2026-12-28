@@ -1,8 +1,4 @@
-import {
-  buildClaimAllRewards,
-  buildClaimReward,
-  hasBlocker,
-} from "@galacticcouncil/money-market/core"
+import { hasBlocker } from "@galacticcouncil/money-market/core"
 import {
   useClaimableRewards,
   useClaimAssessment,
@@ -43,9 +39,9 @@ import {
   HeaderSelect,
   HeaderSelectOption,
 } from "@/modules/money-market/actions/HeaderSelect"
-import { useActionPlanMutation } from "@/modules/money-market/actions/useActionPlanMutation"
 import { useUserAddress } from "@/modules/money-market/hooks"
 import { reserveAssetId } from "@/modules/money-market/reserves/reserves"
+import { useClaimRewards } from "@/modules/money-market/rewards/RewardsModal.tx"
 
 type Props = {
   readonly onSubmitted?: () => void
@@ -105,31 +101,30 @@ export const ClaimRewardsForm: FC<Props> = ({ onSubmitted }) => {
   }, [rewards, reward, watchedReward, setValue])
 
   const assessment = useClaimAssessment({ user, reward })
-  const mutation = useActionPlanMutation()
+  const mutation = useClaimRewards()
 
   const findings = assessment.data?.findings ?? []
   const selected = assessment.data?.rewards ?? []
   const isAssessing = !!user && (assessment.isPending || incentives.isPending)
 
   const onSubmit = handleSubmit((values) => {
-    const userIncentives = incentives.data
     const [single] = selected
-    if (!user || !userIncentives) return
+    if (!user || !incentives.data) return
 
-    const plan =
-      values.reward !== ALL && single
-        ? buildClaimReward({ reward: single, userIncentives, to: user })
-        : buildClaimAllRewards({ userIncentives, to: user })
     const toastParams = { value: assessment.data?.totalUsd ?? "0" }
 
-    mutation.mutate({
-      plan,
-      toasts: {
-        submitted: t("claim.toast.submitted", toastParams),
-        success: t("claim.toast.success", toastParams),
+    mutation.mutate(
+      {
+        controller: values.reward !== ALL && single ? single : "all",
+        distributor: false,
+        toasts: {
+          submitted: t("claim.toast.submitted", toastParams),
+          success: t("claim.toast.success", toastParams),
+        },
       },
-    })
-    onSubmitted?.()
+      // open while the claims are tried, which can end without a transaction
+      { onSuccess: onSubmitted },
+    )
   })
 
   const canSubmit = formState.isValid && !hasBlocker(findings)

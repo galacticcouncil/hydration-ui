@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { selectRewardClaims } from "./WalletRewardsSection.utils"
+import { selectRewardClaims } from "./selectRewardClaims"
 
 const each = ["GDOT", "BNC", "HDX"].map((symbol) => ({ symbol, tx: symbol }))
 

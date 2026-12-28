@@ -15,6 +15,7 @@ import {
 import { useRefreshMarket } from "@/modules/money-market/actions/useRefreshMarket"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import {
+  type TransactionAlert,
   TransactionClosedError,
   TransactionToasts,
   useTransactionsStore,
@@ -28,6 +29,8 @@ type ActionPlanVariables = {
   activity?: ActivityType
   /** Reads outside the market that the plan changes, such as another contract's. */
   invalidateQueries?: string[][]
+  /** Shown in the review, such as what the plan leaves out. */
+  alerts?: TransactionAlert[]
 }
 
 /**
@@ -50,6 +53,7 @@ export const useActionPlanMutation = () => {
       toasts,
       activity,
       invalidateQueries = [],
+      alerts,
     }: ActionPlanVariables) => {
       const feePerGas = await fetchFeePerGas(evm)
       const tx = planToTransaction(plan, {
@@ -63,6 +67,7 @@ export const useActionPlanMutation = () => {
           tx,
           toasts,
           activity,
+          alerts,
           invalidateQueries: [marketKey, ...invalidateQueries],
           withExtraGas: plan.length > 1 && isEvmAccount(address),
         },
