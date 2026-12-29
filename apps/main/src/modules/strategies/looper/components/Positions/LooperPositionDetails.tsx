@@ -12,6 +12,7 @@ import { LooperStalledDebtAlert } from "@/modules/strategies/looper/components/P
 import { LooperRewardsClaimLink } from "@/modules/strategies/looper/components/Rewards/LooperRewardsClaimLink"
 import { LooperDetailStat } from "@/modules/strategies/looper/components/Shared/LooperDetailStat"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
+import { LooperPositionLegs } from "@/modules/strategies/looper/components/Shared/LooperPositionLegs"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
 import { Stall } from "@/modules/strategies/looper/config/abi"
 import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
@@ -47,10 +48,6 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
     pair,
     side,
     collateral,
-    debt,
-    collateralPriceUsd,
-    debtPriceUsd,
-    size,
     debtAmount,
     deposited,
     tradedPriceUsd,
@@ -121,36 +118,6 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
   const primeStat =
     prime && positionPrime ? getPrimeStat(positionPrime, prime) : undefined
 
-  const collateralStat = (
-    <LooperDetailStat
-      key="collateral"
-      label={
-        side === "long"
-          ? t("looper.trade.size")
-          : t("looper.open.totalCollateral")
-      }
-      value={cur(size, collateral.symbol)}
-      bottom={usd(size * collateralPriceUsd)}
-      logoId={collateral.logoId}
-    />
-  )
-  const debtStat = (
-    <LooperDetailStat
-      key="debt"
-      label={
-        side === "short" ? t("looper.trade.size") : t("looper.trade.borrowed")
-      }
-      tooltip={
-        side === "short"
-          ? t("looper.trade.short.size.tooltip", { asset: debt.symbol })
-          : t("looper.trade.borrowed.tooltip")
-      }
-      value={cur(debtAmount, debt.symbol)}
-      bottom={usd(debtAmount * debtPriceUsd)}
-      logoId={debt.logoId}
-    />
-  )
-
   return (
     <SDetails>
       <div>
@@ -164,9 +131,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
             <LooperFeeBudgetAlert position={position} />
           </Box>
         )}
-        {side === "short"
-          ? [debtStat, collateralStat]
-          : [collateralStat, debtStat]}
+        <LooperPositionLegs row={row} />
         {hasOtherParts(row.total) && <LooperPositionTotals row={row} />}
         {side && (
           <>

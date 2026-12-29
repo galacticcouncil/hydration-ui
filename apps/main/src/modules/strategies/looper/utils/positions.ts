@@ -42,7 +42,10 @@ import {
   getEarnedPrime,
   type PrimeProgram,
 } from "@/modules/strategies/looper/utils/rewards"
-import { getLooperPositionStatus } from "@/modules/strategies/looper/utils/status"
+import {
+  getLooperPositionStatus,
+  type LooperPositionStatus,
+} from "@/modules/strategies/looper/utils/status"
 import {
   sumPnl,
   toPnlSum,
@@ -107,6 +110,18 @@ const getMarketKind = (market: LooperPairMarket) =>
 // Aave reports uint256.max when there is no debt
 const toHealthFactor = (wad: bigint) =>
   wad >= 2n ** 255n ? Infinity : Number(formatUnits(wad, WAD_DECIMALS))
+
+// Aave doesn't count what an unwind step received until the next one repays with it, so
+// its health factor drops for a block. A paused unwind repays nothing until resumed.
+const getHealthFactor = (
+  { healthFactor, debt, debtAssetBalance }: LooperPosition,
+  status: LooperPositionStatus,
+) => {
+  const hf = toHealthFactor(healthFactor)
+  if (status !== "withdrawing" && status !== "closing") return hf
+  if (debtAssetBalance >= debt) return Infinity
+  return (hf * Number(debt)) / Number(debt - debtAssetBalance)
+}
 
 const toPriceUsd = (reserve: MarketReserve | undefined) =>
   Number(reserve?.priceInUsd ?? 0)
@@ -181,7 +196,8 @@ const getPositionRow = (
   const debtPriceUsd = toPriceUsd(market.debtReserve)
   const side = getTradeSide(pair)
   const kind = getMarketKind(market)
-  const healthFactor = toHealthFactor(position.healthFactor)
+  const status = getLooperPositionStatus(position, now)
+  const healthFactor = getHealthFactor(position, status)
   const tradedPriceUsd = side === "short" ? debtPriceUsd : collateralPriceUsd
   const liquidationPrice =
     side && tradedPriceUsd > 0 && healthFactor > 0 && isFinite(healthFactor)
@@ -266,7 +282,6 @@ const getPositionRow = (
     : null
   const borrowApy = market.data?.borrowApy ?? null
 
-  const status = getLooperPositionStatus(position, now)
   const isSettled = status === "active" || status === "paused"
 
   return {

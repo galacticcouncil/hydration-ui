@@ -24,7 +24,7 @@ export const LooperStrategyCard: React.FC = () => {
         },
       ]}
       badges={[StrategyBadgeType.Leverage]}
-      description={t("cards.looper.description")}
+      description={t("looper.subtitle")}
       link="/strategies/looper"
     />
   )

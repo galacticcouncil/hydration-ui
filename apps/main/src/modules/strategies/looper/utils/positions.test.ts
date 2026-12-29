@@ -344,6 +344,51 @@ describe("lowest health factor", () => {
   })
 })
 
+describe("health factor of an unwinding position", () => {
+  // position #10 on mainnet at block 18707377
+  const received = {
+    ladder: Ladder.Unwind,
+    pendingKind: 2,
+    pendingDeadline: NOW + 1,
+    healthFactor: wad("1.0607"),
+    debt: units("2.2128"),
+    debtAssetBalance: units("0.2363"),
+  }
+  const rowOf = (overrides: Partial<LooperPosition>) =>
+    onlyRow([position(1, SHORT, { ...received, ...overrides })])
+
+  it("counts what a step received as repaid, as the next block does", () => {
+    for (const closing of [false, true]) {
+      const row = rowOf({ closing })
+      expect(row.healthFactor).toBeCloseTo(1.1875, 3)
+      expect(row.liquidationAlert).toBeNull()
+    }
+  })
+
+  it("still warns when the position is close to liquidation regardless", () => {
+    const row = rowOf({ healthFactor: wad("0.95") })
+    expect(row.healthFactor).toBeCloseTo(1.0636, 3)
+    expect(row.liquidationAlert).toBe("warning")
+  })
+
+  it("is Aave's own once paused: nothing repays until it is resumed", () => {
+    for (const paused of [
+      { stalled: Stall.Returned },
+      { pendingDeadline: NOW - 1 },
+    ]) {
+      const row = rowOf(paused)
+      expect(row.healthFactor).toBe(1.0607)
+      expect(row.liquidationAlert).toBe("warning")
+    }
+  })
+
+  it("is unbounded once what it received covers the debt", () => {
+    const row = rowOf({ closing: true, debtAssetBalance: units("2.3") })
+    expect(row.healthFactor).toBe(Infinity)
+    expect(row.liquidationPrice).toBeNull()
+  })
+})
+
 describe("PnL", () => {
   it("counts the deposit's own price move on a short", () => {
     const { pnl } = onlyRow([position(1, EURC_SHORT)], {

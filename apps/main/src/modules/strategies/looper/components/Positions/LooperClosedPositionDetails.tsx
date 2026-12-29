@@ -1,4 +1,4 @@
-import { Box, Stack, Text } from "@galacticcouncil/ui/components"
+import { Box, Text } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
 import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPositionDetails.styled"
@@ -77,17 +77,11 @@ export const LooperClosedPositionDetails: React.FC<
         <LooperDetailStat
           label={t("looper.positionPage.payout")}
           value={
-            payouts.length ? (
-              <Stack gap="xs">
-                {payouts.map(({ amount, symbol }) => (
-                  <span key={symbol}>
-                    {t("common:currency", { value: amount, symbol })}
-                  </span>
-                ))}
-              </Stack>
-            ) : (
-              notAvailable
-            )
+            payouts
+              .map(({ amount, symbol }) =>
+                t("common:currency", { value: amount, symbol }),
+              )
+              .join(" + ") || notAvailable
           }
           bottom={result && t("common:currency", { value: result.paid.usd })}
           isLoading={isLoading}

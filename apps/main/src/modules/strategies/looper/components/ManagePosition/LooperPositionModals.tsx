@@ -72,11 +72,7 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
     case "close":
       return (
         <LooperCloseModal
-          pair={pair}
-          position={positionAtOpen}
           row={row}
-          collateralPriceUsd={collateralPriceUsd}
-          debtPriceUsd={debtPriceUsd}
           isPending={writes.close.isPending}
           onSubmit={() => {
             writes.close.mutate(positionAtOpen)

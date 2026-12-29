@@ -21,7 +21,6 @@
   "cards.juicer.description": "Put your ETH or BTC to work with automated PRIME looping. Earn in your deposited asset, with automatic compounding and managed borrowing.",
   "cards.hollarBonds.title": "HOLLAR Bonds",
   "cards.hollarBonds.description": "Lock stablecoins and earn fixed APR. Fixed Yield HOLLAR Bonds have no liquidation risk for users, as the protocol covers the underlying yield and liquidation risk.",
-  "cards.looper.description": "Multiply your yield, or go long or short with leverage.",
   "cards.looper.maxApy": "Max APY",
   "cards.looper.maxLeverage": "Max leverage",
   "cards.looper.maxLeverageShort": "Max lev.",
