@@ -26,7 +26,7 @@ type LooperRewardsClaimProps = {
 export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
   variant = "inline",
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const rewards = useLooperRewardsClaim()
   const {
     positions,
@@ -80,7 +80,7 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
       align={isSection || isStat ? "left" : "right"}
       color={getToken("accents.alertAlt.primary")}
     >
-      {t("looper.rewards.notClaimable")}
+      {t("rewards.notClaimable")}
     </Text>
   )
 
@@ -112,14 +112,14 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
             <ValueStats
               wrap
               size="small"
-              label={t("looper.rewards.title")}
+              label={t("rewards.title")}
               value={t("common:currency", { value: claimableUsd })}
               bottomLabel={pendingText}
             />
           ) : (
             <Stack gap="s" align={isSection ? "flex-start" : "flex-end"}>
               <Text fs="p6" lh={1} color={getToken("text.medium")}>
-                {t("looper.rewards.title")}
+                {t("rewards.title")}
               </Text>
               <Text fs="p4" lh={1} fw={500}>
                 {t("common:currency", { value: claimableUsd })}
@@ -139,7 +139,7 @@ export const LooperRewardsClaim: React.FC<LooperRewardsClaimProps> = ({
             align={isSection || isStat ? "left" : "right"}
             color={getToken("text.medium")}
           >
-            {t("looper.rewards.nothingClaimable")}
+            {t("rewards.nothingClaimable")}
           </Text>
         )}
         {claimError}

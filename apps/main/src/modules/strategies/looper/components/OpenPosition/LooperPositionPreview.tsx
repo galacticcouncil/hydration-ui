@@ -48,7 +48,7 @@ export const LooperPositionPreview: React.FC<LooperPositionPreviewProps> = ({
   isLoading = false,
   rows = [],
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const netApyBreakdown = (
     <NetApyBreakdown
       leverage={leverage}
@@ -70,7 +70,7 @@ export const LooperPositionPreview: React.FC<LooperPositionPreviewProps> = ({
         <SummaryRow key={i} {...row} />
       ))}
       <SummaryRow
-        label={t("looper.open.netApy")}
+        label={t("open.netApy")}
         loading={isLoading}
         content={
           <Tooltip
@@ -98,10 +98,10 @@ export const LooperPositionPreview: React.FC<LooperPositionPreviewProps> = ({
         }
       />
       {eModeLabel && (
-        <SummaryRow label={t("looper.custom.eMode")} content={eModeLabel} />
+        <SummaryRow label={t("custom.eMode")} content={eModeLabel} />
       )}
       <SummaryRow
-        label={t("looper.risk.column")}
+        label={t("risk.column")}
         content={
           <PairRiskIndicator
             risk={isLoading ? null : risk}

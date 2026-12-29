@@ -17,7 +17,7 @@ export const LooperPositionsTabs: React.FC<LooperPositionsTabsProps> = ({
   openCount,
   onChange,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   return (
     <Flex gap="base">
@@ -30,7 +30,7 @@ export const LooperPositionsTabs: React.FC<LooperPositionsTabsProps> = ({
           disabled={name === "open" && !openCount}
           onClick={() => onChange(name)}
         >
-          {t(`looper.positions.tab.${name}`)}
+          {t(`positions.tab.${name}`)}
           {name === "open" && openCount > 0 && (
             <TabMenuBadge>{openCount}</TabMenuBadge>
           )}

@@ -32,7 +32,7 @@ export const LooperTradeLimitModal: React.FC<LooperTradeLimitModalProps> = ({
   onSubmit,
   onClose,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { control, handleSubmit, formState, watch } = useLooperTradeLimitForm(
     position.slippageBps / 100,
   )
@@ -41,7 +41,7 @@ export const LooperTradeLimitModal: React.FC<LooperTradeLimitModalProps> = ({
 
   return (
     <Modal variant="popup" open onOpenChange={onClose} disableInteractOutside>
-      <ModalHeader title={t("looper.tradeLimit.title")} />
+      <ModalHeader title={t("tradeLimit.title")} />
       <form onSubmit={handleSubmit(({ slippage }) => onSubmit(slippage))}>
         <ModalBody sx={{ pb: 0 }}>
           <Stack>
@@ -58,7 +58,7 @@ export const LooperTradeLimitModal: React.FC<LooperTradeLimitModalProps> = ({
                     slippage={value}
                     options={LOOPER_SLIPPAGE_OPTIONS}
                     onSlippageChange={onChange}
-                    description={t("looper.tradeLimit.description")}
+                    description={t("tradeLimit.description")}
                     error={error?.message}
                   />
                 </Box>

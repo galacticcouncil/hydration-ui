@@ -34,7 +34,7 @@ export const PortfolioRewardsModal: FC<PortfolioRewardsModalProps> = ({
   claimAll,
   looper,
 }) => {
-  const { t } = useTranslation(["wallet", "common", "strategies"])
+  const { t } = useTranslation(["wallet", "common", "looper"])
 
   const activeTab = looper ? tab : "overview"
 
@@ -82,7 +82,7 @@ export const PortfolioRewardsModal: FC<PortfolioRewardsModalProps> = ({
                   fs="p6"
                   color={getToken("accents.alertAlt.primary")}
                 >
-                  {t("strategies:looper.rewards.notClaimable")}
+                  {t("looper:rewards.notClaimable")}
                 </Text>
               )}
             </Stack>

@@ -59,7 +59,7 @@ export const getDebtOptions = <T extends LoopOption>(
   )
 
 const useLoopOptionsValue = () => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const rows = useLoopCandidates()
 
   const options = useMemo(
@@ -78,7 +78,7 @@ const useLoopOptionsValue = () => {
             collateralAssetId: row.pair.collateralAssetId,
             maxNetApy: data.maxNetApy,
             unavailable: !!reason,
-            reason: reason && t(`looper.unavailable.badge.${reason}`),
+            reason: reason && t(`unavailable.badge.${reason}`),
           },
         ]
       }) ?? null,

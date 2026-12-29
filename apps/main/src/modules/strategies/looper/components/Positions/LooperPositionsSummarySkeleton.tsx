@@ -10,12 +10,12 @@ type LooperPositionsSummarySkeletonProps = {
 export const LooperPositionsSummarySkeleton: React.FC<
   LooperPositionsSummarySkeletonProps
 > = ({ hasRewards }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const labels = [
-    t("looper.positions.netValue"),
-    t("looper.positions.exposure"),
-    t("looper.positions.unrealizedPnl"),
-    ...(hasRewards ? [t("looper.rewards.title")] : []),
+    t("positions.netValue"),
+    t("positions.exposure"),
+    t("positions.unrealizedPnl"),
+    ...(hasRewards ? [t("rewards.title")] : []),
   ]
 
   return (

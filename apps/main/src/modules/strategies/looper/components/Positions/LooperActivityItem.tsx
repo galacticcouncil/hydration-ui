@@ -23,7 +23,7 @@ export const LooperActivityItem: React.FC<LooperActivityItemProps> = ({
   activity,
   row,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { amount, usd, detail, link } = useActivityDescription(activity, row)
 
   return (
@@ -31,7 +31,7 @@ export const LooperActivityItem: React.FC<LooperActivityItemProps> = ({
       <Flex justify="space-between" gap="m" flex={1} p="l">
         <Flex direction="column" gap="xs">
           <Text fw={500} fs="p4" lh={1} color={getToken("text.high")}>
-            {t(`looper.activity.type.${activityTypeKeys[activity.type]}`)}
+            {t(`activity.type.${activityTypeKeys[activity.type]}`)}
           </Text>
           <DateText
             date={new Date(activity.time * 1000)}

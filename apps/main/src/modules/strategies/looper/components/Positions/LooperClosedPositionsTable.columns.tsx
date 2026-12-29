@@ -28,7 +28,7 @@ const sortable = { sortingFn: "basic", sortUndefined: "last" } as const
 export const useLooperClosedPositionsColumns = (
   onDetails: (row: LooperExitRow) => void,
 ) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   return useMemo(
     () =>
@@ -43,7 +43,7 @@ export const useLooperClosedPositionsColumns = (
               <LooperPositionCell row={original}>
                 {"openRow" in original && (
                   <Chip variant="slate" rounded size="extra-small">
-                    {t("looper.closed.partial")}
+                    {t("closed.partial")}
                   </Chip>
                 )}
               </LooperPositionCell>
@@ -65,7 +65,7 @@ export const useLooperClosedPositionsColumns = (
             ) : (
               <Text fs="p5" color={getToken("text.medium")}>
                 {closedAt === null
-                  ? t("looper.closed.unreadable")
+                  ? t("closed.unreadable")
                   : t("common:date.daytime", { value: new Date(closedAt) })}
               </Text>
             ),
@@ -73,7 +73,7 @@ export const useLooperClosedPositionsColumns = (
         columnHelper.accessor(({ total }) => total.usd ?? undefined, {
           ...sortable,
           id: "pnl",
-          header: t("looper.positions.pnlWithPercent"),
+          header: t("positions.pnlWithPercent"),
           cell: ({ row: { original } }) => {
             const { usd, percent, isApprox, isLoading } = original.total
             const getBreakdown = () => {
@@ -102,7 +102,7 @@ export const useLooperClosedPositionsColumns = (
         columnHelper.accessor(({ result }) => result?.paid.usd, {
           ...sortable,
           id: "payout",
-          header: t("looper.closed.payout"),
+          header: t("closed.payout"),
           meta: { className: FROM_SMALL },
           cell: ({ row: { original } }) => {
             const { isLoading, result } = original

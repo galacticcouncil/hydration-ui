@@ -15,12 +15,12 @@ type LooperTotalPnlBreakdownProps = {
 export const LooperTotalPnlBreakdown: React.FC<
   LooperTotalPnlBreakdownProps
 > = ({ total }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const formatPnl = useFormatPnl()
   const labels = {
-    pnl: t("looper.positions.pnl"),
-    realized: t("looper.totalPnl.realized"),
-    rewards: t("looper.positions.rewards"),
+    pnl: t("positions.pnl"),
+    realized: t("totalPnl.realized"),
+    rewards: t("positions.rewards"),
   }
 
   return (
@@ -38,7 +38,7 @@ export const LooperTotalPnlBreakdown: React.FC<
           color: pnlColor(usd ?? 0),
         }
       })}
-      totalLabel={t("looper.positions.totalPnl")}
+      totalLabel={t("positions.totalPnl")}
       total={total}
       notes={[]}
     />

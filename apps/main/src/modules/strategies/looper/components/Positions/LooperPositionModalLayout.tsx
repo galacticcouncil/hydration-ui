@@ -36,7 +36,7 @@ type LooperPositionModalLayoutProps = {
 export const LooperPositionModalLayout: React.FC<
   LooperPositionModalLayoutProps
 > = ({ row, renderChips, renderChart, details, footer, onClose }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { gte } = useBreakpoints()
   const isCompact = !gte("md")
   const [tab, setTab] = useState<(typeof TABS)[number]>("details")
@@ -54,7 +54,7 @@ export const LooperPositionModalLayout: React.FC<
   const title = `${collateral.symbol}/${debt.symbol}`
   const tabLabels = {
     details: t("common:details"),
-    activity: t("looper.activity.title"),
+    activity: t("activity.title"),
   }
 
   return (
@@ -93,7 +93,7 @@ export const LooperPositionModalLayout: React.FC<
                 {!isCompact && renderChips("small")}
               </Flex>
               <AddressTag
-                label={t("looper.positionPage.position", { id: position.id })}
+                label={t("positionPage.position", { id: position.id })}
                 address={position.address}
                 linkType="contract"
               />

@@ -19,7 +19,7 @@ type LooperLiquidationPriceCellProps = Pick<
 export const LooperLiquidationPriceCell: React.FC<
   LooperLiquidationPriceCellProps
 > = ({ row }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { liquidationPrice, tradedPriceUsd, liquidationAlert } = row
 
   if (liquidationPrice === null)
@@ -42,7 +42,7 @@ export const LooperLiquidationPriceCell: React.FC<
         <LooperLiquidationWarning row={row} />
       </Flex>
       <Text fs="p6" lh={1} color={alertColor ?? getToken("text.medium")}>
-        {t("looper.trade.fromNow", {
+        {t("trade.fromNow", {
           change: getPriceChange(tradedPriceUsd, liquidationPrice),
         })}
       </Text>

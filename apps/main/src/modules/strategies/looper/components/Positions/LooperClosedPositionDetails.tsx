@@ -20,7 +20,7 @@ type LooperClosedPositionDetailsProps = {
 export const LooperClosedPositionDetails: React.FC<
   LooperClosedPositionDetailsProps
 > = ({ row }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const formatPnl = useFormatPnl()
   const { collateral, result, total, isLoading } = row
   const notAvailable = t("common:notAvailable")
@@ -33,8 +33,8 @@ export const LooperClosedPositionDetails: React.FC<
           <LooperDetailStat
             label={
               total.parts.rewards.usd
-                ? t("looper.positions.totalPnl")
-                : t("looper.positions.realizedPnl")
+                ? t("positions.totalPnl")
+                : t("positions.realizedPnl")
             }
             value={
               <Text as="span" color={pnlColor(total.usd ?? 0)}>
@@ -60,7 +60,7 @@ export const LooperClosedPositionDetails: React.FC<
           />
         </Box>
         <LooperDetailStat
-          label={t("looper.positions.deposited")}
+          label={t("positions.deposited")}
           value={
             result
               ? t("common:currency", {
@@ -75,7 +75,7 @@ export const LooperClosedPositionDetails: React.FC<
           isLoading={isLoading}
         />
         <LooperDetailStat
-          label={t("looper.positionPage.payout")}
+          label={t("positionPage.payout")}
           value={
             payouts
               .map(({ amount, symbol }) =>

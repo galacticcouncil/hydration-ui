@@ -29,10 +29,10 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
   writes,
   onClose,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { pair, side, collateral, debt, collateralPriceUsd, debtPriceUsd } = row
   const symbols = `${collateral.symbol}/${debt.symbol}`
-  const pairLabel = side ? `${t(`looper.group.${side}`)} · ${symbols}` : symbols
+  const pairLabel = side ? `${t(`group.${side}`)} · ${symbols}` : symbols
 
   switch (action) {
     case "deposit":
@@ -41,7 +41,7 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
           pair={pair}
           position={positionAtOpen}
           row={row}
-          title={t("looper.deposit.title", { pair: pairLabel })}
+          title={t("deposit.title", { pair: pairLabel })}
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
           isPending={writes.deposit.isPending}
@@ -57,7 +57,7 @@ export const LooperPositionModals: React.FC<LooperPositionModalsProps> = ({
           pair={pair}
           position={positionAtOpen}
           row={row}
-          title={t("looper.withdraw.title", { pair: pairLabel })}
+          title={t("withdraw.title", { pair: pairLabel })}
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
           isPending={writes.withdraw.isPending || writes.close.isPending}

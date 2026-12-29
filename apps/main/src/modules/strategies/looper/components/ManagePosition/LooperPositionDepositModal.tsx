@@ -60,7 +60,7 @@ export const LooperPositionDepositModal: React.FC<
   onSubmit,
   onClose,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
   const [isSwapStep, setIsSwapStep] = useState(false)
@@ -103,7 +103,7 @@ export const LooperPositionDepositModal: React.FC<
       customTitle={
         <LooperPositionTitle
           row={row}
-          title={t("looper.deposit.title", {
+          title={t("deposit.title", {
             pair: `${row.collateral.symbol}/${row.debt.symbol}`,
           })}
         />
@@ -113,7 +113,7 @@ export const LooperPositionDepositModal: React.FC<
         isSwapStep ? (
           <>
             <ModalHeader
-              title={t("looper.swap.title", { symbol: collateral.symbol })}
+              title={t("swap.title", { symbol: collateral.symbol })}
               onBack={isSwapPending ? undefined : () => setIsSwapStep(false)}
             />
             <ModalBody>
@@ -165,15 +165,12 @@ export const LooperPositionDepositModal: React.FC<
           />
           {isFeeError && (
             <Box pt="l">
-              <Alert
-                variant="warning"
-                description={t("looper.feeUnavailable")}
-              />
+              <Alert variant="warning" description={t("feeUnavailable")} />
             </Box>
           )}
           {refusedAttempt === toAttempt(value) && !isPending && (
             <Box pt="l">
-              <Alert variant="error" description={t("looper.dryRunFailed")} />
+              <Alert variant="error" description={t("dryRunFailed")} />
             </Box>
           )}
         </>

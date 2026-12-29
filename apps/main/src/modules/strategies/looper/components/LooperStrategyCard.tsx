@@ -6,16 +6,16 @@ import { LooperLogo } from "@/modules/strategies/looper/components/LooperLogo"
 import { useLooperTvl } from "@/modules/strategies/looper/hooks/useLooperTvl"
 
 export const LooperStrategyCard: React.FC = () => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const { tvl, isLoading } = useLooperTvl()
 
   return (
     <StrategyCard
       logo={<LooperLogo size="extra-large" />}
-      title={t("looper.name")}
+      title={t("name")}
       stats={[
         {
-          label: t("bil.strategy.tvl"),
+          label: t("strategies:bil.strategy.tvl"),
           value:
             tvl !== null
               ? t("common:currency.compact", { value: tvl })
@@ -24,7 +24,7 @@ export const LooperStrategyCard: React.FC = () => {
         },
       ]}
       badges={[StrategyBadgeType.Leverage]}
-      description={t("looper.subtitle")}
+      description={t("subtitle")}
       link="/strategies/looper"
     />
   )

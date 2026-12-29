@@ -51,7 +51,7 @@ import {
 import { useRpcProvider } from "@/providers/rpcProvider"
 
 const LooperPageContent: React.FC = () => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const search = useSearch({ from: "/strategies/looper/" })
   const navigate = useNavigate({ from: "/strategies/looper/" })
   const allPairs = useLooperPairs()
@@ -132,7 +132,7 @@ const LooperPageContent: React.FC = () => {
           onValueChange={(value) => value && setTab(value)}
         >
           <ToggleGroupItem value="overview">
-            {t("looper.tab.overview")}
+            {t("tab.overview")}
           </ToggleGroupItem>
           <ToggleGroupItem value="positions">
             {t("common:myPositions")}

@@ -48,7 +48,7 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
   collateralReserve,
   debtReserve,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const display = useResolveAssetDisplay()
   const { pair, risk } = row
   const isShort = getTradeSide(pair) === "short"
@@ -57,7 +57,9 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
   const debt = display(pair.debtAssetId).symbol
   const percent = (value: number) => t("common:percent", { value: value * 100 })
   const leverageLabel = (value: number) =>
-    t("cards.looper.leverage", { value: getShownLeverage(pair, value) })
+    t("strategies:cards.looper.leverage", {
+      value: getShownLeverage(pair, value),
+    })
 
   const { lt, minHf, maxLeverage, supplyApy, borrowApy } = data
   const collateralPriceUsd = Number(collateralReserve.priceInUsd)
@@ -109,7 +111,7 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
     <Amount
       value={
         value === null
-          ? t("looper.pairDetails.noLimit")
+          ? t("pairDetails.noLimit")
           : compact(Math.max(0, value), symbol)
       }
       displayValue={
@@ -130,48 +132,48 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
         />
       </Paper>
       <ModalContentDivider />
-      <PairDetailsSection title={t("looper.pairDetails.howItWorks")}>
+      <PairDetailsSection title={t("pairDetails.howItWorks")}>
         <Stack gap="l">
           <HowItWorks
             collateralAssetId={pair.collateralAssetId}
             debtAssetId={pair.debtAssetId}
           />
           <Text fs="p5" color={getToken("text.medium")}>
-            {t("looper.pairDetails.howItWorksText", { collateral, debt })}
+            {t("pairDetails.howItWorksText", { collateral, debt })}
           </Text>
         </Stack>
       </PairDetailsSection>
       <ModalContentDivider />
-      <PairDetailsSection title={t("looper.pairDetails.capacity")}>
+      <PairDetailsSection title={t("pairDetails.capacity")}>
         <Summary
           mb="-base"
           separator={<ModalContentDivider />}
           rows={[
             {
-              label: t("looper.pairDetails.maxDeposit"),
-              tooltip: t("looper.pairDetails.maxDepositTooltip", {
+              label: t("pairDetails.maxDeposit"),
+              tooltip: t("pairDetails.maxDepositTooltip", {
                 leverage: leverageLabel(maxLeverage),
               }),
               content: withUsd(maxDeposit, collateral, collateralPriceUsd),
             },
             {
-              label: t("looper.pairDetails.supplyRoom", { collateral }),
+              label: t("pairDetails.supplyRoom", { collateral }),
               content: withUsd(supplyRoom, collateral, collateralPriceUsd),
             },
             {
-              label: t("looper.pairDetails.borrowRoom", { debt }),
+              label: t("pairDetails.borrowRoom", { debt }),
               content: withUsd(debtRoom, debt, debtPriceUsd),
             },
             ...(collateralReserve.isIsolated
               ? [
                   {
-                    label: t("looper.pairDetails.ceilingRoom"),
-                    tooltip: t("looper.pairDetails.ceilingRoomTooltip", {
+                    label: t("pairDetails.ceilingRoom"),
+                    tooltip: t("pairDetails.ceilingRoomTooltip", {
                       collateral,
                     }),
                     content: (
                       <Amount
-                        value={t("looper.pairDetails.ofTotal", {
+                        value={t("pairDetails.ofTotal", {
                           value: compact(
                             collateralReserve.availableDebtCeilingUsd,
                           ),
@@ -187,13 +189,13 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
         />
       </PairDetailsSection>
       <ModalContentDivider />
-      <PairDetailsSection title={t("looper.risk.column")}>
+      <PairDetailsSection title={t("risk.column")}>
         <Summary
           mb="-base"
           separator={<ModalContentDivider />}
           rows={[
             {
-              label: t("looper.pairDetails.riskLevel"),
+              label: t("pairDetails.riskLevel"),
               content: (
                 <PairRiskIndicator
                   risk={risk ?? null}
@@ -207,14 +209,14 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
             },
             {
               label: isShort
-                ? t("looper.pairDetails.largestRise")
-                : t("looper.pairDetails.largestFall"),
+                ? t("pairDetails.largestRise")
+                : t("pairDetails.largestFall"),
               tooltip: isShort
-                ? t("looper.pairDetails.largestRiseTooltip", {
+                ? t("pairDetails.largestRiseTooltip", {
                     collateral,
                     debt,
                   })
-                : t("looper.pairDetails.largestFallTooltip", {
+                : t("pairDetails.largestFallTooltip", {
                     collateral,
                     debt,
                   }),
@@ -232,13 +234,13 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
       {levels.length > 0 && (
         <>
           <ModalContentDivider />
-          <PairDetailsSection title={t("looper.pairDetails.byLeverage")}>
+          <PairDetailsSection title={t("pairDetails.byLeverage")}>
             <Grid columnTemplate="repeat(4, auto)" columnGap="m" rowGap="m">
               {[
-                t("looper.open.leverage"),
-                t("looper.open.netApy"),
+                t("open.leverage"),
+                t("open.netApy"),
                 t("common:healthFactor"),
-                t("looper.pairDetails.toLiquidation"),
+                t("pairDetails.toLiquidation"),
               ].map((label, i) => (
                 <Text
                   key={label}
@@ -292,14 +294,14 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
             </Grid>
             <Flex align="center" gap="s" mt="l" color={getToken("text.medium")}>
               <Icon component={Repeat} size="s" />
-              <Text fs="p6">{t("looper.pairDetails.leverageNote")}</Text>
+              <Text fs="p6">{t("pairDetails.leverageNote")}</Text>
             </Flex>
           </PairDetailsSection>
         </>
       )}
 
       <ModalContentDivider />
-      <PairDetailsSection title={t("looper.pairDetails.parameters")}>
+      <PairDetailsSection title={t("pairDetails.parameters")}>
         <Summary
           mb="-base"
           separator={<ModalContentDivider />}
@@ -307,25 +309,25 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
             ...(inEMode
               ? [
                   {
-                    label: t("looper.custom.eMode"),
-                    tooltip: t("looper.pairDetails.eModeTooltip"),
+                    label: t("custom.eMode"),
+                    tooltip: t("pairDetails.eModeTooltip"),
                     content: collateralReserve.eModeLabel,
                   },
                 ]
               : []),
             {
-              label: t("looper.pairDetails.maxLtv"),
-              tooltip: t("looper.pairDetails.maxLtvTooltip", { collateral }),
+              label: t("pairDetails.maxLtv"),
+              tooltip: t("pairDetails.maxLtvTooltip", { collateral }),
               content: percent(data.ltv),
             },
             {
-              label: t("looper.pairDetails.liquidationThreshold"),
-              tooltip: t("looper.pairDetails.liquidationThresholdTooltip"),
+              label: t("pairDetails.liquidationThreshold"),
+              tooltip: t("pairDetails.liquidationThresholdTooltip"),
               content: percent(lt),
             },
             {
-              label: t("looper.pairDetails.penalty"),
-              tooltip: t("looper.pairDetails.penaltyTooltip"),
+              label: t("pairDetails.penalty"),
+              tooltip: t("pairDetails.penaltyTooltip"),
               content: percent(
                 Number(
                   inEMode
@@ -335,12 +337,12 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
               ),
             },
             {
-              label: t("cards.looper.maxLeverage"),
+              label: t("strategies:cards.looper.maxLeverage"),
               content: leverageLabel(maxLeverage),
             },
             {
-              label: t("looper.pairDetails.minHf"),
-              tooltip: t("looper.pairDetails.minHfTooltip"),
+              label: t("pairDetails.minHf"),
+              tooltip: t("pairDetails.minHfTooltip"),
               content: <HealthFactorNumber value={minHf.toString()} />,
             },
           ]}
@@ -348,13 +350,13 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
       </PairDetailsSection>
 
       <ModalContentDivider />
-      <PairDetailsSection title={t("looper.pairDetails.contracts")}>
+      <PairDetailsSection title={t("pairDetails.contracts")}>
         <Summary
           mb="-base"
           separator={<ModalContentDivider />}
           rows={[
             {
-              label: t("looper.pairDetails.aToken", { collateral }),
+              label: t("pairDetails.aToken", { collateral }),
               content: (
                 <AddressTag
                   address={pair.aCollateral}
@@ -364,7 +366,7 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
               ),
             },
             {
-              label: t("looper.pairDetails.debtToken", { debt }),
+              label: t("pairDetails.debtToken", { debt }),
               content: (
                 <AddressTag
                   address={pair.variableDebt}
@@ -374,7 +376,7 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
               ),
             },
             {
-              label: t("looper.pairDetails.factory"),
+              label: t("pairDetails.factory"),
               content: (
                 <AddressTag
                   address={LOOPER_FACTORY}

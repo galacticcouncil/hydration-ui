@@ -13,7 +13,7 @@ export const LooperPositionOrigin: React.FC<LooperPositionOriginProps> = ({
   position,
   close,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const history = usePositionPnlHistory(position, {
     until: close?.block,
     enabled: !close || close.block !== undefined,
@@ -22,7 +22,7 @@ export const LooperPositionOrigin: React.FC<LooperPositionOriginProps> = ({
   return (
     <>
       <LooperDetailStat
-        label={t("looper.positionPage.opened")}
+        label={t("positionPage.opened")}
         value={
           history.data
             ? t("common:date.daytime", {
@@ -34,7 +34,7 @@ export const LooperPositionOrigin: React.FC<LooperPositionOriginProps> = ({
       />
       {close && (
         <LooperDetailStat
-          label={t("looper.positions.closed")}
+          label={t("positions.closed")}
           value={
             close.at === null
               ? t("common:notAvailable")

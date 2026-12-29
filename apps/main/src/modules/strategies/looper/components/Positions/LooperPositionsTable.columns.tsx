@@ -38,7 +38,7 @@ export const useLooperPositionsColumns = ({
   onAction,
   onResume,
 }: Omit<LooperPositionRowActionsProps, "row"> & { kind: LoopKind }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   return useMemo(
     () =>
@@ -87,7 +87,7 @@ export const useLooperPositionsColumns = ({
           ...sortable,
           id: "size",
           size: 148,
-          header: t("looper.trade.size"),
+          header: t("trade.size"),
           meta: { className: FROM_MEDIUM },
           cell: ({
             row: {
@@ -143,7 +143,7 @@ export const useLooperPositionsColumns = ({
               ...sortable,
               id: "liquidationPrice",
               size: KIND_FIGURE_WIDTH,
-              header: t("looper.trade.liquidationPrice"),
+              header: t("trade.liquidationPrice"),
               meta: { className: FROM_SMALL },
               cell: ({ row }) => (
                 <LooperLiquidationPriceCell row={row.original} />
@@ -153,7 +153,7 @@ export const useLooperPositionsColumns = ({
               ...sortable,
               id: "netApy",
               size: KIND_FIGURE_WIDTH,
-              header: t("looper.open.netApy"),
+              header: t("open.netApy"),
               meta: { className: FROM_SMALL },
               cell: ({ row }) => <PortfolioLooperNetApy row={row.original} />,
             }),

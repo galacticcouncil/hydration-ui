@@ -35,7 +35,7 @@ export const DebtOptionList = <T extends LoopOption>({
   search,
   onSearch,
 }: DebtOptionListProps<T>) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const display = useResolveAssetDisplay()
   const cells = useOptionCells()
   const shown = useSearchedOptions(
@@ -50,12 +50,12 @@ export const DebtOptionList = <T extends LoopOption>({
         <TableHeader>
           <TableRow>
             <TableHead>{t("common:asset")}</TableHead>
-            <TableHead>{t("looper.risk.columnAtMax")}</TableHead>
+            <TableHead>{t("risk.columnAtMax")}</TableHead>
             <TableHead sx={{ textAlign: "end" }}>
-              {t("cards.looper.maxApy")}
+              {t("strategies:cards.looper.maxApy")}
             </TableHead>
             <TableHead sx={{ textAlign: "end" }}>
-              {t("cards.looper.maxLeverageShort")}
+              {t("strategies:cards.looper.maxLeverageShort")}
             </TableHead>
           </TableRow>
         </TableHeader>

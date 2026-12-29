@@ -41,7 +41,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   collateralPriceUsd,
   debtPriceUsd,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
   const debt = display(pair.debtAssetId)
@@ -101,10 +101,10 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
       <ModalContentDivider />
       <Summary separator={<ModalContentDivider />}>
         <SummaryRow
-          label={t("looper.withdraw.receive")}
+          label={t("withdraw.receive")}
           tooltip={
             isClose
-              ? t("looper.withdraw.leftoverTooltip", {
+              ? t("withdraw.leftoverTooltip", {
                   collateral: collateral.symbol,
                   debt: debt.symbol,
                 })
@@ -119,7 +119,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
         />
         {isClose && (
           <SummaryRow
-            label={t("looper.withdraw.feeBudgetBack")}
+            label={t("withdraw.feeBudgetBack")}
             content={cur(
               Number(formatUnits(position.feeBudget, feeAsset.decimals)),
               feeAsset.symbol,
@@ -129,13 +129,13 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
         <SummaryRow
           label={
             exitCost !== null && exitCost < 0
-              ? t("looper.withdraw.exitGain")
-              : t("looper.withdraw.exitCost")
+              ? t("withdraw.exitGain")
+              : t("withdraw.exitCost")
           }
           tooltip={
             isExitCostMissing
-              ? t("looper.withdraw.exitMissingTooltip")
-              : t("looper.withdraw.exitTooltip", { debt: debt.symbol })
+              ? t("withdraw.exitMissingTooltip")
+              : t("withdraw.exitTooltip", { debt: debt.symbol })
           }
           content={
             exitCost === null ? (
@@ -152,7 +152,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
         />
         {after && (
           <SummaryRow
-            label={t("looper.withdraw.newNetValue")}
+            label={t("withdraw.newNetValue")}
             content={approx(after.nav, collateral.symbol)}
             loading={isLoading}
           />
@@ -161,8 +161,8 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
           <SummaryRow
             label={
               getTradeSide(pair)
-                ? t("looper.withdraw.newSize")
-                : t("looper.withdraw.newTotalCollateral")
+                ? t("withdraw.newSize")
+                : t("withdraw.newTotalCollateral")
             }
             content={approx(newSize.amount ?? 0, newSize.symbol)}
             loading={isLoading || newSize.amount === null}

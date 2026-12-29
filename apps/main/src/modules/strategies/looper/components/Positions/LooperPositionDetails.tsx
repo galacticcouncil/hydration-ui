@@ -40,7 +40,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
   row,
   onEditTradeLimit,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const display = useResolveAssetDisplay()
   const { byAddress, prime } = useLooperRewards()
   const {
@@ -59,8 +59,8 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
     : undefined
   const isProgressShown = row.status === "building" || row.status === "closing"
   const feeAsset = display(pair.feeAssetId)
-  const target = t("looper.positions.target", {
-    value: t("cards.looper.leverage", {
+  const target = t("positions.target", {
+    value: t("strategies:cards.looper.leverage", {
       value: getShownLeverage(
         pair,
         Number(formatUnits(position.targetLeverage, WAD_DECIMALS)),
@@ -74,7 +74,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
   const usd = (value: number) => t("common:currency", { value })
   const fromNow = (price: number | null | undefined) =>
     price && tradedPriceUsd > 0
-      ? t("looper.trade.fromNow", {
+      ? t("trade.fromNow", {
           change: getPriceChange(tradedPriceUsd, price),
         })
       : undefined
@@ -88,27 +88,25 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
       symbol,
     })
     const claimable =
-      forward > 0n
-        ? t("looper.rewards.prime.claimable", amount(forward))
-        : undefined
+      forward > 0n ? t("rewards.prime.claimable", amount(forward)) : undefined
 
     switch (status?.kind) {
       case "earning":
       case "pendingSnapshot":
         return {
-          value: t("looper.rewards.prime.perDay", amount(accruingToday)),
+          value: t("rewards.prime.perDay", amount(accruingToday)),
           bottom:
             status.kind === "pendingSnapshot"
-              ? t("looper.rewards.prime.pendingSnapshot")
+              ? t("rewards.prime.pendingSnapshot")
               : claimable,
         }
       case "notEarning":
         return {
-          value: t("looper.rewards.prime.notEarning"),
+          value: t("rewards.prime.notEarning"),
           bottom:
             status.reason === "hollar_debt"
-              ? t("looper.rewards.prime.reason.hollarDebt")
-              : t("looper.rewards.prime.reason.excluded"),
+              ? t("rewards.prime.reason.hollarDebt")
+              : t("rewards.prime.reason.excluded"),
         }
       default:
         return claimable ? { value: claimable, bottom: undefined } : undefined
@@ -136,7 +134,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
         {side && (
           <>
             <LooperDetailStat
-              label={t("looper.positions.avgEntryPrice")}
+              label={t("positions.avgEntryPrice")}
               value={
                 entryPrice.data
                   ? usd(entryPrice.data)
@@ -146,7 +144,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
               isLoading={entryPrice.isLoading}
             />
             <LooperDetailStat
-              label={t("looper.trade.liquidationPrice")}
+              label={t("trade.liquidationPrice")}
               value={
                 liquidationPrice === null ? (
                   t("common:notAvailable")
@@ -172,18 +170,20 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
           value={<LooperHealthFactor value={row.healthFactor} />}
         />
         <LooperDetailStat
-          label={t("looper.positions.leverage")}
+          label={t("positions.leverage")}
           value={
             isProgressShown ? (
               <LooperPositionStatus row={row} />
             ) : (
-              t("cards.looper.leverage", { value: row.shownLeverage })
+              t("strategies:cards.looper.leverage", {
+                value: row.shownLeverage,
+              })
             )
           }
           bottom={!(isProgressShown && row.status === "closing") && target}
         />
         <LooperDetailStat
-          label={t("looper.positions.deposited")}
+          label={t("positions.deposited")}
           value={
             deposited
               ? cur(deposited.amount, collateral.symbol)
@@ -213,7 +213,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
           }
         />
         <LooperDetailStat
-          label={t("looper.open.feeBudget")}
+          label={t("open.feeBudget")}
           value={cur(
             Number(formatUnits(position.feeBudget, feeAsset.decimals)),
             feeAsset.symbol,
@@ -222,7 +222,7 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
         />
         {prime && primeStat && (
           <LooperDetailStat
-            label={t("looper.rewards.prime.title", { symbol: prime.symbol })}
+            label={t("rewards.prime.title", { symbol: prime.symbol })}
             value={
               <Flex align="center" gap="s" wrap>
                 {primeStat.value}

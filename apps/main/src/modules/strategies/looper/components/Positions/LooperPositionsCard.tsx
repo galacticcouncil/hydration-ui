@@ -41,7 +41,7 @@ type Props = {
 export const LooperPositionsCard: React.FC<Props> = ({
   hideHeader = false,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const evmAddress = useEvmAddress()
   const { saved } = useSavedLooperAccount()
   const isExpanded = useLooperStore((s) => s.positionsExpanded)
@@ -101,9 +101,7 @@ export const LooperPositionsCard: React.FC<Props> = ({
                   aria-expanded={isOpen}
                   onClick={() => setIsOpen(!isOpen)}
                 >
-                  {isOpen
-                    ? t("looper.positions.hide")
-                    : t("looper.positions.show")}
+                  {isOpen ? t("positions.hide") : t("positions.show")}
                   <SChevron isOpen={isOpen}>
                     <Icon component={ChevronDown} size="s" />
                   </SChevron>

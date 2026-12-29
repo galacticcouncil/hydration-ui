@@ -32,7 +32,7 @@ type LooperPositionDetailModalProps = {
 export const LooperPositionDetailModal: React.FC<
   LooperPositionDetailModalProps
 > = ({ row, writes, onClose }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const [action, setAction] = useState<{
     kind: LooperPositionAction
     position: LooperPosition
@@ -93,7 +93,7 @@ export const LooperPositionDetailModal: React.FC<
                     isLoading={writes.resume.isPending}
                     onClick={() => writes.resume.mutate(position)}
                   >
-                    {t("looper.action.resume")}
+                    {t("action.resume")}
                   </LoadingButton>
                 )}
                 {canAdd && (

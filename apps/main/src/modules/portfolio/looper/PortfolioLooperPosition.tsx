@@ -14,7 +14,7 @@ type PortfolioLooperPositionProps = {
 export const PortfolioLooperPosition: FC<PortfolioLooperPositionProps> = ({
   row: { position, side, collateral, debt, shownSize, shownLeverage, status },
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
 
   return (
     <Flex align="center" gap="base">
@@ -39,7 +39,7 @@ export const PortfolioLooperPosition: FC<PortfolioLooperPositionProps> = ({
               rounded
               size="extra-small"
             >
-              {t(`looper.group.${side}`)}
+              {t(`group.${side}`)}
             </Chip>
           )}
           {status !== "active" && (
@@ -48,7 +48,7 @@ export const PortfolioLooperPosition: FC<PortfolioLooperPositionProps> = ({
         </Flex>
         <Text fs="p6" lh={1} color={getToken("text.low")}>
           {collateral.symbol}/{debt.symbol} ·{" "}
-          {t("cards.looper.leverage", { value: shownLeverage })}
+          {t("strategies:cards.looper.leverage", { value: shownLeverage })}
         </Text>
       </Stack>
     </Flex>

@@ -18,16 +18,12 @@ export const LooperPositionLegs: React.FC<LooperPositionLegsProps> = ({
     debtAmount,
   },
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   const collateralStat = (
     <LooperDetailStat
       key="collateral"
-      label={
-        side === "long"
-          ? t("looper.trade.size")
-          : t("looper.open.totalCollateral")
-      }
+      label={side === "long" ? t("trade.size") : t("open.totalCollateral")}
       value={t("common:currency", { value: size, symbol: collateral.symbol })}
       bottom={t("common:currency", { value: size * collateralPriceUsd })}
       logoId={collateral.logoId}
@@ -36,13 +32,11 @@ export const LooperPositionLegs: React.FC<LooperPositionLegsProps> = ({
   const debtStat = (
     <LooperDetailStat
       key="debt"
-      label={
-        side === "short" ? t("looper.trade.size") : t("looper.trade.borrowed")
-      }
+      label={side === "short" ? t("trade.size") : t("trade.borrowed")}
       tooltip={
         side === "short"
-          ? t("looper.trade.short.size.tooltip", { asset: debt.symbol })
-          : t("looper.trade.borrowed.tooltip")
+          ? t("trade.short.size.tooltip", { asset: debt.symbol })
+          : t("trade.borrowed.tooltip")
       }
       value={t("common:currency", { value: debtAmount, symbol: debt.symbol })}
       bottom={t("common:currency", { value: debtAmount * debtPriceUsd })}

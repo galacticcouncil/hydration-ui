@@ -31,7 +31,7 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
   pnl,
   hideDefinition = false,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const formatPnl = useFormatPnl()
   const formatAssetPnl = useFormatAssetPnl()
   // mid-swap, prices and interest can't be told from what the swaps cost
@@ -43,28 +43,26 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
     switch (part) {
       case "collateralPrice":
         return row.kind === "yield"
-          ? t("looper.pnlBreakdown.yield", { symbol: collateral.symbol })
-          : t("looper.pnlBreakdown.price", { symbol: collateral.symbol })
+          ? t("pnlBreakdown.yield", { symbol: collateral.symbol })
+          : t("pnlBreakdown.price", { symbol: collateral.symbol })
       case "debtPrice":
-        return t("looper.pnlBreakdown.price", { symbol: debt.symbol })
+        return t("pnlBreakdown.price", { symbol: debt.symbol })
       case "supplyInterest":
-        return t("looper.pnlBreakdown.supplyInterest")
+        return t("pnlBreakdown.supplyInterest")
       case "borrowInterest":
-        return t("looper.pnlBreakdown.borrowInterest")
+        return t("pnlBreakdown.borrowInterest")
       case "entry":
-        return isGain ? t("looper.open.entryGain") : t("looper.open.entryCost")
+        return isGain ? t("open.entryGain") : t("open.entryCost")
       case "withdrawal":
         return isGain
-          ? t("looper.pnlBreakdown.withdrawalGain")
-          : t("looper.pnlBreakdown.withdrawalCost")
+          ? t("pnlBreakdown.withdrawalGain")
+          : t("pnlBreakdown.withdrawalCost")
       case "liquidation":
-        return t("looper.pnlBreakdown.liquidation")
+        return t("pnlBreakdown.liquidation")
       case "repayment":
-        return t("looper.pnlBreakdown.repayment")
+        return t("pnlBreakdown.repayment")
       case "exit":
-        return isGain
-          ? t("looper.withdraw.exitGain")
-          : t("looper.withdraw.exitCost")
+        return isGain ? t("withdraw.exitGain") : t("withdraw.exitCost")
     }
   }
   const iconOf = (part: PnlPart) => {
@@ -108,22 +106,22 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
         color: pnlColor(usd),
       }))}
       isLoading={changes.isLoading}
-      totalLabel={t("looper.positions.pnl")}
+      totalLabel={t("positions.pnl")}
       total={pnl}
       belowTotal={
         vsHolding
           ? {
               key: "vsHolding",
-              label: t("looper.positions.vsHolding", { symbol: debt.symbol }),
+              label: t("positions.vsHolding", { symbol: debt.symbol }),
               value: formatAssetPnl(vsHolding),
               color: assetPnlColor(vsHolding),
             }
           : undefined
       }
       notes={[
-        ...(hideDefinition ? [] : [t("looper.positions.pnlTooltip")]),
-        ...(pnl.isApprox ? [t("looper.positions.pnlApproxTooltip")] : []),
-        ...(isActive ? [] : [t("looper.pnlBreakdown.inactive")]),
+        ...(hideDefinition ? [] : [t("positions.pnlTooltip")]),
+        ...(pnl.isApprox ? [t("positions.pnlApproxTooltip")] : []),
+        ...(isActive ? [] : [t("pnlBreakdown.inactive")]),
       ]}
     />
   )

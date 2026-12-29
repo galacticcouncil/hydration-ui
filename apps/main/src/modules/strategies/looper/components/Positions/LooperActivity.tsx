@@ -33,7 +33,7 @@ type LooperActivityProps = {
 }
 
 export const LooperActivity: React.FC<LooperActivityProps> = ({ row }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { data = [], isLoading, isError, refetch } = usePositionActivity(row)
   const columns = useLooperActivityColumns(row)
   const [isExpanded, setIsExpanded] = useState(false)
@@ -41,16 +41,16 @@ export const LooperActivity: React.FC<LooperActivityProps> = ({ row }) => {
   return (
     <TableContainer as={Card}>
       <CardHeader>
-        <CardTitle>{t("looper.activity.title")}</CardTitle>
+        <CardTitle>{t("activity.title")}</CardTitle>
       </CardHeader>
       {isError ? (
         <Box p="l">
           <Alert
             variant="error"
-            title={t("looper.activity.error")}
+            title={t("activity.error")}
             action={
               <Button size="small" variant="tertiary" onClick={() => refetch()}>
-                {t("looper.activity.retry")}
+                {t("activity.retry")}
               </Button>
             }
           />
@@ -77,8 +77,8 @@ export const LooperActivity: React.FC<LooperActivityProps> = ({ row }) => {
           }
           emptyState={
             <EmptyState
-              header={t("looper.activity.empty.header")}
-              description={t("looper.activity.empty.description")}
+              header={t("activity.empty.header")}
+              description={t("activity.empty.description")}
             />
           }
         />
@@ -88,7 +88,7 @@ export const LooperActivity: React.FC<LooperActivityProps> = ({ row }) => {
           <Separator />
           <Flex justify="center" p="l">
             <TextButton variant="underline" onClick={() => setIsExpanded(true)}>
-              {t("looper.activity.showAll")}
+              {t("activity.showAll")}
             </TextButton>
           </Flex>
         </>

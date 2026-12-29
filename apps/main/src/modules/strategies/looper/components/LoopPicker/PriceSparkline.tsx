@@ -26,7 +26,7 @@ type PriceSparklineProps = {
 }
 
 export const PriceSparkline: React.FC<PriceSparklineProps> = ({ assetId }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { getToken: getThemeValue } = useTheme()
   const display = useResolveAssetDisplay()
   const { week, isLoading } = useWeekPrice(assetId)
@@ -90,7 +90,7 @@ export const PriceSparkline: React.FC<PriceSparklineProps> = ({ assetId }) => {
       <Chart
         definition={definition}
         renderer={staticRenderer}
-        ariaLabel={t("looper.select.debt.priceChange", {
+        ariaLabel={t("select.debt.priceChange", {
           symbol: display(assetId).symbol,
           change: week.change * 100,
         })}

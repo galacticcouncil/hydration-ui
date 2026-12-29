@@ -12,7 +12,7 @@ type LooperFeeBudgetAlertProps = {
 export const LooperFeeBudgetAlert: React.FC<LooperFeeBudgetAlertProps> = ({
   position: { address, pair, feeBudget },
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const asset = useResolveAssetDisplay()(pair.feeAssetId)
   const { symbol } = asset
   const amount = Number(formatUnits(pair.feeBudget - feeBudget, asset.decimals))
@@ -20,11 +20,11 @@ export const LooperFeeBudgetAlert: React.FC<LooperFeeBudgetAlertProps> = ({
 
   return (
     <LooperTopUpAlert
-      title={t("looper.feeBudgetStall.title", { symbol })}
+      title={t("feeBudgetStall.title", { symbol })}
       asset={asset}
-      steps={t("looper.feeBudgetStall.steps", { amount, symbol })}
+      steps={t("feeBudgetStall.steps", { amount, symbol })}
       address={address}
-      notes={[t("looper.feeBudgetStall.leftover")]}
+      notes={[t("feeBudgetStall.leftover")]}
     />
   )
 }

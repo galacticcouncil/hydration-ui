@@ -32,7 +32,7 @@ export const NetApyBreakdown: React.FC<NetApyBreakdownProps> = ({
   borrowApy,
   netApy,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const percent = (value: number) => t("common:percent", { value: value * 100 })
   const multiplier = (value: number) =>
     t("common:number", { value, maximumFractionDigits: 2 })
@@ -56,7 +56,7 @@ export const NetApyBreakdown: React.FC<NetApyBreakdownProps> = ({
   return (
     <Stack gap="s">
       <Text fs="p6" fw={600}>
-        {t("looper.open.netApyTooltip.atLeverage", {
+        {t("open.netApyTooltip.atLeverage", {
           value: getShownLeverage(
             { collateralAssetId: collateral.id, debtAssetId: debt.id },
             leverage,
@@ -102,7 +102,7 @@ export const NetApyBreakdown: React.FC<NetApyBreakdownProps> = ({
       <Separator />
       <Flex justify="space-between" gap="l">
         <Text fs="p6" fw={600}>
-          {t("looper.open.netApy")}
+          {t("open.netApy")}
         </Text>
         <Text
           fs="p6"
@@ -114,7 +114,7 @@ export const NetApyBreakdown: React.FC<NetApyBreakdownProps> = ({
         </Text>
       </Flex>
       <Text fs="p6" color={getToken("text.medium")}>
-        {t("looper.open.netApyTooltip.description")}
+        {t("open.netApyTooltip.description")}
       </Text>
     </Stack>
   )

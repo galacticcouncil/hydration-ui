@@ -20,7 +20,7 @@ export const PairRateCard: React.FC<PairRateCardProps> = ({
   side,
   fallback,
 }) => {
-  const { t } = useTranslation(["common", "strategies"])
+  const { t } = useTranslation(["common", "looper"])
   const asset = useResolveAssetDisplay()(assetId)
   const total = rate?.status === "known" ? Number(rate.total) : fallback
   const parts = rate?.status === "known" ? rate.parts : []
@@ -31,8 +31,8 @@ export const PairRateCard: React.FC<PairRateCardProps> = ({
         assetId={assetId}
         label={t(
           side === "supply"
-            ? "strategies:looper.pairDetails.collateralLabel"
-            : "strategies:looper.pairDetails.debtLabel",
+            ? "looper:pairDetails.collateralLabel"
+            : "looper:pairDetails.debtLabel",
           { symbol: asset.symbol },
         )}
       />
@@ -55,10 +55,10 @@ export const PairRateCard: React.FC<PairRateCardProps> = ({
         <Text fs="p6" color={getToken("text.medium")}>
           {parts
             .map((part) =>
-              t("strategies:looper.pairDetails.apyPartValue", {
+              t("looper:pairDetails.apyPartValue", {
                 value: Number(part.rate) * 100,
                 label: t(
-                  `strategies:looper.pairDetails.apyPart.${part.kind === "base" ? side : part.kind}`,
+                  `looper:pairDetails.apyPart.${part.kind === "base" ? side : part.kind}`,
                 ),
               }),
             )

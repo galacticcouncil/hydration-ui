@@ -56,7 +56,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   isSectioned = false,
 }) => {
   const { position, collateral, debt, collateralPriceUsd, debtPriceUsd } = row
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const formatPnl = useFormatPnl()
   const formatAssetPnl = useFormatAssetPnl()
   const [chosenMode, setChosenMode] = useState<CostUnit>("debt")
@@ -137,7 +137,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
       focused: usdSeries.find(({ time }) => time === focusedTime),
     })
     return {
-      label: t("looper.positions.pnl"),
+      label: t("positions.pnl"),
       result: pnl && {
         value: pnl[unit],
         color: pnlColor(pnl[unit]),
@@ -168,7 +168,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
           })
         : formatPnl(value, "percent", vsHolding?.isApprox)
     return {
-      label: t("looper.positions.vsHolding", { symbol: debt.symbol }),
+      label: t("positions.vsHolding", { symbol: debt.symbol }),
       result: vsHolding && {
         value: unit === "usd" ? vsHolding.amount : vsHolding.percent,
         color:
@@ -213,39 +213,39 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
         collateral={collateral}
         ariaLabel={
           mode === "debt"
-            ? t("looper.pnlHistory.chartLabelVsHolding", {
+            ? t("pnlHistory.chartLabelVsHolding", {
                 symbol: debt.symbol,
               })
-            : t("looper.pnlHistory.chartLabel")
+            : t("pnlHistory.chartLabel")
         }
         isLoading={isLoading || !isReady}
         isSectioned={isSectioned}
         isError={isError}
         isEmpty={!series.length || (history.data?.points.length ?? 0) < 2}
-        emptyMessage={t("looper.pnlHistory.empty")}
+        emptyMessage={t("pnlHistory.empty")}
         onFocusTime={setFocusedTime}
       >
         {hasVsHolding && (
           <ToggleGroup
             type="single"
             size="small"
-            aria-label={t("looper.pnlHistory.series.label")}
+            aria-label={t("pnlHistory.series.label")}
             value={mode}
             onValueChange={(value) => value && setChosenMode(value)}
           >
             <ToggleGroupItem value="usd">
-              {t("looper.pnlHistory.series.usd")}
+              {t("pnlHistory.series.usd")}
             </ToggleGroupItem>
             <ToggleGroupItem value="debt">
-              {t("looper.pnlHistory.series.debt", { symbol: debt.symbol })}
+              {t("pnlHistory.series.debt", { symbol: debt.symbol })}
             </ToggleGroupItem>
           </ToggleGroup>
         )}
       </LooperPnlChart>
       <Text fs="p6" color={getToken("text.low")} p={isSectioned ? "l" : 0}>
         {mode === "debt"
-          ? t("looper.pnlHistory.definitionVsHolding", { symbol: debt.symbol })
-          : t("looper.pnlHistory.definition")}
+          ? t("pnlHistory.definitionVsHolding", { symbol: debt.symbol })
+          : t("pnlHistory.definition")}
       </Text>
     </Stack>
   )

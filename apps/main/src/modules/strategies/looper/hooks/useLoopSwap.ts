@@ -9,7 +9,7 @@ import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
 import { useAssets } from "@/providers/assetsProvider"
 
 export const useLoopSwap = (pair: LooperPair) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { tradable } = useAssets()
   const { collateralAssetId, feeAssetId } = pair
   const collateral = useResolveAssetDisplay()(collateralAssetId)
@@ -42,10 +42,10 @@ export const useLoopSwap = (pair: LooperPair) => {
               logoId: collateral.logoId,
             },
             reserveBalance: { assetId: feeAssetId, amount: requiredBudget },
-            pendingTitle: t("looper.swap.pending.title", {
+            pendingTitle: t("swap.pending.title", {
               symbol: collateral.symbol,
             }),
-            pendingDescription: t("looper.swap.pending.description"),
+            pendingDescription: t("swap.pending.description"),
           },
     clampReceived: (amountOut: string) =>
       Big(amountOut).gt(maxBalance) ? maxBalance : amountOut,

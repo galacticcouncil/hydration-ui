@@ -56,7 +56,7 @@ export const LooperDetailsCard: React.FC<LooperDetailsCardProps> = ({
   onDeposit,
   onDetails,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { gte } = useBreakpoints()
   const columns = useLooperPairColumns(onDeposit, onDetails)
   const { options } = useLoopOptions()
@@ -109,7 +109,7 @@ export const LooperDetailsCard: React.FC<LooperDetailsCardProps> = ({
   const custom = pairs.filter((p) => isCustomLoop(p.pair))
   const customHeading = (
     <Text fs="p5" fw={500} color={getToken("text.medium")} mb="-base">
-      {t("looper.details.customLoops")}
+      {t("details.customLoops")}
     </Text>
   )
 
@@ -117,12 +117,12 @@ export const LooperDetailsCard: React.FC<LooperDetailsCardProps> = ({
     <Paper>
       <Flex p="l" align="center" justify="space-between" gap="m">
         <Text as="h2" font="primary" fs="base" fw={500}>
-          {t("looper.details.title")}
+          {t("details.title")}
         </Text>
         {CUSTOM_LOOPS_ENABLED && (
           <Button size="small" variant="accent" outline onClick={onCustomLoop}>
             <Icon size="s" component={Plus} />
-            {t("looper.custom.title")}
+            {t("custom.title")}
           </Button>
         )}
       </Flex>

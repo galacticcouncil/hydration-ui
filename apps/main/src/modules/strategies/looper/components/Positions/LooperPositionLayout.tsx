@@ -28,14 +28,14 @@ export const LooperPositionLayout: React.FC<LooperPositionLayoutProps> = ({
   details,
   pair,
 }) => {
-  const { t } = useTranslation(["common", "strategies"])
+  const { t } = useTranslation(["common", "looper"])
   const { gte } = useBreakpoints()
   const [tab, setTab] = useState<"details" | "chart">("details")
 
   const chartCard = (
     <Card>
       <CardHeader>
-        <CardTitle>{t("strategies:looper.pnlHistory.title")}</CardTitle>
+        <CardTitle>{t("looper:pnlHistory.title")}</CardTitle>
       </CardHeader>
       <CardBody>{chart}</CardBody>
     </Card>
@@ -43,7 +43,7 @@ export const LooperPositionLayout: React.FC<LooperPositionLayoutProps> = ({
   const detailsCard = (
     <Card>
       <CardHeader>
-        <CardTitle>{t("strategies:looper.positionPage.details")}</CardTitle>
+        <CardTitle>{t("looper:positionPage.details")}</CardTitle>
       </CardHeader>
       {details}
     </Card>
@@ -78,7 +78,7 @@ export const LooperPositionLayout: React.FC<LooperPositionLayoutProps> = ({
         </ToggleGroupItem>
         <ToggleGroupItem value="chart">
           <Icon size="s" component={ChartLine} />
-          {t("strategies:looper.positionPage.pnlChart")}
+          {t("looper:positionPage.pnlChart")}
         </ToggleGroupItem>
       </ToggleGroup>
       {tab === "chart" ? (

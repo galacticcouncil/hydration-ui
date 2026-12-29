@@ -18,11 +18,11 @@ export const LooperUnrealizedPnl: React.FC<LooperUnrealizedPnlProps> = ({
   pnl,
   percent,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const display = useResolveAssetDisplay()
   const formatPnl = useFormatPnl()
   const { usd, isApprox, isLoading } = pnl
-  const label = t("looper.positions.unrealizedPnl")
+  const label = t("positions.unrealizedPnl")
 
   return (
     <ValueStats
@@ -41,10 +41,10 @@ export const LooperUnrealizedPnl: React.FC<LooperUnrealizedPnlProps> = ({
                 totalLabel={label}
                 total={{ usd, isApprox, percent: percent ?? undefined }}
                 notes={[
-                  t("looper.positions.unrealizedPnlTooltip", {
+                  t("positions.unrealizedPnlTooltip", {
                     symbol: display(LOOPER_PAIRS[0].feeAssetId).symbol,
                   }),
-                  ...(isApprox ? [t("looper.positions.pnlApproxTooltip")] : []),
+                  ...(isApprox ? [t("positions.pnlApproxTooltip")] : []),
                 ]}
               />
             }

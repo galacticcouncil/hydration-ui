@@ -45,7 +45,7 @@ type LooperPositionPageProps = {
 const LooperPositionPageContent: React.FC<LooperPositionPageProps> = ({
   id,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const evmAddress = useEvmAddress()
   const { gte } = useBreakpoints()
   // below md the actions are a fixed bar at the bottom
@@ -63,8 +63,8 @@ const LooperPositionPageContent: React.FC<LooperPositionPageProps> = ({
     return (
       <Paper>
         <EmptyState
-          header={t("looper.positionPage.connect.header")}
-          description={t("looper.positionPage.connect.description")}
+          header={t("positionPage.connect.header")}
+          description={t("positionPage.connect.description")}
           action={<Web3ConnectButton requiresHydrationAccount />}
         />
       </Paper>
@@ -83,12 +83,12 @@ const LooperPositionPageContent: React.FC<LooperPositionPageProps> = ({
     return (
       <Paper>
         <EmptyState
-          header={t("looper.positionPage.notFound.header")}
-          description={t("looper.positionPage.notFound.description")}
+          header={t("positionPage.notFound.header")}
+          description={t("positionPage.notFound.description")}
           action={
             <Button variant="secondary" asChild>
               <Link to={LINKS.strategiesLooper}>
-                {t("looper.positionPage.notFound.cta")}
+                {t("positionPage.notFound.cta")}
               </Link>
             </Button>
           }
@@ -109,7 +109,7 @@ const LooperPositionPageContent: React.FC<LooperPositionPageProps> = ({
   const address = (
     <AddressTag
       fs={isCompact ? "p5" : "p6"}
-      label={t("looper.positionPage.position", { id: shownRow.position.id })}
+      label={t("positionPage.position", { id: shownRow.position.id })}
       address={shownRow.position.address}
       linkType="contract"
     />
@@ -133,11 +133,11 @@ const LooperPositionPageContent: React.FC<LooperPositionPageProps> = ({
           rounded
           size={chipSize}
         >
-          {t(`looper.group.${shownRow.side}`)}
+          {t(`group.${shownRow.side}`)}
         </Chip>
       )}
       <Chip variant="slate" rounded size={chipSize}>
-        {t("looper.positions.closed")}
+        {t("positions.closed")}
       </Chip>
     </>
   )

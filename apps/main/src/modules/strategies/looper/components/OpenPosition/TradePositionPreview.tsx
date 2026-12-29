@@ -35,7 +35,7 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
   entryPriceUsd,
   ...props
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { collateral, debt, projection, isLoading } = props
 
   const [asset, size, sizeUsd] =
@@ -57,7 +57,7 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     {
       label: (
         <Stack gap="s" py="s">
-          <SummaryRowLabel>{t("looper.trade.size")}</SummaryRowLabel>
+          <SummaryRowLabel>{t("trade.size")}</SummaryRowLabel>
           <Flex align="center" gap="s">
             <AssetLogo id={asset.logoId} size="small" />
             <Text fs="p4" fw={500} color={getToken("text.high")}>
@@ -83,13 +83,10 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
       ),
     },
     {
-      label:
-        side === "long"
-          ? t("looper.trade.borrowed")
-          : t("looper.open.totalCollateral"),
+      label: side === "long" ? t("trade.borrowed") : t("open.totalCollateral"),
       tooltip:
         side === "short" && againstAmount > 0
-          ? t("looper.trade.short.collateral.tooltip", {
+          ? t("trade.short.collateral.tooltip", {
               margin: deposit,
               proceeds: projection.collateral - deposit,
               symbol: collateral.symbol,
@@ -103,19 +100,19 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
       }),
     },
     {
-      label: t("looper.trade.entryPrice"),
+      label: t("trade.entryPrice"),
       loading: isLoading,
       content: t("common:currency", { value: entryPriceUsd }),
     },
     {
-      label: t("looper.trade.liquidationPrice"),
+      label: t("trade.liquidationPrice"),
       loading: isLoading,
       content:
         entryPriceUsd > 0 ? (
           <SummaryRowValue>
             <Trans
               t={t}
-              i18nKey="strategies:looper.trade.liquidationPriceValue"
+              i18nKey="looper:trade.liquidationPriceValue"
               values={{
                 price: liquidationPrice,
                 change: getPriceChange(entryPriceUsd, liquidationPrice),

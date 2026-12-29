@@ -17,7 +17,7 @@ type LooperVsHoldingBreakdownProps = {
 export const LooperVsHoldingBreakdown: React.FC<
   LooperVsHoldingBreakdownProps
 > = ({ figures, vsHolding, debtPriceUsd }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const formatAssetPnl = useFormatAssetPnl()
   const { netValue, costBasis, exit } = figures
   const { symbol } = vsHolding
@@ -36,7 +36,7 @@ export const LooperVsHoldingBreakdown: React.FC<
           ? [
               {
                 key: "netValue",
-                label: t("looper.positions.netValue"),
+                label: t("positions.netValue"),
                 value: t("common:currency", { value: netValue.value, symbol }),
               },
             ]
@@ -45,7 +45,7 @@ export const LooperVsHoldingBreakdown: React.FC<
           ? [
               {
                 key: "costBasis",
-                label: t("looper.pnlHistory.costBasis"),
+                label: t("pnlHistory.costBasis"),
                 value: t("common:currency", {
                   value: -costBasis.value,
                   symbol,
@@ -59,19 +59,19 @@ export const LooperVsHoldingBreakdown: React.FC<
                 key: "exit",
                 label:
                   exitPnl.amount > 0
-                    ? t("looper.withdraw.exitGain")
-                    : t("looper.withdraw.exitCost"),
+                    ? t("withdraw.exitGain")
+                    : t("withdraw.exitCost"),
                 value: formatAssetPnl(exitPnl),
                 color: assetPnlColor(exitPnl),
               },
             ]
           : []),
       ]}
-      totalLabel={t("looper.positions.vsHolding", { symbol })}
+      totalLabel={t("positions.vsHolding", { symbol })}
       total={vsHolding}
       notes={[
-        t("looper.positions.vsHoldingTooltip", { symbol }),
-        ...(vsHolding.isApprox ? [t("looper.positions.pnlApproxTooltip")] : []),
+        t("positions.vsHoldingTooltip", { symbol }),
+        ...(vsHolding.isApprox ? [t("positions.pnlApproxTooltip")] : []),
       ]}
     />
   )

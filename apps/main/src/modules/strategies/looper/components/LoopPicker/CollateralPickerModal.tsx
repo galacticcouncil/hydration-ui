@@ -29,7 +29,7 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
   onSelect,
   onClose,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const display = useResolveAssetDisplay()
   const { getTransferableBalance } = useAccountBalances()
   const { getRelatedAToken } = useAssets()
@@ -63,7 +63,7 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
 
   return (
     <PickerModal
-      title={title ?? t("looper.select.collateral.title")}
+      title={title ?? t("select.collateral.title")}
       columns={[
         { label: t("common:asset") },
         { label: t("common:balance"), numeric: true },
@@ -74,7 +74,7 @@ export const CollateralPickerModal: React.FC<CollateralPickerModalProps> = ({
           ({ collateralAssetId, best, reason, balance, balanceDisplay }) => ({
             key: collateralAssetId,
             assetId: collateralAssetId,
-            reason: best ? null : (reason ?? t("looper.custom.cantLoop")),
+            reason: best ? null : (reason ?? t("custom.cantLoop")),
             cells: [
               <Flex key="balance" direction="column" align="flex-end">
                 <Text fs="p4" fw={500} color={getToken("text.high")}>

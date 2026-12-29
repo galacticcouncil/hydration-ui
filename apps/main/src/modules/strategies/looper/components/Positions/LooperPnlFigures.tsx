@@ -47,16 +47,16 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
   isNetValueLoading,
   isSectioned = false,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { result } = view
   const figures = [
     {
-      label: t("looper.positions.netValue"),
+      label: t("positions.netValue"),
       figure: view.netValue,
       isLoading: isNetValueLoading,
     },
     {
-      label: t("looper.pnlHistory.costBasis"),
+      label: t("pnlHistory.costBasis"),
       figure: view.costBasis,
       isLoading: isCostLoading,
     },

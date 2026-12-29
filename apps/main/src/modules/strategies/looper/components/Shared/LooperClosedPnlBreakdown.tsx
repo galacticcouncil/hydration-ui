@@ -15,7 +15,7 @@ type LooperClosedPnlBreakdownProps = {
 export const LooperClosedPnlBreakdown: React.FC<
   LooperClosedPnlBreakdownProps
 > = ({ row: { collateral, debt, rewards, total }, result }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { prime } = useLooperRewards()
   const { deposited, paid } = result
   const hasRewards = total.parts.rewards.usd !== 0
@@ -34,7 +34,7 @@ export const LooperClosedPnlBreakdown: React.FC<
   ) => ({
     key: `paid-${symbol}`,
     icon: <AssetLogo id={logoId} size="extra-small" hideChain collapsed />,
-    label: t("looper.closed.paidOut", { symbol }),
+    label: t("closed.paidOut", { symbol }),
     value: renderValue(usd, amount, symbol),
   })
 
@@ -51,7 +51,7 @@ export const LooperClosedPnlBreakdown: React.FC<
               collapsed
             />
           ),
-          label: t("looper.positions.deposited"),
+          label: t("positions.deposited"),
           value: renderValue(
             -deposited.usd,
             deposited.amount,
@@ -72,7 +72,7 @@ export const LooperClosedPnlBreakdown: React.FC<
                     collapsed
                   />
                 ),
-                label: t("looper.positions.rewards"),
+                label: t("positions.rewards"),
                 value:
                   rewards && prime
                     ? renderValue(rewards.usd, rewards.amount, prime.symbol)
@@ -81,12 +81,12 @@ export const LooperClosedPnlBreakdown: React.FC<
             ]
           : []),
       ]}
-      totalLabel={t("looper.positions.totalPnl")}
+      totalLabel={t("positions.totalPnl")}
       total={total}
       notes={[
-        t("looper.closed.tooltip"),
+        t("closed.tooltip"),
         ...(hasRewards && prime
-          ? [t("looper.positions.rewardsTooltip", { symbol: prime.symbol })]
+          ? [t("positions.rewardsTooltip", { symbol: prime.symbol })]
           : []),
       ]}
     />

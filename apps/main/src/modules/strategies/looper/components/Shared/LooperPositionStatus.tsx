@@ -13,7 +13,7 @@ import {
 export const LooperPositionStatus: React.FC<{ row: LooperPositionRow }> = ({
   row,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { position, status } = row
   const target = Number(formatUnits(position.targetLeverage, WAD_DECIMALS))
   const progress = holdPeakProgress(
@@ -25,7 +25,7 @@ export const LooperPositionStatus: React.FC<{ row: LooperPositionRow }> = ({
   return progress !== null ? (
     <LooperProgress
       key={status}
-      label={t(`looper.status.${status}`)}
+      label={t(`status.${status}`)}
       progress={progress}
       leverage={row.shownLeverage}
     />

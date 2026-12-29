@@ -32,7 +32,7 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
   isReady = true,
   isSectioned = false,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const formatPnl = useFormatPnl()
   // ms
   const [focusedTime, setFocusedTime] = useState<number | null>(null)
@@ -64,7 +64,7 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
     <Stack gap={isSectioned ? 0 : "xl"}>
       <LooperPnlFigures
         view={{
-          label: t("looper.positions.pnl"),
+          label: t("positions.pnl"),
           result: pnl
             ? {
                 value: pnl.usd,
@@ -94,7 +94,7 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
             : closedAt - creation * 1000
         }
         collateral={collateral}
-        ariaLabel={t("looper.pnlHistory.chartLabel")}
+        ariaLabel={t("pnlHistory.chartLabel")}
         isLoading={isCloseLoading || history.isLoading || !isReady}
         isSectioned={isSectioned}
         isError={history.isError || until === undefined}
@@ -102,7 +102,7 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
         onFocusTime={setFocusedTime}
       />
       <Text fs="p6" color={getToken("text.low")} p={isSectioned ? "l" : 0}>
-        {t("looper.pnlHistory.definitionClosed")}
+        {t("pnlHistory.definitionClosed")}
       </Text>
     </Stack>
   )

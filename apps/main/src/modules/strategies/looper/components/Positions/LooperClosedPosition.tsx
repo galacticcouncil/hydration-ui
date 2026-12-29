@@ -25,7 +25,7 @@ type LooperClosedPositionProps = {
 export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
   row,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const formatPnl = useFormatPnl()
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const { side, collateral, debt, closedAt, result, isLoading, total } = row
@@ -49,7 +49,7 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
                 rounded
                 size="extra-small"
               >
-                {t(`looper.group.${side}`)}
+                {t(`group.${side}`)}
               </Chip>
             )}
           </Flex>
@@ -57,7 +57,7 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
             {isLoading ? (
               <Skeleton width="9em" height="1em" />
             ) : closedAt === null ? (
-              t("looper.closed.unreadable")
+              t("closed.unreadable")
             ) : (
               t("common:date.daytime", { value: new Date(closedAt) })
             )}

@@ -15,17 +15,17 @@ export const LoopSwapStrip: React.FC<LoopSwapStripProps> = ({
   collateral,
   onSwap,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   return (
     <SLoopSwapStrip align="center" gap="base" p="base" borderRadius="m">
       <AssetLogo id={collateral.logoId} hideChain />
       <Stack gap="xs" minWidth={0}>
         <Text fs="p5" fw={600} lh={1.2} color={getToken("text.high")} truncate>
-          {t("looper.swap.offer.title", { symbol: collateral.symbol })}
+          {t("swap.offer.title", { symbol: collateral.symbol })}
         </Text>
         <Text fs="p6" lh={1.2} color={getToken("text.medium")}>
-          {t("looper.swap.offer.description")}
+          {t("swap.offer.description")}
         </Text>
       </Stack>
       <Button
@@ -36,7 +36,7 @@ export const LoopSwapStrip: React.FC<LoopSwapStripProps> = ({
         ml="auto"
         onClick={onSwap}
       >
-        {t("looper.swap.offer.cta", { symbol: collateral.symbol })}
+        {t("swap.offer.cta", { symbol: collateral.symbol })}
       </Button>
     </SLoopSwapStrip>
   )

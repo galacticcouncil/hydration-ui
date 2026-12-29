@@ -18,7 +18,7 @@ export const useLooperActivityColumns = ({
   collateral,
   debt,
 }: LooperActivityDescriptionProps["row"]) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   return useMemo(
     () => [
@@ -29,7 +29,7 @@ export const useLooperActivityColumns = ({
         cell: ({ row: { original } }) => (
           <>
             <Text fs="p3" whiteSpace="nowrap" color={getToken("text.high")}>
-              {t(`looper.activity.type.${activityTypeKeys[original.type]}`)}
+              {t(`activity.type.${activityTypeKeys[original.type]}`)}
             </Text>
             <Text fs="p5" whiteSpace="nowrap" color={getToken("text.medium")}>
               {t("common:date.time", {

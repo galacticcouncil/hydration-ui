@@ -19,17 +19,19 @@ import { SAboutStep } from "@/modules/strategies/looper/components/LooperAboutCa
 const STAGES = ["open", "earn", "exit"] as const
 
 export const LooperAboutCard: FC = () => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("about.title", { suffix: t("looper.name") })}</CardTitle>
+        <CardTitle>
+          {t("strategies:about.title", { suffix: t("name") })}
+        </CardTitle>
       </CardHeader>
       <CardBody>
         <Stack gap="l">
           <Text fs="p5" color={getToken("text.medium")}>
-            {t("looper.about.intro")}
+            {t("about.intro")}
           </Text>
           <Stack
             as="ol"
@@ -38,7 +40,7 @@ export const LooperAboutCard: FC = () => {
             m={0}
             p={0}
             sx={{ listStyle: "none" }}
-            aria-label={t("looper.about.steps")}
+            aria-label={t("about.steps")}
           >
             {STAGES.map((stage, index) => (
               <SAboutStep key={stage} as="li" gap="m">
@@ -59,13 +61,13 @@ export const LooperAboutCard: FC = () => {
                 </Flex>
                 <Stack flex={1} minWidth={0} gap="s">
                   <Text as="h3" fs="p2" font="primary" fw={500}>
-                    {t(`looper.about.${stage}.label`)}
+                    {t(`about.${stage}.label`)}
                   </Text>
                   <Text fs="p5" color={getToken("text.medium")}>
-                    {t(`looper.about.${stage}.description`)}
+                    {t(`about.${stage}.description`)}
                   </Text>
                   <Text fs="p5" color={getToken("text.medium")}>
-                    {t(`looper.about.${stage}.note`)}
+                    {t(`about.${stage}.note`)}
                   </Text>
                 </Stack>
               </SAboutStep>
@@ -73,10 +75,10 @@ export const LooperAboutCard: FC = () => {
           </Stack>
           <Separator />
           <Text fs="p6" color={getToken("text.low")}>
-            {t("looper.about.risk")}
+            {t("about.risk")}
           </Text>
           <Collapsible
-            label={t("looper.about.details")}
+            label={t("about.details")}
             actionLabel={t("common:readMore")}
             actionLabelWhenOpen={t("common:showLess")}
           >

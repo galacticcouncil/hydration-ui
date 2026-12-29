@@ -38,13 +38,15 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
   row,
   size = "small",
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const { netApy, supplyApy, borrowApy, healthFactor, side, shownLeverage } =
     row
   const { healthFactorLevel } = useFormattedHealthFactor(
     Number.isFinite(healthFactor) ? String(healthFactor) : HF_UNBOUNDED,
   )
-  const leverage = t("cards.looper.leverage", { value: shownLeverage })
+  const leverage = t("strategies:cards.looper.leverage", {
+    value: shownLeverage,
+  })
   const target = Number(formatUnits(row.position.targetLeverage, WAD_DECIMALS))
 
   return (
@@ -62,7 +64,7 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
             size={size}
             sx={{ borderRadius: "none" }}
           >
-            {t("looper.positionPage.netApy", { value: netApy * 100 })}
+            {t("positionPage.netApy", { value: netApy * 100 })}
             <Tooltip
               text={
                 <NetApyBreakdown
@@ -107,8 +109,8 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
       <Tooltip
         text={
           row.status !== "closing" &&
-          t("looper.positionPage.targetLeverage", {
-            value: t("cards.looper.leverage", {
+          t("positionPage.targetLeverage", {
+            value: t("strategies:cards.looper.leverage", {
               value: getShownLeverage(row.pair, target),
             }),
           })
@@ -124,9 +126,9 @@ export const LooperPositionBadges: React.FC<LooperPositionBadgesProps> = ({
           sx={{ borderRadius: "none" }}
         >
           {side
-            ? t("looper.positions.leverageSide", {
+            ? t("positions.leverageSide", {
                 leverage,
-                side: t(`looper.group.${side}`),
+                side: t(`group.${side}`),
               })
             : leverage}
         </Chip>

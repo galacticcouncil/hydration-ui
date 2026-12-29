@@ -27,17 +27,17 @@ export const LooperStatusChip: React.FC<LooperStatusChipProps> = ({
   position,
   size = "small",
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   return (
     <Chip variant={statusVariant[status]} rounded size={size}>
-      {t(`looper.status.${status}`)}
+      {t(`status.${status}`)}
       {status === "paused" && (
         <Tooltip
           text={
             isRungExpired(position, Date.now())
-              ? t("looper.stall.expired")
-              : t(`looper.stall.${stallKey(position.stalled)}`)
+              ? t("stall.expired")
+              : t(`stall.${stallKey(position.stalled)}`)
           }
           preventDefault
           iconColor="currentColor"

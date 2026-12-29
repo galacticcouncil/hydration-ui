@@ -46,7 +46,7 @@ export const LooperWithdrawModal: React.FC<LooperWithdrawModalProps> = ({
   onSubmit,
   onClose,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { collateral, debt } = row
   const [amount, setAmount] = useState("")
 
@@ -93,15 +93,15 @@ export const LooperWithdrawModal: React.FC<LooperWithdrawModalProps> = ({
       customTitle={
         <LooperPositionTitle
           row={row}
-          title={t("looper.withdraw.title", {
+          title={t("withdraw.title", {
             pair: `${collateral.symbol}/${debt.symbol}`,
           })}
         />
       }
       label={t("common:withdraw")}
-      cta={isClose ? t("looper.withdraw.maxCta") : t("common:withdraw")}
-      note={t("looper.withdraw.note", { symbol: collateral.symbol })}
-      alert={isClose && !isMax ? t("looper.withdraw.remainderNote") : undefined}
+      cta={isClose ? t("withdraw.maxCta") : t("common:withdraw")}
+      note={t("withdraw.note", { symbol: collateral.symbol })}
+      alert={isClose && !isMax ? t("withdraw.remainderNote") : undefined}
       summary={() => (
         <LooperWithdrawSummary
           pair={pair}
@@ -114,7 +114,7 @@ export const LooperWithdrawModal: React.FC<LooperWithdrawModalProps> = ({
       )}
       asset={collateral}
       max={max}
-      maxLabel={t("looper.positions.netValue")}
+      maxLabel={t("positions.netValue")}
       priceUsd={collateralPriceUsd}
       isPending={isPending}
       isBlocked={isUndecided}

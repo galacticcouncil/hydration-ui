@@ -8,7 +8,7 @@ import { LooperRewardsClaim } from "@/modules/strategies/looper/components/Rewar
 import { useLooperPositions } from "@/modules/strategies/looper/hooks/useLooperPositions"
 
 export const LooperHeader: React.FC = () => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { gte } = useBreakpoints()
   const { data: positions, isLoaded } = useLooperPositions()
   const hasNoPositions = isLoaded && !positions.length
@@ -16,8 +16,8 @@ export const LooperHeader: React.FC = () => {
   return (
     <StrategyHeader
       logo={<LooperLogo size="large" />}
-      title={t("looper.name")}
-      subtitle={t("looper.subtitle")}
+      title={t("name")}
+      subtitle={t("subtitle")}
       actions={gte("md") && hasNoPositions && <LooperRewardsClaim />}
       badges={[StrategyBadgeType.Leverage]}
     />

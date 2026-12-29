@@ -41,7 +41,7 @@ const LooperDepositContent: React.FC<LooperDepositContentProps> = ({
   initial,
   onClose,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const display = useResolveAssetDisplay()
   const side = getTradeSide(initial)
   const [requested, setRequested] = useState<{
@@ -58,10 +58,10 @@ const LooperDepositContent: React.FC<LooperDepositContentProps> = ({
   const [isSwapPending, setIsSwapPending] = useState(false)
 
   const title = side
-    ? t("looper.open.groupModalTitle", {
-        group: t(`looper.group.${side}`),
+    ? t("open.groupModalTitle", {
+        group: t(`group.${side}`),
       })
-    : t("looper.open.modalTitle", {
+    : t("open.modalTitle", {
         pair: `${display(pair.collateralAssetId).symbol}/${display(pair.debtAssetId).symbol}`,
       })
 
@@ -78,7 +78,7 @@ const LooperDepositContent: React.FC<LooperDepositContentProps> = ({
     <>
       {isSwapStep ? (
         <ModalHeader
-          title={t("looper.swap.title", {
+          title={t("swap.title", {
             symbol: display(pair.collateralAssetId).symbol,
           })}
           onBack={isSwapPending ? undefined : () => setIsSwapStep(false)}

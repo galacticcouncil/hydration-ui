@@ -26,7 +26,7 @@ type LooperPositionPairProps = {
 export const LooperPositionPair: React.FC<LooperPositionPairProps> = ({
   pair,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const display = useResolveAssetDisplay()
   const [row] = useLooperPairsMetrics([pair])
   const [isOpen, setIsOpen] = useState(false)
@@ -42,7 +42,7 @@ export const LooperPositionPair: React.FC<LooperPositionPairProps> = ({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("looper.positionPage.pairOverview")}</CardTitle>
+        <CardTitle>{t("positionPage.pairOverview")}</CardTitle>
       </CardHeader>
       <PairOverview
         row={row}
@@ -53,12 +53,12 @@ export const LooperPositionPair: React.FC<LooperPositionPairProps> = ({
       <Separator />
       <Flex justify="center" p="l">
         <TextButton variant="underline" onClick={() => setIsOpen(true)}>
-          {t("looper.positionPage.pairDetails")}
+          {t("positionPage.pairDetails")}
         </TextButton>
       </Flex>
       <Modal variant="popup" open={isOpen} onOpenChange={setIsOpen}>
         <ModalHeader
-          title={t("looper.pairDetails.title", {
+          title={t("pairDetails.title", {
             collateral: display(pair.collateralAssetId).symbol,
             debt: display(pair.debtAssetId).symbol,
           })}

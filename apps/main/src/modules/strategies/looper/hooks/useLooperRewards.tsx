@@ -404,7 +404,7 @@ const getPrimeCalls = (
 }
 
 export const useClaimLooperRewards = () => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const rpc = useRpcProvider()
   const { evmAddress, submitBatch } = useVaultEvmCall()
 
@@ -465,8 +465,8 @@ export const useClaimLooperRewards = () => {
       return submitBatch(
         calls,
         {
-          submitted: t("looper.rewards.toast.submitted"),
-          success: t("looper.rewards.toast.success"),
+          submitted: t("rewards.toast.submitted"),
+          success: t("rewards.toast.success"),
         },
         [[LOOPER_QUERY_KEY_PREFIX], rewardsDistributorAccountKey(rpc)],
       )

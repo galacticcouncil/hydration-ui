@@ -20,7 +20,7 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
   unrealizedPnlPercent,
   hasRewards,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   return (
     <SSummary>
@@ -29,7 +29,7 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
           <ValueStats
             wrap
             size="small"
-            label={t("looper.positions.netValue")}
+            label={t("positions.netValue")}
             value={t("common:currency", { value: netValueUsd })}
           />
         </div>
@@ -37,7 +37,7 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
           <ValueStats
             wrap
             size="small"
-            label={t("looper.positions.exposure")}
+            label={t("positions.exposure")}
             value={t("common:currency", { value: exposureUsd })}
           />
         </div>

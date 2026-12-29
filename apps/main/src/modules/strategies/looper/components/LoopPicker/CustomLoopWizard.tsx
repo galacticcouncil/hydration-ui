@@ -71,7 +71,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
   onClose,
   onSelect,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const slippage = useLooperSettings((s) => s.slippage)
   const display = useResolveAssetDisplay()
   const { options } = useLoopOptions()
@@ -102,7 +102,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
     const fill = fills.get(option.pair.slug)
     const cantUnwind = fill ? !fill.unwindFills : false
     const reason = cantUnwind
-      ? t("looper.unavailable.cantUnwind", {
+      ? t("unavailable.cantUnwind", {
           slippage,
         })
       : null
@@ -154,11 +154,11 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
   const stats = pick
     ? [
         {
-          label: t("cards.looper.maxApy"),
+          label: t("strategies:cards.looper.maxApy"),
           value:
             pick.maxNetApy === null
               ? t("common:notAvailable")
-              : t("cards.looper.apyAtLeverage", {
+              : t("strategies:cards.looper.apyAtLeverage", {
                   apy: pick.maxNetApy * 100,
                   leverage: getShownLeverage(
                     pick.pair,
@@ -168,13 +168,13 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
           color: apyColor(pick.maxNetApy),
         },
         {
-          label: t("cards.looper.maxLeverage"),
-          value: t("cards.looper.leverage", {
+          label: t("strategies:cards.looper.maxLeverage"),
+          value: t("strategies:cards.looper.leverage", {
             value: getShownLeverage(pick.pair, pick.data.maxLeverage),
           }),
         },
         {
-          label: t("looper.details.liquidityAvailable"),
+          label: t("details.liquidityAvailable"),
           value: t("common:currency.compact", {
             value:
               Number(pick.data.availableLiquidity) *
@@ -217,14 +217,14 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
         )
       }
       state={stepState(i)}
-      title={t(`looper.custom.step.${STEPS[i]}`)}
-      description={(done[i] && summary) || t(`looper.custom.hint.${STEPS[i]}`)}
+      title={t(`custom.step.${STEPS[i]}`)}
+      description={(done[i] && summary) || t(`custom.hint.${STEPS[i]}`)}
     />
   )
 
   return (
     <Modal variant="popup" open onOpenChange={onClose}>
-      <ModalHeader title={t("looper.custom.title")} />
+      <ModalHeader title={t("custom.title")} />
       <ModalBody scrollable={false} noPadding>
         <Collapsible
           open={step === 0}
@@ -301,7 +301,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                     />
                     <AssetLabel
                       symbol={`${symbol(pick.pair.collateralAssetId)} / ${symbol(pick.pair.debtAssetId)}`}
-                      name={t("looper.custom.pairSubtitle", {
+                      name={t("custom.pairSubtitle", {
                         collateral: symbol(pick.pair.collateralAssetId),
                         debt: symbol(pick.pair.debtAssetId),
                       })}
@@ -310,7 +310,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                   {pick.risk && (
                     <Flex align="center" gap="s">
                       <Text fs="p6" color={getToken("text.low")}>
-                        {t("looper.risk.atMaxLeverage")}
+                        {t("risk.atMaxLeverage")}
                       </Text>
                       <PairRiskIndicator
                         withLabel
@@ -356,22 +356,22 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                     ...(pick.pair.eMode !== 0
                       ? [
                           {
-                            label: t("looper.custom.eMode"),
+                            label: t("custom.eMode"),
                             content: pick.collateralReserve.eModeLabel,
                           },
                         ]
                       : []),
                     {
-                      label: t("looper.pairDetails.largestFall"),
-                      tooltip: t("looper.pairDetails.largestFallTooltip", {
+                      label: t("pairDetails.largestFall"),
+                      tooltip: t("pairDetails.largestFallTooltip", {
                         collateral: symbol(pick.pair.collateralAssetId),
                         debt: symbol(pick.pair.debtAssetId),
                       }),
                       content: percent(pick.risk?.largestFall ?? null),
                     },
                     {
-                      label: t("looper.pairDetails.penalty"),
-                      tooltip: t("looper.pairDetails.penaltyTooltip"),
+                      label: t("pairDetails.penalty"),
+                      tooltip: t("pairDetails.penaltyTooltip"),
                       content: percent(
                         Number(
                           pick.pair.eMode !== 0 &&
@@ -395,9 +395,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
       {step === 2 && pick && (
         <ModalFooter>
           <Button size="large" width="100%" onClick={create}>
-            {pick.existing
-              ? t("looper.custom.selectExisting")
-              : t("looper.custom.create")}
+            {pick.existing ? t("custom.selectExisting") : t("custom.create")}
           </Button>
         </ModalFooter>
       )}

@@ -14,7 +14,7 @@ type LooperStalledDebtAlertProps = {
 export const LooperStalledDebtAlert: React.FC<LooperStalledDebtAlertProps> = ({
   row,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { position, collateral, debt, debtAmount, healthFactor } = row
   const { closing } = position
   const received = Number(formatUnits(position.debtAssetBalance, debt.decimals))
@@ -38,35 +38,29 @@ export const LooperStalledDebtAlert: React.FC<LooperStalledDebtAlertProps> = ({
       variant={isReceived ? "success" : "warning"}
       title={
         isReceived
-          ? t("looper.stalledDebt.receivedTitle", { amount: received, symbol })
-          : t(
-              closing
-                ? "looper.stalledDebt.title"
-                : "looper.stalledDebt.withdrawTitle",
-              { amount, symbol },
-            )
+          ? t("stalledDebt.receivedTitle", { amount: received, symbol })
+          : t(closing ? "stalledDebt.title" : "stalledDebt.withdrawTitle", {
+              amount,
+              symbol,
+            })
       }
       asset={debt}
       steps={
         isReceived
-          ? t("looper.stalledDebt.receivedSteps")
-          : t("looper.stalledDebt.steps", { symbol })
+          ? t("stalledDebt.receivedSteps")
+          : t("stalledDebt.steps", { symbol })
       }
       address={isReceived ? undefined : position.address}
       notes={[
         closing &&
           !isReceived &&
           amount < remainingDebt &&
-          t("looper.stalledDebt.closeAtOnce", {
+          t("stalledDebt.closeAtOnce", {
             amount: remainingDebt,
             symbol,
           }),
-        t(
-          closing
-            ? "looper.stalledDebt.leftover"
-            : "looper.stalledDebt.withdrawLeftover",
-        ),
-        healthFactor < LOW_HEALTH_FACTOR && t("looper.stalledDebt.liquidation"),
+        t(closing ? "stalledDebt.leftover" : "stalledDebt.withdrawLeftover"),
+        healthFactor < LOW_HEALTH_FACTOR && t("stalledDebt.liquidation"),
       ]}
     />
   )

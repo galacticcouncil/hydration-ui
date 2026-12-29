@@ -17,7 +17,7 @@ export const LooperRewardsModal: FC<LooperRewardsModalProps> = ({
   onOpenChange,
   ...content
 }) => {
-  const { t } = useTranslation(["strategies", "borrow"])
+  const { t } = useTranslation(["looper", "borrow"])
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} variant="popup">
@@ -25,7 +25,7 @@ export const LooperRewardsModal: FC<LooperRewardsModalProps> = ({
         title={
           content.claimable.length
             ? t("borrow:rewards.title")
-            : t("looper.rewards.earning.modalTitle")
+            : t("rewards.earning.modalTitle")
         }
       />
       <ModalBody scrollable={false}>

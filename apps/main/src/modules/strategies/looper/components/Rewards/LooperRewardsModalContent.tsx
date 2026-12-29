@@ -47,7 +47,7 @@ export const LooperRewardsModalContent: FC<LooperRewardsModalContentProps> = ({
   priceUsd,
   hasBlockedPrime,
 }) => {
-  const { t } = useTranslation(["strategies", "common", "borrow"])
+  const { t } = useTranslation(["looper", "common", "borrow"])
   const display = useResolveAssetDisplay()
 
   const isClaimable = claimable.length > 0
@@ -75,7 +75,7 @@ export const LooperRewardsModalContent: FC<LooperRewardsModalContentProps> = ({
             {t("common:claimable")}
           </ToggleGroupItem>
           <ToggleGroupItem value="overview">
-            {t("looper.tab.overview")}
+            {t("tab.overview")}
           </ToggleGroupItem>
         </ToggleGroup>
       )}
@@ -86,7 +86,7 @@ export const LooperRewardsModalContent: FC<LooperRewardsModalContentProps> = ({
               {t("common:position")}
             </Text>
             <Text fs="p6" fw={500} color={getToken("text.low")}>
-              {t("looper.rewards.earning.perDayHead")}
+              {t("rewards.earning.perDayHead")}
             </Text>
           </Flex>
           {positions.map(
@@ -128,7 +128,7 @@ export const LooperRewardsModalContent: FC<LooperRewardsModalContentProps> = ({
           )}
           <Flex justify="space-between" align="center" gap="m">
             <Text fs="p3" color={getToken("text.medium")}>
-              {t("looper.rewards.earning.totalPerDay")}
+              {t("rewards.earning.totalPerDay")}
             </Text>
             <Text fs="p3" fw={600}>
               {t("common:currency", {
@@ -177,13 +177,13 @@ export const LooperRewardsModalContent: FC<LooperRewardsModalContentProps> = ({
       ) : (
         !hasBlockedPrime && (
           <Text fs="p6" color={getToken("text.medium")}>
-            {t("looper.rewards.nothingClaimable")}
+            {t("rewards.nothingClaimable")}
           </Text>
         )
       )}
       {prime && hasBlockedPrime && (
         <Text fs="p6" color={getToken("text.medium")}>
-          {t("looper.rewards.prime.blocked", { symbol: prime.symbol })}
+          {t("rewards.prime.blocked", { symbol: prime.symbol })}
         </Text>
       )}
     </Stack>

@@ -14,7 +14,7 @@ type LooperClosedPositionDetailModalProps = {
 export const LooperClosedPositionDetailModal: React.FC<
   LooperClosedPositionDetailModalProps
 > = ({ row, onClose }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   return (
     <LooperPositionModalLayout
@@ -28,11 +28,11 @@ export const LooperClosedPositionDetailModal: React.FC<
               rounded
               size={size}
             >
-              {t(`looper.group.${row.side}`)}
+              {t(`group.${row.side}`)}
             </Chip>
           )}
           <Chip variant="slate" rounded size={size}>
-            {t("looper.positions.closed")}
+            {t("positions.closed")}
           </Chip>
         </>
       )}

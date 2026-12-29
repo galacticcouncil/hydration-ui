@@ -26,7 +26,7 @@ export const PairOverview: React.FC<PairOverviewProps> = ({
   collateralReserve,
   debtReserve,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const display = useResolveAssetDisplay()
   const resolveApy = useResolveReserveApy()
   const { pair, risk } = row
@@ -53,7 +53,7 @@ export const PairOverview: React.FC<PairOverviewProps> = ({
       <Separator />
       <Flex align="center" justify="space-between" gap="m" p="l">
         <Text fs="p5" color={getToken("text.medium")}>
-          {t("looper.pairDetails.riskLevel")}
+          {t("pairDetails.riskLevel")}
         </Text>
         <PairRiskIndicator
           risk={risk ?? null}

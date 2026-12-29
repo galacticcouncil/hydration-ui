@@ -75,7 +75,7 @@ export const useLooperPairColumns = (
   onDeposit: (pair: LooperPair) => void,
   onDetails: (pair: LooperPair) => void,
 ) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const display = useResolveAssetDisplay()
   const remove = useCustomLoopsStore((st) => st.remove)
   const { data: positions } = useLooperPositions()
@@ -87,7 +87,7 @@ export const useLooperPairColumns = (
         columnHelper.display({
           id: "collateral",
           enableSorting: false,
-          header: t("looper.details.loop"),
+          header: t("details.loop"),
           cell: ({ row }) => {
             const { pair } = row.original
             const group = findLoopGroup(
@@ -97,7 +97,7 @@ export const useLooperPairColumns = (
             return isNamedGroup(group) ? (
               <AssetLabelFullContainer>
                 <LoopGroupIcon name={group.name} />
-                <AssetLabel symbol={t(`looper.group.${group.name}`)} />
+                <AssetLabel symbol={t(`group.${group.name}`)} />
               </AssetLabelFullContainer>
             ) : (
               <LooperAssetCell id={pair.collateralAssetId} />
@@ -107,7 +107,7 @@ export const useLooperPairColumns = (
         columnHelper.display({
           id: "debt",
           enableSorting: false,
-          header: t("looper.details.debt"),
+          header: t("details.debt"),
           cell: ({ row }) => {
             const { pair } = row.original
             const group = findLoopGroup(
@@ -139,7 +139,7 @@ export const useLooperPairColumns = (
                 rounded
                 size="small"
               >
-                {t(`looper.type.${type}`)}
+                {t(`type.${type}`)}
               </Chip>
             )
           },
@@ -152,7 +152,7 @@ export const useLooperPairColumns = (
           {
             id: "risk",
             sortUndefined: "last",
-            header: t("looper.risk.columnAtMax"),
+            header: t("risk.columnAtMax"),
             cell: ({ row }) => {
               const { pair, risk, data, groupRisk } = row.original
               if (!data)
@@ -195,7 +195,7 @@ export const useLooperPairColumns = (
           id: "maxApy",
           sortUndefined: "last",
           meta: { sx: { textAlign: "right" } },
-          header: t("cards.looper.maxApy"),
+          header: t("strategies:cards.looper.maxApy"),
           cell: ({ row }) => {
             const { data } = row.original
             const pair = row.original.apyPair ?? row.original.pair
@@ -226,7 +226,7 @@ export const useLooperPairColumns = (
                   netApy={apy}
                 />
                 <Text fs="p6" color={getToken("text.low")}>
-                  {t("cards.looper.atLeverage", {
+                  {t("strategies:cards.looper.atLeverage", {
                     value: getShownLeverage(pair, data.maxNetApyLeverage),
                   })}
                 </Text>
@@ -238,11 +238,11 @@ export const useLooperPairColumns = (
           id: "maxLeverage",
           sortUndefined: "last",
           meta: { sx: { textAlign: "right" } },
-          header: t("cards.looper.maxLeverageShort"),
+          header: t("strategies:cards.looper.maxLeverageShort"),
           cell: ({ row }) => (
             <Text fs="p4" fw={500}>
               {row.original.data
-                ? t("cards.looper.leverage", {
+                ? t("strategies:cards.looper.leverage", {
                     value: shownMaxLeverage(row.original),
                   })
                 : t("common:notAvailable")}
@@ -262,7 +262,7 @@ export const useLooperPairColumns = (
                 variant="tertiary"
                 onClick={() => onDeposit(pair)}
               >
-                {t("looper.newPosition")}
+                {t("newPosition")}
               </Button>
             )
             const hasPosition = !canRemoveLoop(pair.slug, positionSlugs)
@@ -279,7 +279,7 @@ export const useLooperPairColumns = (
                 >
                   <MenuItemIcon component={Trash} />
                   <MenuItemLabel>
-                    <SMenuLabelText>{t("looper.custom.remove")}</SMenuLabelText>
+                    <SMenuLabelText>{t("custom.remove")}</SMenuLabelText>
                   </MenuItemLabel>
                 </MenuSelectionItem>
               </DropdownMenuItem>
@@ -315,10 +315,7 @@ export const useLooperPairColumns = (
                     </DropdownMenuItem>
                     {isCustomLoop(pair) &&
                       (hasPosition ? (
-                        <Tooltip
-                          text={t("looper.custom.removeDisabled")}
-                          asChild
-                        >
+                        <Tooltip text={t("custom.removeDisabled")} asChild>
                           <div>{removeItem}</div>
                         </Tooltip>
                       ) : (

@@ -67,7 +67,7 @@ export const LooperPnlChart: React.FC<LooperPnlChartProps> = ({
   onFocusTime,
   children,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { themeProps } = useTheme()
   const [range, setRange] = useState<PnlRange>("week")
   const isAgePending = isLoading && age === 0
@@ -235,7 +235,7 @@ export const LooperPnlChart: React.FC<LooperPnlChartProps> = ({
                 <ChartTimeRange
                   options={ranges.map((key) => ({
                     key,
-                    label: t(`looper.pnlHistory.range.${key}`),
+                    label: t(`pnlHistory.range.${key}`),
                   }))}
                   selectedOption={range}
                   onSelect={({ key }) => setRange(key)}
@@ -250,7 +250,7 @@ export const LooperPnlChart: React.FC<LooperPnlChartProps> = ({
         sx={{ height: CHART_HEIGHT }}
         isLoading={isLoading}
         isError={isError}
-        errorMessage={t("looper.pnlHistory.error")}
+        errorMessage={t("pnlHistory.error")}
         isEmpty={isEmpty}
         emptyMessage={emptyMessage}
       >

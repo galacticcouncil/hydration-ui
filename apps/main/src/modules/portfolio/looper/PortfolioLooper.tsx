@@ -33,7 +33,7 @@ type PortfolioLooperProps = {
 
 export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
   ({ sortingProps }) => {
-    const { t } = useTranslation(["wallet", "strategies", "common"])
+    const { t } = useTranslation(["looper", "common"])
     const evmAddress = useEvmAddress()
     const { sections, closed, isSettled } = useLooperPositionSections()
     const writes = useLooperPositionWrites()
@@ -61,7 +61,7 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
                   <PortfolioChainHeader
                     isExpandable
                     isLoading={false}
-                    name={t(`strategies:looper.positions.${kind}`)}
+                    name={t(`positions.${kind}`)}
                     badge={
                       <Chip size="extra-small" rounded>
                         {rows.length}
@@ -94,7 +94,7 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
                 <PortfolioChainHeader
                   isExpandable
                   isLoading={false}
-                  name={t("strategies:looper.positions.closed")}
+                  name={t("positions.closed")}
                   badge={
                     <Chip variant="slate" size="extra-small" rounded>
                       {closed.length}
@@ -108,13 +108,11 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
           <EmptyState
             sx={{ py: "xxxl" }}
             image={NoPositions}
-            header={t("looper.emptyState.header")}
-            description={t("looper.emptyState.description")}
+            header={t("emptyState.header")}
+            description={t("emptyState.description")}
             action={
               <Button variant="secondary" asChild>
-                <Link to={LINKS.strategiesLooper}>
-                  {t("looper.emptyState.cta")}
-                </Link>
+                <Link to={LINKS.strategiesLooper}>{t("emptyState.cta")}</Link>
               </Button>
             }
           />

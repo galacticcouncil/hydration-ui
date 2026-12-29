@@ -15,11 +15,11 @@ export const LooperTradeLimitRow: React.FC<LooperTradeLimitRowProps> = ({
   position,
   slippage,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   return (
     <SummaryRow
-      label={t("looper.tradeLimit.new")}
+      label={t("tradeLimit.new")}
       content={
         <Flex gap="s" align="center">
           <Text fs="p5" fw={500} color={getToken("text.medium")}>

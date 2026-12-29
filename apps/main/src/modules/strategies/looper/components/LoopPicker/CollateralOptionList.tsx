@@ -30,7 +30,7 @@ export const CollateralOptionList: React.FC<CollateralOptionListProps> = ({
   search,
   onSearch,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const cells = useOptionCells()
   const shown = useSearchedOptions(
     collaterals,
@@ -45,10 +45,10 @@ export const CollateralOptionList: React.FC<CollateralOptionListProps> = ({
           <TableRow>
             <TableHead>{t("common:asset")}</TableHead>
             <TableHead sx={{ textAlign: "end" }}>
-              {t("looper.custom.bestApy")}
+              {t("custom.bestApy")}
             </TableHead>
             <TableHead sx={{ textAlign: "end" }}>
-              {t("cards.looper.maxLeverageShort")}
+              {t("strategies:cards.looper.maxLeverageShort")}
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -62,7 +62,7 @@ export const CollateralOptionList: React.FC<CollateralOptionListProps> = ({
             >
               {cells.asset(
                 collateralAssetId,
-                best ? null : (reason ?? t("looper.custom.cantLoop")),
+                best ? null : (reason ?? t("custom.cantLoop")),
               )}
               {best ? (
                 <>

@@ -19,7 +19,7 @@ export const LoopTradeTabs: React.FC<LoopTradeTabsProps> = ({
   side,
   onChange,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   return (
     <ToggleGroup<TradeSide | typeof YIELD>
@@ -32,19 +32,19 @@ export const LoopTradeTabs: React.FC<LoopTradeTabsProps> = ({
       }
     >
       <ToggleGroupItem value={YIELD} tone="neutral" sx={{ px: "s" }}>
-        {t("looper.trade.yieldLoop")}
+        {t("trade.yieldLoop")}
       </ToggleGroupItem>
       <ToggleGroupItem value="long" tone="success" sx={{ px: "s", gap: "s" }}>
         <ToggleGroupIcon>
           <LoopGroupIcon name="long" />
         </ToggleGroupIcon>
-        {t("looper.group.long")}
+        {t("group.long")}
       </ToggleGroupItem>
       <ToggleGroupItem value="short" tone="danger" sx={{ px: "s", gap: "s" }}>
         <ToggleGroupIcon>
           <LoopGroupIcon name="short" />
         </ToggleGroupIcon>
-        {t("looper.group.short")}
+        {t("group.short")}
       </ToggleGroupItem>
     </ToggleGroup>
   )

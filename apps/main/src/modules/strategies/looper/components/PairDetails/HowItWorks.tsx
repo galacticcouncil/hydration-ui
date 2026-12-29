@@ -26,7 +26,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
   collateralAssetId,
   debtAssetId,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const display = useResolveAssetDisplay()
   const getAssetColor = useAssetColor()
   const collateral = display(collateralAssetId)
@@ -92,12 +92,12 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
               </SStepTrack>
               <SStepText gap="s" pb={isLast ? 0 : "l"}>
                 <Text fs="p4" fw={600} color={getToken("text.high")}>
-                  {t(`looper.pairDetails.step.${key}`)}
+                  {t(`pairDetails.step.${key}`)}
                 </Text>
                 <Text fs="p5" color={getToken("text.medium")}>
                   <Trans
                     t={t}
-                    i18nKey={`looper.pairDetails.step.${key}Text`}
+                    i18nKey={`pairDetails.step.${key}Text`}
                     values={{
                       collateral: collateral.symbol,
                       debt: debt.symbol,
@@ -131,7 +131,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
       >
         <Flex align="center" gap="xs">
           <Icon component={RotateCw} size="xs" />
-          {t("looper.pairDetails.repeatsUntil")}
+          {t("pairDetails.repeatsUntil")}
         </Flex>
       </Chip>
     </Stack>

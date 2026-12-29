@@ -58,7 +58,7 @@ export class DryRunRefusedError extends Error {}
 export const useAssertDryRun = () => {
   const rpc = useRpcProvider()
   const { account } = useAccount()
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   return useCallback(
     async (tx: AnyPapiTx) => {
@@ -67,7 +67,7 @@ export const useAssertDryRun = () => {
       })
       if (error) {
         console.error("Looper dry run failed", error)
-        throw new DryRunRefusedError(t("looper.dryRunFailed"))
+        throw new DryRunRefusedError(t("dryRunFailed"))
       }
     },
     [rpc, account, t],
@@ -152,7 +152,7 @@ export const useOpenCalls = (pair: LooperPair) => {
 }
 
 export const useOpenLooperPosition = (pair: LooperPair) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { getAssetWithFallback } = useAssets()
   const display = useResolveAssetDisplay()
   const { buildBatchTx } = useVaultEvmCall()
@@ -191,9 +191,7 @@ export const useOpenLooperPosition = (pair: LooperPair) => {
       })
 
       const side = getTradeSide(pair)
-      const toastKey = side
-        ? (`looper.trade.${side}.toast` as const)
-        : "looper.open.toast"
+      const toastKey = side ? (`trade.${side}.toast` as const) : "open.toast"
       const toastValues = {
         amount,
         symbol: collateral.symbol,

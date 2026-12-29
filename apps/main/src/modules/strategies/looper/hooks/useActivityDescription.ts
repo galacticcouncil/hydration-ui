@@ -23,7 +23,7 @@ export const useActivityDescription = (
   activity: PositionActivityRow,
   { position, collateral, debt }: ActivityPosition,
 ) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { getAssetWithFallback } = useAssets()
   const { amount, usd } = activity
   const link = useActivityLink(position.address, activity)
@@ -39,25 +39,25 @@ export const useActivityDescription = (
       case "Opened":
       case "Added":
       case "Re-opened":
-        if (activity.building) return t("looper.action.building")
+        if (activity.building) return t("action.building")
         return activity.leverage === undefined
           ? null
-          : t("looper.activity.leverageBuilt", {
+          : t("activity.leverageBuilt", {
               value: getShownLeverage(
                 position.pair,
                 Number(formatUnits(activity.leverage, WAD_DECIMALS)),
               ),
             })
       case "Withdrawn":
-        if (activity.paid === undefined) return t("looper.action.withdrawing")
+        if (activity.paid === undefined) return t("action.withdrawing")
         return activity.paid === activity.requested
           ? null
-          : t("looper.activity.withdrawal", {
+          : t("activity.withdrawal", {
               requested: formatAmount(activity.requested, collateral),
               paid: formatAmount(activity.paid, collateral),
             })
       case "Closed": {
-        if (activity.pending) return t("looper.action.closing")
+        if (activity.pending) return t("action.closing")
         if (!activity.payout) return null
         const { payout } = activity
         const others = [
@@ -68,16 +68,16 @@ export const useActivityDescription = (
           })),
         ].filter(({ amount }) => amount > 0n)
         if (!others.length) return null
-        return t("looper.activity.payout", {
+        return t("activity.payout", {
           amounts: others
             .map(({ amount, token }) => formatAmount(amount, token))
             .join(" + "),
         })
       }
       case "Paused":
-        return t(`looper.stall.${stallKey(activity.reason)}`)
+        return t(`stall.${stallKey(activity.reason)}`)
       case "Liquidated":
-        return t("looper.activity.liquidation", {
+        return t("activity.liquidation", {
           amount: formatAmount(activity.repaid, debt),
         })
       case "Cancelled":

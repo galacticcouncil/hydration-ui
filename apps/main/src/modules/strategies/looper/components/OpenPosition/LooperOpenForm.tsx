@@ -135,7 +135,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   const isLoading = !metrics || !collateralReserve || !debtReserve
   const collateralPriceUsd = Number(collateralReserve?.priceInUsd ?? 0)
   const debtPriceUsd = Number(debtReserve?.priceInUsd ?? 0)
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "strategies", "common"])
   const { getAssetWithFallback } = useAssets()
   const display = useResolveAssetDisplay()
   const { account } = useAccount()
@@ -297,7 +297,9 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     : null
 
   const leverageLabel = (value: number) =>
-    t("cards.looper.leverage", { value: getShownLeverage(pair, value) })
+    t("strategies:cards.looper.leverage", {
+      value: getShownLeverage(pair, value),
+    })
   const feeBudget = formatUnits(pair.feeBudget, feeAsset.decimals)
 
   const fillCheck = useLoopFillCheck(pair, projection.debtUsd, {
@@ -352,7 +354,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     metrics?.unavailableReason && {
       blocks: true,
       variant: "error",
-      description: t(`looper.unavailable.${metrics.unavailableReason}`, {
+      description: t(`unavailable.${metrics.unavailableReason}`, {
         collateral: collateral.symbol,
         debt: debt.symbol,
       }),
@@ -363,7 +365,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
       !hasFeeBudget && {
         blocks: true,
         variant: "warning",
-        description: t("looper.open.feeBudgetLow", {
+        description: t("open.feeBudgetLow", {
           amount: requiredBudget,
           symbol: feeAsset.symbol,
         }),
@@ -371,14 +373,14 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     isFeeError && {
       blocks: true,
       variant: "warning",
-      description: t("looper.feeUnavailable"),
+      description: t("feeUnavailable"),
     },
     overMax && {
       blocks: true,
       variant: "error",
       description:
         side === "short"
-          ? t("looper.trade.short.maxAmount", {
+          ? t("trade.short.maxAmount", {
               amount: getShortSize(
                 maxDeposit.toString(),
                 shortPrices,
@@ -386,7 +388,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
               ),
               symbol: debt.symbol,
             })
-          : t(side ? "looper.trade.long.maxAmount" : "looper.open.maxAmount", {
+          : t(side ? "trade.long.maxAmount" : "open.maxAmount", {
               amount: maxDeposit,
               symbol: collateral.symbol,
             }),
@@ -396,33 +398,33 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
       variant: "error",
       description:
         fillBlock.cause === "priceGap"
-          ? t("looper.open.cantFillPriceGap", { gap: fillBlock.gapPercent })
-          : t("looper.open.cantFill", { slippage }),
+          ? t("open.cantFillPriceGap", { gap: fillBlock.gapPercent })
+          : t("open.cantFill", { slippage }),
     },
     refusedAttempt === attempt &&
       !isPending && {
         blocks: false,
         variant: "error",
-        description: t("looper.dryRunFailed"),
+        description: t("dryRunFailed"),
       },
   ])
 
   const amountNum = Number(amount || 0)
-  const openLabel = side ? t(`looper.trade.${side}.cta`) : t("looper.open.cta")
+  const openLabel = side ? t(`trade.${side}.cta`) : t("open.cta")
   const ctaLabel = (() => {
     if (isLoading) return openLabel
     if (metrics?.unavailableReason)
       return side
-        ? t(`looper.trade.${side}.unavailable`)
-        : t("looper.open.ctaState.unavailable")
-    if (!(amountNum > 0)) return t("looper.open.ctaState.enterAmount")
+        ? t(`trade.${side}.unavailable`)
+        : t("open.ctaState.unavailable")
+    if (!(amountNum > 0)) return t("open.ctaState.enterAmount")
     if (amountNum > Number(balance))
-      return t("looper.open.ctaState.insufficientBalance", {
+      return t("open.ctaState.insufficientBalance", {
         symbol: collateral.symbol,
       })
-    if (overMax || cantFill) return t("looper.open.ctaState.tooLarge")
+    if (overMax || cantFill) return t("open.ctaState.tooLarge")
     if (!hasFeeBudget)
-      return t("looper.open.ctaState.feeBudget", { symbol: feeAsset.symbol })
+      return t("open.ctaState.feeBudget", { symbol: feeAsset.symbol })
     return openLabel
   })()
 
@@ -479,10 +481,10 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   }
   const depositLabel =
     side === "long"
-      ? t("looper.group.long")
+      ? t("group.long")
       : side === "short"
-        ? t("looper.trade.collateral")
-        : t("looper.open.deposit")
+        ? t("trade.collateral")
+        : t("open.deposit")
   const depositInput = (
     <>
       {canSwap && (
@@ -542,7 +544,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
         <Box py="primary">
           {side === "short" ? (
             <AssetInput
-              label={t("looper.group.short")}
+              label={t("group.short")}
               asset={debtAsset}
               onAssetClick={() => setPicker("debt")}
               value={shortSize}
@@ -567,7 +569,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
         ) : !side ? (
           <>
             <Stack gap="m" py="primary">
-              <FormLabel>{t("looper.custom.step.borrow")}</FormLabel>
+              <FormLabel>{t("custom.step.borrow")}</FormLabel>
               <AssetButton
                 asset={debtAsset}
                 onClick={
@@ -583,7 +585,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
         <Stack gap="s" py="l">
           <Flex justify="space-between" align="center">
             <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
-              {t("looper.open.leverage")}
+              {t("open.leverage")}
             </Text>
             <Text fs="p3" fw={500} lh="m" color={getToken("text.high")}>
               {isSliderLoading ? (
@@ -688,7 +690,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
             >
               {!side && (
                 <SummaryRow
-                  label={t("looper.open.totalCollateral")}
+                  label={t("open.totalCollateral")}
                   loading={isLoading}
                   content={t("common:currency", {
                     prefix: t("common:approx.short"),
@@ -699,7 +701,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
               )}
               {!side && (
                 <SummaryRow
-                  label={t("looper.trade.borrowed")}
+                  label={t("trade.borrowed")}
                   loading={isLoading}
                   content={t("common:currency", {
                     prefix: t("common:approx.short"),
@@ -717,7 +719,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
                     schema={looperSlippageSchema}
                     options={LOOPER_SLIPPAGE_OPTIONS}
                     title={t("common:tradeLimit")}
-                    description={t("looper.open.tradeLimit.description")}
+                    description={t("open.tradeLimit.description")}
                     disabled={isPending}
                   />
                 }
@@ -725,10 +727,10 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
               <SummaryRow
                 label={
                   entryCost && entryCost.cost < 0
-                    ? t("looper.open.entryGain")
-                    : t("looper.open.entryCost")
+                    ? t("open.entryGain")
+                    : t("open.entryCost")
                 }
-                tooltip={t("looper.open.entryTooltip")}
+                tooltip={t("open.entryTooltip")}
                 loading={isEntryQuoteLoading}
                 content={
                   entryCost ? (
@@ -743,8 +745,8 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
                 }
               />
               <SummaryRow
-                label={t("looper.open.feeBudget")}
-                tooltip={t("looper.open.feeBudgetTooltip", {
+                label={t("open.feeBudget")}
+                tooltip={t("open.feeBudgetTooltip", {
                   symbol: feeAsset.symbol,
                 })}
                 content={t("common:currency", {
@@ -759,9 +761,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
 
       {isSwapModalOpen && (
         <Modal variant="popup" open onOpenChange={setIsSwapModalOpen}>
-          <ModalHeader
-            title={t("looper.swap.title", { symbol: collateral.symbol })}
-          />
+          <ModalHeader title={t("swap.title", { symbol: collateral.symbol })} />
           <ModalBody>{loopSwap}</ModalBody>
         </Modal>
       )}

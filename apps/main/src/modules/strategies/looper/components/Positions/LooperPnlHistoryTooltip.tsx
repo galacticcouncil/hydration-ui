@@ -19,7 +19,7 @@ type LooperPnlHistoryTooltipProps = {
 export const LooperPnlHistoryTooltip: React.FC<
   LooperPnlHistoryTooltipProps
 > = ({ time, changes, collateral }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   const renderDate = (value: number) => (
     <Text fs="p6" lh={1} whiteSpace="nowrap" color={getToken("text.medium")}>
@@ -55,7 +55,7 @@ export const LooperPnlHistoryTooltip: React.FC<
                 <Text fs="p6" fw={500} lh={1} whiteSpace="nowrap">
                   <Trans
                     t={t}
-                    i18nKey={`strategies:looper.pnlHistory.${change.kind}`}
+                    i18nKey={`looper:pnlHistory.${change.kind}`}
                     values={{
                       amount: change.amount,
                       asset: collateral.symbol,

@@ -31,7 +31,7 @@ export type LooperPositionRowActionsProps = {
 export const LooperPositionRowActions: React.FC<
   LooperPositionRowActionsProps
 > = ({ row, onAction, onResume }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { position, status } = row
   const isPaused = status === "paused"
   const isBusy = status !== "active" && !isPaused
@@ -64,7 +64,7 @@ export const LooperPositionRowActions: React.FC<
               isLoading={row.isResuming}
               onClick={() => onResume(position)}
             >
-              {t("looper.action.resume")}
+              {t("action.resume")}
             </LoadingButton>
           )}
           {!isPaused && row.canDeposit && (

@@ -42,7 +42,7 @@ export const usePortfolioLooperColumns = ({
   onAction = noop,
   onDetails,
 }: PortfolioLooperColumnsOptions = {}) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { isMobile } = useBreakpoints()
 
   return useMemo(() => {
@@ -63,7 +63,7 @@ export const usePortfolioLooperColumns = ({
         ...sortable,
         id: PortfolioLooperColumnId.NetValue,
         size: isMobile ? undefined : 165,
-        header: t("looper.positions.netValue"),
+        header: t("positions.netValue"),
         meta: isMobile ? { sx: { textAlign: "right" } } : undefined,
         cell: ({ row }) =>
           isMobile ? (
@@ -91,7 +91,7 @@ export const usePortfolioLooperColumns = ({
       ...sortable,
       id: PortfolioLooperColumnId.NetApy,
       size: 115,
-      header: t("looper.open.netApy"),
+      header: t("open.netApy"),
       cell: ({ row }) => <PortfolioLooperNetApy row={row.original} />,
     })
 

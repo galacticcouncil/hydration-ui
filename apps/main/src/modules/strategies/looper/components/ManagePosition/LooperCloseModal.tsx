@@ -36,7 +36,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   onSubmit,
   onClose,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const {
     pair,
     position,
@@ -57,7 +57,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   const earnsPrime =
     !!prime && (primeStatus === "earning" || primeStatus === "pendingSnapshot")
 
-  const title = t("looper.close.title", {
+  const title = t("close.title", {
     pair: `${collateral.symbol}/${debt.symbol}`,
   })
 
@@ -72,7 +72,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
           <div>
             <LooperPositionLegs row={row} />
             <LooperDetailStat
-              label={t("looper.positions.netValue")}
+              label={t("positions.netValue")}
               value={t("common:currency", {
                 value: nav,
                 symbol: collateral.symbol,
@@ -83,7 +83,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
               logoId={collateral.logoId}
             />
             <LooperDetailStat
-              label={t("looper.positions.pnl")}
+              label={t("positions.pnl")}
               value={
                 pnl ? (
                   <Text as="span" color={pnlColor(pnl.usd)}>
@@ -113,17 +113,14 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
           />
           {hasRewards && (
             <Box pt="m">
-              <Alert
-                variant="info"
-                description={t("looper.rewards.closeNote")}
-              />
+              <Alert variant="info" description={t("rewards.closeNote")} />
             </Box>
           )}
           {earnsPrime && prime && (
             <Box pt="m">
               <Alert
                 variant="info"
-                description={t("looper.rewards.closePrimeNote", {
+                description={t("rewards.closePrimeNote", {
                   symbol: prime.symbol,
                 })}
               />
@@ -139,7 +136,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
           disabled={isPending}
           onClick={onSubmit}
         >
-          {t("looper.close.cta")}
+          {t("close.cta")}
         </LoadingButton>
       </ModalFooter>
     </Modal>

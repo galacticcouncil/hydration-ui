@@ -27,7 +27,7 @@ export const LooperRewardsEarning: React.FC<LooperRewardsEarningProps> = ({
   prime,
   priceUsd,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const isLeft = variant === "section" || variant === "stat"
 
   const daily = positions.reduce(
@@ -37,9 +37,9 @@ export const LooperRewardsEarning: React.FC<LooperRewardsEarningProps> = ({
   const dailyHuman = scaleHuman(daily, prime.decimals)
   const value =
     daily === 0n
-      ? t("looper.rewards.earning.pending")
+      ? t("rewards.earning.pending")
       : t(
-          "looper.rewards.prime.perDay",
+          "rewards.prime.perDay",
           priceUsd
             ? { value: Big(dailyHuman).times(priceUsd).toFixed() }
             : { value: dailyHuman, symbol: prime.symbol },
@@ -57,7 +57,7 @@ export const LooperRewardsEarning: React.FC<LooperRewardsEarningProps> = ({
             <ValueStats
               wrap
               size="small"
-              label={t("looper.rewards.earning.title")}
+              label={t("rewards.earning.title")}
               value={value}
               customValue={
                 daily === 0n ? (
@@ -70,7 +70,7 @@ export const LooperRewardsEarning: React.FC<LooperRewardsEarningProps> = ({
           ) : (
             <Stack gap="s" align={isLeft ? "flex-start" : "flex-end"}>
               <Text fs="p6" lh={1} color={getToken("text.medium")}>
-                {t("looper.rewards.earning.title")}
+                {t("rewards.earning.title")}
               </Text>
               <Text fs="p4" lh={1} fw={500}>
                 {value}

@@ -60,7 +60,7 @@ const setSlippageCall = (position: Hex, bps: number): BatchEvmCall => ({
 })
 
 export const useLooperPositionWrites = () => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const { evm, papi } = useRpcProvider()
   const display = useResolveAssetDisplay()
   const { config, market } = useMoneyMarket()
@@ -137,8 +137,8 @@ export const useLooperPositionWrites = () => {
         {
           tx,
           toasts: {
-            submitted: t("looper.deposit.toast.submitted", values),
-            success: t("looper.deposit.toast.success", values),
+            submitted: t("deposit.toast.submitted", values),
+            success: t("deposit.toast.success", values),
           },
           invalidateQueries: INVALIDATE,
         },
@@ -168,8 +168,8 @@ export const useLooperPositionWrites = () => {
           ]),
         ],
         {
-          submitted: t("looper.withdraw.toast.submitted", values),
-          success: t("looper.withdraw.toast.success", values),
+          submitted: t("withdraw.toast.submitted", values),
+          success: t("withdraw.toast.success", values),
         },
       )
     },
@@ -239,8 +239,8 @@ export const useLooperPositionWrites = () => {
       })
       const calls = [...giftCalls, positionCall(position.address, "close")]
       return submit(calls, {
-        submitted: t("looper.close.toast.submitted", values),
-        success: t("looper.close.toast.success", values),
+        submitted: t("close.toast.submitted", values),
+        success: t("close.toast.success", values),
       })
     },
   })
@@ -267,8 +267,8 @@ export const useLooperPositionWrites = () => {
 
       const values = { id: position.id.toString() }
       return submit([positionCall(position.address, "resume", [intentId])], {
-        submitted: t("looper.resume.toast.submitted", values),
-        success: t("looper.resume.toast.success", values),
+        submitted: t("resume.toast.submitted", values),
+        success: t("resume.toast.success", values),
       })
     },
   })
@@ -285,8 +285,8 @@ export const useLooperPositionWrites = () => {
       return submit(
         [setSlippageCall(position.address, toLooperBps(slippage))],
         {
-          submitted: t("looper.tradeLimit.toast.submitted", values),
-          success: t("looper.tradeLimit.toast.success", values),
+          submitted: t("tradeLimit.toast.submitted", values),
+          success: t("tradeLimit.toast.success", values),
         },
       )
     },

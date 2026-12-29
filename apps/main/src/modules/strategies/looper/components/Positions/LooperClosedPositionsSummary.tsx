@@ -20,7 +20,7 @@ type LooperClosedPositionsSummaryProps = {
 export const LooperClosedPositionsSummary: React.FC<
   LooperClosedPositionsSummaryProps
 > = ({ rows, realizedPnl }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const formatPnl = useFormatPnl()
   const sumResults = (part: "deposited" | "paid") =>
     sumPnl(
@@ -29,18 +29,18 @@ export const LooperClosedPositionsSummary: React.FC<
       ),
     )
   const amounts = [
-    { label: t("looper.positions.deposited"), sum: sumResults("deposited") },
-    { label: t("looper.closed.payout"), sum: sumResults("paid") },
+    { label: t("positions.deposited"), sum: sumResults("deposited") },
+    { label: t("closed.payout"), sum: sumResults("paid") },
   ]
   const { closed, withdrawals, rewards } = realizedPnl.parts
   const parts = [
-    { key: "closed", label: t("looper.positions.tab.closed"), sum: closed },
+    { key: "closed", label: t("positions.tab.closed"), sum: closed },
     {
       key: "withdrawals",
-      label: t("looper.realizedPnl.withdrawals"),
+      label: t("realizedPnl.withdrawals"),
       sum: withdrawals,
     },
-    { key: "rewards", label: t("looper.realizedPnl.rewards"), sum: rewards },
+    { key: "rewards", label: t("realizedPnl.rewards"), sum: rewards },
   ]
 
   return (
@@ -65,7 +65,7 @@ export const LooperClosedPositionsSummary: React.FC<
           <ValueStats
             wrap
             size="small"
-            label={t("looper.positions.realizedPnl")}
+            label={t("positions.realizedPnl")}
             isLoading={realizedPnl.isLoading}
             customValue={
               <ValueStatsValue
@@ -88,9 +88,9 @@ export const LooperClosedPositionsSummary: React.FC<
                               : formatPnl(usd, "usd"),
                           color: pnlColor(usd ?? 0),
                         }))}
-                      totalLabel={t("looper.positions.realizedPnl")}
+                      totalLabel={t("positions.realizedPnl")}
                       total={{ usd: realizedPnl.usd }}
-                      notes={[t("looper.realizedPnl.note")]}
+                      notes={[t("realizedPnl.note")]}
                     />
                   }
                 >

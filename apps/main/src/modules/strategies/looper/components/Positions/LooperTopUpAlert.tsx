@@ -33,7 +33,7 @@ export const LooperTopUpAlert: React.FC<LooperTopUpAlertProps> = ({
   address,
   notes,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   return (
     <Alert
@@ -52,7 +52,7 @@ export const LooperTopUpAlert: React.FC<LooperTopUpAlertProps> = ({
           </Text>
           {address && (
             <AddressTag
-              label={t("looper.stalledDebt.address")}
+              label={t("stalledDebt.address")}
               address={address}
               fs="p4"
             />

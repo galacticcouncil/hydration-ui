@@ -36,16 +36,16 @@ export const LooperPairDetailsModal: React.FC<LooperPairDetailsModalProps> = ({
   row,
   onClose,
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
   const group = row
     ? findLoopGroup(row.pair.collateralAssetId, row.pair.debtAssetId)
     : undefined
   const named = isNamedGroup(group) ? group : null
   const title = named
-    ? t("looper.pairDetails.groupTitle", {
-        group: t(`looper.group.${named.name}`),
+    ? t("pairDetails.groupTitle", {
+        group: t(`group.${named.name}`),
       })
-    : t("looper.pairDetails.subtitle")
+    : t("pairDetails.subtitle")
 
   return (
     <Modal variant="popup" open={!!row} onOpenChange={onClose}>

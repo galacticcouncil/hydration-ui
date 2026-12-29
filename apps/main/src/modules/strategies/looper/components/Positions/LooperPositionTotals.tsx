@@ -22,7 +22,7 @@ type LooperPositionTotalsProps = {
 export const LooperPositionTotals: React.FC<LooperPositionTotalsProps> = ({
   row: { realized, rewards, total },
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { prime } = useLooperRewards()
   const formatPnl = useFormatPnl()
 
@@ -64,7 +64,7 @@ export const LooperPositionTotals: React.FC<LooperPositionTotalsProps> = ({
     <>
       {(hasRealized || hasRewards) &&
         stat(
-          t("looper.positions.totalPnl"),
+          t("positions.totalPnl"),
           total,
           <LooperTotalPnlBreakdown total={total} />,
           total.usd === null
@@ -73,17 +73,17 @@ export const LooperPositionTotals: React.FC<LooperPositionTotalsProps> = ({
         )}
       {hasRealized &&
         stat(
-          t("looper.positions.realizedPnl"),
+          t("positions.realizedPnl"),
           parts.realized,
           realized && <LooperRealizedPnlBreakdown realized={realized} />,
         )}
       {hasRewards &&
         stat(
-          t("looper.positions.rewards"),
+          t("positions.rewards"),
           parts.rewards,
           rewards &&
             prime &&
-            t("looper.positions.rewardsTooltip", { symbol: prime.symbol }),
+            t("positions.rewardsTooltip", { symbol: prime.symbol }),
           rewards && prime
             ? t("common:currency", {
                 value: rewards.amount,

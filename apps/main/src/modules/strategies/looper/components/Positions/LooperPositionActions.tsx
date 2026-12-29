@@ -20,14 +20,14 @@ export const LooperPositionActions: React.FC<LooperPositionActionsProps> = ({
   writes,
   onAction,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const { position, status } = row
 
   if (status !== "active" && status !== "paused") {
     return (
       <FixedActionsBar align="center" gap="base">
         <Button size="medium" width={["100%", "auto"]} disabled>
-          {t(`looper.action.${status}`)}
+          {t(`action.${status}`)}
         </Button>
       </FixedActionsBar>
     )
@@ -48,7 +48,7 @@ export const LooperPositionActions: React.FC<LooperPositionActionsProps> = ({
           isLoading={writes.resume.isPending}
           onClick={() => writes.resume.mutate(position)}
         >
-          {t("looper.action.resume")}
+          {t("action.resume")}
         </LoadingButton>
       ) : (
         <Button
@@ -58,7 +58,7 @@ export const LooperPositionActions: React.FC<LooperPositionActionsProps> = ({
           disabled={!row.canDeposit}
           onClick={() => onAction("deposit")}
         >
-          {t("looper.action.add")}
+          {t("action.add")}
         </Button>
       )}
       {menuActions.length > 0 && (

@@ -44,7 +44,7 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
   isShort,
   ...props
 }) => {
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation(["looper", "strategies"])
 
   if (props.risk === null)
     return (
@@ -69,8 +69,8 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
 
   const why = group
     ? risk.largestFall === null
-      ? t("looper.risk.noHistory")
-      : t(`looper.risk.${group}`, {
+      ? t("risk.noHistory")
+      : t(`risk.${group}`, {
           pair:
             group === "short"
               ? `${debt}/${collateral}`
@@ -82,21 +82,23 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
           buffer: group === "short" ? fallToRise(buffer) * 100 : buffer * 100,
         })
     : risk.correlated
-      ? t("looper.risk.correlated")
+      ? t("risk.correlated")
       : risk.largestFall === null
-        ? t("looper.risk.noHistory")
+        ? t("risk.noHistory")
         : isShort
-          ? t(leverage ? "looper.risk.riseAt" : "looper.risk.rise", {
+          ? t(leverage ? "risk.riseAt" : "risk.rise", {
               leverage:
-                leverage && t("cards.looper.leverage", { value: leverage }),
+                leverage &&
+                t("strategies:cards.looper.leverage", { value: leverage }),
               collateral,
               debt,
               rise: fallToRise(risk.largestFall) * 100,
               buffer: fallToRise(buffer) * 100,
             })
-          : t(leverage ? "looper.risk.fallAt" : "looper.risk.fall", {
+          : t(leverage ? "risk.fallAt" : "risk.fall", {
               leverage:
-                leverage && t("cards.looper.leverage", { value: leverage }),
+                leverage &&
+                t("strategies:cards.looper.leverage", { value: leverage }),
               collateral,
               debt,
               fall: risk.largestFall * 100,

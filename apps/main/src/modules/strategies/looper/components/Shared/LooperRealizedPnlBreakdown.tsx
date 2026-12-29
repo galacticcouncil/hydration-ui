@@ -10,25 +10,25 @@ type LooperRealizedPnlBreakdownProps = {
 export const LooperRealizedPnlBreakdown: React.FC<
   LooperRealizedPnlBreakdownProps
 > = ({ realized }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
 
   return (
     <PnlBreakdownList
       rows={[
         {
           key: "withdrawn",
-          label: t("looper.realizedBreakdown.withdrawn"),
+          label: t("realizedBreakdown.withdrawn"),
           value: t("common:currency", { value: realized.withdrawn }),
         },
         {
           key: "cost",
-          label: t("looper.realizedBreakdown.cost"),
+          label: t("realizedBreakdown.cost"),
           value: t("common:currency", { value: -realized.cost }),
         },
       ]}
-      totalLabel={t("looper.positions.realizedPnl")}
+      totalLabel={t("positions.realizedPnl")}
       total={{ usd: realized.pnl }}
-      notes={[t("looper.positions.realizedPnlTooltip")]}
+      notes={[t("positions.realizedPnlTooltip")]}
     />
   )
 }

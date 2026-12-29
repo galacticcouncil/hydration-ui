@@ -10,8 +10,10 @@ type LooperLeverageChipProps = {
 export const LooperLeverageChip: React.FC<LooperLeverageChipProps> = ({
   row: { side, shownLeverage },
 }) => {
-  const { t } = useTranslation("strategies")
-  const leverage = t("cards.looper.leverage", { value: shownLeverage })
+  const { t } = useTranslation(["looper", "strategies"])
+  const leverage = t("strategies:cards.looper.leverage", {
+    value: shownLeverage,
+  })
 
   return (
     <Chip
@@ -20,9 +22,9 @@ export const LooperLeverageChip: React.FC<LooperLeverageChipProps> = ({
       size="extra-small"
     >
       {side
-        ? t("looper.positions.leverageSide", {
+        ? t("positions.leverageSide", {
             leverage,
-            side: t(`looper.group.${side}`),
+            side: t(`group.${side}`),
           })
         : leverage}
     </Chip>

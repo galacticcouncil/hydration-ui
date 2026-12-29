@@ -35,14 +35,14 @@ export const LooperLiquidationWarning: React.FC<
     liquidationPrice,
     liquidationAlert,
   } = row
-  const { t } = useTranslation("strategies")
+  const { t } = useTranslation("looper")
 
   if (!liquidationAlert) return null
 
-  const warning = t("looper.trade.closeToLiquidation", {
+  const warning = t("trade.closeToLiquidation", {
     price: liquidationPrice,
   })
-  const currentPrice = t("looper.trade.currentPrice", {
+  const currentPrice = t("trade.currentPrice", {
     asset: side === "short" ? debt.symbol : collateral.symbol,
     price: tradedPriceUsd,
   })

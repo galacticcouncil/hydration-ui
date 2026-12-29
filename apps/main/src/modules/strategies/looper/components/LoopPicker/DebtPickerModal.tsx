@@ -25,27 +25,25 @@ export const DebtPickerModal: React.FC<DebtPickerModalProps> = ({
   onSelect,
   onClose,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const [search, setSearch] = useState("")
   const shown = useSearchedOptions(debts, (c) => c.pair.debtAssetId, search)
 
   return (
     <PickerModal
-      title={title ?? t("looper.select.debt.title")}
+      title={title ?? t("select.debt.title")}
       columns={[
         { label: t("common:asset") },
         { label: t("common:price"), numeric: true },
         { label: t("common:chart.priceChange.7d"), numeric: true },
-        { label: t("looper.select.debt.last7Days"), numeric: true },
+        { label: t("select.debt.last7Days"), numeric: true },
       ]}
       grid={`minmax(0, 1fr) ${pxToRem(80)} ${pxToRem(56)} ${pxToRem(92)}`}
       items={sortAvailableFirst(
         shown.map((c) => ({
           key: c.pair.slug,
           assetId: c.pair.debtAssetId,
-          reason: c.unavailable
-            ? (c.reason ?? t("looper.custom.cantLoop"))
-            : null,
+          reason: c.unavailable ? (c.reason ?? t("custom.cantLoop")) : null,
           cells: [
             <Text
               key="price"

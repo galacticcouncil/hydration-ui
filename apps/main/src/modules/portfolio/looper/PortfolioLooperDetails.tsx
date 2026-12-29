@@ -27,7 +27,7 @@ export const PortfolioLooperDetails: FC<PortfolioLooperDetailsProps> = ({
   row,
   onManage,
 }) => {
-  const { t } = useTranslation(["common", "strategies"])
+  const { t } = useTranslation(["common", "looper"])
 
   return (
     <>
@@ -38,17 +38,17 @@ export const PortfolioLooperDetails: FC<PortfolioLooperDetailsProps> = ({
       <SAssetDetailModalBody>
         <PortfolioLooperNetValue
           row={row}
-          label={t("strategies:looper.positions.netValue")}
+          label={t("looper:positions.netValue")}
         />
         <SAssetDetailMobileSeparator />
         <Amount
           variant="horizontalLabel"
-          label={t("strategies:looper.positions.pnl")}
+          label={t("looper:positions.pnl")}
           value={<PortfolioLooperPnl row={row} align="flex-end" />}
         />
         <Amount
           variant="horizontalLabel"
-          label={t("strategies:looper.open.netApy")}
+          label={t("looper:open.netApy")}
           value={<PortfolioLooperNetApy row={row} />}
         />
         <Amount

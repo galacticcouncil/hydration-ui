@@ -45,7 +45,7 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
   debtPriceUsd,
   slippage,
 }) => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const rpc = useRpcProvider()
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
@@ -123,12 +123,8 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
       <ModalContentDivider />
       <Summary separator={<ModalContentDivider />} mb="-s">
         <SummaryRow
-          label={
-            entryCost < 0
-              ? t("looper.open.entryGain")
-              : t("looper.open.entryCost")
-          }
-          tooltip={t("looper.open.entryTooltip")}
+          label={entryCost < 0 ? t("open.entryGain") : t("open.entryCost")}
+          tooltip={t("open.entryTooltip")}
           content={
             <LooperSwapResult
               // not -0, which would show its sign
@@ -140,15 +136,15 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
           loading={isLoading}
         />
         <SummaryRow
-          label={t("looper.deposit.newNetValue")}
+          label={t("deposit.newNetValue")}
           content={approx(newNav)}
           loading={isLoading}
         />
         <SummaryRow
           label={
             getTradeSide(pair)
-              ? t("looper.deposit.newSize")
-              : t("looper.deposit.newTotalCollateral")
+              ? t("deposit.newSize")
+              : t("deposit.newTotalCollateral")
           }
           content={approx(newSize.amount ?? 0, newSize.symbol)}
           loading={isLoading || newSize.amount === null}

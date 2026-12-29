@@ -7,7 +7,7 @@ import { LooperRewardsClaimModal } from "@/modules/strategies/looper/components/
 import { useLooperRewardsClaim } from "@/modules/strategies/looper/hooks/useLooperRewards"
 
 export const LooperRewardsClaimLink: React.FC = () => {
-  const { t } = useTranslation(["strategies", "common"])
+  const { t } = useTranslation(["looper", "common"])
   const rewards = useLooperRewardsClaim()
   const [isOpen, setIsOpen] = useState(false)
 
@@ -20,7 +20,7 @@ export const LooperRewardsClaimLink: React.FC = () => {
       </TextButton>
       {rewards.isNothingClaimable && (
         <Text role="alert" fs="p6" color={getToken("accents.alertAlt.primary")}>
-          {t("looper.rewards.notClaimable")}
+          {t("rewards.notClaimable")}
         </Text>
       )}
       <LooperRewardsClaimModal
