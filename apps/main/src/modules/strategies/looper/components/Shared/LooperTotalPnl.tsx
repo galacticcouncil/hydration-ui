@@ -11,9 +11,13 @@ import { type TotalPnl } from "@/modules/strategies/looper/utils/totalPnl"
 
 type LooperTotalPnlProps = {
   total: TotalPnl
+  percent: number | null
 }
 
-export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({ total }) => {
+export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({
+  total,
+  percent,
+}) => {
   const { t } = useTranslation(["strategies", "common"])
   const display = useResolveAssetDisplay()
   const formatPnl = useFormatPnl()
@@ -32,7 +36,7 @@ export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({ total }) => {
             side="bottom"
             breakdown={
               <LooperTotalPnlBreakdown
-                total={total}
+                total={{ ...total, percent: percent ?? undefined }}
                 pnlLabel={t("looper.totalPnl.open")}
                 notes={[
                   t("looper.totalPnl.note", {

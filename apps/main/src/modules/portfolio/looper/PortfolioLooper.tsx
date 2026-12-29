@@ -91,7 +91,6 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
             ))}
             <LooperClosedPositions
               rows={closed}
-              withDetails
               trigger={
                 <PortfolioChainHeader
                   isExpandable

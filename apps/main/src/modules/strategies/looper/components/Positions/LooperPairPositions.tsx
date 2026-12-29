@@ -13,14 +13,10 @@ import {
   MenuSelectionItem,
   Paper,
   PositionCard,
-  Skeleton,
-  Stack,
   Text,
-  Tooltip,
   ValueStats,
 } from "@galacticcouncil/ui/components"
-import { useBreakpoints } from "@galacticcouncil/ui/theme"
-import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
+import { getToken } from "@galacticcouncil/ui/utils"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronRight, CircleMinus, CircleX } from "lucide-react"
 import { useState } from "react"
@@ -34,37 +30,28 @@ import {
 import {
   POSITION_ROW_BREAKPOINT,
   POSITION_ROW_COLUMNS,
-  SPnlToggle,
   SPositionActions,
   SPositionHeader,
   SPositionValue,
   SStats,
 } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
+import { LooperPositionPnl } from "@/modules/strategies/looper/components/Positions/LooperPositionPnl"
 import { LooperLeverageChip } from "@/modules/strategies/looper/components/Shared/LooperLeverageChip"
-import { LooperPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPnlBreakdown"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
 import { SMenuLabelText } from "@/modules/strategies/looper/components/Shared/MenuLabelText.styled"
 import { NetApyValue } from "@/modules/strategies/looper/components/Shared/NetApyValue"
-import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
-import { pnlColor, type PnlUnit } from "@/modules/strategies/looper/utils/pnl"
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
 type LooperPairPositionsProps = {
   rows: [LooperPositionRow, ...LooperPositionRow[]]
-  pnlUnit: PnlUnit
-  onPnlUnitToggle: () => void
 }
 
 export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
   rows,
-  pnlUnit,
-  onPnlUnitToggle,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const formatPnl = useFormatPnl()
-  const { isMobile } = useBreakpoints()
   const writes = useLooperPositionWrites()
   const navigate = useNavigate()
   const [modal, setModal] = useState<{
@@ -84,7 +71,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
         const {
           position,
           status,
-          pnl,
+          side,
           netApy,
           supplyApy,
           borrowApy,
@@ -94,12 +81,11 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
 
         const statusChip = <LooperPositionStatus row={row} />
 
-        const cur = (value: number, symbol: string, signed = false) =>
-          t("common:currency", {
-            prefix: signed && value > 0 ? "+" : "",
-            value,
-            symbol,
-          })
+        const sizeAmount = t("common:currency", {
+          value: shownSize.amount ?? 0,
+          symbol: shownSize.symbol,
+        })
+        const sizeUsd = t("common:currency", { value: shownSize.usd ?? 0 })
         const openPosition = () =>
           navigate({
             to: "/strategies/looper/positions/$id",
@@ -129,98 +115,30 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
                   />
                 }
                 symbol={
-                  <Stack gap="xs">
-                    <Flex align="center" gap="xl">
-                      <SPositionValue>
-                        <Text
-                          fs="p4"
-                          fw={500}
-                          lh={1}
-                          color={getToken("text.high")}
-                        >
-                          {cur(shownSize.amount ?? 0, shownSize.symbol)}
-                        </Text>
-                        <LooperLeverageChip row={row} />
-                        <Text fs="p6" lh={1} color={getToken("text.low")}>
-                          {t("common:currency", {
-                            value: shownSize.usd ?? 0,
-                          })}
-                        </Text>
-                      </SPositionValue>
-                      {status === "paused" && statusChip}
-                    </Flex>
-                  </Stack>
+                  <Flex align="center" gap="base">
+                    <SPositionValue>
+                      <Text
+                        fs="p4"
+                        fw={500}
+                        lh={1}
+                        color={getToken("text.high")}
+                      >
+                        {side ? sizeUsd : sizeAmount}
+                      </Text>
+                      <LooperLeverageChip row={row} />
+                      <Text fs="p6" lh={1} color={getToken("text.low")}>
+                        {side ? sizeAmount : sizeUsd}
+                      </Text>
+                    </SPositionValue>
+                    {status === "paused" && statusChip}
+                  </Flex>
                 }
                 columns={1}
                 breakpoint={POSITION_ROW_BREAKPOINT}
                 rowColumns={POSITION_ROW_COLUMNS}
                 stats={
                   <SStats>
-                    <ValueStats
-                      wrap
-                      size="small"
-                      font="secondary"
-                      label={t("looper.positions.pnl")}
-                      customValue={
-                        row.isPnlLoading ? (
-                          <Text fs="p3" lh={1}>
-                            <Skeleton width="4em" height="1em" />
-                          </Text>
-                        ) : (
-                          // the tooltip's clicks bubble through its portal to the clickable position
-                          <Flex
-                            width="fit-content"
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => e.stopPropagation()}
-                          >
-                            <Tooltip
-                              side="left"
-                              maxWidth={pxToRem(288)}
-                              text={
-                                pnl &&
-                                !isMobile && (
-                                  <LooperPnlBreakdown row={row} pnl={pnl} />
-                                )
-                              }
-                              asChild
-                            >
-                              <SPnlToggle
-                                type="button"
-                                aria-description={
-                                  pnlUnit === "usd"
-                                    ? t("looper.positions.pnlShowPercent")
-                                    : t("looper.positions.pnlShowUsd")
-                                }
-                                onClick={onPnlUnitToggle}
-                              >
-                                {!pnl ? (
-                                  <Text fs="p3" fw={500} lh={1}>
-                                    {t("common:notAvailable")}
-                                  </Text>
-                                ) : pnlUnit === "usd" ? (
-                                  <Text fs="p3" fw={500} lh={1}>
-                                    {formatPnl(pnl.usd, "usd", pnl.isApprox)}
-                                  </Text>
-                                ) : (
-                                  <Text
-                                    fs="p3"
-                                    fw={500}
-                                    lh={1}
-                                    color={pnlColor(pnl.percent)}
-                                  >
-                                    {formatPnl(
-                                      pnl.percent,
-                                      "percent",
-                                      pnl.isApprox,
-                                    )}
-                                  </Text>
-                                )}
-                              </SPnlToggle>
-                            </Tooltip>
-                          </Flex>
-                        )
-                      }
-                    />
+                    <LooperPositionPnl row={row} />
                     <ValueStats
                       wrap
                       size="small"

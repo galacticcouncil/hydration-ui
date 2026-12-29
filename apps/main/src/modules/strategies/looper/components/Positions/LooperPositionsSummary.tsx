@@ -9,7 +9,7 @@ import { type TotalPnl } from "@/modules/strategies/looper/utils/totalPnl"
 
 type LooperPositionsSummaryProps = Pick<
   LooperPositionsSummaryFigures,
-  "netValueUsd" | "exposureUsd"
+  "netValueUsd" | "exposureUsd" | "totalPnlPercent"
 > & {
   totalPnl?: TotalPnl
   hasRewards: boolean
@@ -19,6 +19,7 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
   netValueUsd,
   exposureUsd,
   totalPnl,
+  totalPnlPercent,
   hasRewards,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
@@ -34,19 +35,19 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
             value={t("common:currency", { value: netValueUsd })}
           />
         </div>
-        {totalPnl && (
-          <div>
-            <LooperTotalPnl total={totalPnl} />
-          </div>
-        )}
         <div>
           <ValueStats
             wrap
             size="small"
-            label={t("looper.positions.exposure")}
+            label={t("looper.positions.loopedValue")}
             value={t("common:currency", { value: exposureUsd })}
           />
         </div>
+        {totalPnl && (
+          <div>
+            <LooperTotalPnl total={totalPnl} percent={totalPnlPercent} />
+          </div>
+        )}
         {hasRewards && <LooperRewardsClaim variant="stat" />}
       </div>
     </SSummary>

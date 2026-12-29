@@ -8,7 +8,10 @@ import { LooperClosedPnlBreakdown } from "@/modules/strategies/looper/components
 import { LooperDetailStat } from "@/modules/strategies/looper/components/Shared/LooperDetailStat"
 import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { pnlColor } from "@/modules/strategies/looper/utils/pnl"
-import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/positions"
+import {
+  type ClosedLooperPositionRow,
+  getPayouts,
+} from "@/modules/strategies/looper/utils/positions"
 
 type LooperClosedPositionDetailsProps = {
   row: ClosedLooperPositionRow
@@ -19,14 +22,9 @@ export const LooperClosedPositionDetails: React.FC<
 > = ({ row }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
-  const { collateral, debt, result, total, isLoading } = row
+  const { collateral, result, total, isLoading } = row
   const notAvailable = t("common:notAvailable")
-  const payouts = result
-    ? [
-        { ...result.paid.collateral, symbol: collateral.symbol },
-        { ...result.paid.debt, symbol: debt.symbol },
-      ].filter(({ amount }) => amount > 0)
-    : []
+  const payouts = getPayouts(row)
 
   return (
     <SDetails>

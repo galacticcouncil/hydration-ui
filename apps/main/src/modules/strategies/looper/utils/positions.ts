@@ -365,6 +365,10 @@ const getClosedPositionRow = (
   return {
     position,
     side: getTradeSide(pair),
+    shownLeverage: getShownLeverage(
+      pair,
+      Number(formatUnits(position.targetLeverage, WAD_DECIMALS)),
+    ),
     collateral,
     debt,
     steps,
@@ -387,6 +391,22 @@ const getClosedPositionRow = (
 }
 
 export type ClosedLooperPositionRow = ReturnType<typeof getClosedPositionRow>
+
+export const getPayouts = ({
+  result,
+  collateral,
+  debt,
+}: Pick<ClosedLooperPositionRow, "result" | "collateral" | "debt">) =>
+  result
+    ? [
+        {
+          ...result.paid.collateral,
+          symbol: collateral.symbol,
+          logoId: collateral.logoId,
+        },
+        { ...result.paid.debt, symbol: debt.symbol, logoId: debt.logoId },
+      ].filter(({ amount }) => amount > 0)
+    : []
 
 export type LooperPositionSection = {
   kind: LoopKind
@@ -419,6 +439,14 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
     [({ position }) => position.id, "desc"],
   )
 
+  const totalPnl = sumTotals([
+    ...[...rows, ...closed].map(({ total }) => total),
+    ...(input.unread ? [toUnknownTotal(input.unread)] : []),
+  ])
+  const depositedUsd =
+    sumBy(rows, ({ deposited }) => deposited?.usd ?? 0) +
+    sumBy(closed, ({ result }) => result?.deposited.usd ?? 0)
+
   return {
     sections,
     closed,
@@ -431,10 +459,9 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
       lowestHealthFactor: rows.length
         ? Math.min(...rows.map(({ healthFactor }) => healthFactor))
         : null,
-      totalPnl: sumTotals([
-        ...[...rows, ...closed].map(({ total }) => total),
-        ...(input.unread ? [toUnknownTotal(input.unread)] : []),
-      ]),
+      totalPnl,
+      totalPnlPercent:
+        totalPnl.usd === null ? null : pnlPercent(totalPnl.usd, depositedUsd),
     },
   }
 }

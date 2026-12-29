@@ -1,7 +1,6 @@
 import {
   Chip,
   Flex,
-  Icon,
   Skeleton,
   Stack,
   TableRowAction,
@@ -9,7 +8,6 @@ import {
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { Link } from "@tanstack/react-router"
-import { ChevronRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
@@ -21,21 +19,17 @@ import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/
 
 type LooperClosedPositionProps = {
   row: ClosedLooperPositionRow
-  withDetails?: boolean
 }
 
 export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
   row,
-  withDetails = false,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
   const { side, collateral, debt, closedAt, result, isLoading, total } = row
 
-  const params = { id: row.position.id.toString() }
-
-  const content = (
-    <>
+  return (
+    <Flex justify="space-between" align="center" gap={["base", "l"]}>
       <Flex align="center" gap="base">
         <AssetLogo
           id={[collateral.logoId, debt.logoId]}
@@ -106,38 +100,15 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
             </Text>
           )}
         </Stack>
-        {withDetails ? (
-          <TableRowAction asChild>
-            <Link to="/strategies/looper/positions/$id" params={params}>
-              {t("common:details")}
-            </Link>
-          </TableRowAction>
-        ) : (
-          <Icon
-            component={ChevronRight}
-            size="m"
-            color={getToken("text.low")}
-            aria-hidden
-          />
-        )}
+        <TableRowAction asChild>
+          <Link
+            to="/strategies/looper/positions/$id"
+            params={{ id: row.position.id.toString() }}
+          >
+            {t("common:details")}
+          </Link>
+        </TableRowAction>
       </Flex>
-    </>
-  )
-
-  return (
-    <Flex
-      justify="space-between"
-      align="center"
-      gap={["base", "l"]}
-      asChild={!withDetails}
-    >
-      {withDetails ? (
-        content
-      ) : (
-        <Link to="/strategies/looper/positions/$id" params={params}>
-          {content}
-        </Link>
-      )}
     </Flex>
   )
 }

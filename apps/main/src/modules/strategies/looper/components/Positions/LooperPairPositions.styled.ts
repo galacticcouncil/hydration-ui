@@ -21,7 +21,7 @@ export const SPositionHeader = styled.div(
 export const POSITION_ROW_BREAKPOINT = "36rem"
 
 export const POSITION_ROW_COLUMNS =
-  "minmax(max-content, 1fr) minmax(0, 2fr) max-content"
+  "minmax(max-content, 2fr) minmax(0, 3fr) max-content"
 
 export const SPositionValue = styled.div(
   ({ theme }) => css`
@@ -82,26 +82,6 @@ export const SStats = styled.div(
         gap: ${theme.space.xxl};
       `,
     )}
-  `,
-)
-
-export const SPnlToggle = styled.button(
-  ({ theme }) => css`
-    padding: 0;
-    border: none;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: inherit;
-    cursor: pointer;
-    text-decoration: underline dotted
-      color-mix(in srgb, ${theme.text.low} 75%, transparent) 1px;
-    text-underline-offset: ${pxToRem(3)};
-
-    &:focus-visible {
-      outline: 2px solid ${theme.controls.outline.active};
-      outline-offset: 2px;
-    }
   `,
 )
 

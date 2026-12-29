@@ -885,6 +885,7 @@ const closedInput = (positions: Closed[]): Partial<Input> => ({
     id: BigInt(id),
     address: `0x${id}`,
     nonce: 0n,
+    targetLeverage: wad("3"),
     pair,
   })),
   closes: new Map(
@@ -1220,9 +1221,12 @@ describe("closed positions", () => {
         ],
       },
     ])
-    expect(short).toMatchObject({ side: "short" })
+    expect(short).toMatchObject({ side: "short", shownLeverage: 2 })
     expect(short!.result!.pnl.percent).toBe(0)
-    expect(buildClosed([REAL_CLOSES[0]!])[0]).toMatchObject({ side: null })
+    expect(buildClosed([REAL_CLOSES[0]!])[0]).toMatchObject({
+      side: null,
+      shownLeverage: 3,
+    })
   })
 
   it("leaves the open positions' sections and summary as they are, except the total", () => {
@@ -1352,6 +1356,16 @@ describe("Total PnL of a wallet", () => {
       isApprox: false,
       parts: { pnl: { usd: 0 }, realized: { usd: -205.16 } },
     })
+  })
+
+  it("is in percent of everything deposited, open and closed", () => {
+    const { sections, closed, summary } = wallet()
+    const deposited =
+      sections[0]!.rows[0]!.deposited!.usd! + closed[0]!.result!.deposited.usd
+    expect(summary.totalPnlPercent).toBeCloseTo((-66.39 / deposited) * 100)
+    expect(
+      wallet({ unread: { isLoading: true } }).summary.totalPnlPercent,
+    ).toBeNull()
   })
 })
 

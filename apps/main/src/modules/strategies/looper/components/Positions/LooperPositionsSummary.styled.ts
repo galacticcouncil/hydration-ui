@@ -10,7 +10,7 @@ export const SSummary = styled.div(
       grid-template-columns: repeat(2, minmax(0, 1fr));
       margin: 0 0 -1px -1px;
 
-      & > div:nth-child(n + 3) {
+      & > :last-child:nth-child(odd) {
         grid-column: 1 / -1;
       }
 
@@ -19,14 +19,14 @@ export const SSummary = styled.div(
         css`
           grid-template-columns: repeat(2, minmax(max-content, 1fr));
 
-          & > div:nth-child(n + 3) {
-            grid-column: auto;
-          }
-
           &:not(:has(> :nth-child(4))) {
             grid-template-columns: none;
             grid-auto-flow: column;
             grid-auto-columns: minmax(0, 1fr);
+
+            & > :last-child {
+              grid-column: auto;
+            }
           }
         `,
       )}
@@ -34,9 +34,9 @@ export const SSummary = styled.div(
       ${containerSize(
         "44rem",
         css`
-          grid-template-columns: none;
-          grid-auto-flow: column;
-          grid-auto-columns: minmax(max-content, 1fr);
+          &:has(> :nth-child(4)) {
+            grid-template-columns: repeat(4, minmax(max-content, 1fr));
+          }
         `,
       )}
     }

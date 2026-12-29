@@ -75,6 +75,8 @@ export type ClosedLooperPosition = OwnedPosition & {
   isClosed: true
   // unchanged for as long as it stays closed
   nonce: bigint
+  // WAD
+  targetLeverage: bigint
   pair: Pick<
     LooperPair,
     "collateralAssetId" | "debtAssetId" | "collateral" | "debt"
@@ -137,12 +139,13 @@ const readSavedPosition = async (
   const saved = await readSavedClose(evm, address)
   if (!saved) return null
   const position = { address, abi: LOOPER_POSITION_ABI } as const
-  const [isClosed, nonce] = await Promise.all([
+  const [isClosed, nonce, targetLeverage] = await Promise.all([
     evm.readContract({ ...position, functionName: "isClosed" }),
     evm.readContract({ ...position, functionName: "nonce" }),
+    evm.readContract({ ...position, functionName: "targetLeverage" }),
   ])
   if (isClosed && nonce === saved.nonce)
-    return { isClosed, id, address, nonce, pair: saved.pair }
+    return { isClosed, id, address, nonce, targetLeverage, pair: saved.pair }
   useLooperStore.getState().removeClosedPosition(address)
   return null
 }
@@ -160,7 +163,7 @@ const readPosition = async (
     functionName: F,
   ) => evm.readContract({ address, abi: LOOPER_POSITION_ABI, functionName })
 
-  const [params, isClosed, nonce] = await Promise.all([
+  const [params, isClosed, nonce, targetLeverage] = await Promise.all([
     // fixed at open
     queryClient.ensureQueryData({
       queryKey: [LOOPER_QUERY_KEY_PREFIX, "params", address],
@@ -170,6 +173,7 @@ const readPosition = async (
     }),
     read("isClosed"),
     read("nonce"),
+    read("targetLeverage"),
   ])
 
   const collateralAssetId = reserveAssetId(params.collateral, market)
@@ -196,7 +200,7 @@ const readPosition = async (
     feeReserve: params.feeReserve,
   }
 
-  if (isClosed) return { isClosed, id, address, nonce, pair }
+  if (isClosed) return { isClosed, id, address, nonce, targetLeverage, pair }
 
   const [
     ladder,
@@ -208,7 +212,6 @@ const readPosition = async (
     debt,
     debtAssetBalance,
     leverage,
-    targetLeverage,
     healthFactor,
     feeBudget,
     slippageBps,
@@ -232,7 +235,6 @@ const readPosition = async (
       args: [address],
     }),
     read("leverage"),
-    read("targetLeverage"),
     read("effectiveHealthFactor"),
     evm.readContract({
       address: params.feeAsset,
