@@ -13,6 +13,7 @@ import { ChevronDown } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { LooperClosedPositionsSummary } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionsSummary"
 import { LooperClosedPositionsTable } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionsTable"
 import {
   SChevron,
@@ -63,7 +64,6 @@ export const LooperPositionsCard: React.FC<Props> = ({
 
   const hasTabs = hasPositions && closed.length > 0
   const tab = !hasTabs ? "open" : hasOpenPositions ? selectedTab : "closed"
-  const isClosedTabOpen = isOpen && tab === "closed"
   const canFold = hasPositions && !hideHeader
 
   return (
@@ -83,10 +83,7 @@ export const LooperPositionsCard: React.FC<Props> = ({
                 <LooperPositionsTabs
                   tab={tab}
                   openCount={count}
-                  onChange={(next) => {
-                    setSelectedTab(next)
-                    setIsOpen(true)
-                  }}
+                  onChange={setSelectedTab}
                 />
               ) : (
                 <Flex align="center" gap="base">
@@ -117,41 +114,37 @@ export const LooperPositionsCard: React.FC<Props> = ({
           <Separator />
         </>
       )}
-      {!isClosedTabOpen && (
-        <SFoldArea
-          isBottom={!isOpen}
-          inactive={isOpen || !hasPositions}
-          onClick={(e) =>
-            hasPositions && !isOpen && !isFromControl(e) && setIsOpen(true)
-          }
-        >
-          {isLoading ? (
-            <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
-          ) : (
-            <LooperPositionsSummary
-              netValueUsd={summary.netValueUsd}
-              exposureUsd={summary.exposureUsd}
-              totalPnlPercent={summary.totalPnlPercent}
-              totalPnl={summary.totalPnl}
-              hasRewards={hasOpenPositions}
-            />
-          )}
-        </SFoldArea>
-      )}
+      <SFoldArea
+        isBottom={!isOpen}
+        inactive={isOpen || !hasPositions}
+        onClick={(e) =>
+          hasPositions && !isOpen && !isFromControl(e) && setIsOpen(true)
+        }
+      >
+        {isLoading ? (
+          <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
+        ) : tab === "closed" ? (
+          <LooperClosedPositionsSummary rows={closed} />
+        ) : (
+          <LooperPositionsSummary
+            netValueUsd={summary.netValueUsd}
+            exposureUsd={summary.exposureUsd}
+            totalPnlPercent={summary.totalPnlPercent}
+            totalPnl={summary.totalPnl}
+            hasRewards={hasOpenPositions}
+          />
+        )}
+      </SFoldArea>
       <CollapsibleRoot open={hasPositions && isOpen}>
         <CollapsibleContent>
-          {tab === "closed" ? (
-            <Box p="base">
+          <Separator />
+          <Box p="base">
+            {tab === "closed" ? (
               <LooperClosedPositionsTable rows={closed} />
-            </Box>
-          ) : (
-            <>
-              <Separator />
-              <Box p="base">
-                <LooperPositionsTable sections={sections} />
-              </Box>
-            </>
-          )}
+            ) : (
+              <LooperPositionsTable sections={sections} />
+            )}
+          </Box>
         </CollapsibleContent>
       </CollapsibleRoot>
     </Paper>
