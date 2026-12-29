@@ -13,7 +13,7 @@ export const LooperPositionsSummarySkeleton: React.FC<
   const { t } = useTranslation("strategies")
   const labels = [
     t("looper.positions.netValue"),
-    t("looper.positions.loopedValue"),
+    t("looper.positions.exposure"),
     t("looper.positions.totalPnl"),
     ...(hasRewards ? [t("looper.rewards.title")] : []),
   ]

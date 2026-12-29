@@ -39,7 +39,7 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
           <ValueStats
             wrap
             size="small"
-            label={t("looper.positions.loopedValue")}
+            label={t("looper.positions.exposure")}
             value={t("common:currency", { value: exposureUsd })}
           />
         </div>

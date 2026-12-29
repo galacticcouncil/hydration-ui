@@ -155,7 +155,7 @@
   "looper.pnlHistory.definition": "The chart is net value minus cost basis, in USD, and leaves out the exit cost. Cost basis counts each deposit at its price when it was made, and shrinks pro rata on a withdrawal.",
   "looper.pnlHistory.definitionVsHolding": "The chart is net value minus cost basis, in {{ symbol }}, and leaves out the exit cost. Cost basis counts each deposit at its {{ symbol }} price when it was made, and shrinks pro rata on a withdrawal.",
   "looper.pnlHistory.definitionClosed": "The chart is net value minus cost basis, in USD, and ends at what the close paid out. Cost basis counts each deposit at its price when it was made, and shrinks pro rata on a withdrawal.",
-  "looper.positions.loopedValue": "Looped value",
+  "looper.positions.exposure": "Exposure",
   "looper.positions.hide": "Hide positions",
   "looper.positions.show": "Show positions",
   "looper.positions.avgEntryPrice": "Avg. entry price",
