@@ -4,12 +4,12 @@ import { formatUnits } from "viem"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { LooperFeeBudgetAlert } from "@/modules/strategies/looper/components/Positions/LooperFeeBudgetAlert"
-import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
+import { LooperLiquidationWarning } from "@/modules/strategies/looper/components/Positions/LooperLiquidationWarning"
+import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPositionDetails.styled"
 import { LooperPositionOrigin } from "@/modules/strategies/looper/components/Positions/LooperPositionOrigin"
 import { LooperPositionTotals } from "@/modules/strategies/looper/components/Positions/LooperPositionTotals"
 import { LooperStalledDebtAlert } from "@/modules/strategies/looper/components/Positions/LooperStalledDebtAlert"
 import { LooperRewardsClaimLink } from "@/modules/strategies/looper/components/Rewards/LooperRewardsClaimLink"
-import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperDetailStat } from "@/modules/strategies/looper/components/Shared/LooperDetailStat"
 import { LooperHealthFactor } from "@/modules/strategies/looper/components/Shared/LooperHealthFactor"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
@@ -24,9 +24,9 @@ import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positi
 import { isDebtStall } from "@/modules/strategies/looper/utils/stalledDebt"
 import { hasOtherParts } from "@/modules/strategies/looper/utils/totalPnl"
 import {
-  getLiquidationPrice,
   getPriceChange,
   getShownLeverage,
+  liquidationAlertColor,
 } from "@/modules/strategies/looper/utils/trade"
 import { scaleHuman } from "@/utils/formatting"
 
@@ -53,7 +53,13 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
     size,
     debtAmount,
     deposited,
+    tradedPriceUsd,
+    liquidationPrice,
+    liquidationAlert,
   } = row
+  const alertColor = liquidationAlert
+    ? liquidationAlertColor(liquidationAlert)
+    : undefined
   const isProgressShown = row.status === "building" || row.status === "closing"
   const feeAsset = display(pair.feeAssetId)
   const target = t("looper.positions.target", {
@@ -65,34 +71,16 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
     }),
   })
   const entryPrice = usePositionEntryPrice(position, side)
-  const [traded, tradedPriceUsd] =
-    side === "short" ? [debt, debtPriceUsd] : [collateral, collateralPriceUsd]
-  const liquidationPrice =
-    side &&
-    tradedPriceUsd > 0 &&
-    row.healthFactor > 0 &&
-    isFinite(row.healthFactor)
-      ? getLiquidationPrice(side, tradedPriceUsd, row.healthFactor)
-      : null
 
   const cur = (value: number, symbol: string) =>
     t("common:currency", { value, symbol })
   const usd = (value: number) => t("common:currency", { value })
-  const fromCurrent = (price: number | null | undefined) =>
-    price && tradedPriceUsd > 0 ? (
-      <BreakdownValue
-        side="bottom"
-        tooltipSize="small"
-        breakdown={t("looper.trade.currentPriceValue", {
-          asset: traded.symbol,
-          price: tradedPriceUsd,
-        })}
-      >
-        {t("looper.trade.fromCurrent", {
+  const fromNow = (price: number | null | undefined) =>
+    price && tradedPriceUsd > 0
+      ? t("looper.trade.fromNow", {
           change: getPriceChange(tradedPriceUsd, price),
-        })}
-      </BreakdownValue>
-    ) : undefined
+        })
+      : undefined
 
   const getPrimeStat = (
     { status, accruingToday, forward }: PositionPrime,
@@ -168,17 +156,28 @@ export const LooperPositionDetails: React.FC<LooperPositionDetailsProps> = ({
                   ? usd(entryPrice.data)
                   : t("common:notAvailable")
               }
-              bottom={fromCurrent(entryPrice.data)}
+              bottom={fromNow(entryPrice.data)}
               isLoading={entryPrice.isLoading}
             />
             <LooperDetailStat
               label={t("looper.trade.liquidationPrice")}
               value={
-                liquidationPrice === null
-                  ? t("common:notAvailable")
-                  : usd(liquidationPrice)
+                liquidationPrice === null ? (
+                  t("common:notAvailable")
+                ) : (
+                  <Flex align="center" gap="s" color={alertColor}>
+                    {usd(liquidationPrice)}
+                    <LooperLiquidationWarning row={row} />
+                  </Flex>
+                )
               }
-              bottom={fromCurrent(liquidationPrice)}
+              bottom={
+                liquidationPrice !== null && (
+                  <Box as="span" color={alertColor}>
+                    {fromNow(liquidationPrice)}
+                  </Box>
+                )
+              }
             />
           </>
         )}

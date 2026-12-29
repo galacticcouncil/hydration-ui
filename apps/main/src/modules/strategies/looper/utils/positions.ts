@@ -50,6 +50,9 @@ import {
   toUnknownTotal,
 } from "@/modules/strategies/looper/utils/totalPnl"
 import {
+  getLiquidationAlert,
+  getLiquidationPrice,
+  getPriceChange,
   getShownLeverage,
   getTradeSide,
 } from "@/modules/strategies/looper/utils/trade"
@@ -178,6 +181,12 @@ const getPositionRow = (
   const debtPriceUsd = toPriceUsd(market.debtReserve)
   const side = getTradeSide(pair)
   const kind = getMarketKind(market)
+  const healthFactor = toHealthFactor(position.healthFactor)
+  const tradedPriceUsd = side === "short" ? debtPriceUsd : collateralPriceUsd
+  const liquidationPrice =
+    side && tradedPriceUsd > 0 && healthFactor > 0 && isFinite(healthFactor)
+      ? getLiquidationPrice(side, tradedPriceUsd, healthFactor)
+      : null
 
   const toCollateral = (value: bigint) =>
     Number(formatUnits(value, collateral.decimals))
@@ -303,7 +312,17 @@ const getPositionRow = (
         ? getNetApy(leverage, supplyApy, borrowApy)
         : null,
     isApyLoading: !!market.isLoading,
-    healthFactor: toHealthFactor(position.healthFactor),
+    healthFactor,
+    tradedPriceUsd,
+    // USD
+    liquidationPrice,
+    liquidationAlert:
+      liquidationPrice === null
+        ? null
+        : getLiquidationAlert(
+            getPriceChange(tradedPriceUsd, liquidationPrice),
+            healthFactor,
+          ),
     canDeposit: isSettled && position.ladder === Ladder.None,
     // a paused rung still in flight must be resumed first
     canExit: isSettled && position.pendingKind === 0,

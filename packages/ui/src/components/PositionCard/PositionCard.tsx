@@ -1,11 +1,11 @@
 import { getToken } from "@galacticcouncil/ui/utils"
 import { FC, ReactNode } from "react"
 
-import { Paper } from "@/components/Paper"
 import {
   type PositionCardBreakpoint,
   SActionColumn,
   SNameColumn,
+  SPositionCard,
   SRowContainer,
   SValuesColumn,
 } from "@/components/PositionCard/PositionCard.styled"
@@ -35,7 +35,7 @@ export const PositionCard: FC<PositionCardProps> = ({
 }) => {
   return (
     <ResponsiveScope>
-      <Paper p="l" shadow={false} bg="dim" borderRadius="m">
+      <SPositionCard p="l" shadow={false} bg="dim" borderRadius="m" hoverable>
         <SRowContainer breakpoint={breakpoint} rowColumns={rowColumns}>
           <SNameColumn align="center" gap="s">
             {logo}
@@ -62,7 +62,7 @@ export const PositionCard: FC<PositionCardProps> = ({
             {cta}
           </SActionColumn>
         </SRowContainer>
-      </Paper>
+      </SPositionCard>
     </ResponsiveScope>
   )
 }

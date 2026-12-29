@@ -1,11 +1,19 @@
 import { Flex, Text, Tooltip } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
-export const LooperPnlLabel: React.FC = () => {
+type LooperPnlLabelProps = {
+  hasPercent?: boolean
+}
+
+export const LooperPnlLabel: React.FC<LooperPnlLabelProps> = ({
+  hasPercent = false,
+}) => {
   const { t } = useTranslation("strategies")
   return (
     <Flex as="span" gap="xs" align="center">
-      {t("looper.positions.pnl")}
+      {hasPercent
+        ? t("looper.positions.pnlWithPercent")
+        : t("looper.positions.pnl")}
       <Tooltip
         preventDefault
         text={

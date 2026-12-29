@@ -1,3 +1,4 @@
+import { getToken } from "@galacticcouncil/ui/utils"
 import Big from "big.js"
 
 import {
@@ -119,3 +120,23 @@ export const getLiquidationPrice = (
 /** In percent. */
 export const getPriceChange = (from: number, to: number) =>
   (to / from - 1) * 100
+
+type LiquidationAlert = "warning" | "danger"
+
+/** `change` is in percent. */
+export const getLiquidationAlert = (
+  change: number,
+  healthFactor: number,
+): LiquidationAlert | null => {
+  // past liquidation the distance grows again
+  const distance = healthFactor < 1 ? 0 : Math.abs(change)
+  if (distance < 5) return "danger"
+  return distance < 10 ? "warning" : null
+}
+
+export const liquidationAlertColor = (alert: LiquidationAlert) =>
+  getToken(
+    alert === "danger"
+      ? "accents.danger.secondary"
+      : "accents.alertAlt.primary",
+  )

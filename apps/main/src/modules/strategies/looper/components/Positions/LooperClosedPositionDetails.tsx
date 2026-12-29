@@ -1,7 +1,7 @@
 import { Box, Stack, Text } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
-import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
+import { SDetails } from "@/modules/strategies/looper/components/Positions/LooperPositionDetails.styled"
 import { LooperPositionOrigin } from "@/modules/strategies/looper/components/Positions/LooperPositionOrigin"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperClosedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperClosedPnlBreakdown"

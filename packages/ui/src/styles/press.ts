@@ -1,6 +1,9 @@
-import { css } from "@emotion/react"
+import { css, type Theme } from "@emotion/react"
 
 import { easings } from "@/styles/easings"
+
+export const pressedCardFill = (theme: Theme) =>
+  `color-mix(in oklab, ${theme.controls.dim.hover}, ${theme.text.high} 2%)`
 
 /**
  * Tactile press feedback. A menu trigger does not scale: its menu opens on

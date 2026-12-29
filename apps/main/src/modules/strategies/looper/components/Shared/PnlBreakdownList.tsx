@@ -6,7 +6,7 @@ import {
   Text,
   type TextProps,
 } from "@galacticcouncil/ui/components"
-import { getToken } from "@galacticcouncil/ui/utils"
+import { getToken, pxToRem } from "@galacticcouncil/ui/utils"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -52,7 +52,7 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
   const [wasLoading] = useState(isLoading)
 
   const renderRow = ({ key, icon, label, value, color }: PnlBreakdownRow) => (
-    <Flex key={key} justify="space-between" align="center" gap="l">
+    <Flex key={key} justify="space-between" align="center" gap={pxToRem(48)}>
       <Flex align="center" gap="s">
         {icon}
         <Text fs="p6" color={getToken("text.high")}>
@@ -90,7 +90,7 @@ export const PnlBreakdownList: React.FC<PnlBreakdownListProps> = ({
       {(isLoading || rows.length > 0) && (
         <Separator bg={getToken("text.low")} sx={{ opacity: 0.3 }} />
       )}
-      <Flex justify="space-between" gap="l">
+      <Flex justify="space-between" gap={pxToRem(48)}>
         <Text fs="p6" fw={600}>
           {totalLabel}
         </Text>

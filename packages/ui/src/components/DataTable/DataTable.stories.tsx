@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { createColumnHelper } from "@tanstack/react-table"
-import { ChevronDown, ChevronUp } from "lucide-react"
 import { useState } from "storybook/preview-api"
 
 import { AssetLogo } from "@/components/AssetLogo"
@@ -180,7 +179,7 @@ const TABLE_COLUMNS = [
         textAlign: "end",
       },
     },
-    cell: ({ row }) => (
+    cell: () => (
       <Flex gap="base" inline>
         <Button
           size="small"
@@ -197,15 +196,6 @@ const TABLE_COLUMNS = [
         >
           Transfer
         </Button>
-        {row.getCanExpand() && (
-          <button
-            type="button"
-            onClick={row.getToggleExpandedHandler()}
-            sx={{ cursor: "pointer" }}
-          >
-            {row.getIsExpanded() ? <ChevronUp /> : <ChevronDown />}
-          </button>
-        )}
       </Flex>
     ),
   }),
@@ -214,7 +204,10 @@ const TABLE_COLUMNS = [
 const MockTable = (args: Story["args"]) => {
   const [search, setSearch] = useState(args?.globalFilter)
   return (
-    <TableContainer as={Paper}>
+    <TableContainer
+      as={Paper}
+      p={args?.variant === "cards" ? "base" : undefined}
+    >
       {typeof args?.globalFilter === "string" && (
         <Box p="base">
           <Input
@@ -351,5 +344,15 @@ export const WithRowBefore: Story = {
           More coins
         </Text>
       ),
+  },
+}
+
+/** Each row is a card, and an open row joins its details into one card. */
+export const WithCards: Story = {
+  render: MockTable,
+  args: {
+    variant: "cards",
+    size: "small",
+    expandable: true,
   },
 }

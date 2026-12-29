@@ -23,11 +23,13 @@ import {
 type LooperPnlBreakdownProps = {
   row: LooperPositionRow
   pnl: LooperPnl
+  hideDefinition?: boolean
 }
 
 export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
   row,
   pnl,
+  hideDefinition = false,
 }) => {
   const { t } = useTranslation("strategies")
   const formatPnl = useFormatPnl()
@@ -119,7 +121,7 @@ export const LooperPnlBreakdown: React.FC<LooperPnlBreakdownProps> = ({
           : undefined
       }
       notes={[
-        t("looper.positions.pnlTooltip"),
+        ...(hideDefinition ? [] : [t("looper.positions.pnlTooltip")]),
         ...(pnl.isApprox ? [t("looper.positions.pnlApproxTooltip")] : []),
         ...(isActive ? [] : [t("looper.pnlBreakdown.inactive")]),
       ]}

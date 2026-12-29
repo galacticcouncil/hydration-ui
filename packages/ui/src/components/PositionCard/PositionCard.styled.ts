@@ -2,7 +2,9 @@ import { containerSize, css, styled } from "@galacticcouncil/ui/utils"
 
 import { Box } from "@/components/Box"
 import { Flex } from "@/components/Flex"
+import { Paper } from "@/components/Paper"
 import { type ScreenBreakpoint } from "@/styles/media"
+import { pressedCardFill } from "@/styles/press"
 
 /** where the card goes from stacked to one row */
 export type PositionCardBreakpoint = ScreenBreakpoint | `${number}rem`
@@ -12,6 +14,15 @@ const noBreakpoint = (prop: string) =>
 
 const DEFAULT_ROW_COLUMNS =
   "minmax(max-content, 1fr) minmax(0, 2fr) minmax(max-content, 1fr)"
+
+export const SPositionCard = styled(Paper)(
+  ({ theme }) => css`
+    /* && outranks the hover background of Paper */
+    &&:active:not(:has(:is(a, button):active)) {
+      background-color: ${pressedCardFill(theme)};
+    }
+  `,
+)
 
 export const SRowContainer = styled(Flex, {
   shouldForwardProp: noBreakpoint,

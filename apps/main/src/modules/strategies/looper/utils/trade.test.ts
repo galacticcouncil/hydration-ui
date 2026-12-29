@@ -5,6 +5,7 @@ import {
   projectLooperPosition,
 } from "@/modules/strategies/looper/utils/projection"
 import {
+  getLiquidationAlert,
   getLiquidationPrice,
   getPriceChange,
   getShortDeposit,
@@ -133,5 +134,20 @@ describe("getPriceChange", () => {
       getPriceChange(100, getLiquidationPrice(side, 100, 1.25))
     expect(toLiquidation("long")).toBeCloseTo(-20)
     expect(toLiquidation("short")).toBeCloseTo(25)
+  })
+})
+
+describe("getLiquidationAlert", () => {
+  it("warns under 10% and turns to danger under 5%, whichever way the price goes", () => {
+    for (const sign of [-1, 1]) {
+      expect(getLiquidationAlert(sign * 10, 1.1)).toBe(null)
+      expect(getLiquidationAlert(sign * 9.99, 1.1)).toBe("warning")
+      expect(getLiquidationAlert(sign * 5, 1.05)).toBe("warning")
+      expect(getLiquidationAlert(sign * 4.99, 1.05)).toBe("danger")
+    }
+  })
+
+  it("stays in danger past liquidation", () => {
+    expect(getLiquidationAlert(25, 0.8)).toBe("danger")
   })
 })

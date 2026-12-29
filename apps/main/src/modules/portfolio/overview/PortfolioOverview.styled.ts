@@ -276,8 +276,11 @@ export const SPortfolioTableWrapper = styled.div(
       border-top-color: ${theme.details.separators};
     }
 
-    & tbody tr:not([data-empty-state]):hover,
-    & tbody tr:not([data-empty-state]):hover td,
+    & tbody tr:not([data-empty-state], [data-details]:has(table), td tr):hover,
+    &
+      tbody
+      tr:not([data-empty-state], [data-details]:has(table), td tr):hover
+      td,
     & [data-expanded="true"],
     & [data-expanded="true"] td {
       background-color: ${theme.surfaces.containers.high.hover};

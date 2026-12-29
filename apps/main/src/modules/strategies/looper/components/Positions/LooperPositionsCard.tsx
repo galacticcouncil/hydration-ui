@@ -1,21 +1,19 @@
 import {
+  Box,
   CollapsibleContent,
   CollapsibleRoot,
   Flex,
   Icon,
   Paper,
   Separator,
-  Stack,
   Text,
 } from "@galacticcouncil/ui/components"
 import { useEvmAddress } from "@galacticcouncil/web3-connect"
 import { ChevronDown } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { groupBy, values } from "remeda"
 
-import { LooperClosedPositionCard } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionCard"
-import { LooperPairPositions } from "@/modules/strategies/looper/components/Positions/LooperPairPositions"
+import { LooperClosedPositionsTable } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionsTable"
 import {
   SChevron,
   SCollapseTrigger,
@@ -25,6 +23,7 @@ import {
 import { isFromControl } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.utils"
 import { LooperPositionsSummary } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummary"
 import { LooperPositionsSummarySkeleton } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummarySkeleton"
+import { LooperPositionsTable } from "@/modules/strategies/looper/components/Positions/LooperPositionsTable"
 import {
   type LooperPositionsTab,
   LooperPositionsTabs,
@@ -142,36 +141,15 @@ export const LooperPositionsCard: React.FC<Props> = ({
       <CollapsibleRoot open={hasPositions && isOpen}>
         <CollapsibleContent>
           {tab === "closed" ? (
-            <Stack gap="base" p="l">
-              {closed.map((row) => (
-                <LooperClosedPositionCard
-                  key={row.position.address}
-                  row={row}
-                />
-              ))}
-            </Stack>
+            <Box p="base">
+              <LooperClosedPositionsTable rows={closed} />
+            </Box>
           ) : (
             <>
               <Separator />
-              <Flex direction="column" gap="xl" pt="m" px="l" pb="l">
-                {sections.map(({ kind, rows }) => (
-                  <Flex key={kind} direction="column" gap="base">
-                    {sections.length > 1 && (
-                      <Text as="h3" font="primary" fs="p2" fw={500}>
-                        {t(`looper.positions.${kind}`)}
-                      </Text>
-                    )}
-                    {values(groupBy(rows, ({ pair }) => pair.slug)).map(
-                      (pairRows) => (
-                        <LooperPairPositions
-                          key={pairRows[0].pair.slug}
-                          rows={pairRows}
-                        />
-                      ),
-                    )}
-                  </Flex>
-                ))}
-              </Flex>
+              <Box p="base">
+                <LooperPositionsTable sections={sections} />
+              </Box>
             </>
           )}
         </CollapsibleContent>

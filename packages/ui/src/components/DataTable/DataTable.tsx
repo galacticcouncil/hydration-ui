@@ -103,6 +103,7 @@ const DataTable = <TData,>({
   columns,
   className,
   size = "medium",
+  variant,
   fixedLayout = false,
   paginated = false,
   expandable = false,
@@ -139,6 +140,7 @@ const DataTable = <TData,>({
   const tableProps = {
     fixedLayout,
     size,
+    variant,
     borderless,
   }
 
@@ -266,7 +268,7 @@ const DataTable = <TData,>({
                   key={row.id}
                 >
                   {rowBefore && (
-                    <TableRow data-variable-height>
+                    <TableRow data-variable-height data-row-before>
                       <TableCell
                         colSpan={
                           table.getVisibleLeafColumns().length +
@@ -291,6 +293,7 @@ const DataTable = <TData,>({
                     <TableRow
                       data-expanded={isRowExpanded}
                       data-selected={row.getIsSelected()}
+                      data-interactive={isRowExpandable || isRowClickable}
                       onClick={() => {
                         // don't trigger the row while the user is selecting text
                         if (window.getSelection()?.toString()) return
@@ -464,6 +467,7 @@ const DataTableCollapsibleRow: FC<DataTableCollapsibleRowProps> = ({
   return (
     <TableRow
       data-variable-height
+      data-details={isVisible || undefined}
       sx={{ display: isVisible ? "table-row" : "none" }}
     >
       <TableCell
