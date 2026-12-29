@@ -42,17 +42,3 @@ export const hasOtherParts = ({ parts }: Pick<TotalPnl, "parts">) =>
   [parts.realized, parts.rewards].some(
     ({ usd, isLoading }) => usd !== 0 && !isLoading,
   )
-
-export const toUnknownTotal = (state: { isLoading: boolean }): TotalPnl =>
-  toTotalPnl({
-    pnl: toPnlSum(null, state),
-    realized: toPnlSum(null, state),
-    rewards: toPnlSum(null, state),
-  })
-
-export const sumTotals = (totals: TotalPnl[]): TotalPnl =>
-  toTotalPnl({
-    pnl: sumPnl(totals.map(({ parts }) => parts.pnl)),
-    realized: sumPnl(totals.map(({ parts }) => parts.realized)),
-    rewards: sumPnl(totals.map(({ parts }) => parts.rewards)),
-  })

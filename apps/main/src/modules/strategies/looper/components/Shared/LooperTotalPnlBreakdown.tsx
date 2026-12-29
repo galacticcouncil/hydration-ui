@@ -10,17 +10,15 @@ import {
 
 type LooperTotalPnlBreakdownProps = {
   total: TotalPnl & { percent?: number }
-  pnlLabel: string
-  notes?: string[]
 }
 
 export const LooperTotalPnlBreakdown: React.FC<
   LooperTotalPnlBreakdownProps
-> = ({ total, pnlLabel, notes = [] }) => {
+> = ({ total }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
   const labels = {
-    pnl: pnlLabel,
+    pnl: t("looper.positions.pnl"),
     realized: t("looper.totalPnl.realized"),
     rewards: t("looper.positions.rewards"),
   }
@@ -42,7 +40,7 @@ export const LooperTotalPnlBreakdown: React.FC<
       })}
       totalLabel={t("looper.positions.totalPnl")}
       total={total}
-      notes={notes}
+      notes={[]}
     />
   )
 }

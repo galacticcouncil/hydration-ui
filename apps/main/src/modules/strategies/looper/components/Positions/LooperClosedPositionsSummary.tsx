@@ -2,18 +2,24 @@ import { ValueStats, ValueStatsValue } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
 import { SSummary } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummary.styled"
+import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
+import { PnlBreakdownList } from "@/modules/strategies/looper/components/Shared/PnlBreakdownList"
 import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { pnlColor } from "@/modules/strategies/looper/utils/pnl"
-import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/positions"
+import {
+  type ClosedLooperPositionRow,
+  type LooperPositionsSummaryFigures,
+} from "@/modules/strategies/looper/utils/positions"
 import { sumPnl, toPnlSum } from "@/modules/strategies/looper/utils/totalPnl"
 
 type LooperClosedPositionsSummaryProps = {
   rows: ClosedLooperPositionRow[]
+  realizedPnl: LooperPositionsSummaryFigures["realizedPnl"]
 }
 
 export const LooperClosedPositionsSummary: React.FC<
   LooperClosedPositionsSummaryProps
-> = ({ rows }) => {
+> = ({ rows, realizedPnl }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
   const sumResults = (part: "deposited" | "paid") =>
@@ -23,13 +29,19 @@ export const LooperClosedPositionsSummary: React.FC<
       ),
     )
   const amounts = [
-    {
-      label: t("looper.positions.deposited"),
-      sum: sumResults("deposited"),
-    },
+    { label: t("looper.positions.deposited"), sum: sumResults("deposited") },
     { label: t("looper.closed.payout"), sum: sumResults("paid") },
   ]
-  const realized = sumPnl(rows.map(({ total }) => total.parts.realized))
+  const { closed, withdrawals, rewards } = realizedPnl.parts
+  const parts = [
+    { key: "closed", label: t("looper.positions.tab.closed"), sum: closed },
+    {
+      key: "withdrawals",
+      label: t("looper.realizedPnl.withdrawals"),
+      sum: withdrawals,
+    },
+    { key: "rewards", label: t("looper.realizedPnl.rewards"), sum: rewards },
+  ]
 
   return (
     <SSummary>
@@ -54,15 +66,38 @@ export const LooperClosedPositionsSummary: React.FC<
             wrap
             size="small"
             label={t("looper.positions.realizedPnl")}
-            isLoading={realized.isLoading}
+            isLoading={realizedPnl.isLoading}
             customValue={
               <ValueStatsValue
                 size="small"
-                sx={{ color: pnlColor(realized.usd ?? 0) }}
+                sx={{ color: pnlColor(realizedPnl.usd ?? 0) }}
               >
-                {realized.usd === null
-                  ? t("common:notAvailable")
-                  : formatPnl(realized.usd, "usd")}
+                <BreakdownValue
+                  font="primary"
+                  side="bottom"
+                  breakdown={
+                    <PnlBreakdownList
+                      rows={parts
+                        .filter(({ sum }) => sum.usd !== 0)
+                        .map(({ key, label, sum: { usd } }) => ({
+                          key,
+                          label,
+                          value:
+                            usd === null
+                              ? t("common:notAvailable")
+                              : formatPnl(usd, "usd"),
+                          color: pnlColor(usd ?? 0),
+                        }))}
+                      totalLabel={t("looper.positions.realizedPnl")}
+                      total={{ usd: realizedPnl.usd }}
+                      notes={[t("looper.realizedPnl.note")]}
+                    />
+                  }
+                >
+                  {realizedPnl.usd === null
+                    ? t("common:notAvailable")
+                    : formatPnl(realizedPnl.usd, "usd")}
+                </BreakdownValue>
               </ValueStatsValue>
             }
           />

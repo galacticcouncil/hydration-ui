@@ -1,4 +1,4 @@
-import { sortBy, sumBy } from "remeda"
+import { sortBy, sumBy, values } from "remeda"
 import { formatUnits, type Hex } from "viem"
 
 import { type PositionRewardsStatus } from "@/api/rewardsDistributor.utils"
@@ -43,11 +43,10 @@ import {
 } from "@/modules/strategies/looper/utils/rewards"
 import { getLooperPositionStatus } from "@/modules/strategies/looper/utils/status"
 import {
-  sumTotals,
+  sumPnl,
   toPnlSum,
   type TotalPnl,
   toTotalPnl,
-  toUnknownTotal,
 } from "@/modules/strategies/looper/utils/totalPnl"
 import {
   getLiquidationAlert,
@@ -295,6 +294,7 @@ const getPositionRow = (
     realized,
     deposited,
     rewards: earned.rewards,
+    claimed: toPnlSum(earned.claimedUsd, { isLoading: earned.isLoading }),
     total: toPositionTotal(
       {
         pnl: toPnlSum(pnl && pnl.usd, { isApprox, isLoading }),
@@ -396,6 +396,7 @@ const getClosedPositionRow = (
     result,
     isLoading,
     rewards: earned.rewards,
+    claimed: toPnlSum(earned.claimedUsd, { isLoading: earned.isLoading }),
     total: toPositionTotal(
       {
         pnl: toPnlSum(0),
@@ -458,13 +459,28 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
     [({ position }) => position.id, "desc"],
   )
 
-  const totalPnl = sumTotals([
-    ...[...rows, ...closed].map(({ total }) => total),
-    ...(input.unread ? [toUnknownTotal(input.unread)] : []),
+  const unrealizedPnl = sumPnl([
+    ...rows.map(({ total }) => total.parts.pnl),
+    ...(input.unread ? [toPnlSum(null, input.unread)] : []),
   ])
-  const depositedUsd =
-    sumBy(rows, ({ deposited }) => deposited?.usd ?? 0) +
-    sumBy(closed, ({ result }) => result?.deposited.usd ?? 0)
+  const realizedParts = {
+    closed: sumPnl(closed.map(({ total }) => total.parts.realized)),
+    withdrawals: sumPnl(rows.map(({ total }) => total.parts.realized)),
+    rewards: sumPnl([...rows, ...closed].map(({ claimed }) => claimed)),
+  }
+  const realizedPnl = {
+    ...sumPnl([
+      ...values(realizedParts),
+      ...(input.unread ? [toPnlSum(null, input.unread)] : []),
+    ]),
+    parts: realizedParts,
+  }
+  // of the deposits still in the positions, as each position's PnL is
+  const costUsd = sumBy(
+    rows,
+    ({ closeValue, nav, collateralPriceUsd, pnl }) =>
+      (closeValue ?? nav) * collateralPriceUsd - (pnl?.usd ?? 0),
+  )
 
   return {
     sections,
@@ -478,9 +494,12 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
       lowestHealthFactor: rows.length
         ? Math.min(...rows.map(({ healthFactor }) => healthFactor))
         : null,
-      totalPnl,
-      totalPnlPercent:
-        totalPnl.usd === null ? null : pnlPercent(totalPnl.usd, depositedUsd),
+      unrealizedPnl,
+      unrealizedPnlPercent:
+        unrealizedPnl.usd === null
+          ? null
+          : pnlPercent(unrealizedPnl.usd, costUsd),
+      realizedPnl,
     },
   }
 }

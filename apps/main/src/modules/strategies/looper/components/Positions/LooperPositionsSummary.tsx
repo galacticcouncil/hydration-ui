@@ -3,23 +3,21 @@ import { useTranslation } from "react-i18next"
 
 import { SSummary } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummary.styled"
 import { LooperRewardsClaim } from "@/modules/strategies/looper/components/Rewards/LooperRewardsClaim"
-import { LooperTotalPnl } from "@/modules/strategies/looper/components/Shared/LooperTotalPnl"
+import { LooperUnrealizedPnl } from "@/modules/strategies/looper/components/Shared/LooperUnrealizedPnl"
 import { type LooperPositionsSummaryFigures } from "@/modules/strategies/looper/utils/positions"
-import { type TotalPnl } from "@/modules/strategies/looper/utils/totalPnl"
 
 type LooperPositionsSummaryProps = Pick<
   LooperPositionsSummaryFigures,
-  "netValueUsd" | "exposureUsd" | "totalPnlPercent"
+  "netValueUsd" | "exposureUsd" | "unrealizedPnl" | "unrealizedPnlPercent"
 > & {
-  totalPnl: TotalPnl
   hasRewards: boolean
 }
 
 export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
   netValueUsd,
   exposureUsd,
-  totalPnl,
-  totalPnlPercent,
+  unrealizedPnl,
+  unrealizedPnlPercent,
   hasRewards,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
@@ -44,7 +42,10 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
           />
         </div>
         <div>
-          <LooperTotalPnl total={totalPnl} percent={totalPnlPercent} />
+          <LooperUnrealizedPnl
+            pnl={unrealizedPnl}
+            percent={unrealizedPnlPercent}
+          />
         </div>
         {hasRewards && <LooperRewardsClaim variant="stat" />}
       </div>

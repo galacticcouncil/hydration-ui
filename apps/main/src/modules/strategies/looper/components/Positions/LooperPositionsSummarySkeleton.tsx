@@ -14,7 +14,7 @@ export const LooperPositionsSummarySkeleton: React.FC<
   const labels = [
     t("looper.positions.netValue"),
     t("looper.positions.exposure"),
-    t("looper.positions.totalPnl"),
+    t("looper.positions.unrealizedPnl"),
     ...(hasRewards ? [t("looper.rewards.title")] : []),
   ]
 

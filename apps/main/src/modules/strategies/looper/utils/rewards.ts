@@ -295,16 +295,20 @@ export type PrimeProgram = {
 type EarnedPrime = {
   /** `amount` is in PRIME, `usd` at its price today. */
   rewards: { amount: number; usd: number } | null
+  /** The part of `rewards` already claimed. */
+  claimedUsd: number | null
   isLoading: boolean
 }
 
 const NOTHING_EARNED: EarnedPrime = {
   rewards: { amount: 0, usd: 0 },
+  claimedUsd: 0,
   isLoading: false,
 }
 
 const missing = ({ isPending }: Read<unknown>): EarnedPrime => ({
   rewards: null,
+  claimedUsd: null,
   isLoading: isPending,
 })
 
@@ -333,5 +337,9 @@ export const getEarnedPrime = (
   const price = Number(priceUsd.data ?? 0)
   if (decimals === undefined || !(price > 0)) return missing(priceUsd)
   const amount = Number(formatUnits(earned, decimals))
-  return { rewards: { amount, usd: amount * price }, isLoading: false }
+  return {
+    rewards: { amount, usd: amount * price },
+    claimedUsd: Number(formatUnits(claimed.data, decimals)) * price,
+    isLoading: false,
+  }
 }

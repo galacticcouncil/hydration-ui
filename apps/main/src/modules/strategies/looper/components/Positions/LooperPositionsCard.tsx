@@ -124,13 +124,16 @@ export const LooperPositionsCard: React.FC<Props> = ({
         {isLoading ? (
           <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
         ) : tab === "closed" ? (
-          <LooperClosedPositionsSummary rows={closed} />
+          <LooperClosedPositionsSummary
+            rows={closed}
+            realizedPnl={summary.realizedPnl}
+          />
         ) : (
           <LooperPositionsSummary
             netValueUsd={summary.netValueUsd}
             exposureUsd={summary.exposureUsd}
-            totalPnlPercent={summary.totalPnlPercent}
-            totalPnl={summary.totalPnl}
+            unrealizedPnl={summary.unrealizedPnl}
+            unrealizedPnlPercent={summary.unrealizedPnlPercent}
             hasRewards={hasOpenPositions}
           />
         )}

@@ -3,31 +3,32 @@ import { useTranslation } from "react-i18next"
 
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
-import { LooperTotalPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperTotalPnlBreakdown"
+import { PnlBreakdownList } from "@/modules/strategies/looper/components/Shared/PnlBreakdownList"
 import { LOOPER_PAIRS } from "@/modules/strategies/looper/config/pairs"
 import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { pnlColor } from "@/modules/strategies/looper/utils/pnl"
-import { type TotalPnl } from "@/modules/strategies/looper/utils/totalPnl"
+import { type PnlSum } from "@/modules/strategies/looper/utils/totalPnl"
 
-type LooperTotalPnlProps = {
-  total: TotalPnl
+type LooperUnrealizedPnlProps = {
+  pnl: PnlSum
   percent: number | null
 }
 
-export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({
-  total,
+export const LooperUnrealizedPnl: React.FC<LooperUnrealizedPnlProps> = ({
+  pnl,
   percent,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const display = useResolveAssetDisplay()
   const formatPnl = useFormatPnl()
-  const { usd, isApprox, isLoading } = total
+  const { usd, isApprox, isLoading } = pnl
+  const label = t("looper.positions.unrealizedPnl")
 
   return (
     <ValueStats
       wrap
       size="small"
-      label={t("looper.positions.totalPnl")}
+      label={label}
       isLoading={isLoading}
       customValue={
         <ValueStatsValue size="small" sx={{ color: pnlColor(usd ?? 0) }}>
@@ -35,13 +36,15 @@ export const LooperTotalPnl: React.FC<LooperTotalPnlProps> = ({
             font="primary"
             side="bottom"
             breakdown={
-              <LooperTotalPnlBreakdown
-                total={{ ...total, percent: percent ?? undefined }}
-                pnlLabel={t("looper.totalPnl.open")}
+              <PnlBreakdownList
+                rows={[]}
+                totalLabel={label}
+                total={{ usd, isApprox, percent: percent ?? undefined }}
                 notes={[
-                  t("looper.totalPnl.note", {
+                  t("looper.positions.unrealizedPnlTooltip", {
                     symbol: display(LOOPER_PAIRS[0].feeAssetId).symbol,
                   }),
+                  ...(isApprox ? [t("looper.positions.pnlApproxTooltip")] : []),
                 ]}
               />
             }

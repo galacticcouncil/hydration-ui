@@ -1229,11 +1229,11 @@ describe("closed positions", () => {
     })
   })
 
-  it("leaves the open positions' sections and summary as they are, except the total", () => {
+  it("leaves the open positions' sections and summary as they are, except what's realized", () => {
     const open = [position(1, YIELD), position(2, SHORT)]
     const openFigures = (overrides?: Partial<Input>) => {
       const { sections, summary } = build(open, overrides)
-      return { sections, summary: omit(summary, ["totalPnl"]) }
+      return { sections, summary: omit(summary, ["realizedPnl"]) }
     }
     expect(openFigures(closedInput(REAL_CLOSES.slice(2)))).toEqual(
       openFigures({ display: closedInput([]).display }),
@@ -1241,7 +1241,7 @@ describe("closed positions", () => {
   })
 })
 
-describe("Total PnL of a wallet", () => {
+describe("Unrealized PnL of a wallet", () => {
   const open = (id = 1) =>
     position(id, EURC_SHORT, { nav: units("60"), principal: units("50") })
   const wallet = (overrides: Partial<Input> = {}) =>
@@ -1259,21 +1259,15 @@ describe("Total PnL of a wallet", () => {
       ...overrides,
     })
 
-  it("adds up open positions, realized results and rewards, closed positions included", () => {
-    expect(wallet().summary.totalPnl).toEqual({
-      usd: -66.39,
+  it("leaves out realized results, rewards and closed positions", () => {
+    expect(wallet().summary.unrealizedPnl).toEqual({
+      usd: 10,
       isApprox: false,
       isLoading: false,
-      parts: {
-        pnl: { usd: 10, isApprox: false, isLoading: false },
-        // $10 withdrawn above its cost, and the -$112.39 of the close
-        realized: { usd: -102.39, isApprox: false, isLoading: false },
-        rewards: { usd: 26, isApprox: false, isLoading: false },
-      },
     })
   })
 
-  it("is the sum of the positions' own totals, to the cent shown", () => {
+  it("is the sum of the positions' own PnL, to the cent shown", () => {
     // $0.006 and $0.007 of PnL show as $0.01 each, and add up to $0.02
     const { sections, summary } = build([open(1), open(2)], {
       markets: [marketAt(EURC_SHORT, 1, 5)],
@@ -1290,82 +1284,67 @@ describe("Total PnL of a wallet", () => {
     })
     const totals = sections[0]!.rows.map(({ total }) => total.usd)
     expect(totals).toEqual([0.01, 0.01])
-    expect(summary.totalPnl).toMatchObject({
-      usd: 0.02,
-      parts: { pnl: { usd: 0.02 } },
-    })
+    expect(summary.unrealizedPnl.usd).toBe(0.02)
   })
 
   it("is approximate when one open position has no quote to close", () => {
     const { sections, summary } = wallet({ closeValues: new Map() })
     expect(sections[0]!.rows[0]!.total.isApprox).toBe(true)
-    expect(summary.totalPnl).toMatchObject({
-      usd: -66.39,
-      isApprox: true,
-      parts: {
-        pnl: { isApprox: true },
-        realized: { isApprox: false },
-        rewards: { isApprox: false },
-      },
-    })
+    expect(summary.unrealizedPnl).toMatchObject({ usd: 10, isApprox: true })
   })
 
   it("is missing while a position itself hasn't been read, open or closed", () => {
     for (const isLoading of [true, false]) {
-      const missing = { usd: null, isLoading }
-      expect(wallet({ unread: { isLoading } }).summary.totalPnl).toMatchObject({
-        ...missing,
-        parts: { pnl: missing, realized: missing, rewards: missing },
-      })
+      const { summary } = wallet({ unread: { isLoading } })
+      expect(summary.unrealizedPnl).toMatchObject({ usd: null, isLoading })
+      expect(summary.unrealizedPnlPercent).toBeNull()
     }
   })
 
-  it("is missing, naming the part, when one of its figures is", () => {
-    const missing = (isLoading: boolean) => ({ usd: null, isLoading })
+  it("is missing when an open position's history is, not a closed one's", () => {
     for (const isPending of [true, false]) {
       expect(
-        wallet({ closes: new Map([["0x2", { isPending }]]) }).summary.totalPnl,
-      ).toMatchObject({
-        ...missing(isPending),
-        parts: {
-          pnl: { usd: 10 },
-          realized: missing(isPending),
-          rewards: { usd: 26 },
-        },
-      })
-      expect(
         wallet({ principalHistories: new Map([["0x1", { isPending }]]) })
-          .summary.totalPnl,
-      ).toMatchObject({
-        ...missing(isPending),
-        parts: {
-          pnl: missing(isPending),
-          realized: missing(isPending),
-          rewards: { usd: 26 },
-        },
-      })
+          .summary.unrealizedPnl,
+      ).toMatchObject({ usd: null, isLoading: isPending })
+      expect(
+        wallet({ closes: new Map([["0x2", { isPending }]]) }).summary
+          .unrealizedPnl,
+      ).toMatchObject({ usd: 10, isLoading: false })
     }
   })
 
-  it("covers a wallet with only closed positions", () => {
-    const { summary } = build([], {
-      ...closedInput(REAL_CLOSES),
-    })
-    expect(summary.totalPnl).toMatchObject({
-      usd: -205.16,
-      isApprox: false,
-      parts: { pnl: { usd: 0 }, realized: { usd: -205.16 } },
+  it("is in percent of the deposits still in, as the position's own PnL", () => {
+    const { sections, summary } = wallet()
+    expect(summary.unrealizedPnlPercent).toBeCloseTo(
+      sections[0]!.rows[0]!.pnl!.percent,
+    )
+  })
+
+  it("keeps apart what's realized: closes, partial withdrawals and claimed rewards", () => {
+    const known = (usd: number) => ({ usd, isApprox: false, isLoading: false })
+    // the $4 still claimable isn't realized
+    expect(wallet().summary.realizedPnl).toEqual({
+      ...known(-80.39),
+      parts: {
+        closed: known(-112.39),
+        withdrawals: known(10),
+        rewards: known(22),
+      },
     })
   })
 
-  it("is in percent of everything deposited, open and closed", () => {
-    const { sections, closed, summary } = wallet()
-    const deposited =
-      sections[0]!.rows[0]!.deposited!.usd! + closed[0]!.result!.deposited.usd
-    expect(summary.totalPnlPercent).toBeCloseTo((-66.39 / deposited) * 100)
-    expect(
-      wallet({ unread: { isLoading: true } }).summary.totalPnlPercent,
-    ).toBeNull()
+  it("has no realized PnL while one of its parts or a position is missing", () => {
+    for (const isPending of [true, false]) {
+      const missing = { usd: null, isLoading: isPending }
+      for (const overrides of [
+        { closes: new Map([["0x2", { isPending }]]) },
+        { principalHistories: new Map([["0x1", { isPending }]]) },
+        { unread: { isLoading: isPending } },
+      ] as Partial<Input>[]) {
+        expect(wallet(overrides).summary.realizedPnl).toMatchObject(missing)
+      }
+    }
   })
 })
 

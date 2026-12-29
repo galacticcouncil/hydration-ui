@@ -66,10 +66,7 @@ export const LooperPositionTotals: React.FC<LooperPositionTotalsProps> = ({
         stat(
           t("looper.positions.totalPnl"),
           total,
-          <LooperTotalPnlBreakdown
-            total={total}
-            pnlLabel={t("looper.positions.pnl")}
-          />,
+          <LooperTotalPnlBreakdown total={total} />,
           total.usd === null
             ? undefined
             : formatPnl(total.percent, "percent", total.isApprox),
