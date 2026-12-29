@@ -187,24 +187,21 @@ export const getEntryCost = ({
   return { cost, percent: (cost / amount) * 100 }
 }
 
-// In collateral. A withdraw keeps the leverage, so it repays debt in proportion
-// and sells the collateral backing that share; a close sells size − nav.
-export const getExitSale = ({
-  amount,
-  nav,
-  leverage,
-}: {
-  amount: number
-  nav: number
-  leverage: number
-}) => (nav > 0 ? (nav * leverage - nav) * Math.min(1, amount / nav) : 0)
-
 export type ExitQuote = {
   // collateral
   sold: number
   // debt
   out: number
 }
+
+/** Of what is sold; negative when the swap beats the oracle. */
+export const getExitCostShare = (
+  quote: ExitQuote | undefined,
+  collateralPriceInDebt: number,
+) =>
+  quote && quote.sold > 0 && collateralPriceInDebt > 0
+    ? (quote.sold - quote.out / collateralPriceInDebt) / quote.sold
+    : null
 
 /** In collateral; negative when the swap beats the oracle. */
 export const getExitCost = ({
@@ -218,27 +215,9 @@ export const getExitCost = ({
   collateralPriceInDebt: number
 }) => {
   if (!(sale > 0)) return 0
-  if (!quote || !(quote.sold > 0 && collateralPriceInDebt > 0)) return null
-  return ((quote.sold - quote.out / collateralPriceInDebt) * sale) / quote.sold
+  const share = getExitCostShare(quote, collateralPriceInDebt)
+  return share === null ? null : share * sale
 }
-
-/**
- * In collateral. Each step of a partial withdraw sells owed ÷ (1 − trade limit) at the
- * oracle (LooperLogic._grossColl); the surplus repays more debt.
- */
-export const getWithdrawSale = ({
-  amount,
-  nav,
-  leverage,
-  tradeLimit,
-}: {
-  amount: number
-  nav: number
-  leverage: number
-  // fraction: 0.05 is 5%
-  tradeLimit: number
-}) =>
-  tradeLimit < 1 ? getExitSale({ amount, nav, leverage }) / (1 - tradeLimit) : 0
 
 /**
  * In collateral: exactly what the debt needs. Each step of a close sells more,
@@ -250,7 +229,7 @@ export const getCloseSale = ({
 }: {
   nav: number
   leverage: number
-}) => getExitSale({ amount: nav, nav, leverage })
+}) => (nav > 0 ? nav * leverage - nav : 0)
 
 /**
  * In collateral. The last step's surplus, a few percent of it, arrives in the debt
@@ -275,28 +254,16 @@ export const getCloseValue = ({
   return exitCost === null ? null : nav - exitCost
 }
 
-// LooperLogic.CAP_BPS: the share of the free collateral one unwind step may sell.
+// LooperLogic: CAP_BPS, the share of the free collateral one step may sell, and what a
+// step may take off a health factor that is already under stepHf.
 const UNWIND_CAP = 0.9
+const EMERGENCY_STEP = 0.02
+const EMERGENCY_FLOOR = 1.01
+// a real unwind takes a few
+const MAX_UNWIND_STEPS = 100
 const PRICE_MOVE_MARGIN = 1.5
 
-/**
- * Whether a withdraw has to close the position, because a later close of what it
- * leaves would stall: its first step couldn't sell the position's minimum.
- */
-export const isClosingWithdraw = ({
-  amount,
-  nav,
-  leverage,
-  healthFactor,
-  targetLeverage,
-  minHf,
-  stepHf,
-  tradeLimit,
-  minIntentAToken,
-  minIntentDebt,
-  collateralPriceInDebt,
-  quote,
-}: {
+export type WithdrawInput = {
   // collateral
   amount: number
   nav: number
@@ -312,31 +279,112 @@ export const isClosingWithdraw = ({
   // debt
   minIntentDebt: number
   collateralPriceInDebt: number
-  quote: ExitQuote | undefined
-}) => {
+}
+
+// Aave's health factor is collateral × LT ÷ debt, with the eMode's LT if one is on
+const getLiquidationThreshold = ({
+  healthFactor,
+  leverage,
+}: Pick<WithdrawInput, "healthFactor" | "leverage">) =>
+  (healthFactor * (leverage - 1)) / leverage
+
+/** What LooperLogic._deployHf leaves a position at: the target, unless minHf holds it lower. */
+const getDeployLeverage = (
+  lt: number,
+  { minHf, targetLeverage }: Pick<WithdrawInput, "minHf" | "targetLeverage">,
+) => {
+  const deployHf = getDeployHealthFactor(lt, minHf, targetLeverage)
+  return deployHf / (deployHf - lt)
+}
+
+/** In collateral: the least one step may sell. */
+const getMinSale = ({
+  minIntentAToken,
+  minIntentDebt,
+  collateralPriceInDebt,
+  tradeLimit,
+}: WithdrawInput) =>
+  Math.max(
+    minIntentAToken,
+    collateralPriceInDebt > 0
+      ? minIntentDebt / collateralPriceInDebt / (1 - tradeLimit)
+      : 0,
+  )
+
+/**
+ * A partial withdraw, step by step as LooperLogic._rungDown does it. It repays until
+ * paying out the amount leaves the target leverage, whatever the leverage is now, and
+ * repays nothing when the debt is already below that. Everything is in collateral.
+ */
+export const projectWithdraw = (
+  input: WithdrawInput,
+  // of what is sold; negative when the swaps beat the oracle
+  exitCostShare: number,
+) => {
+  const { amount, nav, leverage, stepHf, tradeLimit } = input
+  let size = nav * leverage
+  let debt = size - nav
+  let sale = 0
+
+  if (amount > 0 && debt > 0 && tradeLimit < 1) {
+    const lt = getLiquidationThreshold(input)
+    const debtPerNav = getDeployLeverage(lt, input) - 1
+    const minSale = getMinSale(input)
+
+    for (let step = 0; step < MAX_UNWIND_STEPS && size > 0; step++) {
+      const owed = debt - debtPerNav * Math.max(0, size - debt - amount)
+      if (owed <= nav * 1e-9) break
+
+      const hf = (size * lt) / debt
+      const floorHf =
+        hf > stepHf ? stepHf : Math.max(hf - EMERGENCY_STEP, EMERGENCY_FLOOR)
+      const cap = (size - (floorHf * debt) / lt) * UNWIND_CAP
+      const needed = Math.max(owed / (1 - tradeLimit), minSale)
+      // under the minimum the contract pauses; the rest still has to be sold
+      const sold = Math.min(
+        cap < minSale ? needed : Math.min(needed, cap),
+        size,
+      )
+
+      size -= sold
+      debt = Math.max(0, debt - sold * (1 - exitCostShare))
+      sale += sold
+    }
+  }
+
+  const exitCost = sale * exitCostShare
+  const navAfter = Math.max(0, nav - amount - exitCost)
+  return {
+    sale,
+    exitCost,
+    nav: navAfter,
+    leverage: navAfter > 0 ? (navAfter + debt) / navAfter : 0,
+  }
+}
+
+/**
+ * Whether a withdraw has to close the position, because a later close of what it
+ * leaves would stall: its first step couldn't sell the position's minimum.
+ */
+export const isClosingWithdraw = (
+  input: WithdrawInput,
+  quote: ExitQuote | undefined,
+) => {
+  const { amount, nav, leverage, stepHf, tradeLimit } = input
   // nav is as last read; once interest accrues, a withdraw of all of it could leave dust
   if (amount >= nav) return true
   if (leverage <= 1) return false
 
-  const sale = getWithdrawSale({ amount, nav, leverage, tradeLimit })
-  const worstExitCost = sale * tradeLimit
-  const exitCost =
-    getExitCost({ sale, quote, collateralPriceInDebt }) ?? worstExitCost
-  const left = nav - amount - exitCost
+  const exitCostShare =
+    getExitCostShare(quote, input.collateralPriceInDebt) ?? tradeLimit
+  const left = projectWithdraw(input, exitCostShare).nav
 
-  // Aave's health factor is collateral × LT ÷ debt, with the eMode's LT if one is on
-  const lt = (healthFactor * (leverage - 1)) / leverage
-  const deployHf = getDeployHealthFactor(lt, minHf, targetLeverage)
-  const deployLeverage = deployHf / (deployHf - lt)
+  const lt = getLiquidationThreshold(input)
+  const deployLeverage = getDeployLeverage(lt, input)
   const room =
     UNWIND_CAP * (deployLeverage - (stepHf * (deployLeverage - 1)) / lt)
-  const debtFloor =
-    collateralPriceInDebt > 0
-      ? minIntentDebt / collateralPriceInDebt / (1 - tradeLimit)
-      : 0
-  const floor = Math.max(minIntentAToken, debtFloor)
 
-  return left * room < PRICE_MOVE_MARGIN * floor
+  return left * room < PRICE_MOVE_MARGIN * getMinSale(input)
 }
 
 /** Aave treats a cap of 0 as uncapped. */

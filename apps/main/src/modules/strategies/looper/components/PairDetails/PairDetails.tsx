@@ -33,8 +33,14 @@ import {
   getMaxDeposit,
   getNetApy,
 } from "@/modules/strategies/looper/utils/projection"
-import { getLiquidationBuffer } from "@/modules/strategies/looper/utils/risk"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
+import {
+  fallToRise,
+  getLiquidationBuffer,
+} from "@/modules/strategies/looper/utils/risk"
+import {
+  getShownLeverage,
+  getTradeSide,
+} from "@/modules/strategies/looper/utils/trade"
 
 export const PairDetails: React.FC<PairOverviewProps> = ({
   row,
@@ -45,6 +51,7 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
   const { t } = useTranslation(["strategies", "common"])
   const display = useResolveAssetDisplay()
   const { pair, risk } = row
+  const isShort = getTradeSide(pair) === "short"
 
   const collateral = display(pair.collateralAssetId).symbol
   const debt = display(pair.debtAssetId).symbol
@@ -193,20 +200,30 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
                   collateral={collateral}
                   debt={debt}
                   hf={data.maxLeverageHf}
+                  isShort={isShort}
                   withLabel
                 />
               ),
             },
             {
-              label: t("looper.pairDetails.largestFall"),
-              tooltip: t("looper.pairDetails.largestFallTooltip", {
-                collateral,
-                debt,
-              }),
+              label: isShort
+                ? t("looper.pairDetails.largestRise")
+                : t("looper.pairDetails.largestFall"),
+              tooltip: isShort
+                ? t("looper.pairDetails.largestRiseTooltip", {
+                    collateral,
+                    debt,
+                  })
+                : t("looper.pairDetails.largestFallTooltip", {
+                    collateral,
+                    debt,
+                  }),
               content:
                 !risk || risk.largestFall === null
                   ? t("common:notAvailable")
-                  : percent(risk.largestFall),
+                  : percent(
+                      isShort ? fallToRise(risk.largestFall) : risk.largestFall,
+                    ),
             },
           ]}
         />
@@ -264,8 +281,10 @@ export const PairDetails: React.FC<PairOverviewProps> = ({
                     align="end"
                   >
                     {t("common:percent", {
-                      prefix: "−",
-                      value: level.buffer * 100,
+                      prefix: isShort ? "+" : "−",
+                      value:
+                        (isShort ? fallToRise(level.buffer) : level.buffer) *
+                        100,
                     })}
                   </Text>
                 </Fragment>

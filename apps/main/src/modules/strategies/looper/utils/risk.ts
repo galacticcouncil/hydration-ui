@@ -8,6 +8,9 @@ export type PriceRatioPoint = { time: number; ratio: number }
 
 export const getLiquidationBuffer = (hf: number) => 1 - 1 / hf
 
+/** A fall of one asset against another, as the other's rise against it. */
+export const fallToRise = (fall: number) => 1 / (1 - fall) - 1
+
 export const getLargestFall = (points: PriceRatioPoint[]) => {
   if (points.length < 2) return null
 

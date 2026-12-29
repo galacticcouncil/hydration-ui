@@ -9,12 +9,17 @@ import { useTranslation } from "react-i18next"
 
 import { type TradeSide } from "@/modules/strategies/looper/config/pairs"
 import { type PairRisk } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
-import { getLiquidationBuffer } from "@/modules/strategies/looper/utils/risk"
+import {
+  fallToRise,
+  getLiquidationBuffer,
+} from "@/modules/strategies/looper/utils/risk"
 
 type PairRiskIndicatorProps = {
   withLabel?: boolean
   size?: RiskIndicatorSize
   group?: TradeSide
+  /** a short is liquidated by a rise of the debt asset, not a fall of the collateral */
+  isShort?: boolean
 } & (
   | {
       risk: PairRisk
@@ -36,6 +41,7 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
   withLabel,
   size,
   group,
+  isShort,
   ...props
 }) => {
   const { t } = useTranslation("strategies")
@@ -59,7 +65,6 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
 
   const { risk, collateral, debt, hf, leverage } = props
 
-  const asRise = (fall: number) => (1 / (1 - fall) - 1) * 100
   const buffer = getLiquidationBuffer(hf)
 
   const why = group
@@ -72,22 +77,31 @@ export const PairRiskIndicator: React.FC<PairRiskIndicatorProps> = ({
               : `${collateral}/${debt}`,
           move:
             group === "short"
-              ? asRise(risk.largestFall)
+              ? fallToRise(risk.largestFall) * 100
               : risk.largestFall * 100,
-          buffer: group === "short" ? asRise(buffer) : buffer * 100,
+          buffer: group === "short" ? fallToRise(buffer) * 100 : buffer * 100,
         })
     : risk.correlated
       ? t("looper.risk.correlated")
       : risk.largestFall === null
         ? t("looper.risk.noHistory")
-        : t(leverage ? "looper.risk.fallAt" : "looper.risk.fall", {
-            leverage:
-              leverage && t("cards.looper.leverage", { value: leverage }),
-            collateral,
-            debt,
-            fall: risk.largestFall * 100,
-            buffer: buffer * 100,
-          })
+        : isShort
+          ? t(leverage ? "looper.risk.riseAt" : "looper.risk.rise", {
+              leverage:
+                leverage && t("cards.looper.leverage", { value: leverage }),
+              collateral,
+              debt,
+              rise: fallToRise(risk.largestFall) * 100,
+              buffer: fallToRise(buffer) * 100,
+            })
+          : t(leverage ? "looper.risk.fallAt" : "looper.risk.fall", {
+              leverage:
+                leverage && t("cards.looper.leverage", { value: leverage }),
+              collateral,
+              debt,
+              fall: risk.largestFall * 100,
+              buffer: buffer * 100,
+            })
 
   return (
     <Tooltip text={why} side="left" asChild>

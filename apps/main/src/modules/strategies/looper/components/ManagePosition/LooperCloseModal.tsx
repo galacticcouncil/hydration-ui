@@ -54,7 +54,7 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const { pnl, debtAmount } = row
+  const { pnl, debtAmount, side } = row
   const formatPnl = useFormatPnl()
   const display = useResolveAssetDisplay()
   const collateral = display(pair.collateralAssetId)
@@ -98,6 +98,17 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
     />
   )
 
+  const collateralStat = stat(
+    side === "long" ? t("looper.trade.size") : t("looper.open.totalCollateral"),
+    cur(size, collateral.symbol),
+    usd(size * collateralPriceUsd),
+  )
+  const debtStat = stat(
+    side === "short" ? t("looper.trade.size") : t("looper.trade.borrowed"),
+    cur(debtAmount, debt.symbol),
+    usd(debtAmount * debtPriceUsd),
+  )
+
   const title = t("looper.close.title", {
     pair: `${collateral.symbol}/${debt.symbol}`,
   })
@@ -110,15 +121,16 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
       />
       <ModalBody>
         <Grid columns={2} gap="l" pb="l">
-          {stat(
-            t("looper.details.collateral"),
-            cur(size, collateral.symbol),
-            usd(size * collateralPriceUsd),
-          )}
-          {stat(
-            t("looper.details.debt"),
-            cur(debtAmount, debt.symbol),
-            usd(debtAmount * debtPriceUsd),
+          {side === "short" ? (
+            <>
+              {debtStat}
+              {collateralStat}
+            </>
+          ) : (
+            <>
+              {collateralStat}
+              {debtStat}
+            </>
           )}
           {stat(
             t("looper.positions.netValue"),
@@ -148,18 +160,11 @@ export const LooperCloseModal: React.FC<LooperCloseModalProps> = ({
         <LooperWithdrawSummary
           pair={pair}
           position={position}
-          withdrawn={nav}
           sale={getCloseSale({ nav, leverage })}
-          isClose
+          partial={null}
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
         />
-        <Box pt="l">
-          <Alert
-            variant="info"
-            description={t("looper.withdraw.maxNote", { debt: debt.symbol })}
-          />
-        </Box>
         {hasRewards && (
           <Box pt="m">
             <Alert variant="info" description={t("looper.rewards.closeNote")} />

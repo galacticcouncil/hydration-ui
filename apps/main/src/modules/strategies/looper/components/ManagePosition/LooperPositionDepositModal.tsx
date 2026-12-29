@@ -150,7 +150,6 @@ export const LooperPositionDepositModal: React.FC<
               slippage={slippage}
               options={LOOPER_SLIPPAGE_OPTIONS}
               onSlippageChange={setSlippage}
-              description={t("looper.tradeLimit.description")}
               error={slippageCheck.error?.issues[0]?.message}
             />
           </Box>

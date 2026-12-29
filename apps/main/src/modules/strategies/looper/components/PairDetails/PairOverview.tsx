@@ -11,6 +11,7 @@ import {
   type LooperPairMetrics,
   type LooperPairRow,
 } from "@/modules/strategies/looper/hooks/useLooperPairMetrics"
+import { getTradeSide } from "@/modules/strategies/looper/utils/trade"
 
 export type PairOverviewProps = {
   row: LooperPairRow
@@ -59,6 +60,7 @@ export const PairOverview: React.FC<PairOverviewProps> = ({
           collateral={collateral}
           debt={debt}
           hf={data.maxLeverageHf}
+          isShort={getTradeSide(pair) === "short"}
           withLabel
         />
       </Flex>

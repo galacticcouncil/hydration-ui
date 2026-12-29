@@ -481,8 +481,8 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     side === "long"
       ? t("looper.group.long")
       : side === "short"
-        ? t("looper.trade.margin")
-        : t("looper.open.collateral")
+        ? t("looper.trade.collateral")
+        : t("looper.open.deposit")
   const depositInput = (
     <>
       {canSwap && (
@@ -699,7 +699,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
               )}
               {!side && (
                 <SummaryRow
-                  label={t("looper.open.totalDebt")}
+                  label={t("looper.trade.borrowed")}
                   loading={isLoading}
                   content={t("common:currency", {
                     prefix: t("common:approx.short"),

@@ -3,17 +3,17 @@ import { describe, expect, it } from "vitest"
 import {
   getBestNetApy,
   getBuildBorrow,
+  getCloseSale,
   getCloseValue,
   getEntryCost,
   getExitCost,
-  getExitSale,
   getIntentFloors,
   getMaxDeposit,
   getMaxLeverage,
   getSliderMaxLeverage,
-  getWithdrawSale,
   isClosingWithdraw,
   projectLooperPosition,
+  projectWithdraw,
 } from "@/modules/strategies/looper/utils/projection"
 
 const PRIME = { lt: 0.88, ltv: 0.85 }
@@ -156,30 +156,10 @@ describe("getEntryCost", () => {
   })
 })
 
-describe("getExitSale", () => {
-  it("sells the share of the debt that the withdraw takes of the net value", () => {
-    // 3× on 100: 200 of collateral backs the debt, a quarter of it goes
-    expect(getExitSale({ amount: 25, nav: 100, leverage: 3 })).toBe(50)
-  })
-
-  it("sells all of it, never more, when withdrawing everything", () => {
-    expect(getExitSale({ amount: 120, nav: 100, leverage: 3 })).toBe(200)
-    expect(getExitSale({ amount: 1, nav: 0, leverage: 3 })).toBe(0)
-  })
-})
-
-describe("getWithdrawSale", () => {
-  it("grosses a partial withdraw's sale up by the trade limit, as each unwind rung does", () => {
-    // 3× on 100: a quarter of the 200 backing the debt is 50, sold as 50 ÷ 0.95
-    expect(
-      getWithdrawSale({ amount: 25, nav: 100, leverage: 3, tradeLimit: 0.05 }),
-    ).toBeCloseTo(52.631579, 6)
-  })
-
-  it("sells nothing at a trade limit of 100%", () => {
-    expect(
-      getWithdrawSale({ amount: 25, nav: 100, leverage: 3, tradeLimit: 1 }),
-    ).toBe(0)
+describe("getCloseSale", () => {
+  it("sells what backs the debt", () => {
+    expect(getCloseSale({ nav: 100, leverage: 3 })).toBe(200)
+    expect(getCloseSale({ nav: 0, leverage: 3 })).toBe(0)
   })
 })
 
@@ -323,6 +303,108 @@ const TBTC_HOLLAR = {
   collateralPriceInDebt: 47257,
 }
 
+describe("projectWithdraw", () => {
+  // The two partial withdraws on mainnet: the position just before, what its steps
+  // sold and bought, and the position just after.
+  it.each([
+    {
+      pair: "#10 USDT/SOL, above its target of 4x",
+      input: {
+        ...USDT_SOL,
+        amount: 1,
+        nav: 9.725938,
+        leverage: 4.142640185,
+        healthFactor: 1.1863834059,
+        collateralPriceInDebt: 0.0173450340556,
+      },
+      sold: 4.168575 + 0.294477,
+      bought: 0.072001182 + 0.005086726,
+      after: { nav: 8.707264, leverage: 3.9998794975 },
+    },
+    {
+      pair: "#3 vDOT/DOT, below its target of 7.3x",
+      input: {
+        ...VDOT_DOT,
+        amount: 5,
+        nav: 50.5024372769,
+        leverage: 7.2207847472,
+        healthFactor: 1.1027138518,
+        collateralPriceInDebt: 1.6756286084,
+      },
+      sold: 15.6892132951 + 12.6116810869,
+      bought: 26.2500750834 + 21.1009641063,
+      after: { nav: 45.4602119976, leverage: 7.2891506626 },
+    },
+  ])("matches the real withdraw from $pair", (real) => {
+    const { input, sold, bought, after } = real
+    const share = 1 - bought / input.collateralPriceInDebt / sold
+    const result = projectWithdraw(input, share)
+
+    expect(result.sale / sold).toBeCloseTo(1, 2)
+    expect(result.nav / after.nav).toBeCloseTo(1, 3)
+    expect(result.leverage / after.leverage).toBeCloseTo(1, 3)
+  })
+
+  // 3x on 100 at LT 0.9 and HF 1.35: no step is capped
+  const atTarget = {
+    ...PRIME_HOLLAR,
+    nav: 100,
+    leverage: 3,
+    targetLeverage: 3,
+    healthFactor: 1.35,
+    minIntentAToken: 0,
+    minIntentDebt: 0,
+    tradeLimit: 0,
+  }
+
+  it("repays in proportion at the target leverage", () => {
+    const result = projectWithdraw({ ...atTarget, amount: 25 }, 0)
+    expect(result.sale).toBeCloseTo(50, 6)
+    expect(result.nav).toBeCloseTo(75, 6)
+    expect(result.leverage).toBeCloseTo(3, 6)
+  })
+
+  it("repays nothing while the leverage stays under the target", () => {
+    // 200 owed on 100; a target of 5x allows 4 x 75
+    const under = { ...atTarget, targetLeverage: 5, amount: 25 }
+    const result = projectWithdraw(under, 0.01)
+    expect(result).toMatchObject({ sale: 0, exitCost: 0, nav: 75 })
+    expect(result.leverage).toBeCloseTo(275 / 75, 6)
+  })
+
+  it("holds the leverage lower when minHf asks for it", () => {
+    // HF 1.5 at LT 0.9 is 2.5x
+    const held = { ...atTarget, minHf: 1.5, amount: 25 }
+    expect(projectWithdraw(held, 0).leverage).toBeCloseTo(2.5, 6)
+  })
+
+  it("takes the exit cost out of the net value and still ends at the target", () => {
+    const result = projectWithdraw({ ...atTarget, amount: 25 }, 0.01)
+    expect(result.exitCost).toBeCloseTo(result.sale * 0.01, 9)
+    expect(result.nav).toBeCloseTo(75 - result.exitCost, 9)
+    expect(result.leverage).toBeCloseTo(3, 6)
+  })
+
+  it("sells nothing without debt or without an amount", () => {
+    const debtFree = {
+      ...atTarget,
+      leverage: 1,
+      healthFactor: Infinity,
+      amount: 25,
+    }
+    expect(projectWithdraw(debtFree, 0)).toMatchObject({
+      sale: 0,
+      nav: 75,
+      leverage: 1,
+    })
+    expect(projectWithdraw({ ...atTarget, amount: 0 }, 0)).toMatchObject({
+      sale: 0,
+      nav: 100,
+      leverage: 3,
+    })
+  })
+})
+
 describe("isClosingWithdraw", () => {
   const quoteAt = (collateralPriceInDebt: number, loss = 0) => ({
     sold: 1,
@@ -338,11 +420,13 @@ describe("isClosingWithdraw", () => {
     "keeps $pair open just above $limit left and closes it just below",
     ({ position, limit }) => {
       const leaving = (left: number) =>
-        isClosingWithdraw({
-          ...position,
-          amount: position.nav - left,
-          quote: quoteAt(position.collateralPriceInDebt),
-        })
+        isClosingWithdraw(
+          {
+            ...position,
+            amount: position.nav - left,
+          },
+          quoteAt(position.collateralPriceInDebt),
+        )
 
       expect(leaving(limit * 1.001)).toBe(false)
       expect(leaving(limit * 0.999)).toBe(true)
@@ -351,11 +435,13 @@ describe("isClosingWithdraw", () => {
 
   it("closes on Max, even when the swaps beat the oracle by more than the limit", () => {
     expect(
-      isClosingWithdraw({
-        ...VDOT_DOT,
-        amount: VDOT_DOT.nav,
-        quote: quoteAt(VDOT_DOT.collateralPriceInDebt, -0.01),
-      }),
+      isClosingWithdraw(
+        {
+          ...VDOT_DOT,
+          amount: VDOT_DOT.nav,
+        },
+        quoteAt(VDOT_DOT.collateralPriceInDebt, -0.01),
+      ),
     ).toBe(true)
   })
 
@@ -363,22 +449,16 @@ describe("isClosingWithdraw", () => {
   it("counts the exit cost as gone", () => {
     const withdraw = { ...PRIME_HOLLAR, amount: PRIME_HOLLAR.nav - 600 }
 
-    expect(isClosingWithdraw({ ...withdraw, quote: quoteAt(1.0781) })).toBe(
-      false,
-    )
-    expect(
-      isClosingWithdraw({ ...withdraw, quote: quoteAt(1.0781, 0.002) }),
-    ).toBe(false)
-    expect(
-      isClosingWithdraw({ ...withdraw, quote: quoteAt(1.0781, 0.004) }),
-    ).toBe(true)
+    expect(isClosingWithdraw(withdraw, quoteAt(1.0781))).toBe(false)
+    expect(isClosingWithdraw(withdraw, quoteAt(1.0781, 0.002))).toBe(false)
+    expect(isClosingWithdraw(withdraw, quoteAt(1.0781, 0.004))).toBe(true)
   })
 
-  // #9 sells 2.0169 PRIME per PRIME withdrawn, so its 2% limit costs 0.0403 at worst:
-  // 16,600 leaves 578 and 16,700 leaves 474, against a limit of 498.4
+  // at a 2% loss each step, 16,600 off #9 leaves 550 and 16,700 leaves 446, against a
+  // limit of 498.4
   it("takes the whole trade limit as the cost when the quote can't be read", () => {
     const withdrawing = (amount: number) =>
-      isClosingWithdraw({ ...PRIME_HOLLAR, amount, quote: undefined })
+      isClosingWithdraw({ ...PRIME_HOLLAR, amount }, undefined)
 
     expect(withdrawing(16_600)).toBe(false)
     expect(withdrawing(16_700)).toBe(true)
@@ -387,17 +467,19 @@ describe("isClosingWithdraw", () => {
   // #3's aToken floor of 0.505 vDOT alone sets a limit of 2.499 instead of 2.629
   it("goes by the collateral floor alone without a price", () => {
     const withdrawing = (amount: number) =>
-      isClosingWithdraw({
-        ...VDOT_DOT,
-        collateralPriceInDebt: 0,
-        amount,
-        quote: undefined,
-      })
+      isClosingWithdraw(
+        {
+          ...VDOT_DOT,
+          collateralPriceInDebt: 0,
+          amount,
+        },
+        undefined,
+      )
 
     expect(withdrawing(VDOT_DOT.nav / 2)).toBe(false)
-    // each vDOT withdrawn costs 0.33097 at worst: 32.2 leaves 2.608, 32.4 2.342
-    expect(withdrawing(32.2)).toBe(false)
-    expect(withdrawing(32.4)).toBe(true)
+    // at a 5% loss each step, 28.7 leaves 2.570 and 28.8 leaves 2.420
+    expect(withdrawing(28.7)).toBe(false)
+    expect(withdrawing(28.8)).toBe(true)
   })
 
   describe("without debt", () => {
@@ -406,19 +488,22 @@ describe("isClosingWithdraw", () => {
       ...PRIME_HOLLAR,
       leverage: 1,
       healthFactor: Number(2n ** 256n - 1n) / 1e18,
-      quote: undefined,
     }
 
     it("keeps the position for any part of it", () => {
       const { nav } = debtFree
-      expect(isClosingWithdraw({ ...debtFree, amount: 1 })).toBe(false)
-      expect(isClosingWithdraw({ ...debtFree, amount: nav - 0.01 })).toBe(false)
+      expect(isClosingWithdraw({ ...debtFree, amount: 1 }, undefined)).toBe(
+        false,
+      )
+      expect(
+        isClosingWithdraw({ ...debtFree, amount: nav - 0.01 }, undefined),
+      ).toBe(false)
     })
 
     it("closes on Max", () => {
-      expect(isClosingWithdraw({ ...debtFree, amount: debtFree.nav })).toBe(
-        true,
-      )
+      expect(
+        isClosingWithdraw({ ...debtFree, amount: debtFree.nav }, undefined),
+      ).toBe(true)
     })
   })
 })

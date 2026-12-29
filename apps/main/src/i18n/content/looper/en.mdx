@@ -1,16 +1,21 @@
-### Correlated vs volatile loops
+### Yield loops
 
-- **Correlated** loops pair assets that move together, like a staked token and its base, in the same E-mode category. They allow higher leverage and are rarely liquidated by price, so the main risk is borrow rates.
-- **Volatile** loops pair assets that move independently. A price drop can liquidate them, so they need lower leverage and closer watching.
+They pair assets that move together, like vDOT and DOT, so they allow higher leverage. The main risk is the borrow rate: if the loan costs more than your deposit earns, the position loses value.
 
-### Fees
+Your deposit still follows its own price. If DOT falls, a vDOT loop is worth fewer dollars, even while it earns.
 
-When you open a position, you fund a small fee budget that pays for each automated step that builds, adjusts and unwinds it. Whatever is left is refunded when you close. Swaps also cost price impact, shown as entry and exit cost before you confirm.
+### Long and Short
+
+A Long borrows stablecoins to hold more crypto, so a falling price hurts it. A Short borrows crypto and sells it for stablecoins, so a rising price hurts it. A strong move the wrong way can get either one liquidated.
+
+### Your leverage moves
+
+It goes up when the price moves against you, and down when it moves your way. Adding or withdrawing brings it back towards the leverage you picked.
 
 ### Liquidation
 
-If the health factor drops below 1, part of the position is liquidated with a penalty. Positions don't deleverage automatically, so close if the liquidation price gets near.
+If your health factor falls below 1, some or all of your position can be sold to repay the loan, with a penalty. Act before that: add to the position, or close it.
 
-### Borrow rates
+### Fees
 
-You earn the gap between the deposit yield and the borrow rate. If borrowing costs more than the deposit earns, the position loses value.
+You set aside a small fee budget in HDX that pays for the automated steps. What's left comes back when you close. Swaps cost something too, shown as entry and exit cost before you confirm. When you close, a small part of the payout can arrive in the borrowed asset.

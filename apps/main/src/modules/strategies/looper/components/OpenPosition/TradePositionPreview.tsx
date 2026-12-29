@@ -85,8 +85,8 @@ export const TradePositionPreview: React.FC<TradePositionPreviewProps> = ({
     {
       label:
         side === "long"
-          ? t("looper.trade.against")
-          : t("looper.open.collateral"),
+          ? t("looper.trade.borrowed")
+          : t("looper.open.totalCollateral"),
       tooltip:
         side === "short" && againstAmount > 0
           ? t("looper.trade.short.collateral.tooltip", {

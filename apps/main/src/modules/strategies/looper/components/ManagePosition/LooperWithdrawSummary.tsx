@@ -12,19 +12,23 @@ import { WAD_DECIMALS } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
 import { useExitQuote } from "@/modules/strategies/looper/hooks/useExitQuotes"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { getShownSize } from "@/modules/strategies/looper/utils/positions"
 import {
   getCloseValue,
   getExitCost,
+  getExitCostShare,
+  projectWithdraw,
+  type WithdrawInput,
 } from "@/modules/strategies/looper/utils/projection"
+import { getTradeSide } from "@/modules/strategies/looper/utils/trade"
 
 type LooperWithdrawSummaryProps = {
   pair: LooperPair
   position: LooperPosition
-  // collateral
-  withdrawn: number
-  // collateral
+  // collateral: what to get a quote for
   sale: number
-  isClose: boolean
+  // null for a close
+  partial: WithdrawInput | null
   collateralPriceUsd: number
   debtPriceUsd: number
 }
@@ -32,9 +36,8 @@ type LooperWithdrawSummaryProps = {
 export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   pair,
   position,
-  withdrawn,
   sale,
-  isClose,
+  partial,
   collateralPriceUsd,
   debtPriceUsd,
 }) => {
@@ -48,9 +51,15 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
   const leverage = Number(formatUnits(position.leverage, WAD_DECIMALS))
   const priceInDebt = debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0
 
+  const isClose = partial === null
+  const withdrawn = partial?.amount ?? nav
+
   const { quote, isLoading } = useExitQuote(pair, sale)
+  const after =
+    partial &&
+    projectWithdraw(partial, getExitCostShare(quote, priceInDebt) ?? 0)
   const exitCost = getExitCost({
-    sale,
+    sale: after?.sale ?? sale,
     quote,
     collateralPriceInDebt: priceInDebt,
   })
@@ -75,7 +84,16 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
     collateralPriceInDebt: priceInDebt,
   })
   const received = isClose ? (closeValue ?? nav) : withdrawn
-  const remainingNav = Math.max(0, nav - withdrawn - (exitCost ?? 0))
+  const newSize =
+    after &&
+    getShownSize(pair, {
+      nav: after.nav,
+      leverage: after.leverage,
+      collateral,
+      debt,
+      collateralPriceUsd,
+      debtPriceUsd,
+    })
   const isExitCostMissing = exitCost === null && !isLoading
 
   return (
@@ -124,7 +142,7 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
               t("common:notAvailable")
             ) : (
               <LooperSwapResult
-                value={-exitCost}
+                value={0 - exitCost}
                 base={withdrawn}
                 symbol={collateral.symbol}
               />
@@ -132,18 +150,22 @@ export const LooperWithdrawSummary: React.FC<LooperWithdrawSummaryProps> = ({
           }
           loading={isLoading}
         />
-        {!isClose && (
+        {after && (
           <SummaryRow
-            label={t("looper.withdraw.remainingNetValue")}
-            content={approx(remainingNav, collateral.symbol)}
+            label={t("looper.withdraw.newNetValue")}
+            content={approx(after.nav, collateral.symbol)}
             loading={isLoading}
           />
         )}
-        {!isClose && (
+        {newSize && (
           <SummaryRow
-            label={t("looper.withdraw.remainingSize")}
-            content={approx(remainingNav * leverage, collateral.symbol)}
-            loading={isLoading}
+            label={
+              getTradeSide(pair)
+                ? t("looper.withdraw.newSize")
+                : t("looper.withdraw.newTotalCollateral")
+            }
+            content={approx(newSize.amount ?? 0, newSize.symbol)}
+            loading={isLoading || newSize.amount === null}
           />
         )}
       </Summary>

@@ -16,8 +16,9 @@ import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooper
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 import {
   getCloseSale,
-  getWithdrawSale,
   isClosingWithdraw,
+  projectWithdraw,
+  type WithdrawInput,
 } from "@/modules/strategies/looper/utils/projection"
 
 type LooperWithdrawModalProps = {
@@ -52,17 +53,31 @@ export const LooperWithdrawModal: React.FC<LooperWithdrawModalProps> = ({
   const max = formatUnits(position.nav, collateral.decimals)
   const nav = Number(max)
   const leverage = fromWad(position.leverage)
-  const tradeLimit = toTradeLimit(position)
 
   const withdrawn = Math.min(Number(amount || 0), nav)
   const isMax = withdrawn >= nav
-  const [quotedAmount, isSettled] = useDebouncedValue(withdrawn)
-  const partialSale = getWithdrawSale({
-    amount: quotedAmount,
+  const withdraw: WithdrawInput = {
+    amount: withdrawn,
     nav,
     leverage,
-    tradeLimit,
-  })
+    healthFactor: fromWad(position.healthFactor),
+    targetLeverage: fromWad(position.targetLeverage),
+    minHf: fromWad(pair.minHf),
+    stepHf: fromWad(pair.stepHf),
+    tradeLimit: toTradeLimit(position),
+    minIntentAToken: Number(
+      formatUnits(position.minIntentAToken, collateral.decimals),
+    ),
+    minIntentDebt: Number(formatUnits(position.minIntentDebt, debt.decimals)),
+    collateralPriceInDebt:
+      debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0,
+  }
+
+  const [quotedAmount, isSettled] = useDebouncedValue(withdrawn)
+  const partialSale = projectWithdraw(
+    { ...withdraw, amount: quotedAmount },
+    0,
+  ).sale
   const { quote: partialQuote, isLoading } = useExitQuote(
     pair,
     isMax ? 0 : partialSale,
@@ -70,29 +85,7 @@ export const LooperWithdrawModal: React.FC<LooperWithdrawModalProps> = ({
 
   const isUndecided = !isMax && (!isSettled || isLoading)
   const isClose =
-    withdrawn > 0 &&
-    !isUndecided &&
-    isClosingWithdraw({
-      amount: withdrawn,
-      nav,
-      leverage,
-      healthFactor: fromWad(position.healthFactor),
-      targetLeverage: fromWad(position.targetLeverage),
-      minHf: fromWad(pair.minHf),
-      stepHf: fromWad(pair.stepHf),
-      tradeLimit,
-      minIntentAToken: Number(
-        formatUnits(position.minIntentAToken, collateral.decimals),
-      ),
-      minIntentDebt: Number(formatUnits(position.minIntentDebt, debt.decimals)),
-      collateralPriceInDebt:
-        debtPriceUsd > 0 ? collateralPriceUsd / debtPriceUsd : 0,
-      quote: partialQuote,
-    })
-
-  const closeNote = isMax
-    ? t("looper.withdraw.maxNote", { debt: debt.symbol })
-    : t("looper.withdraw.remainderNote", { debt: debt.symbol })
+    withdrawn > 0 && !isUndecided && isClosingWithdraw(withdraw, partialQuote)
 
   return (
     <LooperAmountModal
@@ -108,14 +101,13 @@ export const LooperWithdrawModal: React.FC<LooperWithdrawModalProps> = ({
       label={t("common:withdraw")}
       cta={isClose ? t("looper.withdraw.maxCta") : t("common:withdraw")}
       note={t("looper.withdraw.note", { symbol: collateral.symbol })}
-      alert={isClose ? closeNote : undefined}
+      alert={isClose && !isMax ? t("looper.withdraw.remainderNote") : undefined}
       summary={() => (
         <LooperWithdrawSummary
           pair={pair}
           position={position}
-          withdrawn={isClose ? nav : withdrawn}
           sale={isClose ? getCloseSale({ nav, leverage }) : partialSale}
-          isClose={isClose}
+          partial={isClose ? null : withdraw}
           collateralPriceUsd={collateralPriceUsd}
           debtPriceUsd={debtPriceUsd}
         />

@@ -20,6 +20,7 @@ import {
   getBuildBorrow,
   getEntryCost,
 } from "@/modules/strategies/looper/utils/projection"
+import { getTradeSide } from "@/modules/strategies/looper/utils/trade"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { toLooperBps } from "@/states/looperSettings"
 
@@ -144,7 +145,11 @@ export const LooperDepositSummary: React.FC<LooperDepositSummaryProps> = ({
           loading={isLoading}
         />
         <SummaryRow
-          label={t("looper.deposit.newSize")}
+          label={
+            getTradeSide(pair)
+              ? t("looper.deposit.newSize")
+              : t("looper.deposit.newTotalCollateral")
+          }
           content={approx(newSize.amount ?? 0, newSize.symbol)}
           loading={isLoading || newSize.amount === null}
         />

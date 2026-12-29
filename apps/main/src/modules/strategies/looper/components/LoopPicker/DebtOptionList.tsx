@@ -17,7 +17,10 @@ import { PairRiskIndicator } from "@/modules/strategies/looper/components/Shared
 import { type LoopOption } from "@/modules/strategies/looper/hooks/useLoopOptions"
 import { useOptionCells } from "@/modules/strategies/looper/hooks/useOptionCells"
 import { useSearchedOptions } from "@/modules/strategies/looper/hooks/useSearchedOptions"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
+import {
+  getShownLeverage,
+  getTradeSide,
+} from "@/modules/strategies/looper/utils/trade"
 
 type DebtOptionListProps<T extends LoopOption> = StepSearchProps & {
   debts: T[]
@@ -80,6 +83,7 @@ export const DebtOptionList = <T extends LoopOption>({
                         collateral={display(c.pair.collateralAssetId).symbol}
                         debt={display(c.pair.debtAssetId).symbol}
                         hf={c.data.maxLeverageHf}
+                        isShort={getTradeSide(c.pair) === "short"}
                       />
                     )}
                   </TableCell>

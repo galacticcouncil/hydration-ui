@@ -3,14 +3,17 @@ import {
   Skeleton,
   Stack,
   Text,
+  Tooltip,
   ValueStats,
   ValueStatsBottomValue,
+  ValueStatsLabel,
 } from "@galacticcouncil/ui/components"
 
 import { AssetLogo } from "@/components/AssetLogo"
 
 type LooperDetailStatProps = {
   label: string
+  tooltip?: string
   value: React.ReactNode
   bottom?: React.ReactNode
   logoId?: string
@@ -19,6 +22,7 @@ type LooperDetailStatProps = {
 
 export const LooperDetailStat: React.FC<LooperDetailStatProps> = ({
   label,
+  tooltip,
   value,
   bottom,
   logoId,
@@ -38,7 +42,18 @@ export const LooperDetailStat: React.FC<LooperDetailStatProps> = ({
       wrap
       size="small"
       font="secondary"
-      label={label}
+      customLabel={
+        <ValueStatsLabel>
+          {tooltip ? (
+            <Flex as="span" align="center" gap="xs">
+              {label}
+              <Tooltip text={tooltip} />
+            </Flex>
+          ) : (
+            label
+          )}
+        </ValueStatsLabel>
+      }
       customValue={
         logoId ? (
           <Flex align="center" gap="s">

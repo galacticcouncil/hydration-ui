@@ -18,7 +18,10 @@ import { PairRiskIndicator } from "@/modules/strategies/looper/components/Shared
 import { type PairRisk } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
 import { apyColor } from "@/modules/strategies/looper/utils/apy"
 import { type projectLooperPosition } from "@/modules/strategies/looper/utils/projection"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
+import {
+  getShownLeverage,
+  getTradeSide,
+} from "@/modules/strategies/looper/utils/trade"
 
 type LooperPositionPreviewProps = {
   leverage: number
@@ -105,6 +108,12 @@ export const LooperPositionPreview: React.FC<LooperPositionPreviewProps> = ({
             collateral={collateral.symbol}
             debt={debt.symbol}
             hf={projection.healthFactor}
+            isShort={
+              getTradeSide({
+                collateralAssetId: collateral.id,
+                debtAssetId: debt.id,
+              }) === "short"
+            }
             leverage={getShownLeverage(
               { collateralAssetId: collateral.id, debtAssetId: debt.id },
               leverage,

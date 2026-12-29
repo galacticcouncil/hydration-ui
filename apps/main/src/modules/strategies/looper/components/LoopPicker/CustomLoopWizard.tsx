@@ -51,7 +51,10 @@ import {
 } from "@/modules/strategies/looper/hooks/useLoopOptions"
 import { apyColor } from "@/modules/strategies/looper/utils/apy"
 import { summarizeCollaterals } from "@/modules/strategies/looper/utils/loops"
-import { getShownLeverage } from "@/modules/strategies/looper/utils/trade"
+import {
+  getShownLeverage,
+  getTradeSide,
+} from "@/modules/strategies/looper/utils/trade"
 import { useLooperSettings } from "@/states/looperSettings"
 
 type Candidate = LoopOption & {
@@ -315,6 +318,7 @@ export const CustomLoopWizard: React.FC<CustomLoopWizardProps> = ({
                         collateral={symbol(pick.pair.collateralAssetId)}
                         debt={symbol(pick.pair.debtAssetId)}
                         hf={pick.data.maxLeverageHf}
+                        isShort={getTradeSide(pick.pair) === "short"}
                       />
                     </Flex>
                   )}

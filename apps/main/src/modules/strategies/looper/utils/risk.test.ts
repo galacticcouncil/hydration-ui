@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { getDeployHealthFactor } from "@/modules/strategies/looper/utils/projection"
 import {
+  fallToRise,
   getLargestFall,
   getLiquidationBuffer,
   getRiskLevel,
@@ -15,6 +16,16 @@ const series = (ratios: number[], stepS = DAY) =>
 describe("getLiquidationBuffer", () => {
   it("is about 9.1% at HF 1.10", () => {
     expect(getLiquidationBuffer(1.1)).toBeCloseTo(0.0909, 4)
+  })
+})
+
+describe("fallToRise", () => {
+  it("is the short's price rise to liquidation: 80% at HF 1.80", () => {
+    expect(fallToRise(getLiquidationBuffer(1.8))).toBeCloseTo(0.8, 6)
+  })
+
+  it("is zero without a fall", () => {
+    expect(fallToRise(0)).toBe(0)
   })
 })
 
