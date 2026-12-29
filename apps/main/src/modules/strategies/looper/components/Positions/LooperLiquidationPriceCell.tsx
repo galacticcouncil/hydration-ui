@@ -2,19 +2,19 @@ import { Flex, Stack, Text } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { useTranslation } from "react-i18next"
 
-import { LooperLiquidationWarning } from "@/modules/strategies/looper/components/Positions/LooperLiquidationWarning"
-import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
+import {
+  LooperLiquidationWarning,
+  type LooperLiquidationWarningProps,
+} from "@/modules/strategies/looper/components/Positions/LooperLiquidationWarning"
 import {
   getPriceChange,
   liquidationAlertColor,
 } from "@/modules/strategies/looper/utils/trade"
 
-type LooperLiquidationPriceCellProps = {
-  row: Pick<
-    LooperPositionRow,
-    "liquidationPrice" | "tradedPriceUsd" | "liquidationAlert"
-  >
-}
+type LooperLiquidationPriceCellProps = Pick<
+  LooperLiquidationWarningProps,
+  "row"
+>
 
 export const LooperLiquidationPriceCell: React.FC<
   LooperLiquidationPriceCellProps

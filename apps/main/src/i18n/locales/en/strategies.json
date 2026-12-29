@@ -61,6 +61,7 @@
   "looper.trade.entryPrice": "Entry price",
   "looper.trade.liquidationPrice": "Liquidation price",
   "looper.trade.closeToLiquidation": "This position is close to liquidation. It can be liquidated if the price gets to {{ price, currency }}.",
+  "looper.trade.currentPrice": "Current {{ asset }} price is {{ price, currency }}.",
   "looper.trade.fromNow": "{{ change, percent(signDisplay: 'exceptZero') }} from now",
   "looper.trade.liquidationPriceValue": "{{ price, currency }} <0>({{ change, percent(signDisplay: 'exceptZero') }})</0>",
   "looper.trade.long.cta": "Open long",
