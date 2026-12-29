@@ -47,7 +47,7 @@ export const LooperPositionsCard: React.FC<Props> = ({
   const isExpanded = useLooperStore((s) => s.positionsExpanded)
   const isOpen = hideHeader || isExpanded
   const { sections, closed, summary, count, isLoaded } =
-    useLooperPositionSections({ readPnl: isOpen })
+    useLooperPositionSections()
   const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
   const [loadedFor, setLoadedFor] = useState<string>()
   if (isLoaded && loadedFor !== evmAddress) setLoadedFor(evmAddress)
@@ -127,16 +127,13 @@ export const LooperPositionsCard: React.FC<Props> = ({
           }
         >
           {isLoading ? (
-            <LooperPositionsSummarySkeleton
-              hasTotalPnl={isOpen}
-              hasRewards={saved.hasRewards}
-            />
+            <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
           ) : (
             <LooperPositionsSummary
               netValueUsd={summary.netValueUsd}
               exposureUsd={summary.exposureUsd}
               totalPnlPercent={summary.totalPnlPercent}
-              totalPnl={isOpen ? summary.totalPnl : undefined}
+              totalPnl={summary.totalPnl}
               hasRewards={hasOpenPositions}
             />
           )}

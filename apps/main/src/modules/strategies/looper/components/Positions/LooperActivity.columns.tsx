@@ -9,20 +9,7 @@ import {
   type LooperActivityDescriptionProps,
 } from "@/modules/strategies/looper/components/Positions/LooperActivityDescription"
 import { type PositionActivityRow } from "@/modules/strategies/looper/hooks/usePositionPnlHistory"
-import { type ActivityRowType } from "@/modules/strategies/looper/utils/activity"
-
-const typeKeys = {
-  Opened: "opened",
-  Added: "added",
-  "Re-opened": "reopened",
-  Withdrawn: "withdrawn",
-  Closed: "closed",
-  Paused: "paused",
-  Cancelled: "cancelled",
-  Resumed: "resumed",
-  Liquidated: "liquidated",
-  PrimeClaimed: "primeClaimed",
-} as const satisfies Record<ActivityRowType, string>
+import { activityTypeKeys } from "@/modules/strategies/looper/utils/activity"
 
 const columnHelper = createColumnHelper<PositionActivityRow>()
 
@@ -42,7 +29,7 @@ export const useLooperActivityColumns = ({
         cell: ({ row: { original } }) => (
           <>
             <Text fs="p3" whiteSpace="nowrap" color={getToken("text.high")}>
-              {t(`looper.activity.type.${typeKeys[original.type]}`)}
+              {t(`looper.activity.type.${activityTypeKeys[original.type]}`)}
             </Text>
             <Text fs="p5" whiteSpace="nowrap" color={getToken("text.medium")}>
               {t("common:date.time", {

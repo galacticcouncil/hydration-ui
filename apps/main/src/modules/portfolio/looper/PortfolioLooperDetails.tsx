@@ -4,7 +4,6 @@ import {
   ModalHeader,
   Text,
 } from "@galacticcouncil/ui/components"
-import { Link } from "@tanstack/react-router"
 import { FC } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -21,10 +20,12 @@ import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positi
 
 type PortfolioLooperDetailsProps = {
   readonly row: LooperPositionRow
+  readonly onManage: () => void
 }
 
 export const PortfolioLooperDetails: FC<PortfolioLooperDetailsProps> = ({
   row,
+  onManage,
 }) => {
   const { t } = useTranslation(["common", "strategies"])
 
@@ -59,13 +60,8 @@ export const PortfolioLooperDetails: FC<PortfolioLooperDetailsProps> = ({
             </Text>
           }
         />
-        <Button variant="primary" size="large" asChild>
-          <Link
-            to="/strategies/looper/positions/$id"
-            params={{ id: row.position.id.toString() }}
-          >
-            {t("manage")}
-          </Link>
+        <Button variant="primary" size="large" onClick={onManage}>
+          {t("manage")}
         </Button>
       </SAssetDetailModalBody>
     </>

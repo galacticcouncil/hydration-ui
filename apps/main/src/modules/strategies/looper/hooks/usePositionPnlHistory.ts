@@ -1201,7 +1201,7 @@ export const usePositionPrincipalHistories = (
 
 export const useClosedPositionResults = (
   positions: ClosedLooperPosition[],
-  { enabled, canRead }: { enabled: boolean; canRead: boolean },
+  { canRead }: { canRead: boolean },
 ) => {
   const { evm, isReady } = useRpcProvider()
   const { market } = useMoneyMarket()
@@ -1209,7 +1209,7 @@ export const useClosedPositionResults = (
   return useQueries({
     queries: positions.map((position) => ({
       ...positionCloseQuery(evm, position, market.addresses),
-      enabled: isReady && enabled && (canRead || !!saved[position.address]),
+      enabled: isReady && (canRead || !!saved[position.address]),
     })),
     combine: toHistoryReads,
   })

@@ -17,7 +17,6 @@ import {
   ValueStats,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { useNavigate } from "@tanstack/react-router"
 import { ChevronRight, CircleMinus, CircleX } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -35,6 +34,7 @@ import {
   SPositionValue,
   SStats,
 } from "@/modules/strategies/looper/components/Positions/LooperPairPositions.styled"
+import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
 import { LooperPositionPnl } from "@/modules/strategies/looper/components/Positions/LooperPositionPnl"
 import { LooperLeverageChip } from "@/modules/strategies/looper/components/Shared/LooperLeverageChip"
 import { LooperPositionStatus } from "@/modules/strategies/looper/components/Shared/LooperPositionStatus"
@@ -53,7 +53,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const writes = useLooperPositionWrites()
-  const navigate = useNavigate()
+  const [detailId, setDetailId] = useState<bigint | null>(null)
   const [modal, setModal] = useState<{
     kind: LooperPositionAction
     position: LooperPosition
@@ -64,6 +64,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
   const modalRow = rows.find(
     ({ position }) => position.id === modal?.position.id,
   )
+  const detailRow = rows.find(({ position }) => position.id === detailId)
 
   return (
     <>
@@ -86,11 +87,7 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
           symbol: shownSize.symbol,
         })
         const sizeUsd = t("common:currency", { value: shownSize.usd ?? 0 })
-        const openPosition = () =>
-          navigate({
-            to: "/strategies/looper/positions/$id",
-            params: { id: position.id.toString() },
-          })
+        const openDetail = () => setDetailId(position.id)
 
         return (
           <Paper
@@ -101,10 +98,15 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
             hoverable
           >
             <SPositionHeader
-              role="link"
+              role="button"
               tabIndex={0}
-              onClick={openPosition}
-              onKeyDown={(e) => e.key === "Enter" && openPosition()}
+              aria-haspopup="dialog"
+              onClick={openDetail}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return
+                e.preventDefault()
+                openDetail()
+              }}
             >
               <PositionCard
                 logo={
@@ -259,6 +261,13 @@ export const LooperPairPositions: React.FC<LooperPairPositionsProps> = ({
         )
       })}
 
+      {detailRow && (
+        <LooperPositionDetailModal
+          row={detailRow}
+          writes={writes}
+          onClose={() => setDetailId(null)}
+        />
+      )}
       {modal && modalRow && (
         <LooperPositionModals
           action={modal.kind}

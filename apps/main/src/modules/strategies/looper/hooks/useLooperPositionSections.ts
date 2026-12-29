@@ -12,12 +12,10 @@ import {
 import { getLooperPositionSections } from "@/modules/strategies/looper/utils/positions"
 
 type LooperPositionSectionsOptions = {
-  readPnl?: boolean
   pnlPositionId?: string
 }
 
 export const useLooperPositionSections = ({
-  readPnl = true,
   pnlPositionId,
 }: LooperPositionSectionsOptions = {}) => {
   const {
@@ -50,11 +48,10 @@ export const useLooperPositionSections = ({
 
   const principalHistories = usePositionPrincipalHistories(
     pnlPositions,
-    readPnl && isSettled,
+    isSettled,
   )
-  const closeValues = useCloseValues(pnlPositions, markets, readPnl)
+  const closeValues = useCloseValues(pnlPositions, markets)
   const closes = useClosedPositionResults(pnlClosedPositions, {
-    enabled: readPnl,
     canRead:
       isSettled && principalHistories.every(({ isPending }) => !isPending),
   })

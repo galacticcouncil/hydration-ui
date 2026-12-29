@@ -15,15 +15,14 @@ import { useTranslation } from "react-i18next"
 import { EmptyState } from "@/components/EmptyState"
 import { LINKS } from "@/config/navigation"
 import { SortingProps } from "@/hooks/useDataTableUrlSorting"
+import { type PortfolioLooperAction } from "@/modules/portfolio/looper/PortfolioLooperActions"
 import { PortfolioLooperSkeleton } from "@/modules/portfolio/looper/PortfolioLooperSkeleton"
 import { PortfolioLooperTable } from "@/modules/portfolio/looper/PortfolioLooperTable"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
 import { SPortfolioChainsList } from "@/modules/portfolio/overview/PortfolioOverview.styled"
-import {
-  type LooperPositionAction,
-  LooperPositionModals,
-} from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
+import { LooperPositionModals } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
 import { LooperClosedPositions } from "@/modules/strategies/looper/components/Positions/LooperClosedPositions"
+import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionSections } from "@/modules/strategies/looper/hooks/useLooperPositionSections"
 import { useLooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
@@ -39,7 +38,7 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
     const { sections, closed, isSettled } = useLooperPositionSections()
     const writes = useLooperPositionWrites()
     const [modal, setModal] = useState<{
-      action: LooperPositionAction
+      action: PortfolioLooperAction
       position: LooperPosition
     } | null>(null)
 
@@ -121,7 +120,14 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
           />
         )}
 
-        {modal && modalRow && (
+        {modal?.action === "detail" && modalRow && (
+          <LooperPositionDetailModal
+            row={modalRow}
+            writes={writes}
+            onClose={() => setModal(null)}
+          />
+        )}
+        {modal && modal.action !== "detail" && modalRow && (
           <LooperPositionModals
             action={modal.action}
             positionAtOpen={modal.position}

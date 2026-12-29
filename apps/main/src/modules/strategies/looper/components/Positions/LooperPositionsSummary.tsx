@@ -11,7 +11,7 @@ type LooperPositionsSummaryProps = Pick<
   LooperPositionsSummaryFigures,
   "netValueUsd" | "exposureUsd" | "totalPnlPercent"
 > & {
-  totalPnl?: TotalPnl
+  totalPnl: TotalPnl
   hasRewards: boolean
 }
 
@@ -43,11 +43,9 @@ export const LooperPositionsSummary: React.FC<LooperPositionsSummaryProps> = ({
             value={t("common:currency", { value: exposureUsd })}
           />
         </div>
-        {totalPnl && (
-          <div>
-            <LooperTotalPnl total={totalPnl} percent={totalPnlPercent} />
-          </div>
-        )}
+        <div>
+          <LooperTotalPnl total={totalPnl} percent={totalPnlPercent} />
+        </div>
         {hasRewards && <LooperRewardsClaim variant="stat" />}
       </div>
     </SSummary>

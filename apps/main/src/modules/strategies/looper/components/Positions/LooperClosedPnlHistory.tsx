@@ -1,4 +1,4 @@
-import { Stack, Text } from "@galacticcouncil/ui/components"
+import { Separator, Stack, Text } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -16,6 +16,8 @@ import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/
 
 type LooperClosedPnlHistoryProps = {
   row: ClosedLooperPositionRow
+  isReady?: boolean
+  isSectioned?: boolean
 }
 
 export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
@@ -27,6 +29,8 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
     closedAt,
     isLoading: isCloseLoading,
   },
+  isReady = true,
+  isSectioned = false,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
@@ -57,7 +61,7 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
   const pnl = shown && flattenDustPnl(shown)
 
   return (
-    <Stack gap="xl">
+    <Stack gap={isSectioned ? 0 : "xl"}>
       <LooperPnlFigures
         view={{
           label: t("looper.positions.pnl"),
@@ -79,7 +83,9 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
         collateralSymbol={collateral.symbol}
         isCostLoading={isCloseLoading}
         isNetValueLoading={isCloseLoading}
+        isSectioned={isSectioned}
       />
+      {isSectioned && <Separator />}
       <LooperPnlChart
         series={series}
         age={
@@ -89,12 +95,13 @@ export const LooperClosedPnlHistory: React.FC<LooperClosedPnlHistoryProps> = ({
         }
         collateral={collateral}
         ariaLabel={t("looper.pnlHistory.chartLabel")}
-        isLoading={isCloseLoading || history.isLoading}
+        isLoading={isCloseLoading || history.isLoading || !isReady}
+        isSectioned={isSectioned}
         isError={history.isError || until === undefined}
         isEmpty={series.length < 2}
         onFocusTime={setFocusedTime}
       />
-      <Text fs="p6" color={getToken("text.low")}>
+      <Text fs="p6" color={getToken("text.low")} p={isSectioned ? "l" : 0}>
         {t("looper.pnlHistory.definitionClosed")}
       </Text>
     </Stack>

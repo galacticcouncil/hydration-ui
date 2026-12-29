@@ -1,4 +1,5 @@
 import {
+  Separator,
   Stack,
   Text,
   ToggleGroup,
@@ -44,11 +45,15 @@ export type LooperPnlHistoryProps = {
   row: LooperPositionRow
   // "usd" is the amount: in the debt asset when that series is shown
   unit: PnlUnit
+  isReady?: boolean
+  isSectioned?: boolean
 }
 
 export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   row,
   unit,
+  isReady = true,
+  isSectioned = false,
 }) => {
   const { position, collateral, debt, collateralPriceUsd, debtPriceUsd } = row
   const { t } = useTranslation(["strategies", "common"])
@@ -193,13 +198,15 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
   const view = mode === "debt" ? getDebtView() : getUsdView()
 
   return (
-    <Stack gap="xl">
+    <Stack gap={isSectioned ? 0 : "xl"}>
       <LooperPnlFigures
         view={view}
         mode={mode}
         collateralSymbol={collateral.symbol}
         isCostLoading={isCostPending}
+        isSectioned={isSectioned}
       />
+      {isSectioned && <Separator />}
       <LooperPnlChart
         series={series}
         age={age}
@@ -211,7 +218,8 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
               })
             : t("looper.pnlHistory.chartLabel")
         }
-        isLoading={isLoading}
+        isLoading={isLoading || !isReady}
+        isSectioned={isSectioned}
         isError={isError}
         isEmpty={!series.length || (history.data?.points.length ?? 0) < 2}
         emptyMessage={t("looper.pnlHistory.empty")}
@@ -234,7 +242,7 @@ export const LooperPnlHistory: React.FC<LooperPnlHistoryProps> = ({
           </ToggleGroup>
         )}
       </LooperPnlChart>
-      <Text fs="p6" color={getToken("text.low")}>
+      <Text fs="p6" color={getToken("text.low")} p={isSectioned ? "l" : 0}>
         {mode === "debt"
           ? t("looper.pnlHistory.definitionVsHolding", { symbol: debt.symbol })
           : t("looper.pnlHistory.definition")}

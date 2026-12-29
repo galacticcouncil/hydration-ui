@@ -4,7 +4,6 @@ import {
   TableContainer,
 } from "@galacticcouncil/ui/components"
 import { useBreakpoints } from "@galacticcouncil/ui/theme"
-import { useNavigate } from "@tanstack/react-router"
 import { FC, useCallback, useState } from "react"
 
 import { SortingProps } from "@/hooks/useDataTableUrlSorting"
@@ -28,7 +27,6 @@ export const PortfolioLooperTable: FC<PortfolioLooperTableProps> = ({
   onAction,
 }) => {
   const { isMobile } = useBreakpoints()
-  const navigate = useNavigate()
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const openDetails = useCallback((row: LooperPositionRow) => {
@@ -40,11 +38,8 @@ export const PortfolioLooperTable: FC<PortfolioLooperTableProps> = ({
     onAction,
     onDetails: openDetails,
   })
-  const openPosition = (row: LooperPositionRow) =>
-    navigate({
-      to: "/strategies/looper/positions/$id",
-      params: { id: getRowId(row) },
-    })
+  const openPosition = ({ position }: LooperPositionRow) =>
+    onAction({ action: "detail", position })
   const details = rows.find((row) => getRowId(row) === detailsId)
 
   return (
@@ -65,7 +60,15 @@ export const PortfolioLooperTable: FC<PortfolioLooperTableProps> = ({
         open={isDetailsOpen && !!details && isMobile}
         onOpenChange={setIsDetailsOpen}
       >
-        {details && <PortfolioLooperDetails row={details} />}
+        {details && (
+          <PortfolioLooperDetails
+            row={details}
+            onManage={() => {
+              setIsDetailsOpen(false)
+              openPosition(details)
+            }}
+          />
+        )}
       </Modal>
     </SPortfolioTableWrapper>
   )

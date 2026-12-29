@@ -7,10 +7,11 @@ import {
   Text,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { Link } from "@tanstack/react-router"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
+import { LooperClosedPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionDetailModal"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperClosedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperClosedPnlBreakdown"
 import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
@@ -26,6 +27,7 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const formatPnl = useFormatPnl()
+  const [isDetailOpen, setIsDetailOpen] = useState(false)
   const { side, collateral, debt, closedAt, result, isLoading, total } = row
 
   return (
@@ -100,14 +102,15 @@ export const LooperClosedPosition: React.FC<LooperClosedPositionProps> = ({
             </Text>
           )}
         </Stack>
-        <TableRowAction asChild>
-          <Link
-            to="/strategies/looper/positions/$id"
-            params={{ id: row.position.id.toString() }}
-          >
-            {t("common:details")}
-          </Link>
+        <TableRowAction onClick={() => setIsDetailOpen(true)}>
+          {t("common:details")}
         </TableRowAction>
+        {isDetailOpen && (
+          <LooperClosedPositionDetailModal
+            row={row}
+            onClose={() => setIsDetailOpen(false)}
+          />
+        )}
       </Flex>
     </Flex>
   )

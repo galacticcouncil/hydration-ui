@@ -6,6 +6,7 @@ import {
 } from "@galacticcouncil/ui/components"
 import { useTranslation } from "react-i18next"
 
+import { SFigureCells } from "@/modules/strategies/looper/components/Positions/LooperPnlFigures.styled"
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { type pnlColor } from "@/modules/strategies/looper/utils/pnl"
 import { type CostUnit } from "@/modules/strategies/looper/utils/pnlHistory"
@@ -35,6 +36,7 @@ type LooperPnlFiguresProps = {
   collateralSymbol: string
   isCostLoading: boolean
   isNetValueLoading?: boolean
+  isSectioned?: boolean
 }
 
 export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
@@ -43,6 +45,7 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
   collateralSymbol,
   isCostLoading,
   isNetValueLoading,
+  isSectioned = false,
 }) => {
   const { t } = useTranslation(["strategies", "common"])
   const { result } = view
@@ -59,17 +62,19 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
     },
   ]
 
-  return (
-    <Grid columns={mode === "debt" ? [2, 3] : 3} columnGap="m" rowGap="l">
+  const size = isSectioned ? "small" : "medium"
+  const columns = mode === "debt" ? [2, 3] : 3
+  const stats = (
+    <>
       <ValueStats
         wrap
-        size="medium"
+        size={size}
         label={view.label}
         isLoading={isCostLoading}
         value={t("common:notAvailable")}
         customValue={
           result && (
-            <ValueStatsValue size="medium" sx={{ color: result.color }}>
+            <ValueStatsValue size={size} sx={{ color: result.color }}>
               <BreakdownValue font="primary" breakdown={result.breakdown}>
                 <AnimatedValue
                   key={mode}
@@ -87,13 +92,13 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
         <ValueStats
           key={label}
           wrap
-          size="medium"
+          size={size}
           label={label}
           isLoading={isLoading}
           value={t("common:notAvailable")}
           customValue={
             figure && (
-              <ValueStatsValue size="medium">
+              <ValueStatsValue size={size}>
                 <AnimatedValue
                   key={mode}
                   value={Math.abs(figure.value)}
@@ -113,6 +118,20 @@ export const LooperPnlFigures: React.FC<LooperPnlFiguresProps> = ({
           }
         />
       ))}
+    </>
+  )
+
+  if (isSectioned) {
+    return (
+      <SFigureCells>
+        <Grid columns={columns}>{stats}</Grid>
+      </SFigureCells>
+    )
+  }
+
+  return (
+    <Grid columns={columns} columnGap="m" rowGap="l">
+      {stats}
     </Grid>
   )
 }

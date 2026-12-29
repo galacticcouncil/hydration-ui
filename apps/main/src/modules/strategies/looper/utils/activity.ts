@@ -61,7 +61,18 @@ export type ActivityRow =
   | LiquidatedRow
   | PlainRow
 
-export type ActivityRowType = ActivityRow["type"]
+export const activityTypeKeys = {
+  Opened: "opened",
+  Added: "added",
+  "Re-opened": "reopened",
+  Withdrawn: "withdrawn",
+  Closed: "closed",
+  Paused: "paused",
+  Cancelled: "cancelled",
+  Resumed: "resumed",
+  Liquidated: "liquidated",
+  PrimeClaimed: "primeClaimed",
+} as const satisfies Record<ActivityRow["type"], string>
 
 export const isUnfinished = (row: ActivityRow) =>
   ("building" in row && row.building) || ("pending" in row && row.pending)

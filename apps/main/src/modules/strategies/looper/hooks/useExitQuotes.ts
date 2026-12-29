@@ -92,7 +92,6 @@ const toQuotes = (results: Pick<UseQueryResult<ExitQuote>, "data">[]) =>
 export const useCloseValues = (
   positions: LooperPosition[],
   markets: LooperPairMarket[],
-  enabled: boolean,
 ): ReadonlyMap<Hex, number> => {
   const rpc = useRpcProvider()
   const display = useResolveAssetDisplay()
@@ -113,10 +112,9 @@ export const useCloseValues = (
   })
 
   const quotes = useQueries({
-    queries: closes.map(({ position, sale }) => {
-      const query = exitQuoteQuery(rpc, display, position.pair, sale)
-      return { ...query, enabled: enabled && query.enabled }
-    }),
+    queries: closes.map(({ position, sale }) =>
+      exitQuoteQuery(rpc, display, position.pair, sale),
+    ),
     combine: toQuotes,
   })
 

@@ -1,4 +1,4 @@
-import { Chart, Flex, Stack } from "@galacticcouncil/ui/components"
+import { Chart, Flex, Separator, Stack } from "@galacticcouncil/ui/components"
 import { useTheme } from "@galacticcouncil/ui/theme"
 import {
   areaY,
@@ -48,6 +48,7 @@ type LooperPnlChartProps = {
   isError: boolean
   isEmpty: boolean
   emptyMessage?: string
+  isSectioned?: boolean
   // ms
   onFocusTime: (time: number | null) => void
   children?: React.ReactNode
@@ -62,6 +63,7 @@ export const LooperPnlChart: React.FC<LooperPnlChartProps> = ({
   isError,
   isEmpty,
   emptyMessage,
+  isSectioned = false,
   onFocusTime,
   children,
 }) => {
@@ -73,6 +75,8 @@ export const LooperPnlChart: React.FC<LooperPnlChartProps> = ({
     const shorter = RANGES[i - 1]
     return isAgePending || !shorter || PNL_RANGE_MS[shorter] < age
   })
+  const hasRanges = ranges.length > 1
+  const hasControls = !!children || hasRanges
 
   const points = useMemo(
     () =>
@@ -83,7 +87,7 @@ export const LooperPnlChart: React.FC<LooperPnlChartProps> = ({
   )
 
   const gainColor = themeProps.accents.success.emphasis
-  const lossColor = themeProps.accents.danger.emphasis
+  const lossColor = themeProps.accents.danger.secondary
   const guideColor = themeProps.text.low
   const dotStroke = themeProps.surfaces.themeBasePalette.surfaceHigh
   const markerColor = themeProps.text.high
@@ -213,21 +217,35 @@ export const LooperPnlChart: React.FC<LooperPnlChartProps> = ({
 
   return (
     <Stack>
-      <Flex align="center" gap="m" wrap>
-        {children}
-        {ranges.length > 1 && (
-          <Flex ml="auto" sx={{ visibility: isLoading ? "hidden" : "visible" }}>
-            <ChartTimeRange
-              options={ranges.map((key) => ({
-                key,
-                label: t(`looper.pnlHistory.range.${key}`),
-              }))}
-              selectedOption={range}
-              onSelect={({ key }) => setRange(key)}
-            />
+      {hasControls && (
+        <>
+          <Flex
+            align="center"
+            gap="m"
+            wrap
+            px={isSectioned ? "l" : 0}
+            py={isSectioned ? "s" : 0}
+          >
+            {children}
+            {hasRanges && (
+              <Flex
+                ml="auto"
+                sx={{ visibility: isLoading ? "hidden" : "visible" }}
+              >
+                <ChartTimeRange
+                  options={ranges.map((key) => ({
+                    key,
+                    label: t(`looper.pnlHistory.range.${key}`),
+                  }))}
+                  selectedOption={range}
+                  onSelect={({ key }) => setRange(key)}
+                />
+              </Flex>
+            )}
           </Flex>
-        )}
-      </Flex>
+          {isSectioned && <Separator />}
+        </>
+      )}
       <ChartState
         sx={{ height: CHART_HEIGHT }}
         isLoading={isLoading}

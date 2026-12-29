@@ -7,10 +7,11 @@ import {
   ValueStats,
 } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AssetLogo } from "@/components/AssetLogo"
+import { LooperClosedPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionDetailModal"
 import {
   POSITION_ROW_BREAKPOINT,
   POSITION_ROW_COLUMNS,
@@ -36,21 +37,24 @@ export const LooperClosedPositionCard: React.FC<
   LooperClosedPositionCardProps
 > = ({ row }) => {
   const { t } = useTranslation(["strategies", "common"])
-  const { position, collateral, debt, closedAt, result, total } = row
+  const { collateral, debt, closedAt, result, total } = row
   const { usd, percent, isApprox } = total
   const payouts = getPayouts(row)
-  const navigate = useNavigate()
-  const params = { id: position.id.toString() }
-  const openPosition = () =>
-    navigate({ to: "/strategies/looper/positions/$id", params })
+  const [isDetailOpen, setIsDetailOpen] = useState(false)
+  const openDetail = () => setIsDetailOpen(true)
 
   return (
     <Paper bg="dim" shadow={false} borderRadius="m" hoverable>
       <SPositionHeader
-        role="link"
+        role="button"
         tabIndex={0}
-        onClick={openPosition}
-        onKeyDown={(e) => e.key === "Enter" && openPosition()}
+        aria-haspopup="dialog"
+        onClick={openDetail}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return
+          e.preventDefault()
+          openDetail()
+        }}
       >
         <PositionCard
           logo={
@@ -156,19 +160,18 @@ export const LooperClosedPositionCard: React.FC<
             </SStats>
           }
           cta={
-            <Button variant="tertiary" size="small" asChild>
-              <Link
-                to="/strategies/looper/positions/$id"
-                params={params}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-              >
-                {t("common:details")}
-              </Link>
+            <Button variant="tertiary" size="small" onClick={openDetail}>
+              {t("common:details")}
             </Button>
           }
         />
       </SPositionHeader>
+      {isDetailOpen && (
+        <LooperClosedPositionDetailModal
+          row={row}
+          onClose={() => setIsDetailOpen(false)}
+        />
+      )}
     </Paper>
   )
 }

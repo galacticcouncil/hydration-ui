@@ -26,7 +26,7 @@ const signColor = (shown: number) =>
   shown > 0
     ? getToken("accents.success.emphasis")
     : shown < 0
-      ? getToken("accents.danger.emphasis")
+      ? getToken("accents.danger.secondary")
       : undefined
 
 export const pnlColor = (pnl: number) => signColor(toShownPnl(pnl).value)
