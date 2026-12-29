@@ -27,6 +27,7 @@ import {
   pnlPercent,
 } from "@/modules/strategies/looper/utils/pnl"
 import {
+  type CostStep,
   type CostUnit,
   hasUnreadClose,
   ORACLE_DECIMALS,
@@ -331,6 +332,31 @@ const getPositionRow = (
 
 export type LooperPositionRow = ReturnType<typeof getPositionRow>
 
+const getPaid = (
+  steps: PrincipalStep[],
+  costStep: CostStep,
+  { collateral, debt }: Record<"collateral" | "debt", AssetDisplay>,
+) => {
+  const usd = toWithdrawn(costStep, collateral.decimals)
+  if (usd === null) return null
+  const payouts = steps.map(({ payout, debtPrice }) => {
+    const amount = Number(formatUnits(payout?.debt ?? 0n, debt.decimals))
+    return {
+      amount,
+      usd: amount * Number(formatUnits(debtPrice, ORACLE_DECIMALS)),
+    }
+  })
+  const debtUsd = sumBy(payouts, (payout) => payout.usd)
+  return {
+    collateral: {
+      amount: Number(formatUnits(costStep.returned, collateral.decimals)),
+      usd: usd - debtUsd,
+    },
+    debt: { amount: sumBy(payouts, ({ amount }) => amount), usd: debtUsd },
+    usd,
+  }
+}
+
 const getClosedPositionRow = (
   position: ClosedLooperPosition,
   {
@@ -352,28 +378,13 @@ const getClosedPositionRow = (
       debt: debt.decimals,
     }).at(-1)
     if (!costStep) return null
-    const payouts = steps.map(({ payout, debtPrice }) => {
-      const amount = Number(formatUnits(payout?.debt ?? 0n, debt.decimals))
-      return {
-        amount,
-        usd: amount * Number(formatUnits(debtPrice, ORACLE_DECIMALS)),
-      }
-    })
-    const paidUsd = toWithdrawn(costStep, collateral.decimals)
+    const paid = getPaid(steps, costStep, { collateral, debt })
     const deposited = toDeposited(costStep, collateral.decimals)
-    if (paidUsd === null || deposited.usd === null) return null
-    const debtUsd = sumBy(payouts, ({ usd }) => usd)
+    if (paid === null || deposited.usd === null) return null
     return {
       deposited: { ...deposited, usd: deposited.usd },
-      paid: {
-        collateral: {
-          amount: Number(formatUnits(costStep.returned, collateral.decimals)),
-          usd: paidUsd - debtUsd,
-        },
-        debt: { amount: sumBy(payouts, ({ amount }) => amount), usd: debtUsd },
-        usd: paidUsd,
-      },
-      pnl: flattenDustPnl(getUsdPnl(paidUsd, deposited.usd)),
+      paid,
+      pnl: flattenDustPnl(getUsdPnl(paid.usd, deposited.usd)),
     }
   }
 
@@ -412,11 +423,64 @@ const getClosedPositionRow = (
 
 export type ClosedLooperPositionRow = ReturnType<typeof getClosedPositionRow>
 
+/** An open position that has paid out: the result is of what was withdrawn alone. */
+const getPartlyClosedRow = (
+  openRow: LooperPositionRow,
+  steps: PrincipalStep[],
+) => {
+  const lastExit = steps.findLast(
+    ({ principal }, i) => principal < (steps[i - 1]?.principal ?? 0n),
+  )
+  if (!lastExit) return null
+
+  const { position, side, shownLeverage, collateral, debt, realized } = openRow
+  const costStep = toCostSteps(steps, "usd", {
+    collateral: collateral.decimals,
+    debt: debt.decimals,
+  }).at(-1)
+  const paid =
+    realized && costStep && getPaid(steps, costStep, { collateral, debt })
+
+  return {
+    openRow,
+    position,
+    side,
+    shownLeverage,
+    collateral,
+    debt,
+    // ms
+    closedAt: lastExit.time * 1000,
+    result: paid ? { deposited: { usd: realized.cost }, paid } : null,
+    isLoading: false,
+    total: {
+      ...openRow.total.parts.realized,
+      percent: realized
+        ? flattenDustPnl(getUsdPnl(realized.withdrawn, realized.cost)).percent
+        : 0,
+    },
+  }
+}
+
+export type PartlyClosedLooperPositionRow = NonNullable<
+  ReturnType<typeof getPartlyClosedRow>
+>
+
+export type LooperExitRow =
+  | ClosedLooperPositionRow
+  | PartlyClosedLooperPositionRow
+
+const sortExits = <T extends LooperExitRow>(rows: T[]) =>
+  sortBy(
+    rows,
+    [({ closedAt }) => closedAt ?? 0, "desc"],
+    [({ position }) => position.id, "desc"],
+  )
+
 export const getPayouts = ({
   result,
   collateral,
   debt,
-}: Pick<ClosedLooperPositionRow, "result" | "collateral" | "debt">) =>
+}: Pick<LooperExitRow, "result" | "collateral" | "debt">) =>
   result
     ? [
         {
@@ -451,13 +515,15 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
     }
   }).filter((section) => section.rows.length > 0)
 
-  const closed = sortBy(
+  const closed = sortExits(
     input.closedPositions.map((position) =>
       getClosedPositionRow(position, input),
     ),
-    [({ closedAt }) => closedAt ?? 0, "desc"],
-    [({ position }) => position.id, "desc"],
   )
+  const partlyClosed = rows.flatMap((row) => {
+    const steps = input.principalHistories.get(row.position.address)?.data
+    return getPartlyClosedRow(row, steps ?? []) ?? []
+  })
 
   const unrealizedPnl = sumPnl([
     ...rows.map(({ total }) => total.parts.pnl),
@@ -485,6 +551,7 @@ export const getLooperPositionSections = (input: LooperPositionsInput) => {
   return {
     sections,
     closed,
+    exits: sortExits<LooperExitRow>([...closed, ...partlyClosed]),
     summary: {
       netValueUsd: sumBy(sections, ({ netValueUsd }) => netValueUsd),
       exposureUsd: sumBy(

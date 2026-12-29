@@ -1,4 +1,4 @@
-import { Skeleton, Text } from "@galacticcouncil/ui/components"
+import { Chip, Skeleton, Text } from "@galacticcouncil/ui/components"
 import { getToken } from "@galacticcouncil/ui/utils"
 import { type ColumnDef, createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
@@ -14,18 +14,19 @@ import { LooperRowDetailsButton } from "@/modules/strategies/looper/components/P
 import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperClosedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperClosedPnlBreakdown"
 import { LooperPayoutBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPayoutBreakdown"
+import { LooperRealizedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperRealizedPnlBreakdown"
 import {
-  type ClosedLooperPositionRow,
   getPayouts,
+  type LooperExitRow,
 } from "@/modules/strategies/looper/utils/positions"
 
-const columnHelper = createColumnHelper<ClosedLooperPositionRow>()
+const columnHelper = createColumnHelper<LooperExitRow>()
 
 const sortable = { sortingFn: "basic", sortUndefined: "last" } as const
 
 /** `onDetails` must be stable: rebuilt columns remount every cell. */
 export const useLooperClosedPositionsColumns = (
-  onDetails: (row: ClosedLooperPositionRow) => void,
+  onDetails: (row: LooperExitRow) => void,
 ) => {
   const { t } = useTranslation(["strategies", "common"])
 
@@ -38,13 +39,21 @@ export const useLooperClosedPositionsColumns = (
             ...sortable,
             id: "position",
             header: t("common:position"),
-            cell: ({ row }) => <LooperPositionCell row={row.original} />,
+            cell: ({ row: { original } }) => (
+              <LooperPositionCell row={original}>
+                {"openRow" in original && (
+                  <Chip variant="slate" rounded size="extra-small">
+                    {t("looper.closed.partial")}
+                  </Chip>
+                )}
+              </LooperPositionCell>
+            ),
           },
         ),
         columnHelper.accessor(({ closedAt }) => closedAt ?? undefined, {
           ...sortable,
           id: "closedAt",
-          header: t("looper.positions.closed"),
+          header: t("common:date"),
           meta: { className: FROM_MEDIUM },
           cell: ({
             row: {
@@ -66,17 +75,26 @@ export const useLooperClosedPositionsColumns = (
           id: "pnl",
           header: t("looper.positions.pnlWithPercent"),
           cell: ({ row: { original } }) => {
-            const { result, total } = original
-            const { usd, percent, isApprox, isLoading } = total
+            const { usd, percent, isApprox, isLoading } = original.total
+            const getBreakdown = () => {
+              if ("openRow" in original) {
+                const { realized } = original.openRow
+                return (
+                  realized && <LooperRealizedPnlBreakdown realized={realized} />
+                )
+              }
+              const { result } = original
+              return (
+                result && (
+                  <LooperClosedPnlBreakdown row={original} result={result} />
+                )
+              )
+            }
             return (
               <LooperPnlCell
                 pnl={usd === null ? null : { usd, percent, isApprox }}
                 isLoading={isLoading}
-                breakdown={
-                  result && (
-                    <LooperClosedPnlBreakdown row={original} result={result} />
-                  )
-                }
+                breakdown={getBreakdown()}
               />
             )
           },
@@ -124,7 +142,7 @@ export const useLooperClosedPositionsColumns = (
             <LooperRowDetailsButton onClick={() => onDetails(row.original)} />
           ),
         }),
-      ] as ColumnDef<ClosedLooperPositionRow>[],
+      ] as ColumnDef<LooperExitRow>[],
     [t, onDetails],
   )
 }

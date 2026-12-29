@@ -7,13 +7,13 @@ import { PnlBreakdownList } from "@/modules/strategies/looper/components/Shared/
 import { useFormatPnl } from "@/modules/strategies/looper/hooks/useFormatPnl"
 import { pnlColor } from "@/modules/strategies/looper/utils/pnl"
 import {
-  type ClosedLooperPositionRow,
+  type LooperExitRow,
   type LooperPositionsSummaryFigures,
 } from "@/modules/strategies/looper/utils/positions"
 import { sumPnl, toPnlSum } from "@/modules/strategies/looper/utils/totalPnl"
 
 type LooperClosedPositionsSummaryProps = {
-  rows: ClosedLooperPositionRow[]
+  rows: LooperExitRow[]
   realizedPnl: LooperPositionsSummaryFigures["realizedPnl"]
 }
 

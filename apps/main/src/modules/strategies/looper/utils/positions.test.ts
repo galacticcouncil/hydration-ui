@@ -985,6 +985,20 @@ const REAL_CLOSES: (Closed & { usd: number; percent: number })[] = [
   },
 ]
 
+const closedAt = (id: number, time: number): Closed => ({
+  id,
+  pair: STABLE,
+  changes: [
+    { principal: "100", price: 1 },
+    {
+      principal: "0",
+      price: 1,
+      payout: { collateral: "99", debt: "1" },
+      time,
+    },
+  ],
+})
+
 describe("closed positions", () => {
   const buildClosed = (positions: Closed[], overrides: Partial<Input> = {}) =>
     build([], { ...closedInput(positions), ...overrides }).closed
@@ -1137,20 +1151,6 @@ describe("closed positions", () => {
     expect(closeWith({ debtPrice: 0 }, {})?.result?.pnl.usd).toBeCloseTo(1, 6)
   })
 
-  const closedAt = (id: number, time: number): Closed => ({
-    id,
-    pair: STABLE,
-    changes: [
-      { principal: "100", price: 1 },
-      {
-        principal: "0",
-        price: 1,
-        payout: { collateral: "99", debt: "1" },
-        time,
-      },
-    ],
-  })
-
   it("lists the newest close first, whichever position was opened first", () => {
     const rows = buildClosed([
       closedAt(1, 300),
@@ -1238,6 +1238,46 @@ describe("closed positions", () => {
     expect(openFigures(closedInput(REAL_CLOSES.slice(2)))).toEqual(
       openFigures({ display: closedInput([]).display }),
     )
+  })
+})
+
+describe("exits", () => {
+  it("lists an open position's withdrawals among the closes, newest first", () => {
+    const { exits, closed } = build([WITHDRAWN_IN_PART, position(5, STABLE)], {
+      ...omit(closedInput([closedAt(2, 300), closedAt(3, 0)]), ["display"]),
+      ...withdrawnInPart(),
+    })
+
+    expect(closed.map(({ position }) => position.id)).toEqual([2n, 3n])
+    expect(exits.map(({ position }) => position.id)).toEqual([2n, 1n, 3n])
+    expect(exits[1]).toMatchObject({
+      closedAt: 1000,
+      result: { deposited: { usd: 50 }, paid: { usd: 60, debt: { usd: 0 } } },
+      total: { usd: 10, percent: 20 },
+    })
+  })
+
+  it("leaves out a position only deposited into", () => {
+    expect(
+      build([position(1, STABLE)], {
+        principalHistories: principalHistory(
+          { principal: 50, price: 1 },
+          { principal: 80, price: 1 },
+        ),
+      }).exits,
+    ).toEqual([])
+  })
+
+  it("has no result when a withdrawal's price is missing, though its date stays", () => {
+    const { exits } = build([WITHDRAWN_IN_PART], {
+      principalHistories: principalHistory(
+        { principal: 100, price: 1 },
+        { principal: 50, nav: 60, price: 0 },
+      ),
+    })
+    expect(exits).toMatchObject([
+      { closedAt: 1000, result: null, total: { usd: null, isLoading: false } },
+    ])
   })
 })
 

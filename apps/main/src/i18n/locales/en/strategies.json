@@ -137,6 +137,7 @@
   "looper.realizedPnl.note": "Your profit or loss already taken, including from positions still open.",
   "looper.realizedBreakdown.withdrawn": "Withdrawn",
   "looper.realizedBreakdown.cost": "Cost basis of that part",
+  "looper.closed.partial": "Partially closed",
   "looper.closed.payout": "Paid out",
   "looper.closed.paidOut": "Paid out in {{ symbol }}",
   "looper.closed.tooltip": "Each deposit and payout counts at its price when it was made.",

@@ -3,21 +3,24 @@ import { useCallback, useState } from "react"
 
 import { LooperClosedPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionDetailModal"
 import { useLooperClosedPositionsColumns } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionsTable.columns"
+import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
 import { SPositionsTable } from "@/modules/strategies/looper/components/Positions/LooperPositionsTable.styled"
-import { type ClosedLooperPositionRow } from "@/modules/strategies/looper/utils/positions"
+import { useLooperPositionWrites } from "@/modules/strategies/looper/hooks/useLooperPositionWrites"
+import { type LooperExitRow } from "@/modules/strategies/looper/utils/positions"
 
 type LooperClosedPositionsTableProps = {
-  rows: ClosedLooperPositionRow[]
+  rows: LooperExitRow[]
 }
 
-const getRowId = ({ position }: ClosedLooperPositionRow) => position.address
+const getRowId = ({ position }: LooperExitRow) => position.address
 
 export const LooperClosedPositionsTable: React.FC<
   LooperClosedPositionsTableProps
 > = ({ rows }) => {
+  const writes = useLooperPositionWrites()
   const [detailId, setDetailId] = useState<string | null>(null)
   const openDetail = useCallback(
-    (row: ClosedLooperPositionRow) => setDetailId(getRowId(row)),
+    (row: LooperExitRow) => setDetailId(getRowId(row)),
     [],
   )
   const columns = useLooperClosedPositionsColumns(openDetail)
@@ -35,12 +38,19 @@ export const LooperClosedPositionsTable: React.FC<
           onRowClick={openDetail}
         />
       </SPositionsTable>
-      {detailRow && (
-        <LooperClosedPositionDetailModal
-          row={detailRow}
-          onClose={() => setDetailId(null)}
-        />
-      )}
+      {detailRow &&
+        ("openRow" in detailRow ? (
+          <LooperPositionDetailModal
+            row={detailRow.openRow}
+            writes={writes}
+            onClose={() => setDetailId(null)}
+          />
+        ) : (
+          <LooperClosedPositionDetailModal
+            row={detailRow}
+            onClose={() => setDetailId(null)}
+          />
+        ))}
     </>
   )
 }

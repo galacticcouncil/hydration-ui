@@ -46,7 +46,7 @@ export const LooperPositionsCard: React.FC<Props> = ({
   const { saved } = useSavedLooperAccount()
   const isExpanded = useLooperStore((s) => s.positionsExpanded)
   const isOpen = hideHeader || isExpanded
-  const { sections, closed, summary, count, isLoaded } =
+  const { sections, exits, summary, count, isLoaded } =
     useLooperPositionSections()
   const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
   const [loadedFor, setLoadedFor] = useState<string>()
@@ -57,12 +57,12 @@ export const LooperPositionsCard: React.FC<Props> = ({
 
   const isLoading = loadedFor !== evmAddress
   const hasOpenPositions = count > 0
-  const hasPositions = !isLoading && (hasOpenPositions || closed.length > 0)
+  const hasPositions = !isLoading && (hasOpenPositions || exits.length > 0)
   const isShown = isLoading ? saved.count > 0 : hasPositions
 
   if (!isShown) return null
 
-  const hasTabs = hasPositions && closed.length > 0
+  const hasTabs = hasPositions && exits.length > 0
   const tab = !hasTabs ? "open" : hasOpenPositions ? selectedTab : "closed"
   const canFold = hasPositions && !hideHeader
 
@@ -125,7 +125,7 @@ export const LooperPositionsCard: React.FC<Props> = ({
           <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
         ) : tab === "closed" ? (
           <LooperClosedPositionsSummary
-            rows={closed}
+            rows={exits}
             realizedPnl={summary.realizedPnl}
           />
         ) : (
@@ -143,7 +143,7 @@ export const LooperPositionsCard: React.FC<Props> = ({
           <Separator />
           <Box p="base">
             {tab === "closed" ? (
-              <LooperClosedPositionsTable rows={closed} />
+              <LooperClosedPositionsTable rows={exits} />
             ) : (
               <LooperPositionsTable sections={sections} />
             )}
