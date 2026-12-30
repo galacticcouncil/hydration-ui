@@ -9,13 +9,13 @@ describe("borrow (agentic)", { tags: ["agentic"] }, () => {
     await expectNavigationPageReady(screen, "Borrow")
     // DOT has three rows (supplied, to supply, to borrow); only the one with
     // Supply holds the wallet balance, e.g. "51.1271 $48.00".
+    const dot = screen
+      .getByRole("row", /^DOT DOT /)
+      .filter({ has: screen.getByRole("button", "Supply") })
+    // The row is hidden while the account holds no DOT.
+    test.skip((await dot.count()) === 0, "account holds no DOT")
     const balance = parseFloat(
-      (await screen
-        .getByRole("row", /^DOT DOT /)
-        .filter({ has: screen.getByRole("button", "Supply") })
-        .getByRole("cell")
-        .nth(1)
-        .textContent()) ?? "",
+      (await dot.getByRole("cell").nth(1).textContent()) ?? "",
     )
     test.skip(!(balance >= 1), `DOT balance ${balance} cannot cover 1`)
     await agent.act("supply 1 DOT from Assets to supply")

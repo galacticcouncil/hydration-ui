@@ -2,6 +2,7 @@ import { describe, test } from "@e2e-dev/web"
 import { expect } from "e2e"
 
 import { openPage } from "../support/app"
+import { expectNavigationPageReady } from "../support/readiness"
 
 describe("borrow", { tags: ["borrow"] }, () => {
   test("dashboard shows supplies, borrows and both market lists", async ({
@@ -23,9 +24,13 @@ describe("borrow", { tags: ["borrow"] }, () => {
 
   test("supply modal opens from assets to supply", async ({ app, screen }) => {
     await openPage(app, screen, "/borrow/dashboard")
+    await expectNavigationPageReady(screen, "Borrow")
     const dot = screen
       .getByRole("row", /^DOT DOT /)
       .filter({ has: screen.getByRole("button", "Supply") })
+    // The row is hidden while the account holds no DOT.
+    if ((await dot.count()) === 0)
+      await screen.getByRole("button", "Show assets with no balance").tap()
     await dot.getByRole("button", "Supply").tap()
     const dialog = screen.getByRole("dialog", "Supply DOT")
     await expect(dialog).toBeVisible()

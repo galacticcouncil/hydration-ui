@@ -75,11 +75,17 @@ export const expectNavigationPageReady = async (
         "Assets to borrow",
       ])
         await expect(screen.getByRole("heading", name)).toBeVisible(loaded)
-      const dot = screen
-        .getByRole("row", /^DOT DOT /)
-        .filter({ has: screen.getByRole("button", "Supply") })
-      await expect(dot).toContainText(/\$[\d.,]+/, loaded)
-      await expect(dot.getByRole("button", "Supply")).toBeEnabled(loaded)
+      // Any asset the wallet holds: rows without a balance are hidden, so a
+      // named asset disappears once the account spends it.
+      const held = screen
+        .getByRole("row")
+        .filter({
+          has: screen.getByRole("button", "Supply"),
+          hasText: /\$[\d.,]+/,
+        })
+        .first()
+      await expect(held).toBeVisible(loaded)
+      await expect(held.getByRole("button", "Supply")).toBeEnabled(loaded)
       return
     }
     case "Strategies": {
