@@ -9,7 +9,11 @@ import Big from "big.js"
 import { millisecondsInHour, millisecondsInMinute } from "date-fns/constants"
 import { maxUint32 } from "viem"
 
-import { accountOpenGovVotesQuery, referendumInfoQuery } from "@/api/democracy"
+import {
+  accountOpenGovVotesQuery,
+  GovReferendaStatus,
+  referendumInfoQuery,
+} from "@/api/democracy"
 import { TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { GC_TIME } from "@/utils/consts"
 
@@ -304,6 +308,12 @@ const DEFAULT_TRACK_PERCENTAGE = 2
 export const getRewardTrackPercentage = (trackId: number): number =>
   REWARD_TRACK_PERCENTAGES[trackId] ?? DEFAULT_TRACK_PERCENTAGE
 
+// The runtime allocates a reward pool only for these two outcomes. Removing a
+// vote on a cancelled, timed out or killed referendum credits nothing.
+export const canAllocateRewardPool = (
+  status: GovReferendaStatus["type"],
+): boolean => status === "Approved" || status === "Rejected"
+
 export const accumulatorPotBalanceQuery = (rpc: TProviderContext) =>
   queryOptions({
     queryKey: ["accumulatorPotBalance"],
@@ -376,9 +386,9 @@ export const referendumTracksQuery = (rpc: TProviderContext, refId: number) =>
  *                      (already credited — claimable directly via claim_rewards)
  *
  *   allocReadyHdx    = Σ (per-ref share) over every UserVoteRecord[who, ref]
- *                      for completed referenda. Includes Approved/Rejected
- *                      with any conviction — `remove_vote` (the voter calling
- *                      it themselves) always succeeds post-completion. The
+ *                      for Approved/Rejected referenda, with any conviction
+ *                      — `remove_vote` (the voter calling it themselves)
+ *                      always succeeds post-completion. The
  *                      conviction-period lock on the underlying HDX balance
  *                      persists separately in `pallet-balances` and does not
  *                      block `remove_vote` or reward allocation.
@@ -493,7 +503,7 @@ export const claimableVotingRewardsQuery = (
             if (totalWeighted > 0n) {
               share = (weighted * totalReward) / totalWeighted
             }
-          } else if (trackId !== null) {
+          } else if (trackId !== null && canAllocateRewardPool(reInfoType)) {
             const liveTally = liveWeightedVotes.get(refIndex)
 
             if (liveTally) {
