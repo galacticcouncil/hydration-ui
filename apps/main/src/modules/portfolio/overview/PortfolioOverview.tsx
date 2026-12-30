@@ -34,6 +34,7 @@ import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChai
 import { PortfolioChainSection } from "@/modules/portfolio/overview/PortfolioChainSection"
 import {
   SPortfolioPaper,
+  SPortfolioSection,
   SPortfolioSubsectionHeaderButton,
   SPortfolioTableWrapper,
 } from "@/modules/portfolio/overview/PortfolioOverview.styled"
@@ -76,23 +77,40 @@ export const PortfolioOverview: FC<Props> = ({
   const isHydrationValid = account
     ? isAddressValidOnHydration(account.rawAddress)
     : false
-  const showOtherChains =
-    !isHydrationValid || activeTab === "assets" || activeTab === "all"
   const { byChain } = useMultichainPortfolio(
     account ? [account.rawAddress] : [],
+  )
+
+  const otherChains = byChain.map(
+    ({ chainKey, chain, balances, total, isLoading, isError, refetch }) => (
+      <PortfolioChainSection
+        key={chainKey}
+        chain={chain}
+        balances={balances}
+        total={total}
+        isLoading={isLoading}
+        isError={isError}
+        refetch={refetch}
+        searchPhrase={searchPhrase}
+        sortingProps={sortingProps}
+      />
+    ),
   )
 
   const sections = [
     {
       category: "assets",
       content: (
-        <PortfolioAssets
-          data={data}
-          isEmpty={isEmpty}
-          isLoading={isLoading}
-          searchPhrase={searchPhrase}
-          sortingProps={sortingProps}
-        />
+        <>
+          <PortfolioAssets
+            data={data}
+            isEmpty={isEmpty}
+            isLoading={isLoading}
+            searchPhrase={searchPhrase}
+            sortingProps={sortingProps}
+          />
+          {activeTab === "all" && otherChains}
+        </>
       ),
     },
     { category: "liquidity", content: liquidityContent },
@@ -184,7 +202,7 @@ export const PortfolioOverview: FC<Props> = ({
                     />
                   )}
                 />
-                <Separator />
+                {activeTab !== "all" && <Separator />}
                 <SPortfolioTableWrapper
                   data-all={activeTab === "all" ? "" : undefined}
                 >
@@ -194,11 +212,11 @@ export const PortfolioOverview: FC<Props> = ({
                         tabs.includes(category) &&
                         (activeTab === "all" || activeTab === category),
                     )
-                    .map(({ category, content }, index) => (
+                    .map(({ category, content }) => (
                       <Fragment key={category}>
                         {activeTab === "all" ? (
-                          <Box as="section">
-                            {index > 0 && <Separator />}
+                          <SPortfolioSection>
+                            <Separator />
                             <CollapsibleRoot defaultOpen>
                               <CollapsibleTrigger asChild>
                                 <SPortfolioSubsectionHeaderButton
@@ -224,10 +242,12 @@ export const PortfolioOverview: FC<Props> = ({
                                 animationDurationMs={400}
                                 sx={{ overflow: "hidden" }}
                               >
-                                <Box sx={{ minHeight: 0 }}>{content}</Box>
+                                <Box sx={{ minHeight: 0 }} data-section-content>
+                                  {content}
+                                </Box>
                               </CollapsibleContent>
                             </CollapsibleRoot>
-                          </Box>
+                          </SPortfolioSection>
                         ) : (
                           content
                         )}
@@ -238,30 +258,7 @@ export const PortfolioOverview: FC<Props> = ({
             </CollapsibleContent>
           </CollapsibleRoot>
         )}
-        {showOtherChains &&
-          byChain.map(
-            ({
-              chainKey,
-              chain,
-              balances,
-              total,
-              isLoading,
-              isError,
-              refetch,
-            }) => (
-              <PortfolioChainSection
-                key={chainKey}
-                chain={chain}
-                balances={balances}
-                total={total}
-                isLoading={isLoading}
-                isError={isError}
-                refetch={refetch}
-                searchPhrase={searchPhrase}
-                sortingProps={sortingProps}
-              />
-            ),
-          )}
+        {(!isHydrationValid || activeTab === "assets") && otherChains}
       </SPortfolioPaper>
     </Flex>
   )

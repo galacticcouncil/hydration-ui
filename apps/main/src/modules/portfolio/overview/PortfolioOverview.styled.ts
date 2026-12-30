@@ -64,6 +64,27 @@ export const SPortfolioSubsectionHeaderButton = styled(
   `,
 )
 
+const emptySectionContent = "[data-section-content] > [data-empty]:only-child"
+
+// Hides sections with nothing but an empty state. The first one (assets) stays
+// as the fallback until another section has a table to show.
+export const SPortfolioSection = styled.section(
+  () => css`
+    &:not(:first-of-type):has(${emptySectionContent}),
+    &:first-of-type:has(${emptySectionContent}):has(~ section table) {
+      display: none;
+    }
+
+    [data-section-content] > [data-empty]:not(:only-child) {
+      display: none;
+    }
+
+    [data-section-content] > [data-empty] + * > [data-state] {
+      border-top-color: transparent;
+    }
+  `,
+)
+
 export const STrackedWalletHeader = styled.div<{
   readonly "data-state"?: "open" | "closed"
 }>(

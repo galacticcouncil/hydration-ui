@@ -4,6 +4,7 @@ import { type ColumnDef, createColumnHelper } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { LooperPayoutCell } from "@/modules/strategies/looper/components/Positions/LooperPayoutCell"
 import { LooperPnlCell } from "@/modules/strategies/looper/components/Positions/LooperPnlCell"
 import { LooperPositionCell } from "@/modules/strategies/looper/components/Positions/LooperPositionCell"
 import {
@@ -11,14 +12,9 @@ import {
   FROM_SMALL,
 } from "@/modules/strategies/looper/components/Positions/LooperPositionsTable.styled"
 import { LooperRowDetailsButton } from "@/modules/strategies/looper/components/Positions/LooperRowDetailsButton"
-import { BreakdownValue } from "@/modules/strategies/looper/components/Shared/BreakdownValue"
 import { LooperClosedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperClosedPnlBreakdown"
-import { LooperPayoutBreakdown } from "@/modules/strategies/looper/components/Shared/LooperPayoutBreakdown"
 import { LooperRealizedPnlBreakdown } from "@/modules/strategies/looper/components/Shared/LooperRealizedPnlBreakdown"
-import {
-  getPayouts,
-  type LooperExitRow,
-} from "@/modules/strategies/looper/utils/positions"
+import { type LooperExitRow } from "@/modules/strategies/looper/utils/positions"
 
 const columnHelper = createColumnHelper<LooperExitRow>()
 
@@ -104,36 +100,7 @@ export const useLooperClosedPositionsColumns = (
           id: "payout",
           header: t("closed.payout"),
           meta: { className: FROM_SMALL },
-          cell: ({ row: { original } }) => {
-            const { isLoading, result } = original
-            const payouts = getPayouts(original)
-            if (isLoading) return <Skeleton width="4em" height="1em" />
-            return (
-              <Text
-                as="div"
-                fs="p4"
-                fw={500}
-                lh={1}
-                width="fit-content"
-                // the tooltip's clicks bubble through its portal to the clickable row
-                onClick={(e) => e.stopPropagation()}
-              >
-                {result ? (
-                  <BreakdownValue
-                    breakdown={
-                      payouts.length > 0 && (
-                        <LooperPayoutBreakdown payouts={payouts} />
-                      )
-                    }
-                  >
-                    {t("common:currency", { value: result.paid.usd })}
-                  </BreakdownValue>
-                ) : (
-                  t("common:notAvailable")
-                )}
-              </Text>
-            )
-          },
+          cell: ({ row }) => <LooperPayoutCell row={row.original} />,
         }),
         columnHelper.display({
           id: "actions",

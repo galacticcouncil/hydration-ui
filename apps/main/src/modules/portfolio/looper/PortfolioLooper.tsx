@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Chip,
+  Collapsible,
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
@@ -16,12 +17,12 @@ import { EmptyState } from "@/components/EmptyState"
 import { LINKS } from "@/config/navigation"
 import { SortingProps } from "@/hooks/useDataTableUrlSorting"
 import { type PortfolioLooperAction } from "@/modules/portfolio/looper/PortfolioLooperActions"
+import { PortfolioLooperClosedTable } from "@/modules/portfolio/looper/PortfolioLooperClosedTable"
 import { PortfolioLooperSkeleton } from "@/modules/portfolio/looper/PortfolioLooperSkeleton"
 import { PortfolioLooperTable } from "@/modules/portfolio/looper/PortfolioLooperTable"
 import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChainHeader"
 import { SPortfolioChainsList } from "@/modules/portfolio/overview/PortfolioOverview.styled"
 import { LooperPositionModals } from "@/modules/strategies/looper/components/ManagePosition/LooperPositionModals"
-import { LooperClosedPositions } from "@/modules/strategies/looper/components/Positions/LooperClosedPositions"
 import { LooperPositionDetailModal } from "@/modules/strategies/looper/components/Positions/LooperPositionDetailModal"
 import { type LooperPosition } from "@/modules/strategies/looper/hooks/useLooperPositions"
 import { useLooperPositionSections } from "@/modules/strategies/looper/hooks/useLooperPositionSections"
@@ -88,21 +89,24 @@ export const PortfolioLooper: FC<PortfolioLooperProps> = memo(
                 </CollapsibleContent>
               </CollapsibleRoot>
             ))}
-            <LooperClosedPositions
-              rows={closed}
-              trigger={
-                <PortfolioChainHeader
-                  isExpandable
-                  isLoading={false}
-                  name={t("positions.closed")}
-                  badge={
-                    <Chip variant="slate" size="extra-small" rounded>
-                      {closed.length}
-                    </Chip>
-                  }
-                />
-              }
-            />
+            {closed.length > 0 && (
+              <Collapsible
+                trigger={
+                  <PortfolioChainHeader
+                    isExpandable
+                    isLoading={false}
+                    name={t("positions.closed")}
+                    badge={
+                      <Chip variant="slate" size="extra-small" rounded>
+                        {closed.length}
+                      </Chip>
+                    }
+                  />
+                }
+              >
+                <PortfolioLooperClosedTable rows={closed} />
+              </Collapsible>
+            )}
           </SPortfolioChainsList>
         ) : (
           <EmptyState

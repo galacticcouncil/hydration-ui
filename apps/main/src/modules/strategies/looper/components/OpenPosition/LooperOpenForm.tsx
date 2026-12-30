@@ -302,11 +302,10 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     })
   const feeBudget = formatUnits(pair.feeBudget, feeAsset.decimals)
 
-  const fillCheck = useLoopFillCheck(pair, projection.debtUsd, {
+  const fillBlock = useLoopFillCheck(pair, projection.debtUsd, {
     collateralPriceUsd,
     debtPriceUsd,
   })
-  const fillBlock = fillCheck.data?.block ?? null
   const cantFill = !!fillBlock
 
   const debtRooms = isLoading
@@ -344,7 +343,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     formState.isValid &&
     hasFeeBudget &&
     !metrics?.unavailableReason &&
-    !cantFill &&
+    fillBlock === null &&
     !overMax &&
     isBalanceResolved &&
     Big(amount || "0").lte(balance) &&

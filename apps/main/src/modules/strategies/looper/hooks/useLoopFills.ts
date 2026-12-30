@@ -129,9 +129,10 @@ export const useLoopFillCheck = (
   const quoteLoss = useQuoteLoss()
   const legsOf = useLegs()
   const margin = useLooperSlippageBps() - FILL_MARGIN_BPS
-  const [usd] = useDebouncedValue(Math.round(volumeUsd))
+  // ceil, so a borrow under $0.50 is still checked
+  const [usd, isSynced] = useDebouncedValue(Math.ceil(volumeUsd))
 
-  return useQuery({
+  const { data } = useQuery({
     queryKey: [LOOPER_QUERY_KEY_PREFIX, "fillCheck", pair.slug, usd],
     enabled: isReady && usd > 0,
     staleTime: FILL_STALE_MS,
@@ -158,4 +159,7 @@ export const useLoopFillCheck = (
       block: getFillBlock(full, probe, margin),
     }),
   })
+
+  // undefined until the check has run for the current size
+  return isSynced ? data?.block : undefined
 }

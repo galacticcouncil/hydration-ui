@@ -1,8 +1,10 @@
-import { CircleMinus, CircleX, Plus } from "lucide-react"
+import { CircleMinus, CirclePlus, CircleX } from "lucide-react"
 
 import { type LooperPositionRow } from "@/modules/strategies/looper/utils/positions"
 
-const DEPOSIT = [{ action: "deposit", labelKey: "add", icon: Plus }] as const
+const DEPOSIT = [
+  { action: "deposit", labelKey: "add", icon: CirclePlus },
+] as const
 const WITHDRAW = [
   { action: "withdraw", labelKey: "withdraw", icon: CircleMinus },
 ] as const
