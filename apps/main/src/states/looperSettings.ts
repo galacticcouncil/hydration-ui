@@ -25,7 +25,7 @@ export const looperSlippageSchema = z.object({
 
 type LooperSettings = z.infer<typeof looperSlippageSchema>
 
-const defaultState: LooperSettings = { slippage: 1 }
+const defaultState: LooperSettings = { slippage: 2 }
 
 export const useLooperSettings = create<
   LooperSettings & { setSlippage: (slippage: number) => void }
