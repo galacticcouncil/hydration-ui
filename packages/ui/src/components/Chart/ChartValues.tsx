@@ -1,6 +1,9 @@
 import { ReactNode } from "react"
 
-import { Box, Flex, FlexProps, Skeleton, Text } from "@/components"
+import { Box } from "@/components/Box"
+import { Flex, FlexProps } from "@/components/Flex"
+import { Skeleton } from "@/components/Skeleton"
+import { Text } from "@/components/Text"
 import { getToken } from "@/utils"
 
 export type ChartValuesProps = {

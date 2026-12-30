@@ -1,4 +1,10 @@
-import { Box, Button, Paper, Stack } from "@galacticcouncil/ui/components"
+import {
+  Box,
+  Button,
+  LoadingButton,
+  Paper,
+  Stack,
+} from "@galacticcouncil/ui/components"
 import { mq } from "@galacticcouncil/ui/theme"
 import { css, styled } from "@galacticcouncil/ui/utils"
 
@@ -55,6 +61,27 @@ export const SPortfolioSubsectionHeaderButton = styled(
     padding-block: ${theme.space.s};
     background: ${theme.surfaces.themeBasePalette.surfaceHigh};
     border-top: none;
+  `,
+)
+
+const emptySectionContent = "[data-section-content] > [data-empty]:only-child"
+
+// Hides sections with nothing but an empty state. The first one (assets) stays
+// as the fallback until another section has a table to show.
+export const SPortfolioSection = styled.section(
+  () => css`
+    &:not(:first-of-type):has(${emptySectionContent}),
+    &:first-of-type:has(${emptySectionContent}):has(~ section table) {
+      display: none;
+    }
+
+    [data-section-content] > [data-empty]:not(:only-child) {
+      display: none;
+    }
+
+    [data-section-content] > [data-empty] + * > [data-state] {
+      border-top-color: transparent;
+    }
   `,
 )
 
@@ -210,7 +237,7 @@ export const SPortfolioOverviewStats = styled(Stack)<{
 
     ${mq("lg")} {
       display: grid;
-      grid-template-columns: repeat(${statCount}, minmax(0, 1fr));
+      grid-template-columns: repeat(${statCount}, minmax(max-content, 1fr));
       width: 100%;
       align-items: start;
       column-gap: ${theme.space.xxl};
@@ -240,7 +267,7 @@ export const SPortfolioOverviewStat = styled(Box)(
   `,
 )
 
-export const SPortfolioClaimButton = styled(Button)(
+export const SPortfolioClaimButton = styled(LoadingButton)(
   ({ theme }) => css`
     padding: 0 ${theme.buttons.paddings.primary};
     border-radius: ${theme.containers.cornerRadius.buttonsPrimary};
@@ -270,8 +297,11 @@ export const SPortfolioTableWrapper = styled.div(
       border-top-color: ${theme.details.separators};
     }
 
-    & tbody tr:not([data-empty-state]):hover,
-    & tbody tr:not([data-empty-state]):hover td,
+    & tbody tr:not([data-empty-state], [data-details]:has(table), td tr):hover,
+    &
+      tbody
+      tr:not([data-empty-state], [data-details]:has(table), td tr):hover
+      td,
     & [data-expanded="true"],
     & [data-expanded="true"] td {
       background-color: ${theme.surfaces.containers.high.hover};

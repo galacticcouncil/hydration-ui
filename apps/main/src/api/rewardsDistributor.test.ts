@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   getHollarDebtChangeNotice,
+  getRewardsDistributorAccountEntry,
   getRewardsDistributorAccrued,
   getRewardsProgram,
   getRewardsProgramIncentives,
@@ -658,6 +659,72 @@ describe("the reward program as an account meets it", () => {
           live: supplying("0"),
         }),
       ).toEqual(NO_PROGRAM)
+    })
+  })
+})
+
+describe("an account's entries in the rewards files", () => {
+  const POSITION = "0x2be60ffc04c12e078d5df567757dd031b1cda7c2"
+  const PROOF: Hex[] = [`0x${"c".repeat(64)}`]
+
+  const latest = latestFileSchema.parse({
+    format: "hydration-rewards-latest/1",
+    asOf: { hour: 1794902400, block: 4385, blockTime: 1794902556 },
+    reward: { symbol: "PRIME", address: REWARD, decimals: 6 },
+    program: { name: "test", sha256: "0x00", maxHollarDebtUsd: "5.00" },
+    assets: {},
+    accounts: {
+      [POSITION]: { earning: true, hollarDebtUsd: "0.00" },
+    },
+    latestTree: null,
+    openEpoch: {
+      id: "2026-12-15",
+      start: 1794880800,
+      end: 1794967200,
+      snapshots: 6,
+      expectedSnapshots: 24,
+      accruing: { [POSITION]: "12000000" },
+    },
+  })
+  const liveTree = {
+    format: "hydration-rewards-claims/1" as const,
+    reward: REWARD,
+    root: ROOT_A,
+    leafEncoding: ["address", "address", "uint256"] as [
+      "address",
+      "address",
+      "uint256",
+    ],
+    claims: { [POSITION]: { claimable: "542150000", proof: PROOF } },
+  }
+
+  it("finds a position's claim, estimate and status under a checksummed address", () => {
+    expect(
+      getRewardsDistributorAccountEntry({
+        account: "0x2BE60FfC04C12E078d5dF567757dD031b1CdA7C2",
+        liveTree,
+        latest,
+      }),
+    ).toEqual({
+      account: POSITION,
+      claim: { claimable: 542150000n, proof: PROOF },
+      accruing: 12000000n,
+      status: { earning: true, hollarDebtUsd: "0.00" },
+    })
+  })
+
+  it("has no claim, no estimate and no status for an account the files do not list", () => {
+    expect(
+      getRewardsDistributorAccountEntry({
+        account: "0xd3b11e2b5f7ccd013e3b6b74c3797c26b60dbbf8",
+        liveTree,
+        latest,
+      }),
+    ).toEqual({
+      account: "0xd3b11e2b5f7ccd013e3b6b74c3797c26b60dbbf8",
+      claim: undefined,
+      accruing: 0n,
+      status: undefined,
     })
   })
 })

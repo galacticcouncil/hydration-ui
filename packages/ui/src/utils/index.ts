@@ -51,12 +51,27 @@ export const mixColors = (colors: string[]): string | undefined => {
   return `#${channel(1)}${channel(3)}${channel(5)}`
 }
 
+// serializing styles is slow and depends on the theme alone, so it runs once per
+// theme instead of on every render
+const cacheByTheme = <T>(callback: (theme: EmotionTheme) => T) => {
+  const cache = new WeakMap<EmotionTheme, T>()
+  return (theme: EmotionTheme): T => {
+    let styles = cache.get(theme)
+    if (styles === undefined) {
+      styles = callback(theme)
+      cache.set(theme, styles)
+    }
+    return styles
+  }
+}
+
 export function createStyles<T extends SerializedStyles>(
   callback: (theme: EmotionTheme) => T,
 ) {
+  const stylesOf = cacheByTheme(callback)
   return () =>
     ({ theme }: { theme: EmotionTheme }) =>
-      callback(theme)
+      stylesOf(theme)
 }
 
 type ExtractString<T> = T extends string ? T : never
@@ -66,9 +81,10 @@ export function createVariants<TKey = string>(
     theme: EmotionTheme,
   ) => Record<ExtractString<TKey>, SerializedStyles>,
 ) {
+  const variantsOf = cacheByTheme(callback)
   return (key: ExtractString<TKey>) =>
     ({ theme }: { theme: EmotionTheme }) =>
-      callback(theme)[key]
+      variantsOf(theme)[key]
 }
 
 type SpacingProp = keyof ThemeProps["scales"]["paddings"]

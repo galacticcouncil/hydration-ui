@@ -404,19 +404,13 @@ export const DepositForm: FC<DepositFormProps> = ({
               label={t("strategy.remainingCapacity")}
               loading={!capacity && !capacityError}
               content={
-                !capacity ? (
-                  "-"
-                ) : atCapacity ? (
-                  // the warning alert's colour, like the strategy overview
-                  <SummaryRowValue color={getToken("accents.alertAlt.primary")}>
-                    {t("strategy.full")}
-                  </SummaryRowValue>
-                ) : (
-                  t("common:currency", {
-                    value: toDisplay(maximum),
-                    symbol: displayAsset.symbol,
-                  })
-                )
+                !capacity
+                  ? "-"
+                  : t("common:currency", {
+                      // dust left under the cap reads as 0, like the vaults table
+                      value: atCapacity ? 0 : toDisplay(maximum),
+                      symbol: displayAsset.symbol,
+                    })
               }
             />
             <SummaryRow

@@ -9,6 +9,7 @@ import { useBilStrategyMetrics } from "@/modules/strategies/bil/hooks/useBilStra
 import { StrategyBadgeType } from "@/modules/strategies/components/StrategyBadge/StrategyBadge"
 import { StrategyCard } from "@/modules/strategies/components/StrategyCard/StrategyCard"
 import { JuicerStrategyCard } from "@/modules/strategies/juicer/components/JuicerStrategyCard"
+import { LooperStrategyCard } from "@/modules/strategies/looper/components/LooperStrategyCard"
 import { STABLE_BONDS } from "@/modules/strategies/stable-bonds/config/bonds"
 import { useStableBonds } from "@/modules/strategies/stable-bonds/hooks/useStableBonds"
 import {
@@ -30,6 +31,7 @@ export const StrategiesPage = () => {
       featureFlags.juicerEnabled,
       featureFlags.bilEnabled,
       featureFlags.hollarBondsEnabled,
+      featureFlags.looperEnabled,
     ].filter(Boolean).length,
   )
   const { active } = useStableBonds()
@@ -63,6 +65,7 @@ export const StrategiesPage = () => {
         gap="xl"
       >
         {featureFlags.juicerEnabled && <JuicerStrategyCard />}
+        {featureFlags.looperEnabled && <LooperStrategyCard />}
         {featureFlags.bilEnabled && (
           <StrategyCard
             logoId={BIL_ERC20_ID}
@@ -102,17 +105,18 @@ export const StrategiesPage = () => {
                       })
                     : "-",
               },
-              {
-                label: t("strategies:bonds.details.maturityPeriod"),
-                value:
-                  timeLeft > 0
-                    ? t("common:interval", {
+              ...(timeLeft > 0
+                ? [
+                    {
+                      label: t("strategies:bonds.details.maturityPeriod"),
+                      value: t("common:interval", {
                         value: timeLeft,
                         largest: 1,
                         ...(timeLeft > millisecondsInDay && { unit: "d" }),
-                      })
-                    : "—",
-              },
+                      }),
+                    },
+                  ]
+                : []),
             ]}
             badges={[StrategyBadgeType.FixedYield]}
             description={t("strategies:cards.hollarBonds.description")}

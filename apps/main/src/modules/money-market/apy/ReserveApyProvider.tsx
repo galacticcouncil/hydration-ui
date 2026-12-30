@@ -282,13 +282,14 @@ type ReserveWithRates = Pick<
   | "supplyIncentives"
 >
 
-/**
- * `useReserveApy` for a list of reserves, where a hook per reserve cannot be
- * called. The resolver keeps its identity until a rate really changes.
- */
-export const useResolveReserveApy = () => {
+export const useResolveReserveApy = ({
+  withoutProgram = false,
+}: { withoutProgram?: boolean } = {}) => {
   const adjusted = useContext(AdjustedApysContext)
-  const programIncentives = useContext(ProgramIncentivesContext)
+  const walletIncentives = useContext(ProgramIncentivesContext)
+  const programIncentives = withoutProgram
+    ? NO_PROGRAM_INCENTIVES
+    : walletIncentives
 
   return useCallback(
     (reserve: ReserveWithRates): ReserveApy => {

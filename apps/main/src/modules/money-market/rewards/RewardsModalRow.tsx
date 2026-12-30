@@ -7,11 +7,12 @@ import { useTranslation } from "react-i18next"
 import { AssetLogo } from "@/components/AssetLogo"
 
 type RewardsModalRowProps = {
-  assetId: string
+  assetId: string | string[]
   label: string
-  symbol: string
+  /** Without one, `amount` is already a value in the display currency. */
+  symbol?: string
   amount: string
-  amountUsd: string
+  amountUsd?: string
 }
 
 /** One reward in the rewards window: the token on the left, the amount on the right. */
@@ -27,7 +28,7 @@ export const RewardsModalRow: FC<RewardsModalRowProps> = ({
   return (
     <Flex justify="space-between" align="center" gap="m">
       <Flex align="center" gap="s">
-        <AssetLogo id={assetId} />
+        <AssetLogo id={assetId} collapsed={Array.isArray(assetId)} />
         <Text fs="p3" fw={600}>
           {label}
         </Text>
@@ -37,7 +38,7 @@ export const RewardsModalRow: FC<RewardsModalRowProps> = ({
           {t("currency", { value: amount, symbol })}
         </Text>
         {/* no price: the amount alone, not a value of zero */}
-        {Big(amountUsd).gt(0) && (
+        {!!amountUsd && Big(amountUsd).gt(0) && (
           <Text fs="p5" lh={1} color={getToken("text.low")}>
             {t("currency", { value: amountUsd, maximumFractionDigits: 2 })}
           </Text>

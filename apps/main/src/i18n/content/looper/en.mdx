@@ -1,0 +1,21 @@
+### Yield loops
+
+They pair assets that move together, like vDOT and DOT, so they allow higher leverage. The main risk is the borrow rate: if the loan costs more than your deposit earns, the position loses value.
+
+Your deposit still follows its own price. If DOT falls, a vDOT loop is worth fewer dollars, even while it earns.
+
+### Long and Short
+
+A Long borrows stablecoins to hold more crypto, so a falling price hurts it. A Short borrows crypto and sells it for stablecoins, so a rising price hurts it. A strong move the wrong way can get either one liquidated.
+
+### Your leverage moves
+
+It goes up when the price moves against you, and down when it moves your way. Adding or withdrawing brings it back towards the leverage you picked.
+
+### Liquidation
+
+If your health factor falls below 1, some or all of your position can be sold to repay the loan, with a penalty. Act before that: add to the position, or close it.
+
+### Fees
+
+You set aside a small fee budget in HDX that pays for the automated steps. What's left comes back when you close. Swaps cost something too, shown as entry and exit cost before you confirm. When you close, a small part of the payout can arrive in the borrowed asset.

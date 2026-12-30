@@ -1,6 +1,7 @@
 import {
   ArrowRightLeftIcon,
   BanknoteIcon,
+  Blend,
   BlocksIcon,
   ChartPieIcon,
   CoinsIcon,
@@ -72,6 +73,7 @@ export const LINKS = {
   strategiesBil: "/strategies/bil-vault",
   strategiesJuicer: "/strategies/juicer",
   strategiesHollarBonds: "/strategies/hollar-bonds",
+  strategiesLooper: "/strategies/looper",
   submitTransaction: "/submit-transaction",
 } satisfies Record<string, Route>
 
@@ -164,6 +166,11 @@ export const NAVIGATION: NavigationItem[] = [
         key: "strategiesJuicer",
         to: LINKS.strategiesJuicer,
         icon: GoalIcon,
+      },
+      {
+        key: "strategiesLooper",
+        to: LINKS.strategiesLooper,
+        icon: Blend,
       },
       { key: "strategiesBil", to: LINKS.strategiesBil, icon: GoalIcon },
       {
@@ -397,6 +404,10 @@ export const getMenuTranslations = (t: TFunction) =>
     strategiesHollarBonds: {
       title: t("navigation.strategiesHollarBonds.title"),
       description: t("navigation.strategiesHollarBonds.description"),
+    },
+    strategiesLooper: {
+      title: t("navigation.strategiesLooper.title"),
+      description: t("navigation.strategiesLooper.description"),
     },
     deposit: {
       title: t("navigation.deposit.title"),

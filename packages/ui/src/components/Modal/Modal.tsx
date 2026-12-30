@@ -3,7 +3,7 @@ import * as VisuallyHidden from "@radix-ui/react-visually-hidden"
 import { ArrowLeft, X } from "lucide-react"
 import { createContext, FC, ReactNode, Ref, useContext, useMemo } from "react"
 
-import { Box, BoxProps } from "@/components/Box"
+import { BoxProps } from "@/components/Box"
 import { DrawerContent, DrawerHeader, DrawerRoot } from "@/components/Drawer"
 import { FlexProps } from "@/components/Flex"
 import { ScrollArea } from "@/components/ScrollArea"
@@ -186,6 +186,7 @@ const ModalHeader: FC<ModalHeaderProps> = ({
           <SModalHeaderButton
             icon={ArrowLeft}
             variant="ghost"
+            size="medium"
             onClick={onBack}
             align="left"
           />
@@ -249,10 +250,18 @@ const ModalBody = ({
 }: ModalBodyProps) => {
   if (scrollable) {
     return (
-      <ScrollArea sx={{ flex: 1, height: "auto", minHeight: 0 }}>
-        <Box maxHeight={maxHeight ?? "calc(75vh - var(--modal-block-offset))"}>
-          <SModalBody {...props}>{children}</SModalBody>
-        </Box>
+      <ScrollArea
+        sx={{
+          flex: 1,
+          height: "auto",
+          minHeight: 0,
+          "& > [data-radix-scroll-area-viewport]": {
+            minHeight: "100%",
+            maxHeight: maxHeight ?? "calc(75vh - var(--modal-block-offset))",
+          },
+        }}
+      >
+        <SModalBody {...props}>{children}</SModalBody>
       </ScrollArea>
     )
   }

@@ -118,6 +118,7 @@ export const MyPositionsCard = () => {
                           {t("common:currency", {
                             value: row.amount,
                             symbol: bil.symbol,
+                            subscript: true,
                           })}
                         </Text>
                       }

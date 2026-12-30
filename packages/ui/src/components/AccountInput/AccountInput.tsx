@@ -1,7 +1,12 @@
 import { ArrowDownToLine } from "lucide-react"
 
 import { Close } from "@/assets/icons"
-import { AccountAvatar, Button, Flex, Grid, Input, Tooltip } from "@/components"
+import { AccountAvatar } from "@/components/AccountAvatar"
+import { Button } from "@/components/Button"
+import { Flex } from "@/components/Flex"
+import { Grid } from "@/components/Grid"
+import { Input } from "@/components/Input"
+import { Tooltip } from "@/components/Tooltip"
 import { getToken } from "@/utils"
 
 import { SAccountInput, STruncatedOverlay } from "./AccountInput.styled"

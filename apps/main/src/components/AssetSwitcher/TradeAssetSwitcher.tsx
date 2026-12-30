@@ -8,6 +8,8 @@ import { useRpcProvider } from "@/providers/rpcProvider"
 type Props = {
   readonly assetInId: string
   readonly assetOutId: string
+  readonly symbolIn?: string
+  readonly symbolOut?: string
   readonly price: string | null
   readonly disabled?: boolean
   readonly switcherDisabled?: boolean
@@ -17,6 +19,8 @@ type Props = {
 export const TradeAssetSwitcher: FC<Props> = ({
   assetInId,
   assetOutId,
+  symbolIn,
+  symbolOut,
   price,
   disabled,
   switcherDisabled,
@@ -33,6 +37,8 @@ export const TradeAssetSwitcher: FC<Props> = ({
       defaultView="reversed"
       assetInId={assetInId}
       assetOutId={assetOutId}
+      symbolIn={symbolIn}
+      symbolOut={symbolOut}
       fallbackPrice={spotPrice}
       disabled={disabled}
       switcherDisabled={switcherDisabled}

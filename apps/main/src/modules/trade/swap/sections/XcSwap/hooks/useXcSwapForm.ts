@@ -8,7 +8,7 @@ import { useAccountBalances } from "@/api/balances"
 import { TradeType } from "@/api/trade"
 import i18n from "@/i18n"
 import { useTradeForm } from "@/modules/trade/swap/lib/useTradeForm"
-import { getIceBuySellAmount } from "@/modules/trade/swap/sections/XcSwap/lib/iceAmounts"
+import { getSellAmountToValidate } from "@/modules/trade/swap/sections/XcSwap/lib/iceAmounts"
 import { XcAsset, XcChain } from "@/modules/trade/swap/sections/XcSwap/types"
 import { useTradeSettings } from "@/states/tradeSettings"
 import {
@@ -70,8 +70,6 @@ const useSchema = (
     (form) => {
       const isOnChain =
         form.destChain === null || form.destChain.platform === "hydration"
-      // An ICE buy spends the slippage-padded amount in full; a Router buy
-      // spends only what the trade takes
       const isIceBuy =
         isOnChain &&
         form.isSingleTrade &&
@@ -80,9 +78,7 @@ const useSchema = (
 
       return validateMaxBalance(
         form.isSingleTrade ? maxSwapSellBalance : maxTwapSellBalance,
-        isIceBuy
-          ? getIceBuySellAmount(form.sellAmount, swapSlippage)
-          : form.sellAmount,
+        getSellAmountToValidate(form.sellAmount, swapSlippage, isIceBuy),
       )
     },
     {

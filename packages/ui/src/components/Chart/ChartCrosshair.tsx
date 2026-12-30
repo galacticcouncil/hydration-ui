@@ -1,4 +1,5 @@
-import { Box, Text } from "@/components"
+import { Box } from "@/components/Box"
+import { Text } from "@/components/Text"
 import { getToken } from "@/utils"
 
 export type ChartCrosshairProps = {

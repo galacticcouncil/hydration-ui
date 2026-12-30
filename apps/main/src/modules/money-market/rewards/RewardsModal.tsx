@@ -27,7 +27,7 @@ export const RewardsModal: FC<RewardsModalProps> = ({
   accrued,
 }) => {
   const { t } = useTranslation("borrow")
-  // here and not in the content, which unmounts as the window closes on a claim
+  // here and not in the content, which unmounts as the window closes
   const { mutate, isPending: isClaiming } = useClaimRewards()
 
   return (
@@ -39,10 +39,9 @@ export const RewardsModal: FC<RewardsModalProps> = ({
           claim={claim}
           accrued={accrued}
           isClaiming={isClaiming}
-          onClaim={(selection) => {
-            onOpenChange(false)
-            mutate(selection)
-          }}
+          onClaim={(selection) =>
+            mutate(selection, { onSuccess: () => onOpenChange(false) })
+          }
         />
       </ModalBody>
     </Modal>

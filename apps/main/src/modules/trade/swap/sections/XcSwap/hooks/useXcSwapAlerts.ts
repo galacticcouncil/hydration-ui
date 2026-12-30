@@ -7,6 +7,7 @@ import { TradeType } from "@/api/trade"
 import { XcSwapFormValues } from "@/modules/trade/swap/sections/XcSwap/hooks/useXcSwapForm"
 import { pickPrimaryXcSwapAlert } from "@/modules/trade/swap/sections/XcSwap/lib/pickPrimaryXcSwapAlert"
 import {
+  getOnChainSwapError,
   getOnChainSwapErrorMessage,
   getXcSwapErrorMessage,
 } from "@/modules/trade/swap/sections/XcSwap/lib/xcSwapErrorMessages"
@@ -92,7 +93,7 @@ export const useXcSwapAlerts = (): XcSwapAlertsState => {
     }
 
     if (quote?.kind === "oc" && isSingleTrade) {
-      const [error] = quote.swap.swaps.flatMap((swap) => swap.errors)
+      const error = getOnChainSwapError(quote.swap)
 
       if (error) {
         blockingAlerts.push({

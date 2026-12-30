@@ -19,7 +19,7 @@ type Props = {
   readonly onAcknowledgedChange?: (acknowledged: boolean) => void
 }
 
-const toInterpolation = (params: FindingParams) =>
+export const toInterpolation = (params: FindingParams) =>
   Object.fromEntries(
     Object.entries(params).map(([key, value]) => [
       key,

@@ -1,11 +1,11 @@
 import {
-  Box,
   Card,
   CardBody,
   CardHeader,
   CardTitle,
   Flex,
   Separator,
+  Summary,
   SummaryRow,
   Text,
   ValueStats,
@@ -114,7 +114,7 @@ export const StableBondsDetails: React.FC<StableBondsDetailsProps> = ({
       {!!orders?.length && (
         <>
           <Separator />
-          <Box px="l" py="s">
+          <Summary px="l" py="s">
             <SummaryRow
               label={t("strategies:bonds.details.fundingCurrency")}
               content={
@@ -133,7 +133,7 @@ export const StableBondsDetails: React.FC<StableBondsDetailsProps> = ({
                 </Flex>
               }
             />
-          </Box>
+          </Summary>
         </>
       )}
     </Card>

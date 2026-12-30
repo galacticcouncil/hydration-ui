@@ -7,6 +7,9 @@ import { createVariants, pxToRem } from "@/utils"
 
 export type ToggleGroupSize = "small" | "medium" | "large"
 
+/** How a selected item looks in place of the solid primary fill. */
+export type ToggleGroupItemTone = "neutral" | "success" | "danger"
+
 export type ToggleGroupProps = {
   size?: ToggleGroupSize
   fullWidth?: boolean
@@ -46,6 +49,27 @@ const sizes = createVariants<ToggleGroupSize>((theme) => ({
     }
   `,
 }))
+
+const tones = (theme: Theme) =>
+  ({
+    neutral: {
+      background: theme.buttons.secondary.low.hover,
+      color: theme.text.high,
+    },
+    success: {
+      background: theme.accents.success.dim,
+      color: theme.accents.success.emphasis,
+    },
+    danger: {
+      background: theme.accents.danger.dimBg,
+      color: theme.accents.danger.secondary,
+    },
+  }) satisfies Record<
+    ToggleGroupItemTone,
+    { background: string; color: string }
+  >
+
+const TONES = ["neutral", "success", "danger"] as const
 
 const disabledStyles = (theme: Theme) => css`
   &:disabled {
@@ -110,6 +134,14 @@ export const SToggleGroupItem = styled(ToggleGroupPrimitive.Item, {
       color: ${theme.buttons.primary.medium.onButton};
     }
   `,
+  TONES.map(
+    (tone) => css`
+      &[data-tone="${tone}"][data-state="on"]:not(:disabled) {
+        background-color: ${tones(theme)[tone].background};
+        color: ${tones(theme)[tone].color};
+      }
+    `,
+  ),
   sizes(size),
   disabledStyles(theme),
   $iconOnly &&
@@ -175,6 +207,14 @@ export const SToggleGroup = styled(ToggleGroupPrimitive.Root, {
           opacity: 1;
         }
 
+        ${TONES.map(
+          (tone) => `
+            &:has([data-tone="${tone}"][data-state="on"])::before {
+              background-color: ${tones(theme)[tone].background};
+            }
+          `,
+        ).join("")}
+
         &[data-marker="on"]:has(${SToggleGroupItem}[data-state="on"]:disabled)::before {
           background-color: ${theme.buttons.secondary.low.hover};
         }
@@ -190,7 +230,8 @@ export const SToggleGroup = styled(ToggleGroupPrimitive.Root, {
           position: relative;
           z-index: 1;
 
-          &[data-state="on"] {
+          &[data-state="on"],
+          &[data-tone][data-state="on"]:not(:disabled) {
             background-color: transparent;
 
             &:hover:not(:disabled) {

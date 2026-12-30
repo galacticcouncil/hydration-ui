@@ -2,6 +2,7 @@ import {
   CollapsibleContent,
   CollapsibleRoot,
   Flex,
+  Stack,
   Summary,
   SummaryRowDisplayValue,
   SummaryRowValue,
@@ -157,83 +158,92 @@ const CrossChainSummary = ({ swap }: { readonly swap: XcIntentsTrade }) => {
     (100 - DEFAULT_FLOOR_BPS / 100) * (1 - Number(FILL_TOLERANCE_BPS) / 10_000)
 
   return (
-    <CollapsibleRoot
-      open={isSummaryExpanded}
-      onOpenChange={changeSummaryExpanded}
-    >
-      <CalculatedAmountSummaryRow
-        label={t("trade:xc.swap.summary.guaranteedMin")}
-        tooltip={t("trade:xc.swap.summary.guaranteedMin.tooltip", {
-          symbol,
-          floor: floorPct,
-        })}
-        amount={t("currency", { value: minAmountOut, symbol })}
-        amountDisplay={renderUsd(minAmountOut)}
-        isLoading={false}
-        isExpanded={isSummaryExpanded}
-        onIsExpandedChange={changeSummaryExpanded}
-      />
-      <CollapsibleContent
-        asChild
-        sx={{ overflow: "hidden", mx: "-xl", px: "xl" }}
+    <Summary rowHeight="tight" separated={false}>
+      <CollapsibleRoot
+        open={isSummaryExpanded}
+        onOpenChange={changeSummaryExpanded}
       >
-        <Summary separator={<SwapSectionSeparator />} withLeadingSeparator>
-          <SwapSummaryRow
-            label={t("trade:xc.swap.summary.expectedOut")}
-            content={
-              <Flex gap="s" align="center" justify="flex-end">
-                <SummaryRowValue>
-                  {t("currency", { value: amountOut, symbol })}
-                </SummaryRowValue>
-                <SummaryRowDisplayValue>
-                  {renderUsd(amountOut)}
-                </SummaryRowDisplayValue>
-              </Flex>
-            }
-          />
-          <SwapSummaryRow
-            label={t("trade:xc.twap.summary.fees")}
-            tooltip={
-              <FeesTooltip
-                rows={[
-                  {
-                    label: t("trade:xc.twap.summary.feesTooltip.relay"),
-                    amount: t("currency", { value: relayFee, symbol: "ETH" }),
-                    usd: relayFeeDisplay,
-                  },
-                  ...(Big(deliveryFee).gt(0)
-                    ? [
-                        {
-                          label: t(
-                            "trade:xc.twap.summary.feesTooltip.delivery",
-                          ),
-                          amount: t("currency", {
-                            value: deliveryFee,
-                            symbol: "ETH",
-                          }),
-                          usd: deliveryFeeDisplay,
-                        },
-                      ]
-                    : []),
-                  {
-                    label: t("trade:xc.twap.summary.feesTooltip.payout"),
-                    amount: t("currency", { value: payoutFee, symbol }),
-                    usd:
-                      payoutFeeUsd !== null
-                        ? t("currency", { value: payoutFeeUsd })
-                        : "-",
-                  },
-                ]}
-                note={t("trade:xc.twap.summary.feesTooltip.ceiling", {
-                  amount: t("currency", { value: maxRelayFee, symbol: "ETH" }),
-                  usd: maxRelayFeeDisplay,
-                })}
-              />
-            }
-            content={<SummaryRowValue>{totalFee}</SummaryRowValue>}
-          />
-        </Summary>
-      </CollapsibleContent>
-    </CollapsibleRoot>
+        <CalculatedAmountSummaryRow
+          label={t("trade:xc.swap.summary.guaranteedMin")}
+          tooltip={t("trade:xc.swap.summary.guaranteedMin.tooltip", {
+            symbol,
+            floor: floorPct,
+          })}
+          amount={t("currency", { value: minAmountOut, symbol })}
+          amountDisplay={renderUsd(minAmountOut)}
+          isLoading={false}
+          isExpanded={isSummaryExpanded}
+          onIsExpandedChange={changeSummaryExpanded}
+        />
+        <CollapsibleContent
+          asChild
+          sx={{ overflow: "hidden", mx: "-xl", px: "xl" }}
+        >
+          <Stack
+            separated
+            separator={<SwapSectionSeparator />}
+            withLeadingSeparator
+          >
+            <SwapSummaryRow
+              label={t("trade:xc.swap.summary.expectedOut")}
+              content={
+                <Flex gap="s" align="center" justify="flex-end">
+                  <SummaryRowValue>
+                    {t("currency", { value: amountOut, symbol })}
+                  </SummaryRowValue>
+                  <SummaryRowDisplayValue>
+                    {renderUsd(amountOut)}
+                  </SummaryRowDisplayValue>
+                </Flex>
+              }
+            />
+            <SwapSummaryRow
+              label={t("trade:xc.twap.summary.fees")}
+              tooltip={
+                <FeesTooltip
+                  rows={[
+                    {
+                      label: t("trade:xc.twap.summary.feesTooltip.relay"),
+                      amount: t("currency", { value: relayFee, symbol: "ETH" }),
+                      usd: relayFeeDisplay,
+                    },
+                    ...(Big(deliveryFee).gt(0)
+                      ? [
+                          {
+                            label: t(
+                              "trade:xc.twap.summary.feesTooltip.delivery",
+                            ),
+                            amount: t("currency", {
+                              value: deliveryFee,
+                              symbol: "ETH",
+                            }),
+                            usd: deliveryFeeDisplay,
+                          },
+                        ]
+                      : []),
+                    {
+                      label: t("trade:xc.twap.summary.feesTooltip.payout"),
+                      amount: t("currency", { value: payoutFee, symbol }),
+                      usd:
+                        payoutFeeUsd !== null
+                          ? t("currency", { value: payoutFeeUsd })
+                          : "-",
+                    },
+                  ]}
+                  note={t("trade:xc.twap.summary.feesTooltip.ceiling", {
+                    amount: t("currency", {
+                      value: maxRelayFee,
+                      symbol: "ETH",
+                    }),
+                    usd: maxRelayFeeDisplay,
+                  })}
+                />
+              }
+              content={<SummaryRowValue>{totalFee}</SummaryRowValue>}
+            />
+          </Stack>
+        </CollapsibleContent>
+      </CollapsibleRoot>
+    </Summary>
   )
 }

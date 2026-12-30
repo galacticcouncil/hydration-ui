@@ -1,9 +1,9 @@
 import { getTradeLimits, Trade } from "@galacticcouncil/sdk-next/sor"
 import {
-  Box,
   CollapsibleContent,
   CollapsibleRoot,
   Flex,
+  Stack,
   Summary,
   SummaryRowDisplayValue,
   SummaryRowValue,
@@ -116,7 +116,7 @@ export const SwapSummary: FC<Props> = ({
   ] = getTradeFeeIntervals(min, max)
 
   return (
-    <Box>
+    <Summary separated={false}>
       {healthFactor?.isSignificantChange && (
         <>
           <SwapSummaryRow
@@ -135,7 +135,7 @@ export const SwapSummary: FC<Props> = ({
         open={isSummaryExpanded}
         onOpenChange={changeSummaryExpanded}
       >
-        <Summary separator={<SwapSectionSeparator />}>
+        <Stack separated separator={<SwapSectionSeparator />}>
           <TradeLimitSummaryRow
             tradeLimit={swapSlippage}
             priceImpact={swap.priceImpactPct}
@@ -165,9 +165,13 @@ export const SwapSummary: FC<Props> = ({
             isExpanded={isSummaryExpanded}
             onIsExpandedChange={changeSummaryExpanded}
           />
-        </Summary>
+        </Stack>
         <CollapsibleContent asChild>
-          <Summary separator={<SwapSectionSeparator />} withLeadingSeparator>
+          <Stack
+            separated
+            separator={<SwapSectionSeparator />}
+            withLeadingSeparator
+          >
             <PriceImpactSummaryRow priceImpact={swap.priceImpactPct} />
             <SwapSummaryRow
               label={t("trade:market.summary.estTradeFees")}
@@ -209,12 +213,13 @@ export const SwapSummary: FC<Props> = ({
                   swapType={swap.type}
                   totalFeesDisplay={tradeFeeDisplay}
                   routes={swap.swaps}
+                  assets={[sellAsset, buyAsset]}
                 />
               }
             />
-          </Summary>
+          </Stack>
         </CollapsibleContent>
       </CollapsibleRoot>
-    </Box>
+    </Summary>
   )
 }

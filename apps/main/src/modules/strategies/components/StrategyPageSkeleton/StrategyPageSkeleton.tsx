@@ -15,7 +15,7 @@ import { TwoColumnGrid } from "@/modules/layout/components/TwoColumnGrid"
 
 const StrategyDetailsSkeleton = () => (
   <Paper p="l">
-    <Box py="l">
+    <Box pb="l">
       <Skeleton sx={{ maxWidth: "3xl" }} />
     </Box>
     <Separator mx="-l" mb="l" />

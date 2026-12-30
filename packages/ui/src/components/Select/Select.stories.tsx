@@ -14,6 +14,7 @@ import {
   Waves,
 } from "@/assets/icons"
 import { Flex, Logo } from "@/components"
+import { pxToRem } from "@/utils"
 
 import { Select, SelectItem } from "./Select"
 
@@ -143,6 +144,23 @@ export const WithIcons: Story = {
     <Flex align="center" gap="m">
       <Single items={itemsWithIcons} />
       <Multiple items={itemsWithIcons} />
+    </Flex>
+  ),
+}
+
+/** `iconSize` overrides the icon box, for logos with a fixed size of their own. */
+export const IconSize: Story = {
+  render: () => (
+    <Flex align="center" gap="m">
+      {[undefined, pxToRem(24)].map((iconSize) => (
+        <Select
+          key={iconSize ?? "default"}
+          items={itemsWithIcons}
+          value="hydration"
+          onValueChange={() => {}}
+          iconSize={iconSize}
+        />
+      ))}
     </Flex>
   ),
 }

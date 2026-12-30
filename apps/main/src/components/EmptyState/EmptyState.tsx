@@ -35,6 +35,7 @@ export const EmptyState: FC<Props> = ({
       py="xxxl"
       maxWidth="4xl"
       className={className}
+      data-empty
     >
       {icon || <Image src={image} alt="Empty state" sx={{ size: "3xl" }} />}
       <Text
@@ -43,6 +44,7 @@ export const EmptyState: FC<Props> = ({
         fs="h7"
         lh={1}
         fw={500}
+        align="center"
         textWrap="balance"
       >
         {header}

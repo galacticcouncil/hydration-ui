@@ -2,7 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 import { FC, Ref } from "react"
 
-import { Box, BoxProps } from "@/components/Box"
+import { BoxProps } from "@/components/Box"
 import { FlexProps } from "@/components/Flex"
 import { ScrollArea } from "@/components/ScrollArea"
 
@@ -92,10 +92,20 @@ const SheetBody = ({
 }: SheetBodyProps) => {
   if (scrollable) {
     return (
-      <ScrollArea sx={{ flex: 1, height: "auto", minHeight: 0 }}>
-        <Box maxHeight={maxHeight ?? "calc(75vh - var(--modal-block-offset))"}>
-          <SSheetBody {...props}>{children}</SSheetBody>
-        </Box>
+      <ScrollArea
+        sx={{
+          flex: 1,
+          height: "auto",
+          minHeight: 0,
+          // capped here, not inside: the scrollbar only updates when the viewport
+          // or its content resizes. minHeight fills the full-height sheet.
+          "& > [data-radix-scroll-area-viewport]": {
+            minHeight: "100%",
+            maxHeight: maxHeight ?? "calc(75vh - var(--modal-block-offset))",
+          },
+        }}
+      >
+        <SSheetBody {...props}>{children}</SSheetBody>
       </ScrollArea>
     )
   }
