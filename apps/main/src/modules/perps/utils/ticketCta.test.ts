@@ -13,6 +13,7 @@ const ready: TicketCtaInput = {
   isBuilderApproved: true,
   hasHyperliquidAccount: true,
   balance: 1000,
+  transferable: 0,
   isLimit: false,
   limitPrice: 0,
   size: 0.01,
@@ -68,6 +69,13 @@ describe("getTicketCta", () => {
 
   it("asks for a deposit when the balance is 0", () => {
     expect(getTicketCta({ ...ready, balance: 0 })).toBe("deposit")
+  })
+
+  it("offers a transfer when the USDC is in the other balance", () => {
+    expect(getTicketCta({ ...ready, balance: 0, transferable: 50 })).toBe(
+      "transfer",
+    )
+    expect(getTicketCta({ ...ready, transferable: 50 })).toBe("place")
   })
 
   it("asks for a limit price on a limit order without one", () => {

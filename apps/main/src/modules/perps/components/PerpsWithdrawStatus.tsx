@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next"
 import {
   getHypercoreDepositLink,
   hypercoreDepositStatusQuery,
+  resolveHypercoreDeposit,
 } from "@/api/hypercoreDeposit"
 import { LINKS } from "@/config/navigation"
 import { USDC_FORMAT } from "@/modules/perps/components/PerpsWithdraw.utils"
@@ -37,15 +38,25 @@ type PerpsWithdrawStatusProps = {
 
 /** Follows the 1Click leg until the USDC is on Ethereum, then hands over to the bridge. */
 export const PerpsWithdrawStatus: FC<PerpsWithdrawStatusProps> = ({
-  withdrawal: { depositAddress, amount, amountOut },
+  withdrawal: { depositAddress, amount, amountOut, sentAt, isConfirmed },
   onDone,
 }) => {
   const { t } = useTranslation(["perps", "common"])
-  const { data: status } = useQuery({
+  const { data: status = null, dataUpdatedAt } = useQuery({
     ...hypercoreDepositStatusQuery(depositAddress),
     refetchInterval: (query) =>
       FINAL_STATUSES.includes(query.state.data ?? "") ? false : POLL_MS,
   })
+
+  // A send whose answer was lost may never have landed: past the quote's
+  // deadline, 1Click not knowing the address means it got nothing.
+  const isUnseen =
+    resolveHypercoreDeposit(status, (dataUpdatedAt - sentAt) / 60_000) ===
+    "error"
+
+  // Once 1Click has the deposit, the send landed whatever became of the answer.
+  const isUnconfirmed =
+    !isConfirmed && (status === null || status === "PENDING_DEPOSIT")
 
   const sent = { value: amount, ...USDC_FORMAT }
   const received = { value: amountOut, ...USDC_FORMAT }
@@ -65,9 +76,18 @@ export const PerpsWithdrawStatus: FC<PerpsWithdrawStatusProps> = ({
       case "FAILED":
         return <Alert variant="error" title={t("withdraw.status.failed")} />
       default:
+        if (isUnseen) {
+          return <Alert variant="warning" title={t("withdraw.status.unseen")} />
+        }
+
         return (
           <Text fs="p5" color={getToken("text.medium")}>
-            {t("withdraw.status.pending", sent)}
+            {t(
+              isUnconfirmed
+                ? "withdraw.status.unconfirmed"
+                : "withdraw.status.pending",
+              sent,
+            )}
           </Text>
         )
     }

@@ -12,39 +12,36 @@ import { useTranslation } from "react-i18next"
 import { PerpsOrderFormValues } from "@/modules/perps/components/PerpsOrderTicket.form"
 
 type Props = {
-  coin: string
-  hasPosition: boolean
+  /** Why the order can't be reduce-only, or null when it can. */
+  lockReason: string | null
 }
 
-export const PerpsOrderTicketReduceOnly: FC<Props> = ({
-  coin,
-  hasPosition,
-}) => {
+export const PerpsOrderTicketReduceOnly: FC<Props> = ({ lockReason }) => {
   const { t } = useTranslation("perps")
   const { watch, setValue } = useFormContext<PerpsOrderFormValues>()
-  const reduceOnly = watch("reduceOnly") && hasPosition
+  const reduceOnly = watch("reduceOnly") && !lockReason
 
   const toggle = (
     <ToggleRoot justify="space-between">
       <ToggleLabel
         htmlFor="reduceOnly"
-        color={hasPosition ? getToken("text.medium") : getToken("text.low")}
+        color={lockReason ? getToken("text.low") : getToken("text.medium")}
       >
         {t("ticket.reduceOnly")}
       </ToggleLabel>
       <Toggle
         name="reduceOnly"
         checked={reduceOnly}
-        disabled={!hasPosition}
+        disabled={!!lockReason}
         onCheckedChange={(checked) => setValue("reduceOnly", !!checked)}
       />
     </ToggleRoot>
   )
 
-  if (hasPosition) return toggle
+  if (!lockReason) return toggle
 
   return (
-    <Tooltip text={t("ticket.reduceOnly.noPosition", { coin })} asChild>
+    <Tooltip text={lockReason} asChild>
       <div>{toggle}</div>
     </Tooltip>
   )

@@ -130,9 +130,12 @@ export const PerpsWithdraw: FC = () => {
                     placeholder="0.0"
                     aria-label={t("withdraw.amount")}
                     onChange={(e) => {
-                      if (AMOUNT_PATTERN.test(e.target.value)) {
-                        field.onChange(e.target.value)
-                      }
+                      const { value } = e.target
+                      if (!AMOUNT_PATTERN.test(value)) return
+                      // A lone "." is not a number to Big, which throws on it.
+                      field.onChange(
+                        value.startsWith(".") ? `0${value}` : value,
+                      )
                     }}
                     sx={{ flex: 1 }}
                   />

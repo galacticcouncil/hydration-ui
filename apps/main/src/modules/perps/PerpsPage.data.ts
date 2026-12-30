@@ -33,6 +33,10 @@ import { useMemo } from "react"
 import { HYPERLIQUID } from "@/config/hyperliquid"
 import { usePerpsStream } from "@/modules/perps/PerpsPage.stream"
 import {
+  freeSpotBalance,
+  heldSpotBalance,
+} from "@/modules/perps/utils/formulas"
+import {
   getOrderStatusKind,
   getOrderTrigger,
   isMarketOrderType,
@@ -313,7 +317,10 @@ const useSpotMarkets = () => {
   return { markets, isLoading }
 }
 
-/** All non-zero spot token balances for the connected account. */
+/**
+ * All non-zero spot token balances for the connected account. Portfolio margin
+ * can borrow, which makes one negative.
+ */
 export const useSpotBalances = () => {
   const address = usePerpsAddress()
   const { data, isLoading } = useQuery(
@@ -321,11 +328,40 @@ export const useSpotBalances = () => {
   )
 
   const balances = useMemo(
-    () => (data?.balances ?? []).filter((b) => Number(b.total) > 0),
+    () => (data?.balances ?? []).filter((b) => Number(b.total) !== 0),
     [data],
   )
 
   return { balances, isLoading }
+}
+
+/** Spot USDC, split into what the account can move and what is tied up. */
+export const useSpotUsdc = () => {
+  const { balances, isLoading } = useSpotBalances()
+  const usdc = balances.find((balance) => balance.coin === "USDC")
+
+  return {
+    free: usdc ? freeSpotBalance(usdc) : "0",
+    held: usdc ? heldSpotBalance(usdc) : "0",
+    isLoading,
+  }
+}
+
+/**
+ * USDC that can be added to an isolated position. A unified account keeps it in
+ * spot, where the perps account's `withdrawable` doesn't count it.
+ */
+export const useAddableMargin = () => {
+  const { data: account, isLoading: isAccountLoading } = usePerpsAccount()
+  const { free, isLoading: isSpotLoading } = useSpotUsdc()
+  const isUnified = useIsUnifiedMargin()
+
+  return isUnified
+    ? { addable: Number(free), isLoading: isSpotLoading }
+    : {
+        addable: Number(account?.withdrawable ?? 0),
+        isLoading: isAccountLoading,
+      }
 }
 
 /** Both universes together, ordered by 24h volume like Hyperliquid's own list. */
@@ -354,16 +390,20 @@ export type PerpsBalance = {
   value: number
 }
 
-/** The perps USDC row first, then every non-zero spot balance. */
+/**
+ * The perps USDC row first, then every non-zero spot balance. A unified
+ * account's spot USDC already includes its perps value, so it gets no perps row.
+ */
 export const usePerpsBalances = () => {
   const { data: account, isLoading: isAccountLoading } = usePerpsAccount()
   const { balances: spot, isLoading: isSpotLoading } = useSpotBalances()
   const { markets } = useAllMarkets()
+  const isUnified = useIsUnifiedMargin()
 
   const balances = useMemo<PerpsBalance[]>(() => {
     const perpsTotal = Number(account?.marginSummary.accountValue ?? 0)
     const perps: PerpsBalance[] =
-      perpsTotal > 0
+      perpsTotal > 0 && !isUnified
         ? [
             {
               coin: "USDC",
@@ -390,12 +430,12 @@ export const usePerpsBalances = () => {
           coin: balance.coin,
           isPerps: false,
           total,
-          available: total - Number(balance.hold),
+          available: Number(freeSpotBalance(balance)),
           value: total * priceOf(balance.coin),
         }
       }),
     ]
-  }, [account, spot, markets])
+  }, [account, spot, markets, isUnified])
 
   return { balances, isLoading: isAccountLoading || isSpotLoading }
 }

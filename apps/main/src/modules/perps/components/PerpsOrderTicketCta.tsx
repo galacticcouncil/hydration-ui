@@ -22,7 +22,10 @@ import { FC, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { HYPERLIQUID } from "@/config/hyperliquid"
-import { PerpsDeposit } from "@/modules/perps/components/PerpsDeposit"
+import {
+  DepositTab,
+  PerpsDeposit,
+} from "@/modules/perps/components/PerpsDeposit"
 import { TicketCta } from "@/modules/perps/utils/ticketCta"
 import { useToasts } from "@/states/toasts"
 
@@ -56,7 +59,7 @@ export const PerpsOrderTicketCta: FC<Props> = ({
   const wallet = useWallet()
   const { toggle } = useWeb3ConnectModal()
   const { pending, edit } = useToasts()
-  const [isDepositOpen, setIsDepositOpen] = useState(false)
+  const [fundsTab, setFundsTab] = useState<DepositTab | null>(null)
 
   const approve = useApproveBuilderFee({
     isTestnet: HYPERLIQUID.isTestnet,
@@ -110,6 +113,10 @@ export const PerpsOrderTicketCta: FC<Props> = ({
         return t("ticket.cta.enableTrading")
       case "deposit":
         return t("ticket.cta.deposit")
+      case "transfer":
+        return t(
+          isSpot ? "ticket.cta.transferToSpot" : "ticket.cta.transferToPerp",
+        )
       case "enterPrice":
         return t("ticket.cta.enterPrice")
       case "enterSize":
@@ -137,7 +144,9 @@ export const PerpsOrderTicketCta: FC<Props> = ({
       case "enableTrading":
         return enableTrading()
       case "deposit":
-        return setIsDepositOpen(true)
+        return setFundsTab("hydration")
+      case "transfer":
+        return setFundsTab("transfer")
       case "place":
         return onPlace()
       default:
@@ -169,6 +178,16 @@ export const PerpsOrderTicketCta: FC<Props> = ({
       {cta === "deposit" && (
         <Alert variant="warning" description={t("ticket.cta.deposit.alert")} />
       )}
+      {cta === "transfer" && (
+        <Alert
+          variant="info"
+          description={t(
+            isSpot
+              ? "ticket.cta.transferToSpot.alert"
+              : "ticket.cta.transferToPerp.alert",
+          )}
+        />
+      )}
       <Flex align="center" gap="s">
         <LoadingButton
           variant="primary"
@@ -189,7 +208,12 @@ export const PerpsOrderTicketCta: FC<Props> = ({
           />
         )}
       </Flex>
-      <PerpsDeposit open={isDepositOpen} onOpenChange={setIsDepositOpen} />
+      <PerpsDeposit
+        open={fundsTab !== null}
+        onOpenChange={(open) => !open && setFundsTab(null)}
+        initialTab={fundsTab ?? undefined}
+        initialToPerp={!isSpot}
+      />
     </Stack>
   )
 }

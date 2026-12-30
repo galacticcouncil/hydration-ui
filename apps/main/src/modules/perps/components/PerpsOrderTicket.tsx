@@ -53,10 +53,11 @@ import {
   useOpenOrders,
   usePerpsAccount,
   useSpotBalances,
+  useSpotUsdc,
 } from "@/modules/perps/PerpsPage.data"
 import { usePlaceOrder } from "@/modules/perps/PerpsPage.orders"
 import {
-  isolatedLiquidationPrice,
+  liquidationPriceAfterOrder,
   marginRequired,
   maxSizeForSide,
   sideOf,
@@ -151,6 +152,7 @@ export const PerpsOrderTicket: FC<Props> = ({
   const { data: account, isLoading: isAccountLoading } = usePerpsAccount()
   const { data: active } = useActiveAssetData(symbol, !isSpot)
   const { balances, isLoading: isBalancesLoading } = useSpotBalances()
+  const { free: freeSpotUsdc } = useSpotUsdc()
   const { data: openOrders } = useOpenOrders()
   const isUnifiedMargin = useIsUnifiedMargin()
   const feeRates = useFeeRates(isSpot ? "spot" : "perp")
@@ -177,10 +179,21 @@ export const PerpsOrderTicket: FC<Props> = ({
 
   const position = isSpot
     ? undefined
-    : account?.assetPositions.find((p) => p.position.coin === symbol)
-  const positionSize = Math.abs(Number(position?.position.szi ?? 0))
+    : account?.assetPositions.find((p) => p.position.coin === symbol)?.position
+  const positionSzi = Number(position?.szi ?? 0)
+  const positionSize = Math.abs(positionSzi)
   const hasPosition = positionSize > 0
-  const isReduceOnly = reduceOnly && hasPosition
+  /** Hyperliquid refuses a reduce-only order on the position's own side. */
+  const getReduceOnlyLock = () => {
+    if (!hasPosition) return t("ticket.reduceOnly.noPosition", { coin: symbol })
+    if (positionSzi > 0 !== isBuy) return null
+    return t("ticket.reduceOnly.sameSide", {
+      coin: symbol,
+      side: t(isBuy ? "ticket.short" : "ticket.long"),
+    })
+  }
+  const reduceOnlyLock = getReduceOnlyLock()
+  const isReduceOnly = reduceOnly && !reduceOnlyLock
   const hasOpenOrders = !!openOrders?.some((order) => order.coin === symbol)
   const isCross = active?.leverage.type !== "isolated"
 
@@ -238,30 +251,23 @@ export const PerpsOrderTicket: FC<Props> = ({
   const margin = marginRequired(baseSize, price, leverage)
 
   const getLiquidationPrice = () => {
-    if (isSpot || baseSize <= 0) return null
-    const side = sideOf(isBuy)
-    if (active?.leverage.type === "isolated") {
-      return isolatedLiquidationPrice(
-        price,
-        margin,
-        baseSize,
-        side,
-        maxLeverage,
-      )
-    }
-    if (!account) return null
-    // Cross: the whole account backs the order, other positions held fixed.
-    const marginAvailable =
-      Number(account.crossMarginSummary.accountValue) -
-      Number(account.crossMaintenanceMarginUsed)
-    if (marginAvailable <= 0) return null
-    return isolatedLiquidationPrice(
+    if (isSpot || baseSize <= 0 || !account) return null
+
+    return liquidationPriceAfterOrder({
+      position,
+      side: sideOf(isBuy),
+      size: baseSize,
       price,
-      marginAvailable,
-      baseSize,
-      side,
+      leverage,
       maxLeverage,
-    )
+      // Cross: the whole account backs the order, other markets held fixed.
+      cross: isCross
+        ? {
+            accountValue: Number(account.crossMarginSummary.accountValue),
+            maintenanceMargin: Number(account.crossMaintenanceMarginUsed),
+          }
+        : null,
+    })
   }
 
   // Hyperliquid charges the taker rate on a market order; a resting limit
@@ -278,8 +284,19 @@ export const PerpsOrderTicket: FC<Props> = ({
   const getBalance = () => {
     if (isSpot) return balances.length
     const perps = Number(account?.marginSummary.accountValue ?? 0)
-    // Unified accounts margin perps with their spot USDC.
-    return isUnifiedMargin ? perps + balanceOf(quoteCoin) : perps
+    // Unified accounts margin perps with their spot USDC, and portfolio margin
+    // with what it can still borrow, even when the balance itself is negative.
+    return isUnifiedMargin
+      ? Math.max(perps, balanceOf(quoteCoin), spendableOf(quoteCoin))
+      : perps
+  }
+
+  /** USDC a standard account keeps in the balance this market doesn't use. */
+  const getTransferable = () => {
+    if (isUnifiedMargin) return 0
+    const usdc = isSpot ? (account?.withdrawable ?? 0) : freeSpotUsdc
+    // Less than a cent is what an earlier transfer rounded off.
+    return floorTo(Number(usdc), 2)
   }
 
   const cta = getTicketCta({
@@ -288,10 +305,12 @@ export const PerpsOrderTicket: FC<Props> = ({
     isLoading:
       isApprovalLoading ||
       isRoleLoading ||
-      (isSpot ? isBalancesLoading : isAccountLoading),
+      isBalancesLoading ||
+      isAccountLoading,
     isBuilderApproved: isApproved,
     hasHyperliquidAccount,
     balance: getBalance(),
+    transferable: getTransferable(),
     isLimit: !isMarket,
     limitPrice: Number(limitPrice) || 0,
     size: baseSize,
@@ -490,10 +509,7 @@ export const PerpsOrderTicket: FC<Props> = ({
           {showAccountControls && (
             <Stack gap="base">
               <SwapSectionSeparator />
-              <PerpsOrderTicketReduceOnly
-                coin={baseCoin}
-                hasPosition={hasPosition}
-              />
+              <PerpsOrderTicketReduceOnly lockReason={reduceOnlyLock} />
               <SwapSectionSeparator />
               <PerpsOrderTicketTpsl
                 isLong={isBuy}

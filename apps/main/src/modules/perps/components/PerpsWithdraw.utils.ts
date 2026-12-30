@@ -1,4 +1,4 @@
-import { isHyperliquidRejection } from "@galacticcouncil/hyperliquid/client"
+import { isLostResponse } from "@galacticcouncil/hyperliquid/client"
 import {
   ACTIVATION_FEE_USDC,
   USDC_SPOT_TOKEN,
@@ -8,7 +8,12 @@ import {
   useUsdClassTransfer,
 } from "@galacticcouncil/hyperliquid/hooks"
 import { isEthereumSigner, useWallet } from "@galacticcouncil/web3-connect"
-import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query"
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import Big from "big.js"
 import { useTranslation } from "react-i18next"
 
@@ -16,6 +21,7 @@ import { getHypercoreDepositLink } from "@/api/hypercoreDeposit"
 import {
   ETHEREUM_USDC_DECIMALS,
   HYPERCORE_USDC_DECIMALS,
+  HYPERCORE_WITHDRAW_QUOTE_KEY,
   HypercoreWithdrawParams,
   hypercoreWithdrawQuoteQuery,
   requestHypercoreWithdraw,
@@ -25,12 +31,13 @@ import {
   useIsUnifiedMargin,
   usePerpsAccount,
   usePerpsAddress,
-  useSpotBalances,
+  useSpotUsdc,
 } from "@/modules/perps/PerpsPage.data"
 import {
   PerpsWithdrawal,
   usePerpsWithdrawStore,
 } from "@/modules/perps/store/usePerpsWithdrawStore"
+import { keepPositionsBuffer } from "@/modules/perps/utils/formulas"
 import { useToasts } from "@/states/toasts"
 import { useTradeSettings } from "@/states/tradeSettings"
 import { scale, scaleHuman } from "@/utils/formatting"
@@ -38,11 +45,8 @@ import { scale, scaleHuman } from "@/utils/formatting"
 /** Ethereum USDC's precision: anything finer than this never arrives. */
 const USDC_DECIMALS = 6
 
-/**
- * Share of perps `withdrawable` kept back while positions are open: it moves
- * with the mark price, so a perps → spot transfer of all of it can be refused.
- */
-const OPEN_POSITIONS_BUFFER = 0.01
+/** Hyperliquid holds at least a tenth of a cross position's value. */
+const MAX_VALUE_PER_HELD = 10
 
 export const USDC_FORMAT = { symbol: "USDC" }
 
@@ -74,7 +78,7 @@ export const toWithdrawAmount = (amount: string) =>
 export type PerpsWithdrawRoute = {
   /** The user's EVM address, on HyperCore and on Ethereum alike. */
   readonly address: string
-  /** Spot USDC not held by open orders. */
+  /** Spot USDC nothing holds; on a unified account, all it can move. */
   readonly spot: string
   /** Perps USDC not backing positions. */
   readonly perps: string
@@ -85,7 +89,7 @@ export type PerpsWithdrawRoute = {
 export const usePerpsWithdrawRoute = (): PerpsWithdrawRoute => {
   const address = usePerpsAddress()
   const { data: account } = usePerpsAccount()
-  const { balances } = useSpotBalances()
+  const { free, held } = useSpotUsdc()
   const isUnified = useIsUnifiedMargin()
   const {
     swap: {
@@ -93,19 +97,23 @@ export const usePerpsWithdrawRoute = (): PerpsWithdrawRoute => {
     },
   } = useTradeSettings()
 
-  const usdc = balances.find((balance) => balance.coin === "USDC")
-  const spot = usdc ? Big(usdc.total).minus(usdc.hold).toString() : "0"
-  const withdrawable = Big(account?.withdrawable ?? "0")
-  const hasPositions = !!account?.assetPositions.length
-  // A unified account's perps collateral is its spot USDC: nothing to add.
+  const isolatedMargin = Big(account?.marginSummary.totalMarginUsed ?? 0).minus(
+    account?.crossMarginSummary.totalMarginUsed ?? 0,
+  )
+  // A unified account's positions all draw on its spot USDC. Its perps account
+  // leaves out those on builder-deployed dexes, so go by what spot holds.
+  const spot = isUnified
+    ? keepPositionsBuffer(
+        free,
+        Big(held).minus(isolatedMargin).times(MAX_VALUE_PER_HELD).toString(),
+      )
+    : free
   const perps = isUnified
     ? "0"
-    : (hasPositions
-        ? withdrawable.times(1 - OPEN_POSITIONS_BUFFER)
-        : withdrawable
+    : keepPositionsBuffer(
+        account?.withdrawable ?? "0",
+        account?.crossMarginSummary.totalNtlPos ?? "0",
       )
-        .round(USDC_DECIMALS, Big.roundDown)
-        .toString()
 
   return {
     address,
@@ -150,6 +158,16 @@ export class WithdrawQuoteChangedError extends Error {
   }
 }
 
+/**
+ * The perps → spot step may have landed but the send didn't, so the USDC no
+ * longer backs positions.
+ */
+export class WithdrawStoppedInSpotError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause })
+  }
+}
+
 const withdrawMutationKey = (address: string) => [
   "perps",
   "withdraw",
@@ -173,12 +191,23 @@ export type PerpsWithdrawInput = {
 export const usePerpsWithdrawSubmit = (route: PerpsWithdrawRoute) => {
   const { t } = useTranslation("perps")
   const wallet = useWallet()
+  const queryClient = useQueryClient()
   const { pending, edit } = useToasts()
   const setWithdrawal = usePerpsWithdrawStore((state) => state.set)
   const classTransfer = useUsdClassTransfer({
     isTestnet: HYPERLIQUID.isTestnet,
   })
   const spotSend = useSpotSend({ isTestnet: HYPERLIQUID.isTestnet })
+
+  const getErrorTitle = (error: Error) => {
+    if (error instanceof WithdrawQuoteChangedError) {
+      return t("withdraw.error.quoteChanged")
+    }
+    if (error instanceof WithdrawStoppedInSpotError) {
+      return t("toast.withdraw.stoppedInSpot", { error: error.message })
+    }
+    return t("toast.withdraw.error", { error: error.message })
+  }
 
   return useMutation({
     mutationKey: withdrawMutationKey(route.address),
@@ -201,21 +230,30 @@ export const usePerpsWithdrawSubmit = (route: PerpsWithdrawRoute) => {
         throw new WithdrawQuoteChangedError()
       }
 
-      const withdrawal: PerpsWithdrawal = {
+      const withdrawal = {
         depositAddress: firm.depositAddress,
         amount,
         amountOut: scaleHuman(firm.amountOut, ETHEREUM_USDC_DECIMALS),
       }
       const shortfall = getSpotShortfall(amount, route.spot)
+      const needsTransfer = Big(shortfall).gt(0)
 
-      if (Big(shortfall).gt(0)) {
-        await classTransfer.mutateAsync({
-          address: signer.address,
-          provider: signer.provider,
-          amount: shortfall,
-          toPerp: false,
-        })
+      if (needsTransfer) {
+        try {
+          await classTransfer.mutateAsync({
+            address: signer.address,
+            provider: signer.provider,
+            amount: shortfall,
+            toPerp: false,
+          })
+        } catch (error) {
+          throw isLostResponse(error)
+            ? new WithdrawStoppedInSpotError(error)
+            : error
+        }
       }
+
+      let isConfirmed = true
 
       try {
         await spotSend.mutateAsync({
@@ -226,12 +264,16 @@ export const usePerpsWithdrawSubmit = (route: PerpsWithdrawRoute) => {
           amount,
         })
       } catch (error) {
-        if (isHyperliquidRejection(error)) throw error
         // No answer is not a refusal: the send may have landed, so follow
-        // the address rather than invite a second withdrawal.
+        // the address rather than invite a second withdrawal. Anything else,
+        // a refused signature included, did not send.
+        if (!isLostResponse(error)) {
+          throw needsTransfer ? new WithdrawStoppedInSpotError(error) : error
+        }
+        isConfirmed = false
       }
 
-      return withdrawal
+      return { ...withdrawal, sentAt: Date.now(), isConfirmed }
     },
     onMutate: ({ amount }) => ({
       toastId: pending({
@@ -244,23 +286,24 @@ export const usePerpsWithdrawSubmit = (route: PerpsWithdrawRoute) => {
     onSuccess: (withdrawal, _, context) => {
       setWithdrawal(route.address, withdrawal)
       edit(context.toastId, {
-        variant: "success",
-        title: t("toast.withdraw.success", {
-          value: withdrawal.amount,
-          ...USDC_FORMAT,
-        }),
+        variant: withdrawal.isConfirmed ? "success" : "unknown",
+        title: t(
+          withdrawal.isConfirmed
+            ? "toast.withdraw.success"
+            : "toast.withdraw.unconfirmed",
+          { value: withdrawal.amount, ...USDC_FORMAT },
+        ),
         link: getHypercoreDepositLink(withdrawal.depositAddress),
       })
     },
     onError: (error, _, context) => {
+      if (error instanceof WithdrawQuoteChangedError) {
+        queryClient.invalidateQueries({
+          queryKey: HYPERCORE_WITHDRAW_QUOTE_KEY,
+        })
+      }
       if (!context) return
-      edit(context.toastId, {
-        variant: "error",
-        title:
-          error instanceof WithdrawQuoteChangedError
-            ? t("withdraw.error.quoteChanged")
-            : t("toast.withdraw.error", { error: error.message }),
-      })
+      edit(context.toastId, { variant: "error", title: getErrorTitle(error) })
     },
   })
 }

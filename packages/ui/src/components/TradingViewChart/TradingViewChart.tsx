@@ -2,8 +2,10 @@ import { hexToRgba } from "@galacticcouncil/utils"
 import {
   createChart,
   IChartApi,
+  IRange,
   LineType,
   SeriesType,
+  Time,
 } from "lightweight-charts"
 import {
   RefObject,
@@ -28,8 +30,10 @@ import {
 import {
   BaselineChartData,
   CrosshairCallbackData,
+  hasVolumeData,
   OhlcData,
   renderSeries,
+  setSeriesData,
   subscribeCrosshairMove,
 } from "@/components/TradingViewChart/utils"
 import { useBreakpoints, useUiScale } from "@/styles/media"
@@ -71,12 +75,12 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const crosshairRef = useRef<HTMLDivElement | null>(null)
   const priceIndicatorRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
-  const elementsAmountRef = useRef<number | null>(null)
+  const seriesRef = useRef<ReturnType<typeof renderSeries> | null>(null)
+  const visibleRangeRef = useRef<IRange<Time> | null>(null)
+  const dataRef = useRef(data)
 
   useImperativeHandle(ref, () => ({
-    resetZoom: () => {
-      chartRef.current = null
-    },
+    resetZoom: () => chartRef.current?.timeScale().fitContent(),
   }))
 
   const onCrosshairMoveRef = useRef(onCrosshairMove)
@@ -90,6 +94,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const { themeProps } = useTheme()
   const uiScale = useUiScale()
   const { isMobile } = useBreakpoints()
+  const hasVolume = hasVolumeData(data)
 
   useEffect(() => {
     if (!chartContainerRef.current) return
@@ -118,10 +123,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         : undefined,
     })
 
-    const [series, volumeSeries] = renderSeries(
+    const series = renderSeries(
       chart,
       type,
-      data,
+      hasVolume,
       {
         upColor: themeProps.details.values.positive,
         downColor: themeProps.details.values.negative,
@@ -133,26 +138,16 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       },
     )
 
-    const previousTimeScale = chartRef.current?.timeScale()
-    const previousVisibleRange = previousTimeScale?.getVisibleRange()
-    const shouldStickToRealtime = previousTimeScale
-      ? previousTimeScale.scrollPosition() <= 1
-      : true
+    setSeriesData(series, dataRef.current)
 
-    if (previousVisibleRange) {
-      chart.timeScale().setVisibleRange(previousVisibleRange)
-      if (shouldStickToRealtime && elementsAmountRef.current !== data.length) {
-        chart.timeScale().scrollToRealTime()
-      }
-    } else if (elementsAmountRef.current !== data.length) {
-      chart.timeScale().fitContent()
-      chart.timeScale().scrollToRealTime()
+    if (visibleRangeRef.current) {
+      chart.timeScale().setVisibleRange(visibleRangeRef.current)
     } else {
       chart.timeScale().fitContent()
     }
 
     chartRef.current = chart
-    elementsAmountRef.current = data.length
+    seriesRef.current = series
 
     if (
       crosshairRef.current &&
@@ -160,7 +155,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     ) {
       subscribeCrosshairMove(
         chart,
-        [series, volumeSeries],
+        series,
         chartContainerRef.current,
         crosshairRef.current,
         priceIndicatorRef.current,
@@ -172,10 +167,13 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     }
 
     return () => {
+      visibleRangeRef.current = chart.timeScale().getVisibleRange()
+      chartRef.current = null
+      seriesRef.current = null
       chart.remove()
     }
   }, [
-    data,
+    hasVolume,
     height,
     themeProps,
     type,
@@ -184,6 +182,18 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     uiScale,
     isMobile,
   ])
+
+  // Apart from the effect above: rebuilding the chart for every live candle
+  // would stop a drag and drop the crosshair.
+  useEffect(() => {
+    const wasEmpty = !dataRef.current.length
+    dataRef.current = data
+
+    if (!chartRef.current || !seriesRef.current) return
+
+    setSeriesData(seriesRef.current, data)
+    if (wasEmpty) chartRef.current.timeScale().fitContent()
+  }, [data])
 
   return (
     <Box

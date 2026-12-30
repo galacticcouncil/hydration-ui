@@ -1,11 +1,14 @@
 import {
+  announceAgentSession,
   clearAgentSession,
   createAgentSession,
   getAgentWallet,
   isAgentApproved,
   isAgentRejectedError,
   readAgentSession,
+  requestAgentSession,
   storeAgentSession,
+  watchAgentSessions,
 } from "@galacticcouncil/hyperliquid/agent"
 import { createHyperliquidWallet } from "@galacticcouncil/hyperliquid/client"
 import {
@@ -45,36 +48,47 @@ const clients = new Map<string, Promise<OrderClient>>()
 const clientKey = (user: string) =>
   `${HYPERLIQUID.isTestnet}:${user.toLowerCase()}`
 
-const getOrderClient = ({ address: user, provider }: Signer) => {
-  const key = clientKey(user)
+// A key approved in another tab cancels the one the cached client signs with.
+watchAgentSessions((user) => clients.delete(clientKey(user)))
+
+/** This tab's session key, else another open tab's, else a newly approved one. */
+const getAgentSession = async ({ address: user, provider }: Signer) => {
+  const { isTestnet } = HYPERLIQUID
+
+  for (const find of [readAgentSession, requestAgentSession]) {
+    const session = await find(isTestnet, user)
+    if (
+      session &&
+      (await isAgentApproved(isTestnet, user, session.address, Date.now()))
+    )
+      return session
+  }
+
+  clearAgentSession(isTestnet, user)
+
+  const session = await createAgentSession(
+    isTestnet,
+    createHyperliquidWallet(user, provider),
+    "Hydration",
+  )
+  storeAgentSession(isTestnet, user, session)
+  announceAgentSession(isTestnet, user, session)
+
+  return session
+}
+
+const getOrderClient = (signer: Signer) => {
+  const key = clientKey(signer.address)
   const cached = clients.get(key)
 
   if (cached) return cached
 
   const client = (async () => {
-    const { isTestnet } = HYPERLIQUID
-
-    const stored = readAgentSession(isTestnet, user)
-    const valid =
-      stored &&
-      (await isAgentApproved(isTestnet, user, stored.address, Date.now()))
-
-    if (stored && !valid) clearAgentSession(isTestnet, user)
-
-    let session = valid ? stored : null
-
-    if (!session) {
-      session = await createAgentSession(
-        isTestnet,
-        createHyperliquidWallet(user, provider),
-        "Hydration",
-      )
-      storeAgentSession(isTestnet, user, session)
-    }
+    const { privateKey } = await getAgentSession(signer)
 
     return createOrderClient(
-      isTestnet,
-      getAgentWallet(session.privateKey),
+      HYPERLIQUID.isTestnet,
+      getAgentWallet(privateKey),
       builder,
     )
   })()
@@ -110,11 +124,18 @@ const useOrderAction = <TArgs, TResult>(
         throw new Error("An EVM-compatible account is required to trade")
       }
 
+      const client = await getOrderClient(signer)
+
       try {
-        return await run(await getOrderClient(signer), args)
+        return await run(client, args)
       } catch (error) {
-        if (isAgentRejectedError(error)) forgetOrderClient(signer.address)
-        throw error
+        // Per-order statuses mean the action was carried out, at least in part.
+        if (!isAgentRejectedError(error) || getOrderStatuses(error)) throw error
+
+        // Another browser or device approved its own key and cancelled ours.
+        // Nothing was carried out, so the action is safe to send again.
+        forgetOrderClient(signer.address)
+        return run(await getOrderClient(signer), args)
       }
     },
     onSuccess: () =>

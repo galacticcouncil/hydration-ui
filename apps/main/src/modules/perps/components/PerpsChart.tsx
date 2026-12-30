@@ -112,6 +112,8 @@ export const PerpsChart: FC<Props> = ({ symbol, coin, height }) => {
           isEmpty={!candles.length}
         >
           <TradingViewChart
+            // A new market or interval starts zoomed out, not on the last view.
+            key={`${coin}-${interval}`}
             type="Candlestick"
             data={candles}
             height={height}

@@ -7,6 +7,10 @@ export type PerpsWithdrawal = {
   readonly amount: string
   /** Ethereum USDC quoted to arrive, human units. */
   readonly amountOut: string
+  /** When the send was signed, in ms. */
+  readonly sentAt: number
+  /** False when Hyperliquid's answer was lost, so the send may not have landed. */
+  readonly isConfirmed: boolean
 }
 
 type PerpsWithdrawStore = {

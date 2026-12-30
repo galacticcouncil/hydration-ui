@@ -7,6 +7,7 @@ export type TicketCta =
   | "loading"
   | "enableTrading"
   | "deposit"
+  | "transfer"
   | "enterPrice"
   | "enterSize"
   | "minimum"
@@ -25,6 +26,8 @@ export type TicketCtaInput = {
   hasHyperliquidAccount: boolean
   /** Collateral the order can draw on, in USDC. */
   balance: number
+  /** USDC in the account's other balance, spot or perps, that can be moved in. */
+  transferable: number
   isLimit: boolean
   limitPrice: number
   /** Base size, floored to the market's size decimals. */
@@ -60,7 +63,7 @@ export const getTicketCta = (input: TicketCtaInput): TicketCta => {
   // Deposit and gets Enable trading once the funds land.
   if (!input.isBuilderApproved && input.hasHyperliquidAccount)
     return "enableTrading"
-  if (input.balance <= 0) return "deposit"
+  if (input.balance <= 0) return input.transferable > 0 ? "transfer" : "deposit"
   if (input.isLimit && input.limitPrice <= 0) return "enterPrice"
   if (input.size <= 0) return "enterSize"
   if (input.orderValue < MIN_ORDER_NOTIONAL_USD) return "minimum"

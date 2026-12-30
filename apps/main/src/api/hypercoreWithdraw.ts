@@ -110,13 +110,14 @@ export const getHypercoreWithdrawError = (
     ? "amountTooLow"
     : "quoteFailed"
 
+export const HYPERCORE_WITHDRAW_QUOTE_KEY = ["hypercoreWithdraw", "quote"]
+
 export const hypercoreWithdrawQuoteQuery = (
   params: HypercoreWithdrawParams | null,
 ) =>
   queryOptions({
     queryKey: [
-      "hypercoreWithdraw",
-      "quote",
+      ...HYPERCORE_WITHDRAW_QUOTE_KEY,
       params?.amountIn.toString(),
       params?.address,
       params?.slippage,

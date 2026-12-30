@@ -1,3 +1,4 @@
+import { ApiRequestError } from "@nktkas/hyperliquid/api/exchange"
 import { AbstractWallet } from "@nktkas/hyperliquid/signing"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 
@@ -61,9 +62,9 @@ const parseJson = (value: string): unknown => {
 }
 
 /**
- * Session keys live in `sessionStorage`, so they are dropped when the tab
- * closes and the user re-approves once per session. Keyed by network and main
- * wallet address so switching either never reuses another key.
+ * Session keys live in `sessionStorage`, so they are dropped when the last tab
+ * holding one closes and the user re-approves once per session. Keyed by
+ * network and main wallet address so switching either never reuses another key.
  */
 export const storeAgentSession = (
   isTestnet: boolean,
@@ -93,6 +94,81 @@ export const readAgentSession = (
 export const clearAgentSession = (isTestnet: boolean, user: string) =>
   sessionStorage.removeItem(storageKey(isTestnet, user))
 
+type AgentMessage = { isTestnet: boolean; user: string } & (
+  | { type: "request" }
+  /** `reply` answers a request; `approved` is a new key, replacing any other. */
+  | { type: "reply" | "approved"; session: AgentSession }
+)
+
+type AgentMessageEvent = MessageEvent<AgentMessage>
+
+/**
+ * Hyperliquid drops an agent when another is approved under the same name, so
+ * a key per tab would have each tab cancel the others'. Open tabs hand theirs
+ * over instead. Only pages on this origin can listen in.
+ */
+const agentChannel = new BroadcastChannel("hydration:hyperliquid-agent")
+
+const postAgentMessage = (message: AgentMessage) =>
+  agentChannel.postMessage(message)
+
+/** An open tab answers within a few milliseconds; none open never answers. */
+const REPLY_TIMEOUT_MS = 300
+
+/** Takes over the session key of another open tab, or null when none has one. */
+export const requestAgentSession = (isTestnet: boolean, user: string) =>
+  new Promise<AgentSession | null>((resolve) => {
+    const finish = (session: AgentSession | null) => {
+      clearTimeout(timeout)
+      agentChannel.removeEventListener("message", onMessage)
+      resolve(session)
+    }
+
+    const onMessage = ({ data }: AgentMessageEvent) => {
+      if (
+        data.type !== "reply" ||
+        data.isTestnet !== isTestnet ||
+        data.user !== user
+      )
+        return
+
+      storeAgentSession(isTestnet, user, data.session)
+      finish(readAgentSession(isTestnet, user))
+    }
+
+    const timeout = setTimeout(() => finish(null), REPLY_TIMEOUT_MS)
+
+    agentChannel.addEventListener("message", onMessage)
+    postAgentMessage({ type: "request", isTestnet, user })
+  })
+
+/** Hands a newly approved session key to the other open tabs. */
+export const announceAgentSession = (
+  isTestnet: boolean,
+  user: string,
+  session: AgentSession,
+) => postAgentMessage({ type: "approved", isTestnet, user, session })
+
+/**
+ * Answers other tabs asking for this tab's key, and takes over a key approved
+ * in another one. `onReplaced` drops whatever still signs with the old key.
+ */
+export const watchAgentSessions = (onReplaced: (user: string) => void) =>
+  agentChannel.addEventListener("message", ({ data }: AgentMessageEvent) => {
+    const { isTestnet, user } = data
+
+    if (data.type === "request") {
+      const session = readAgentSession(isTestnet, user)
+      if (session) postAgentMessage({ type: "reply", isTestnet, user, session })
+    }
+
+    // A tab without a key asks for one when it needs it.
+    if (data.type === "approved" && readAgentSession(isTestnet, user)) {
+      storeAgentSession(isTestnet, user, data.session)
+      onReplaced(user)
+    }
+  })
+
 /**
  * A stored key is useless once revoked or expired on chain, and orders signed
  * with it fail with a bare "does not exist". Check before trusting it.
@@ -120,4 +196,5 @@ export const isAgentApproved = async (
  * worthless and the caller should mint a new session.
  */
 export const isAgentRejectedError = (error: unknown) =>
-  error instanceof Error && /api wallet|does not exist/i.test(error.message)
+  error instanceof ApiRequestError &&
+  /api wallet|does not exist/i.test(error.message)

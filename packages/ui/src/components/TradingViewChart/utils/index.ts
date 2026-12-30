@@ -137,7 +137,7 @@ const getMainSeries = (
 }
 
 const getMainSeriesData = (
-  type: SeriesType,
+  type: ReturnType<ISeriesApi<SeriesType>["seriesType"]>,
   data: Array<OhlcData>,
 ): Array<OhlcData> | Array<SingleValueData> => {
   if (type === "Candlestick") return data
@@ -168,38 +168,41 @@ const getPriceFormatFromSample = (
   return { precision, minMove }
 }
 
+type RenderedSeries = [
+  ISeriesApi<SeriesType>,
+  ISeriesApi<"Histogram", Time, WhitespaceData<Time> | HistogramData<Time>>?,
+]
+
+export const hasVolumeData = (data: ReadonlyArray<OhlcData>) =>
+  isNumber(last(data)?.volume)
+
 export const renderSeries = (
   chart: IChartApi,
   type: SeriesType,
-  data: Array<OhlcData> = [],
+  hasVolume: boolean,
   color: ColorOptions,
   baseline: Partial<BaselineStyleOptions> = {},
-): [
-  ISeriesApi<SeriesType>,
-  ISeriesApi<"Histogram", Time, WhitespaceData<Time> | HistogramData<Time>>?,
-] => {
+): RenderedSeries => {
   const series = getMainSeries(chart, type, color, baseline)
-  const seriesData = getMainSeriesData(type, data)
-  series.setData(seriesData)
+
+  return hasVolume ? [series, getVolumeSeries(chart, color)] : [series]
+}
+
+/** Swaps the data in place; the chart keeps its zoom, scroll and crosshair. */
+export const setSeriesData = (
+  [series, volumeSeries]: RenderedSeries,
+  data: Array<OhlcData>,
+) => {
+  series.setData(getMainSeriesData(series.seriesType(), data))
+  volumeSeries?.setData(getVolumeData(data))
 
   const sample = last(data)
-  const hasVolume = isNumber(sample?.volume)
 
   if (sample) {
     series.applyOptions({
       priceFormat: getPriceFormatFromSample(sample),
     })
   }
-
-  if (hasVolume) {
-    const volumeSeries = getVolumeSeries(chart, color)
-    const volumeData = getVolumeData(data)
-    volumeSeries.setData(volumeData)
-
-    return [series, volumeSeries]
-  }
-
-  return [series]
 }
 
 export type TradingViewChartSeries = ReturnType<typeof renderSeries>[0]
@@ -208,10 +211,7 @@ export type CrosshairCallbackData = ChartDataExtended | null
 
 export const subscribeCrosshairMove = (
   chart: IChartApi,
-  [series, volumeSeries]: [
-    ISeriesApi<SeriesType>,
-    ISeriesApi<"Histogram", Time, WhitespaceData<Time> | HistogramData<Time>>?,
-  ],
+  [series, volumeSeries]: RenderedSeries,
   chartContainerElement: HTMLDivElement,
   crosshairElement: HTMLDivElement,
   priceIndicatorElement: HTMLDivElement | null,

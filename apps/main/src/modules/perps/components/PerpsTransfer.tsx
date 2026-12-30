@@ -13,40 +13,36 @@ import { useTranslation } from "react-i18next"
 
 import { HYPERLIQUID } from "@/config/hyperliquid"
 import { PerpsStatRow } from "@/modules/perps/components/PerpsStatRow"
-import {
-  usePerpsAccount,
-  useSpotBalances,
-} from "@/modules/perps/PerpsPage.data"
+import { usePerpsAccount, useSpotUsdc } from "@/modules/perps/PerpsPage.data"
 
 /** Rounding up a "max" transfer exceeds the balance and gets rejected. */
 const floorUsd = (value: number) =>
   value > 0 ? String(Math.floor(value * 1e6) / 1e6) : "0"
 
 type Props = {
+  /** The direction it opens on. */
+  initialToPerp?: boolean
   onDone: () => void
 }
 
-export const PerpsTransfer: FC<Props> = ({ onDone }) => {
+export const PerpsTransfer: FC<Props> = ({ initialToPerp = true, onDone }) => {
   const { t } = useTranslation(["perps", "common"])
   const wallet = useWallet()
-  const [toPerp, setToPerp] = useState(true)
+  const [toPerp, setToPerp] = useState(initialToPerp)
   const [amount, setAmount] = useState("")
 
   const { data: account } = usePerpsAccount()
-  const { balances } = useSpotBalances()
+  const { free: spotUsdc } = useSpotUsdc()
   const transfer = useUsdClassTransfer({ isTestnet: HYPERLIQUID.isTestnet })
 
   const signer = wallet?.signer
 
   if (!isEthereumSigner(signer)) return null
 
-  const spotUsdc = Number(
-    balances.find((balance) => balance.coin === "USDC")?.total ?? 0,
-  )
   // Account value includes margin locked in open positions, so only the
   // withdrawable portion can actually leave the perp balance.
   const perpsUsdc = Number(account?.withdrawable ?? 0)
-  const available = toPerp ? spotUsdc : perpsUsdc
+  const available = toPerp ? Number(spotUsdc) : perpsUsdc
 
   const isOverBalance = Number(amount) > available
   const canSubmit = Number(amount) > 0 && !isOverBalance && !transfer.isPending

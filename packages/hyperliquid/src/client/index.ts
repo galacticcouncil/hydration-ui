@@ -1,5 +1,10 @@
-import { ExchangeClient, HttpTransport, InfoClient } from "@nktkas/hyperliquid"
-import { ApiRequestError } from "@nktkas/hyperliquid/api/exchange"
+import {
+  ExchangeClient,
+  HttpRequestError,
+  HttpTransport,
+  InfoClient,
+  TransportError,
+} from "@nktkas/hyperliquid"
 import { AbstractWallet } from "@nktkas/hyperliquid/signing"
 import {
   Address,
@@ -59,9 +64,17 @@ export const createHyperliquidWallet = (
 export const getExchangeClient = (isTestnet: boolean, wallet: AbstractWallet) =>
   new ExchangeClient({ transport: getTransport(isTestnet), wallet })
 
+const isRefusedStatus = (status: number) => status >= 400 && status < 500
+
 /**
- * Hyperliquid answered and refused the action. Any other failure, a lost
- * response or a timeout, may have landed and has to be treated as sent.
+ * The action may have landed although no usable answer came back: a timeout, a
+ * network failure, a gateway error or an unreadable body. A refused signature,
+ * a validation error or a 4xx answer means it did not.
  */
-export const isHyperliquidRejection = (error: unknown) =>
-  error instanceof ApiRequestError
+export const isLostResponse = (error: unknown) =>
+  error instanceof TransportError &&
+  !(
+    error instanceof HttpRequestError &&
+    error.response &&
+    isRefusedStatus(error.response.status)
+  )

@@ -80,10 +80,16 @@ export const useUsdClassTransfer = ({ isTestnet }: { isTestnet: boolean }) => {
     },
     // Both sides of the transfer change, and `all` covers the spot and perp
     // clearinghouse queries alike.
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: hyperliquidQueryKeys.all }),
+    // Not awaited: the caller learns of the transfer when it lands, not after
+    // every balance has refetched.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: hyperliquidQueryKeys.all })
+    },
   })
 }
+
+/** How `sendAsset` names the spot balance; a perp dex goes by its own name. */
+const SPOT_DEX = "spot"
 
 type SpotSendArgs = ApproveBuilderFeeArgs & {
   destination: string
@@ -95,6 +101,9 @@ type SpotSendArgs = ApproveBuilderFeeArgs & {
 /**
  * Sends a spot token from the spot balance to another HyperCore address. A
  * user-signed action, so the main wallet signs it; an agent key cannot.
+ *
+ * Goes out as `sendAsset`: Hyperliquid refuses the older `spotSend` action for
+ * unified accounts.
  */
 export const useSpotSend = ({ isTestnet }: { isTestnet: boolean }) => {
   const queryClient = useQueryClient()
@@ -109,13 +118,18 @@ export const useSpotSend = ({ isTestnet }: { isTestnet: boolean }) => {
     }: SpotSendArgs) => {
       const wallet = createHyperliquidWallet(address, provider)
 
-      return getExchangeClient(isTestnet, wallet).spotSend({
+      return getExchangeClient(isTestnet, wallet).sendAsset({
         destination: destination as `0x${string}`,
+        sourceDex: SPOT_DEX,
+        destinationDex: SPOT_DEX,
         token,
         amount,
       })
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: hyperliquidQueryKeys.all }),
+    // Not awaited: the caller learns of the transfer when it lands, not after
+    // every balance has refetched.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: hyperliquidQueryKeys.all })
+    },
   })
 }

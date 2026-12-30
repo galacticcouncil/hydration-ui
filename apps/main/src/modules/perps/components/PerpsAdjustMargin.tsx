@@ -24,8 +24,8 @@ import { PerpsPositionModalHeader } from "@/modules/perps/components/PerpsPositi
 import { PerpsValueChange } from "@/modules/perps/components/PerpsValueChange"
 import {
   PerpsPosition,
+  useAddableMargin,
   useAllMarkets,
-  usePerpsAccount,
 } from "@/modules/perps/PerpsPage.data"
 import { useUpdateIsolatedMargin } from "@/modules/perps/PerpsPage.orders"
 import {
@@ -87,7 +87,7 @@ const PerpsAdjustMarginContent: FC<ContentProps> = ({ position, onClose }) => {
   const { markets } = useAllMarkets()
   const market = markets.find((m) => m.type === "perp" && m.symbol === coin)
   const isStrictIsolated = market?.isStrictIsolated ?? false
-  const { data: account, isLoading: isAccountLoading } = usePerpsAccount()
+  const { addable, isLoading: isAddableLoading } = useAddableMargin()
 
   const form = usePerpsAdjustMarginForm()
   const { watch, setValue } = form
@@ -103,7 +103,7 @@ const PerpsAdjustMarginContent: FC<ContentProps> = ({ position, onClose }) => {
 
   const isAdd = direction === "add"
   const available = isAdd
-    ? Number(account?.withdrawable ?? 0)
+    ? addable
     : removableMargin(position.margin, position.value, position.leverage)
 
   const amountValue = isMax
@@ -301,7 +301,7 @@ const PerpsAdjustMarginContent: FC<ContentProps> = ({ position, onClose }) => {
             balance={{
               label: t("ticket.available"),
               value: formatUsdc(available),
-              isLoading: isAdd && isAccountLoading,
+              isLoading: isAdd && isAddableLoading,
               onMax: () => setValue("isMax", true),
               isMaxDisabled: available <= 0,
             }}
