@@ -139,7 +139,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   const { getAssetWithFallback } = useAssets()
   const display = useResolveAssetDisplay()
   const { account } = useAccount()
-  const { getTransferableBalance, isBalanceLoading } = useAccountBalances()
+  const { isBalanceLoading } = useAccountBalances()
   const rpc = useRpcProvider()
   const {
     data: factoryMaxLeverage,
@@ -189,21 +189,21 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
   const aCollateral = getAssetWithFallback(pair.aCollateralAssetId.toString())
   const feeAsset = display(pair.feeAssetId)
 
+  const payLimits = usePayMaxBalance(pair, { buysBudget: true })
   const {
     maxBalance: balance,
     requiredBudget,
+    budgetSwap,
+    missingForFee,
+    isBudgetUnavailable,
     isResolved: isBalanceResolved,
     isError: isFeeError,
-  } = usePayMaxBalance(pair)
+  } = payLimits
   const canSwap = !isBalanceLoading && Big(balance).eq(0)
-  const { swapProps, clampReceived } = useLoopSwap(pair)
+  const { swapProps, clampReceived } = useLoopSwap(pair, payLimits)
   const [isSwapModalOpen, setIsSwapModalOpen] = useState(false)
   const setSwapOpen = onSwapStepChange ?? setIsSwapModalOpen
-  const hasFeeBudget =
-    !requiredBudget ||
-    Big(
-      formatUnits(getTransferableBalance(pair.feeAssetId), feeAsset.decimals),
-    ).gte(requiredBudget)
+  const hasFeeBudget = !missingForFee && !isBudgetUnavailable
 
   const minLeverage = getMinLeverage(pair)
   const metricsMaxLeverage = metrics?.maxLeverage ?? minLeverage
@@ -364,10 +364,15 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
       !hasFeeBudget && {
         blocks: true,
         variant: "warning",
-        description: t("open.feeBudgetLow", {
-          amount: requiredBudget,
-          symbol: feeAsset.symbol,
-        }),
+        description: missingForFee
+          ? t("open.feeBalanceLow", {
+              amount: missingForFee,
+              symbol: feeAsset.symbol,
+            })
+          : t("open.feeBudgetLow", {
+              amount: requiredBudget,
+              symbol: feeAsset.symbol,
+            }),
       },
     isFeeError && {
       blocks: true,
@@ -447,6 +452,15 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
         amount,
         leverage,
         collateralPriceInDebt: collateralPriceUsd / debtPriceUsd,
+        budgetSwap: budgetSwap?.maxAmountIn
+          ? {
+              amountOut: budgetSwap.amountOut,
+              maxAmountIn: Big(budgetSwap.maxAmountIn)
+                .plus(balance)
+                .minus(amount)
+                .toFixed(),
+            }
+          : undefined,
         onSubmitted: () => {
           if (!isMounted()) return
           setTypedSize(null)
@@ -753,6 +767,22 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
                   symbol: feeAsset.symbol,
                 })}
               />
+              {budgetSwap && hasFeeBudget && (
+                <SummaryRow
+                  label={t("open.budgetSwap", { symbol: feeAsset.symbol })}
+                  tooltip={t("open.budgetSwapTooltip", {
+                    amount: budgetSwap.amountOut,
+                    symbol: feeAsset.symbol,
+                    collateral: collateral.symbol,
+                  })}
+                  loading={!budgetSwap.maxAmountIn}
+                  content={t("common:currency", {
+                    prefix: t("common:approx.short"),
+                    value: budgetSwap.maxAmountIn,
+                    symbol: collateral.symbol,
+                  })}
+                />
+              )}
             </Summary>
           </CollapsibleContent>
         </CollapsibleRoot>

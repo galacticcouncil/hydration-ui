@@ -70,13 +70,10 @@ export const LooperPositionDepositModal: React.FC<
     position.slippageBps / 100,
   )
   const slippageCheck = looperSlippageSchema.safeParse({ slippage })
-  const {
-    maxBalance: balance,
-    isResolved,
-    isError: isFeeError,
-  } = usePayMaxBalance(pair)
+  const payLimits = usePayMaxBalance(pair)
+  const { maxBalance: balance, isResolved, isError: isFeeError } = payLimits
   const { isBalanceLoading } = useAccountBalances()
-  const { swapProps, clampReceived } = useLoopSwap(pair)
+  const { swapProps, clampReceived } = useLoopSwap(pair, payLimits)
   const toAttempt = (value: string) => `${value}:${slippage}`
   const [refusedAttempt, setRefusedAttempt] = useState<string | null>(null)
   const isMounted = useMountedState()

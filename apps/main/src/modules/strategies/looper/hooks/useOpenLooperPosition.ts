@@ -1,10 +1,11 @@
 import { useAccount } from "@galacticcouncil/web3-connect"
-import { useMutation } from "@tanstack/react-query"
+import { queryOptions, useMutation } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { encodeFunctionData, type Hex, parseUnits } from "viem"
 
 import { getDryRunError } from "@/api/dryRun"
+import { type Trade } from "@/api/trade"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { ERC20_ABI } from "@/modules/strategies/bil/config/abi"
 import {
@@ -14,6 +15,7 @@ import {
 import { LOOPER_FACTORY_ABI } from "@/modules/strategies/looper/config/abi"
 import {
   LOOPER_APPROVE_GAS,
+  LOOPER_BUDGET_SWAP_SLIPPAGE,
   LOOPER_OPEN_GAS,
   LOOPER_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/looper/config/constants"
@@ -29,7 +31,7 @@ import {
 } from "@/modules/strategies/looper/utils/trade"
 import { type AnyPapiTx } from "@/modules/transactions/types"
 import { useAssets } from "@/providers/assetsProvider"
-import { useRpcProvider } from "@/providers/rpcProvider"
+import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { useLooperSlippageBps } from "@/states/looperSettings"
 import { useTransactionsStore } from "@/states/transactions"
 
@@ -37,7 +39,48 @@ export type OpenLooperPositionInput = {
   amount: string
   leverage: number
   collateralPriceInDebt: number
+  /** Human units. Buys what the wallet is missing for the fee budget. */
+  budgetSwap?: { amountOut: string; maxAmountIn: string }
   onSubmitted: () => void
+}
+
+const getBudgetTrade = (
+  { sdk }: TProviderContext,
+  pair: LooperPair,
+  amountOut: bigint,
+) =>
+  sdk.api.router.getBestBuy(
+    Number(pair.collateralAssetId),
+    Number(pair.feeAssetId),
+    amountOut,
+  )
+
+/** What the whole fee budget costs in the collateral. */
+export const budgetTradeQuery = (rpc: TProviderContext, pair: LooperPair) =>
+  queryOptions({
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "budgetTrade",
+      pair.collateralAssetId,
+      pair.feeAssetId,
+    ],
+    // A refresh would move the max balance under an amount already entered, so
+    // it waits for a refused open. The open itself is quoted again.
+    staleTime: Infinity,
+    queryFn: () => getBudgetTrade(rpc, pair, pair.feeBudget),
+  })
+
+export const buildBudgetSwapTx = async (
+  { sdk }: TProviderContext,
+  address: string,
+  trade: Trade,
+): Promise<AnyPapiTx> => {
+  const tx = await sdk.tx
+    .trade(trade)
+    .withSlippage(LOOPER_BUDGET_SWAP_SLIPPAGE)
+    .withBeneficiary(address)
+    .build()
+  return tx.get()
 }
 
 /** Base units. */
@@ -153,6 +196,8 @@ export const useOpenCalls = (pair: LooperPair) => {
 
 export const useOpenLooperPosition = (pair: LooperPair) => {
   const { t } = useTranslation("looper")
+  const rpc = useRpcProvider()
+  const { account } = useAccount()
   const { getAssetWithFallback } = useAssets()
   const display = useResolveAssetDisplay()
   const { buildBatchTx } = useVaultEvmCall()
@@ -165,6 +210,7 @@ export const useOpenLooperPosition = (pair: LooperPair) => {
       amount,
       leverage,
       collateralPriceInDebt,
+      budgetSwap,
       onSubmitted,
     }: OpenLooperPositionInput) => {
       const collateral = display(pair.collateralAssetId)
@@ -199,7 +245,23 @@ export const useOpenLooperPosition = (pair: LooperPair) => {
         asset: side && display(getTradeAssets(side, pair).assetId).symbol,
       }
 
-      const tx = await buildBatchTx(calls, LOOPER_OPEN_GAS)
+      let swapTx: AnyPapiTx | undefined
+      if (budgetSwap) {
+        const { amountOut, maxAmountIn } = budgetSwap
+        const { decimals } = getAssetWithFallback(pair.feeAssetId)
+        const trade = await getBudgetTrade(
+          rpc,
+          pair,
+          parseUnits(amountOut, decimals),
+        )
+        // Past this it eats into the deposit or the transaction fee, and the
+        // dry run doesn't charge that fee.
+        if (trade.amountIn > parseUnits(maxAmountIn, collateral.decimals))
+          throw new DryRunRefusedError(t("dryRunFailed"))
+        swapTx = await buildBudgetSwapTx(rpc, account?.address ?? "", trade)
+      }
+
+      const tx = await buildBatchTx(calls, LOOPER_OPEN_GAS, swapTx)
       await assertDryRun(tx)
 
       return createTransaction(
@@ -213,6 +275,12 @@ export const useOpenLooperPosition = (pair: LooperPair) => {
         },
         { onSubmitted },
       )
+    },
+    onError: (error) => {
+      if (error instanceof DryRunRefusedError)
+        rpc.queryClient.invalidateQueries({
+          queryKey: budgetTradeQuery(rpc, pair).queryKey,
+        })
     },
   })
 }

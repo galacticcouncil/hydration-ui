@@ -11,6 +11,7 @@ import { formatUnits, maxUint128 } from "viem"
 import { useAccountBalances } from "@/api/balances"
 import { withEvmBinding } from "@/api/dryRun"
 import { useAccountFeePaymentAssetId } from "@/api/payments"
+import { type Trade } from "@/api/trade"
 import { useVaultEvmCall } from "@/modules/strategies/bil/hooks/useVaultWrites"
 import {
   LOOPER_MIN_LEVERAGE,
@@ -18,7 +19,11 @@ import {
   LOOPER_QUERY_KEY_PREFIX,
 } from "@/modules/strategies/looper/config/constants"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
-import { useOpenCalls } from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
+import {
+  budgetTradeQuery,
+  buildBudgetSwapTx,
+  useOpenCalls,
+} from "@/modules/strategies/looper/hooks/useOpenLooperPosition"
 import { getPayLimits } from "@/modules/strategies/looper/utils/pay"
 import { useEstimateFee } from "@/modules/transactions/hooks/useEstimateFee"
 import { useAssets } from "@/providers/assetsProvider"
@@ -32,17 +37,25 @@ const openReferenceTxQuery = (
     address,
     buildOpenCalls,
     buildBatchTx,
+    budgetTrade,
     enabled,
   }: {
     pair: LooperPair
     address: string
     buildOpenCalls: ReturnType<typeof useOpenCalls>
     buildBatchTx: ReturnType<typeof useVaultEvmCall>["buildBatchTx"]
+    budgetTrade: Trade | undefined
     enabled: boolean
   },
 ) =>
   queryOptions({
-    queryKey: [LOOPER_QUERY_KEY_PREFIX, "openReference", pair.slug, address],
+    queryKey: [
+      LOOPER_QUERY_KEY_PREFIX,
+      "openReference",
+      pair.slug,
+      address,
+      !!budgetTrade,
+    ],
     enabled: enabled && rpc.isReady && !!address,
     queryFn: async () => {
       const calls = await buildOpenCalls({
@@ -54,7 +67,11 @@ const openReferenceTxQuery = (
         minIntentAToken: 0n,
         feeBudget: pair.feeBudget,
       })
-      const tx = await buildBatchTx(calls, LOOPER_OPEN_GAS)
+      const tx = await buildBatchTx(
+        calls,
+        LOOPER_OPEN_GAS,
+        budgetTrade && (await buildBudgetSwapTx(rpc, address, budgetTrade)),
+      )
       return withEvmBinding(rpc, address, tx)
     },
   })
@@ -68,11 +85,15 @@ const hasFailed = ({
   // TanStack clears isError when a refetch starts without data
   data === undefined && errorUpdateCount > 0
 
-export const usePayMaxBalance = (pair: LooperPair) => {
+export const usePayMaxBalance = (
+  pair: LooperPair,
+  /** An open can buy the missing fee budget; adding to a position needs none. */
+  { buysBudget = false } = {},
+) => {
   const rpc = useRpcProvider()
   const address = useAccount().account?.address ?? ""
   const { getAssetWithFallback } = useAssets()
-  const { getTransferableBalance } = useAccountBalances()
+  const { getTransferableBalance, isBalanceLoading } = useAccountBalances()
   const { data: txFeeAssetId } = useAccountFeePaymentAssetId()
   const { buildBatchTx } = useVaultEvmCall()
   const buildOpenCalls = useOpenCalls(pair)
@@ -80,16 +101,37 @@ export const usePayMaxBalance = (pair: LooperPair) => {
   const { decimals, existentialDeposit } =
     getAssetWithFallback(collateralAssetId)
 
+  const feeAsset = getAssetWithFallback(feeAssetId)
+
   const needsEstimate =
     txFeeAssetId === Number(collateralAssetId) ||
     txFeeAssetId === Number(feeAssetId)
+
+  const budgetBalance = getTransferableBalance(feeAssetId)
+  // The fee estimate needs the trade, so this can't wait for it. When the fee
+  // comes on top of the budget, it's far below another whole one.
+  const mayBuyBudget =
+    buysBudget &&
+    !!address &&
+    !isBalanceLoading &&
+    budgetBalance <
+      (txFeeAssetId === Number(feeAssetId) ? feeBudget * 2n : feeBudget)
+  const budgetTrade = useQuery({
+    ...budgetTradeQuery(rpc, pair),
+    enabled: rpc.isReady && mayBuyBudget,
+    refetchInterval: ({ state }) => (state.data ? false : FEE_RETRY_MS),
+  })
+  const isBudgetTradeFailed = hasFailed(budgetTrade)
   const reference = useQuery(
     openReferenceTxQuery(rpc, {
       pair,
       address,
       buildOpenCalls,
       buildBatchTx,
-      enabled: needsEstimate,
+      budgetTrade: mayBuyBudget ? budgetTrade.data : undefined,
+      enabled:
+        needsEstimate &&
+        (!mayBuyBudget || !!budgetTrade.data || isBudgetTradeFailed),
     }),
   )
   const estimate = useEstimateFee(
@@ -128,20 +170,34 @@ export const usePayMaxBalance = (pair: LooperPair) => {
     }
   }, [isFeeAssetMissing, address])
 
+  const limits = getPayLimits({
+    balance: formatUnits(getTransferableBalance(collateralAssetId), decimals),
+    decimals,
+    existentialDeposit: scaleHuman(existentialDeposit, decimals),
+    payAssetId: collateralAssetId,
+    budgetAssetId: feeAssetId,
+    feeBudget: formatUnits(feeBudget, feeAsset.decimals),
+    txFee,
+    budgetWallet: mayBuyBudget
+      ? {
+          balance: formatUnits(budgetBalance, feeAsset.decimals),
+          decimals: feeAsset.decimals,
+          existentialDeposit: scaleHuman(
+            feeAsset.existentialDeposit,
+            feeAsset.decimals,
+          ),
+          cost:
+            budgetTrade.data &&
+            formatUnits(budgetTrade.data.amountIn, decimals),
+        }
+      : undefined,
+  })
+  const isSwapPriced = !limits.budgetSwap || !!limits.budgetSwap.maxAmountIn
+
   return {
-    isResolved: !!txFee,
+    isResolved: !!txFee && isSwapPriced,
     isError: !txFee && (isEstimateFailed || isFeeAssetUnread),
-    ...getPayLimits({
-      balance: formatUnits(getTransferableBalance(collateralAssetId), decimals),
-      decimals,
-      existentialDeposit: scaleHuman(existentialDeposit, decimals),
-      payAssetId: collateralAssetId,
-      budgetAssetId: feeAssetId,
-      feeBudget: formatUnits(
-        feeBudget,
-        getAssetWithFallback(feeAssetId).decimals,
-      ),
-      txFee,
-    }),
+    isBudgetUnavailable: !isSwapPriced && isBudgetTradeFailed,
+    ...limits,
   }
 }

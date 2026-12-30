@@ -5,15 +5,20 @@ import { useTranslation } from "react-i18next"
 import { useAssetSelectModalAssets } from "@/components/AssetSelectModal/AssetSelectModal.utils"
 import { useResolveAssetDisplay } from "@/modules/money-market/reserves/useReserveDisplay"
 import { type LooperPair } from "@/modules/strategies/looper/config/pairs"
-import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
+import { type usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
 import { useAssets } from "@/providers/assetsProvider"
 
-export const useLoopSwap = (pair: LooperPair) => {
+export const useLoopSwap = (
+  pair: LooperPair,
+  {
+    maxBalance,
+    requiredBudget,
+  }: Pick<ReturnType<typeof usePayMaxBalance>, "maxBalance" | "requiredBudget">,
+) => {
   const { t } = useTranslation("looper")
   const { tradable } = useAssets()
   const { collateralAssetId, feeAssetId } = pair
   const collateral = useResolveAssetDisplay()(collateralAssetId)
-  const { maxBalance, requiredBudget } = usePayMaxBalance(pair)
 
   const payOptions = useMemo(
     () => tradable.filter((a) => a.id !== collateralAssetId),

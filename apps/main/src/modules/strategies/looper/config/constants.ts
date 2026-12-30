@@ -18,6 +18,9 @@ export const LOOPER_MAX_CLAIMS = 8
 // the claims' summed gas: with the permit's 30% surplus, under its 2^24 gas cap
 export const LOOPER_MAX_CLAIMS_GAS = 12_000_000n
 
+// percent; bounds what the missing fee budget may cost in the deposited asset
+export const LOOPER_BUDGET_SWAP_SLIPPAGE = 1
+
 export const LOOPER_QUERY_KEY_PREFIX = "looper"
 
 // ponytail: read once per page load, use the route's search if it must toggle live
