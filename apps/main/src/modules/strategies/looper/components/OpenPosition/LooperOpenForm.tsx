@@ -4,6 +4,7 @@ import {
   AssetButton,
   AssetInput,
   Box,
+  Button,
   CollapsibleContent,
   CollapsibleRoot,
   Flex,
@@ -68,6 +69,7 @@ import {
 import { type PairRisk } from "@/modules/strategies/looper/hooks/usePairRiskLevels"
 import { usePayMaxBalance } from "@/modules/strategies/looper/hooks/usePayAsset"
 import { pickAlerts } from "@/modules/strategies/looper/utils/alerts"
+import { type FillBlock } from "@/modules/strategies/looper/utils/fills"
 import {
   getDefaultDebt,
   summarizeCollaterals,
@@ -306,7 +308,6 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     collateralPriceUsd,
     debtPriceUsd,
   })
-  const cantFill = !!fillBlock
 
   const debtRooms = isLoading
     ? []
@@ -348,6 +349,31 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     isBalanceResolved &&
     Big(amount || "0").lte(balance) &&
     !isPending
+
+  const getFillAlert = ({ cause, neededLimit }: FillBlock) =>
+    neededLimit === null
+      ? {
+          title: t("open.noLiquidity.title"),
+          description: t("open.noLiquidity.description"),
+        }
+      : {
+          title: t("open.limitTooLow.title"),
+          description: t(`open.limitTooLow.${cause}`, {
+            needed: neededLimit,
+            limit: slippage,
+          }),
+          action: (
+            <Button
+              type="button"
+              size="small"
+              variant="secondary"
+              disabled={isPending}
+              onClick={() => setSlippage(neededLimit)}
+            >
+              {t("open.limitTooLow.action", { needed: neededLimit })}
+            </Button>
+          ),
+        }
 
   const alerts = pickAlerts([
     metrics?.unavailableReason && {
@@ -400,10 +426,7 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
     fillBlock && {
       blocks: true,
       variant: "error",
-      description:
-        fillBlock.cause === "priceGap"
-          ? t("open.cantFillPriceGap", { gap: fillBlock.gapPercent })
-          : t("open.cantFill", { slippage }),
+      ...getFillAlert(fillBlock),
     },
     refusedAttempt === attempt &&
       !isPending && {
@@ -426,9 +449,14 @@ export const LooperOpenForm: React.FC<LooperOpenFormProps> = ({
       return t("open.ctaState.insufficientBalance", {
         symbol: collateral.symbol,
       })
-    if (overMax || cantFill) return t("open.ctaState.tooLarge")
+    // in the order of the alerts, so the button names the one that is shown
     if (!hasFeeBudget)
       return t("open.ctaState.feeBudget", { symbol: feeAsset.symbol })
+    if (overMax) return t("open.ctaState.tooLarge")
+    if (fillBlock)
+      return fillBlock.neededLimit === null
+        ? t("open.noLiquidity.cta")
+        : t("open.limitTooLow.cta")
     return openLabel
   })()
 

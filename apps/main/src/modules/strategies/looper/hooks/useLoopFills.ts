@@ -14,7 +14,10 @@ import {
 } from "@/modules/strategies/looper/utils/loops"
 import { useAssets } from "@/providers/assetsProvider"
 import { useRpcProvider } from "@/providers/rpcProvider"
-import { useLooperSlippageBps } from "@/states/looperSettings"
+import {
+  MAX_LOOPER_SLIPPAGE,
+  useLooperSlippageBps,
+} from "@/states/looperSettings"
 
 const PROBE_USD = [100]
 // small enough that only a pool price off the oracle makes it lose much
@@ -128,7 +131,7 @@ export const useLoopFillCheck = (
   const { isReady } = useRpcProvider()
   const quoteLoss = useQuoteLoss()
   const legsOf = useLegs()
-  const margin = useLooperSlippageBps() - FILL_MARGIN_BPS
+  const limitBps = useLooperSlippageBps()
   // ceil, so a borrow under $0.50 is still checked
   const [usd, isSynced] = useDebouncedValue(Math.ceil(volumeUsd))
 
@@ -156,7 +159,7 @@ export const useLoopFillCheck = (
     },
     select: ({ full, probe }) => ({
       ...full,
-      block: getFillBlock(full, probe, margin),
+      block: getFillBlock(full, probe, limitBps, MAX_LOOPER_SLIPPAGE),
     }),
   })
 
