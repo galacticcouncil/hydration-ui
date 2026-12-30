@@ -154,7 +154,7 @@ export const XcmLimits = ({ alertKey }: XcmLimitsProps) => {
   }
 
   return (
-    <Summary separator={<Separator />} width="100%">
+    <Summary rowHeight="tight" separator={<Separator />} width="100%">
       {showDepositRow && (
         <CBreakerInboundLimitSummaryRow
           depositLimit={depositLimit}

@@ -14,6 +14,7 @@ import { SettingLabel } from "@/modules/trade/swap/components/SettingsModal/Sett
 
 type Props = {
   readonly slippage: number | null
+  readonly label?: string
   readonly options?: ReadonlyArray<number>
   readonly helpTooltip?: string
   readonly description?: string
@@ -23,6 +24,7 @@ type Props = {
 
 export const TradeSlippage: FC<Props> = ({
   slippage,
+  label,
   options = defaultSlippageOptions,
   helpTooltip,
   description,
@@ -58,7 +60,10 @@ export const TradeSlippage: FC<Props> = ({
   return (
     <Flex direction="column" gap="s">
       <Flex justify="space-between" align="center" py="s">
-        <SettingLabel label={t("slippage")} helpTooltip={helpTooltip} />
+        <SettingLabel
+          label={label ?? t("slippage")}
+          helpTooltip={helpTooltip}
+        />
         <Flex gap="base" align="center">
           <ToggleGroup
             type="single"

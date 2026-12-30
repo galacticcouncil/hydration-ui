@@ -13,3 +13,14 @@ export const getIceBuySellAmount = (
     .times(Big(100).plus(slippagePct))
     .div(100)
     .toString()
+
+/**
+ * An ICE buy spends the slippage-padded amount in full; a Router buy spends
+ * only what the trade takes
+ */
+export const getSellAmountToValidate = (
+  sellAmount: string,
+  slippagePct: number,
+  isIceBuy: boolean,
+): string =>
+  isIceBuy ? getIceBuySellAmount(sellAmount, slippagePct) : sellAmount

@@ -82,6 +82,7 @@ export type DataTableProps<TData extends RowData> = TableProps &
     getIsClickable?: (item: TData) => boolean
     renderSubComponent?: (item: TData) => React.ReactElement
     renderOverride?: (item: TData) => React.ReactElement | undefined
+    renderRowBefore?: (item: TData, previous: TData | undefined) => ReactNode
     onRowClick?: (item: TData) => void
     onSortingChange?: OnChangeFn<SortingState>
     onPageClick?: (number: number) => void
@@ -102,6 +103,7 @@ const DataTable = <TData,>({
   columns,
   className,
   size = "medium",
+  variant,
   fixedLayout = false,
   paginated = false,
   expandable = false,
@@ -127,6 +129,7 @@ const DataTable = <TData,>({
   getIsClickable,
   renderSubComponent,
   renderOverride,
+  renderRowBefore,
   onRowClick,
   onSortingChange,
   onPageClick,
@@ -137,6 +140,7 @@ const DataTable = <TData,>({
   const tableProps = {
     fixedLayout,
     size,
+    variant,
     borderless,
   }
 
@@ -235,7 +239,10 @@ const DataTable = <TData,>({
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows?.length || isLoading ? (
-            table.getRowModel().rows.map((row) => {
+            table.getRowModel().rows.map((row, index, rows) => {
+              const rowBefore =
+                !isLoading &&
+                renderRowBefore?.(row.original, rows[index - 1]?.original)
               const override = isLoading
                 ? renderOverride?.(row.original)
                 : undefined
@@ -260,6 +267,18 @@ const DataTable = <TData,>({
                   expandable={expandable}
                   key={row.id}
                 >
+                  {rowBefore && (
+                    <TableRow data-variable-height data-row-before>
+                      <TableCell
+                        colSpan={
+                          table.getVisibleLeafColumns().length +
+                          (showExpandColumn ? 1 : 0)
+                        }
+                      >
+                        {rowBefore}
+                      </TableCell>
+                    </TableRow>
+                  )}
                   <DataTableExternalLink
                     sx={{
                       display: "contents",
@@ -274,6 +293,7 @@ const DataTable = <TData,>({
                     <TableRow
                       data-expanded={isRowExpanded}
                       data-selected={row.getIsSelected()}
+                      data-interactive={isRowExpandable || isRowClickable}
                       onClick={() => {
                         // don't trigger the row while the user is selecting text
                         if (window.getSelection()?.toString()) return
@@ -447,6 +467,7 @@ const DataTableCollapsibleRow: FC<DataTableCollapsibleRowProps> = ({
   return (
     <TableRow
       data-variable-height
+      data-details={isVisible || undefined}
       sx={{ display: isVisible ? "table-row" : "none" }}
     >
       <TableCell

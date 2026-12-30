@@ -13,7 +13,7 @@ import {
   useState,
 } from "react"
 
-import { Box } from "@/components"
+import { Box } from "@/components/Box"
 import { Crosshair } from "@/components/TradingViewChart/components/Crosshair"
 import { PriceIndicator } from "@/components/TradingViewChart/components/PriceIndicator"
 import {

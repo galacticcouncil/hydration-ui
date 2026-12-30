@@ -1,9 +1,9 @@
 import { Trade, TradeOrder } from "@galacticcouncil/sdk-next/sor"
 import {
-  Box,
   CollapsibleContent,
   CollapsibleRoot,
   Flex,
+  Stack,
   Summary,
   SummaryRowDisplayValue,
   SummaryRowValue,
@@ -126,7 +126,7 @@ export const TwapSummary: FC<Props> = ({
   ] = getTradeFeeIntervals(0, 0)
 
   return (
-    <Box>
+    <Summary rowHeight="tight" separated={false}>
       {healthFactor?.isSignificantChange && (
         <>
           <SwapSummaryRow
@@ -145,7 +145,7 @@ export const TwapSummary: FC<Props> = ({
         open={isSummaryExpanded}
         onOpenChange={changeSummaryExpanded}
       >
-        <Summary separator={<SwapSectionSeparator />}>
+        <Stack separated separator={<SwapSectionSeparator />}>
           <TradeLimitSummaryRow
             tradeLimit={twapSlippage}
             priceImpact={swap.priceImpactPct}
@@ -169,9 +169,13 @@ export const TwapSummary: FC<Props> = ({
             isExpanded={isSummaryExpanded}
             onIsExpandedChange={changeSummaryExpanded}
           />
-        </Summary>
+        </Stack>
         <CollapsibleContent asChild>
-          <Summary separator={<SwapSectionSeparator />} withLeadingSeparator>
+          <Stack
+            separated
+            separator={<SwapSectionSeparator />}
+            withLeadingSeparator
+          >
             <PriceImpactSummaryRow
               label={t("trade:market.summary.priceImpact.single")}
               priceImpact={twap.tradeImpactPct}
@@ -221,9 +225,9 @@ export const TwapSummary: FC<Props> = ({
                 />
               }
             />
-          </Summary>
+          </Stack>
         </CollapsibleContent>
       </CollapsibleRoot>
-    </Box>
+    </Summary>
   )
 }

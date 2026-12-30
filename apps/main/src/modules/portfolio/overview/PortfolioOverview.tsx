@@ -20,8 +20,7 @@ import {
 } from "@galacticcouncil/utils"
 import { useAccount } from "@galacticcouncil/web3-connect"
 import { useSearch } from "@tanstack/react-router"
-import Big from "big.js"
-import { FC, Fragment, ReactNode, useMemo, useState } from "react"
+import { FC, Fragment, ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useMultichainPortfolio } from "@/api/portfolio"
@@ -35,23 +34,22 @@ import { PortfolioChainHeader } from "@/modules/portfolio/overview/PortfolioChai
 import { PortfolioChainSection } from "@/modules/portfolio/overview/PortfolioChainSection"
 import {
   SPortfolioPaper,
+  SPortfolioSection,
   SPortfolioSubsectionHeaderButton,
   SPortfolioTableWrapper,
 } from "@/modules/portfolio/overview/PortfolioOverview.styled"
+import {
+  getVisiblePortfolioOverviewTab,
+  usePortfolioOverviewTabs,
+} from "@/modules/portfolio/overview/PortfolioOverview.utils"
 import { PortfolioSummary } from "@/modules/portfolio/overview/PortfolioSummary"
-
-export const portfolioOverviewTabs = [
-  "all",
-  "assets",
-  "liquidity",
-  "bonds",
-] as const
 
 type Props = {
   readonly searchPhrase: string
   readonly onSearchPhraseChange: (searchPhrase: string) => void
   readonly sortingProps: SortingProps
   readonly liquidityContent: ReactNode
+  readonly looperContent: ReactNode
   readonly bondsContent: ReactNode
 }
 
@@ -60,58 +58,63 @@ export const PortfolioOverview: FC<Props> = ({
   onSearchPhraseChange,
   sortingProps,
   liquidityContent,
+  looperContent,
   bondsContent,
 }) => {
   const { t } = useTranslation(["wallet", "common"])
 
   const [showAllAssets, setShowAllAssets] = useState(false)
 
-  const { category: activeTab } = useSearch({ from: "/portfolio/" })
+  const { category } = useSearch({ from: "/portfolio/" })
+  const tabs = usePortfolioOverviewTabs()
+  const activeTab = getVisiblePortfolioOverviewTab(category, tabs)
 
   const { data, hasSmallBalances, isEmpty, isLoading } =
     useMyAssetsTableData(showAllAssets)
-  const {
-    assets,
-    isAssetsLoading,
-    liquidity,
-    isLiquidityLoading,
-    borrow,
-    isBorrowLoading,
-  } = useWalletBalancesSectionData()
-
-  const netWorth = useMemo(
-    () =>
-      Big(assets || 0)
-        .plus(liquidity || 0)
-        .minus(borrow || 0)
-        .toString(),
-    [assets, borrow, liquidity],
-  )
+  const { netWorth, isNetWorthLoading } = useWalletBalancesSectionData()
 
   const { account } = useAccount()
   const isHydrationValid = account
     ? isAddressValidOnHydration(account.rawAddress)
     : false
-  const showOtherChains =
-    !isHydrationValid || activeTab === "assets" || activeTab === "all"
   const { byChain } = useMultichainPortfolio(
     account ? [account.rawAddress] : [],
+  )
+
+  const otherChains = byChain.map(
+    ({ chainKey, chain, balances, total, isLoading, isError, refetch }) => (
+      <PortfolioChainSection
+        key={chainKey}
+        chain={chain}
+        balances={balances}
+        total={total}
+        isLoading={isLoading}
+        isError={isError}
+        refetch={refetch}
+        searchPhrase={searchPhrase}
+        sortingProps={sortingProps}
+      />
+    ),
   )
 
   const sections = [
     {
       category: "assets",
       content: (
-        <PortfolioAssets
-          data={data}
-          isEmpty={isEmpty}
-          isLoading={isLoading}
-          searchPhrase={searchPhrase}
-          sortingProps={sortingProps}
-        />
+        <>
+          <PortfolioAssets
+            data={data}
+            isEmpty={isEmpty}
+            isLoading={isLoading}
+            searchPhrase={searchPhrase}
+            sortingProps={sortingProps}
+          />
+          {activeTab === "all" && otherChains}
+        </>
       ),
     },
     { category: "liquidity", content: liquidityContent },
+    { category: "looper", content: looperContent },
     { category: "bonds", content: bondsContent },
   ] as const
 
@@ -166,9 +169,7 @@ export const PortfolioOverview: FC<Props> = ({
                 chainId={HYDRATION_PARACHAIN_ID}
                 totalDisplay={t("common:currency", { value: netWorth })}
                 replaceLogoWhenLoading={false}
-                isLoading={
-                  isAssetsLoading || isLiquidityLoading || isBorrowLoading
-                }
+                isLoading={isNetWorthLoading}
               />
             </CollapsibleTrigger>
             <CollapsibleContent
@@ -183,7 +184,7 @@ export const PortfolioOverview: FC<Props> = ({
                   gap="base"
                   p="m"
                   horizontalEdgeOffset="xl"
-                  items={portfolioOverviewTabs.map<TabItem>((category) => ({
+                  items={tabs.map<TabItem>((category) => ({
                     to: "/portfolio/",
                     title:
                       category === "all"
@@ -193,23 +194,29 @@ export const PortfolioOverview: FC<Props> = ({
                     resetScroll: false,
                   }))}
                   renderItem={(item) => (
-                    <TabMenuItem size="small" item={item} variant="muted" />
+                    <TabMenuItem
+                      size="small"
+                      item={item}
+                      variant="muted"
+                      isActive={item.search?.category === activeTab}
+                    />
                   )}
                 />
-                <Separator />
+                {activeTab !== "all" && <Separator />}
                 <SPortfolioTableWrapper
                   data-all={activeTab === "all" ? "" : undefined}
                 >
                   {sections
                     .filter(
                       ({ category }) =>
-                        activeTab === "all" || activeTab === category,
+                        tabs.includes(category) &&
+                        (activeTab === "all" || activeTab === category),
                     )
-                    .map(({ category, content }, index) => (
+                    .map(({ category, content }) => (
                       <Fragment key={category}>
                         {activeTab === "all" ? (
-                          <Box as="section">
-                            {index > 0 && <Separator />}
+                          <SPortfolioSection>
+                            <Separator />
                             <CollapsibleRoot defaultOpen>
                               <CollapsibleTrigger asChild>
                                 <SPortfolioSubsectionHeaderButton
@@ -235,10 +242,12 @@ export const PortfolioOverview: FC<Props> = ({
                                 animationDurationMs={400}
                                 sx={{ overflow: "hidden" }}
                               >
-                                <Box sx={{ minHeight: 0 }}>{content}</Box>
+                                <Box sx={{ minHeight: 0 }} data-section-content>
+                                  {content}
+                                </Box>
                               </CollapsibleContent>
                             </CollapsibleRoot>
-                          </Box>
+                          </SPortfolioSection>
                         ) : (
                           content
                         )}
@@ -249,30 +258,7 @@ export const PortfolioOverview: FC<Props> = ({
             </CollapsibleContent>
           </CollapsibleRoot>
         )}
-        {showOtherChains &&
-          byChain.map(
-            ({
-              chainKey,
-              chain,
-              balances,
-              total,
-              isLoading,
-              isError,
-              refetch,
-            }) => (
-              <PortfolioChainSection
-                key={chainKey}
-                chain={chain}
-                balances={balances}
-                total={total}
-                isLoading={isLoading}
-                isError={isError}
-                refetch={refetch}
-                searchPhrase={searchPhrase}
-                sortingProps={sortingProps}
-              />
-            ),
-          )}
+        {(!isHydrationValid || activeTab === "assets") && otherChains}
       </SPortfolioPaper>
     </Flex>
   )

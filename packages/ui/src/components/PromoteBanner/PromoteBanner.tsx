@@ -3,7 +3,10 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 
-import { Flex, Icon, SDefaultButton, Text } from "@/components"
+import { SDefaultButton } from "@/components/Button"
+import { Flex } from "@/components/Flex"
+import { Icon } from "@/components/Icon"
+import { Text } from "@/components/Text"
 import { getToken } from "@/utils"
 
 import {

@@ -1,7 +1,7 @@
 import {
   Separator,
   Skeleton,
-  Stack,
+  Summary,
   SummaryRow,
   Text,
 } from "@galacticcouncil/ui/components"
@@ -93,8 +93,7 @@ const OnchainSummary = () => {
   const isMultisig = !!account?.isMultisig
 
   return (
-    <Stack
-      separated
+    <Summary
       separator={<RowSeparator />}
       sx={{ mb: "var(--modal-content-inset)" }}
     >
@@ -122,7 +121,7 @@ const OnchainSummary = () => {
           content={<ReviewTransactionTip />}
         />
       )}
-    </Stack>
+    </Summary>
   )
 }
 
@@ -138,8 +137,7 @@ const XcmSummary = () => {
   const isHydration = srcChain?.key === HYDRATION_CHAIN_KEY
 
   return (
-    <Stack
-      separated
+    <Summary
       separator={<RowSeparator />}
       sx={{ mb: "var(--modal-content-inset)" }}
     >
@@ -183,7 +181,7 @@ const XcmSummary = () => {
           content={<ReviewTransactionTip />}
         />
       )}
-    </Stack>
+    </Summary>
   )
 }
 

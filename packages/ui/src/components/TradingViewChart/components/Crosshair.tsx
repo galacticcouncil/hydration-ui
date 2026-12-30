@@ -1,6 +1,6 @@
 import { FC, Ref } from "react"
 
-import { ChartCrosshair } from "@/components"
+import { ChartCrosshair } from "@/components/Chart"
 import { dateFormatter, timeFormatter } from "@/components/Chart/utils"
 import {
   CrosshairCallbackData,

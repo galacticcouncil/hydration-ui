@@ -1,7 +1,7 @@
 import { formatNumber } from "@galacticcouncil/utils"
 import { FC, useEffect, useState } from "react"
 
-import { Box } from "@/components"
+import { Box } from "@/components/Box"
 import {
   SPriceMarkerLine,
   SPriceMarkerTag,

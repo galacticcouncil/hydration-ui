@@ -12,6 +12,8 @@
   "badge.autoCompound": "Auto-compound",
   "badge.lowRisk": "Low risk",
   "badge.juicerVault": "Juicer vault",
+  "badge.leverage": "Leverage",
+  "badge.unavailable": "Unavailable",
 
   "cards.bil.title": "Brazilian Invoice Loans",
   "cards.bil.description": "Deposit HOLLAR into a liquid strategy that earns fixed yield from short-term Brazilian invoice receivables.",
@@ -19,6 +21,12 @@
   "cards.juicer.description": "Put your ETH or BTC to work with automated PRIME looping. Earn in your deposited asset, with automatic compounding and managed borrowing.",
   "cards.hollarBonds.title": "HOLLAR Bonds",
   "cards.hollarBonds.description": "Lock stablecoins and earn fixed APR. Fixed Yield HOLLAR Bonds have no liquidation risk for users, as the protocol covers the underlying yield and liquidation risk.",
+  "cards.looper.maxApy": "Max APY",
+  "cards.looper.maxLeverage": "Max leverage",
+  "cards.looper.maxLeverageShort": "Max lev.",
+  "cards.looper.leverage": "{{ value, number(minimumFractionDigits: 1; maximumFractionDigits: 1) }}×",
+  "cards.looper.apyAtLeverage": "{{ apy, percent(notation: 'compact'; maximumFractionDigits: 2) }} at {{ leverage, number(minimumFractionDigits: 1; maximumFractionDigits: 1) }}×",
+  "cards.looper.atLeverage": "at {{ value, number(minimumFractionDigits: 1; maximumFractionDigits: 1) }}×",
 
   "bonds.title.stableYieldBonds": "Fixed Yield {{ symbol }} Bonds",
   "bonds.soldOut": "Sold out",

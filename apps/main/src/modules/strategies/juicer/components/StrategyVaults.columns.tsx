@@ -114,18 +114,10 @@ export const useStrategyVaultColumns = (
       cell: ({ row }) => {
         const { displayAsset, stats } = row.original
         if (!stats || stats.cap <= 0) return null
-        // dust left under the cap reads as full, not as a long decimal
-        if (isNearlyFull(stats.remaining, stats.cap))
-          return (
-            // the warning alert's colour: a state to notice, not a figure
-            <Text
-              fs={["p5", null, "p6"]}
-              fw={500}
-              color={getToken("accents.alertAlt.primary")}
-            >
-              {t("strategy.full")}
-            </Text>
-          )
+        // dust left under the cap reads as 0, not as a long decimal
+        const isFull = isNearlyFull(stats.remaining, stats.cap)
+        const remaining = isFull ? 0 : stats.remaining
+        const remainingPct = isFull ? 0 : stats.remainingPct
         return (
           <Stack gap="xs" width="100%" minWidth="3xl">
             <Flex justify="space-between" gap="s">
@@ -135,7 +127,7 @@ export const useStrategyVaultColumns = (
                 color={getToken("text.high")}
               >
                 {t("common:currency", {
-                  value: toDisplay(row.original, stats.remaining),
+                  value: toDisplay(row.original, remaining),
                   symbol: displayAsset.symbol,
                 })}
               </Text>
@@ -147,12 +139,12 @@ export const useStrategyVaultColumns = (
               >
                 {/* the bar shows what is left, so the figure says so too */}
                 {t("strategy.capacityLeft", {
-                  pct: t("common:percent", { value: stats.remainingPct }),
+                  pct: t("common:percent", { value: remainingPct }),
                 })}
               </Text>
             </Flex>
             <ProgressBar
-              value={stats.remainingPct}
+              value={remainingPct}
               size="small"
               hideLabel
               sx={{ display: ["none", null, "block"] }}

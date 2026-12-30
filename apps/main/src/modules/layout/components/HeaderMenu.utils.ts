@@ -62,4 +62,5 @@ export const HIDDEN_MOBILE_NAV_ROUTES = [
   LINKS.submitTransaction,
   "/liquidity/$id",
   "/borrow/markets/$address",
+  "/strategies/looper/positions/$id",
 ]

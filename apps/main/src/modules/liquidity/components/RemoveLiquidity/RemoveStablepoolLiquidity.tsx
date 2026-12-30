@@ -3,6 +3,7 @@ import {
   ModalBody,
   ModalContentDivider,
   ModalHeader,
+  Summary,
   SummaryRow,
   Text,
   Toggle,
@@ -181,7 +182,7 @@ const RemoveStablepoolLiquidityJSX = ({
 
             <ModalContentDivider />
 
-            <div>
+            <Summary separated={false}>
               <TradeLimitRow type={TradeLimitType.Liquidity} />
 
               {!split && (
@@ -193,7 +194,7 @@ const RemoveStablepoolLiquidityJSX = ({
                   />
                 </>
               )}
-            </div>
+            </Summary>
 
             <ModalContentDivider />
 

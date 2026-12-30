@@ -1,0 +1,153 @@
+import {
+  Box,
+  CollapsibleContent,
+  CollapsibleRoot,
+  Flex,
+  Icon,
+  Paper,
+  Separator,
+  Text,
+} from "@galacticcouncil/ui/components"
+import { useEvmAddress } from "@galacticcouncil/web3-connect"
+import { ChevronDown } from "lucide-react"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import { LooperClosedPositionsSummary } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionsSummary"
+import { LooperClosedPositionsTable } from "@/modules/strategies/looper/components/Positions/LooperClosedPositionsTable"
+import {
+  SChevron,
+  SCollapseTrigger,
+  SCountBadge,
+  SFoldArea,
+} from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.styled"
+import { isFromControl } from "@/modules/strategies/looper/components/Positions/LooperPositionsCard.utils"
+import { LooperPositionsSummary } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummary"
+import { LooperPositionsSummarySkeleton } from "@/modules/strategies/looper/components/Positions/LooperPositionsSummarySkeleton"
+import { LooperPositionsTable } from "@/modules/strategies/looper/components/Positions/LooperPositionsTable"
+import {
+  type LooperPositionsTab,
+  LooperPositionsTabs,
+} from "@/modules/strategies/looper/components/Positions/LooperPositionsTabs"
+import { useSavedLooperAccount } from "@/modules/strategies/looper/hooks/useLooperPositions"
+import { useLooperPositionSections } from "@/modules/strategies/looper/hooks/useLooperPositionSections"
+import { useLooperStore } from "@/states/looper"
+
+type Props = {
+  // without the header there is no way to unfold the card, so it stays open
+  readonly hideHeader?: boolean
+}
+
+export const LooperPositionsCard: React.FC<Props> = ({
+  hideHeader = false,
+}) => {
+  const { t } = useTranslation(["looper", "common"])
+  const evmAddress = useEvmAddress()
+  const { saved } = useSavedLooperAccount()
+  const isExpanded = useLooperStore((s) => s.positionsExpanded)
+  const isOpen = hideHeader || isExpanded
+  const { sections, exits, summary, count, isLoaded } =
+    useLooperPositionSections()
+  const setIsOpen = useLooperStore((s) => s.setPositionsExpanded)
+  const [loadedFor, setLoadedFor] = useState<string>()
+  if (isLoaded && loadedFor !== evmAddress) setLoadedFor(evmAddress)
+  const [selectedTab, setSelectedTab] = useState<LooperPositionsTab>("open")
+
+  if (!evmAddress) return null
+
+  const isLoading = loadedFor !== evmAddress
+  const hasOpenPositions = count > 0
+  const hasPositions = !isLoading && (hasOpenPositions || exits.length > 0)
+  const isShown = isLoading ? saved.count > 0 : hasPositions
+
+  if (!isShown) return null
+
+  const hasTabs = hasPositions && exits.length > 0
+  const tab = !hasTabs ? "open" : hasOpenPositions ? selectedTab : "closed"
+  const canFold = hasPositions && !hideHeader
+
+  return (
+    <Paper>
+      {(!hideHeader || hasTabs) && (
+        <>
+          <SFoldArea
+            isTop
+            inactive={!canFold}
+            onClick={(e) => {
+              if (!canFold || isFromControl(e)) return
+              setIsOpen(!isOpen)
+            }}
+          >
+            <Flex justify="space-between" align="center" gap="m" p="l" wrap>
+              {hasTabs ? (
+                <LooperPositionsTabs
+                  tab={tab}
+                  openCount={count}
+                  onChange={setSelectedTab}
+                />
+              ) : (
+                <Flex align="center" gap="base">
+                  <Text as="h2" font="primary" fs="base" fw={500}>
+                    {t("common:myPositions")}
+                  </Text>
+                  {hasPositions && hasOpenPositions && (
+                    <SCountBadge>{count}</SCountBadge>
+                  )}
+                </Flex>
+              )}
+              {canFold && (
+                <SCollapseTrigger
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setIsOpen(!isOpen)}
+                >
+                  {isOpen ? t("positions.hide") : t("positions.show")}
+                  <SChevron isOpen={isOpen}>
+                    <Icon component={ChevronDown} size="s" />
+                  </SChevron>
+                </SCollapseTrigger>
+              )}
+            </Flex>
+          </SFoldArea>
+          <Separator />
+        </>
+      )}
+      <SFoldArea
+        isBottom={!isOpen}
+        inactive={isOpen || !hasPositions}
+        onClick={(e) =>
+          hasPositions && !isOpen && !isFromControl(e) && setIsOpen(true)
+        }
+      >
+        {isLoading ? (
+          <LooperPositionsSummarySkeleton hasRewards={saved.hasRewards} />
+        ) : tab === "closed" ? (
+          <LooperClosedPositionsSummary
+            rows={exits}
+            realizedPnl={summary.realizedPnl}
+          />
+        ) : (
+          <LooperPositionsSummary
+            netValueUsd={summary.netValueUsd}
+            exposureUsd={summary.exposureUsd}
+            unrealizedPnl={summary.unrealizedPnl}
+            unrealizedPnlPercent={summary.unrealizedPnlPercent}
+            hasRewards={hasOpenPositions}
+          />
+        )}
+      </SFoldArea>
+      <CollapsibleRoot open={hasPositions && isOpen}>
+        <CollapsibleContent>
+          <Separator />
+          <Box p="base">
+            {tab === "closed" ? (
+              <LooperClosedPositionsTable rows={exits} />
+            ) : (
+              <LooperPositionsTable sections={sections} />
+            )}
+          </Box>
+        </CollapsibleContent>
+      </CollapsibleRoot>
+    </Paper>
+  )
+}

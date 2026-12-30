@@ -73,11 +73,31 @@ export const AssetLogo: React.FC<AssetLogoProps> = ({
     )
   }
 
+  const isSide = chainPosition === "side" && !hideChain
+
+  if (collapsed && Array.isArray(id) && id.length > 1) {
+    return (
+      <MultipleAssetLogoWrapper
+        size={size}
+        chainSrc={isSide ? chainSrc : undefined}
+      >
+        {id.map((assetId, index) => (
+          <AssetLogo
+            key={`${assetId}-${index}`}
+            id={assetId}
+            size={size}
+            hideChain
+            collapsed
+          />
+        ))}
+      </MultipleAssetLogoWrapper>
+    )
+  }
+
   if (logoMetadata.length > 1) {
     const isATokenPool = logoMetadata.every(
       (data) => data.decoration === "atoken",
     )
-    const isSide = chainPosition === "side" && !hideChain
     return (
       <MultipleAssetLogoWrapper
         size={size}

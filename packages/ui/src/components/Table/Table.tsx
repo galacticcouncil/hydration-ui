@@ -2,7 +2,7 @@ import { SortDirection } from "@tanstack/react-table"
 
 import { CaretDown, ChevronRight } from "@/assets/icons"
 
-export type { TableProps, TableSize } from "./Table.styled"
+export type { TableProps, TableSize, TableVariant } from "./Table.styled"
 export {
   Table,
   TableBody,

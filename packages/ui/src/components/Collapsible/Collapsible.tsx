@@ -2,13 +2,15 @@ import * as CollapsiblePrimitive from "@radix-ui/react-collapsible"
 import React, { isValidElement } from "react"
 
 import { ChevronDown } from "@/assets/icons"
-import { Flex, Icon, Text } from "@/components"
 import {
   SActionLabel,
   SActionLabelWhenOpen,
   SCollapsibleContent,
   SCollapsibleTrigger,
 } from "@/components/Collapsible/Collapsible.styled"
+import { Flex } from "@/components/Flex"
+import { Icon } from "@/components/Icon"
+import { Text } from "@/components/Text"
 import { getToken } from "@/utils"
 
 const CollapsibleRoot = ({

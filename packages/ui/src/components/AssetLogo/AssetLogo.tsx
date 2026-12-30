@@ -1,6 +1,6 @@
 import { Children, cloneElement, isValidElement, useState } from "react"
 
-import { LogoProps, LogoSize } from "@/components"
+import { LogoProps, LogoSize } from "@/components/Logo"
 import { LogoSkeleton } from "@/components/Logo/LogoSkeleton"
 import { Skeleton } from "@/components/Skeleton"
 

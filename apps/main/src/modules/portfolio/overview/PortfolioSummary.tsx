@@ -1,15 +1,12 @@
 import {
-  Box,
   Flex,
-  ScrollArea,
   Stack,
   Tooltip,
   ValueStats,
 } from "@galacticcouncil/ui/components"
-import { useBreakpoints } from "@galacticcouncil/ui/theme"
 import { isMobileDevice } from "@galacticcouncil/utils"
 import Big from "big.js"
-import { FC, memo, ReactNode, useMemo } from "react"
+import { FC, memo, ReactNode, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useDisplayAssetPrice } from "@/components/AssetPrice"
@@ -17,14 +14,20 @@ import { useWalletBalancesSectionData } from "@/modules/portfolio/overview/Balan
 import {
   SPortfolioClaimButton,
   SPortfolioOverviewStat,
-  SPortfolioOverviewStats,
 } from "@/modules/portfolio/overview/PortfolioOverview.styled"
+import { PortfolioStats } from "@/modules/portfolio/overview/PortfolioStats"
+import {
+  PortfolioRewardsModal,
+  type PortfolioRewardsTab,
+} from "@/modules/portfolio/overview/Rewards/PortfolioRewardsModal"
 import {
   BreakdownRow,
-  WalletRewardsBreakdownTooltipContent,
-} from "@/modules/portfolio/overview/Rewards/WalletRewardsBreakdownTooltipContent"
+  WalletRewardsBreakdown,
+} from "@/modules/portfolio/overview/Rewards/WalletRewardsBreakdown"
 import { useClaimAllWalletRewards } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.claim"
 import { useWalletRewardsSectionData } from "@/modules/portfolio/overview/Rewards/WalletRewardsSection.data"
+import { useLooperRewardsClaim } from "@/modules/strategies/looper/hooks/useLooperRewards"
+import { useRpcProvider } from "@/providers/rpcProvider"
 
 type MarketValues = { main: string; giga: string; bil: string }
 
@@ -55,10 +58,12 @@ const getMarketBreakdownTooltip = (values: MarketValues) =>
 
 export const PortfolioSummary: FC = memo(() => {
   const { t } = useTranslation(["wallet", "common"])
-  const { gte } = useBreakpoints()
-  const isLg = gte("lg")
 
   const {
+    netWorth,
+    isNetWorthLoading,
+    isNetWorthMissingLooper,
+    looper,
     assets,
     isAssetsLoading,
     liquidity,
@@ -70,37 +75,51 @@ export const PortfolioSummary: FC = memo(() => {
     supplyByMarket,
   } = useWalletBalancesSectionData()
 
+  const { featureFlags } = useRpcProvider()
   const rewards = useWalletRewardsSectionData()
   const claimAll = useClaimAllWalletRewards()
+  const looperRewards = useLooperRewardsClaim()
+  const [rewardsTab, setRewardsTab] = useState<PortfolioRewardsTab | null>(null)
+
+  const looperClaimableUsd = featureFlags.looperEnabled
+    ? looperRewards.claimableUsd
+    : 0
+  const isLooperClaimable =
+    featureFlags.looperEnabled && looperRewards.claimable.length > 0
+  const hasLooperRewards =
+    featureFlags.looperEnabled &&
+    (looperRewards.positions.length > 0 ||
+      (!!looperRewards.prime && looperRewards.earning.length > 0))
 
   const [, { price: referralUsd, isLoading: referralPriceLoading }] =
     useDisplayAssetPrice(rewards.referral.assetId, rewards.referral.value)
-
-  const netWorth = useMemo(
-    () =>
-      Big(assets || 0)
-        .plus(liquidity || 0)
-        .minus(borrow || 0)
-        .toString(),
-    [assets, borrow, liquidity],
-  )
 
   const claimableRewards = useMemo(
     () =>
       Big(rewards.incentives.value || 0)
         .plus(rewards.farming.value || 0)
         .plus(referralUsd || 0)
+        .plus(looperClaimableUsd)
         .toString(),
-    [referralUsd, rewards.farming.value, rewards.incentives.value],
+    [
+      looperClaimableUsd,
+      referralUsd,
+      rewards.farming.value,
+      rewards.incentives.value,
+    ],
   )
 
   const isClaimableRewardsLoading = rewards.isLoading || referralPriceLoading
   const showBorrow = isBorrowLoading || (!!borrow && !Big(borrow).eq(0))
   const showSupply = isBorrowLoading || (!!supply && !Big(supply).eq(0))
 
+  const showLooper =
+    !looper.isLoading && (looper.hasPositions || looper.netValueUsd === null)
+
   const stats: Array<{
     label: string
     value: string
+    bottomLabel?: string
     isLoading: boolean
     cta?: ReactNode
     tooltip?: ReactNode
@@ -108,7 +127,11 @@ export const PortfolioSummary: FC = memo(() => {
     {
       label: t("balances.header.netWorth"),
       value: t("common:currency", { value: netWorth }),
-      isLoading: isAssetsLoading || isLiquidityLoading || isBorrowLoading,
+      isLoading: isNetWorthLoading,
+      ...(isNetWorthMissingLooper && {
+        bottomLabel: t("balances.header.netWorth.looperMissing"),
+        tooltip: t("balances.header.netWorth.looperMissing.description"),
+      }),
     },
     {
       label: t("balances.header.assets"),
@@ -140,95 +163,115 @@ export const PortfolioSummary: FC = memo(() => {
       value: t("common:currency", { value: liquidity }),
       isLoading: isLiquidityLoading,
     },
+    ...(showLooper
+      ? [
+          {
+            label: t("balances.header.looper"),
+            value:
+              looper.netValueUsd === null
+                ? t("common:notAvailable")
+                : t("common:currency", { value: looper.netValueUsd }),
+            isLoading: false,
+          },
+        ]
+      : []),
     {
       label: t("myAssets.claimableRewards"),
       value: t("common:currency", { value: claimableRewards }),
       isLoading: isClaimableRewardsLoading,
+      tooltip: (
+        <Stack gap="s">
+          <WalletRewardsBreakdown />
+          {featureFlags.looperEnabled && (
+            <BreakdownRow
+              label={t("rewards.looper")}
+              value={t("common:currency", { value: looperClaimableUsd })}
+            />
+          )}
+        </Stack>
+      ),
       cta: (
-        <Tooltip
-          asChild
-          side="top"
-          align="end"
-          text={!isMobileDevice() && <WalletRewardsBreakdownTooltipContent />}
+        <SPortfolioClaimButton
+          isLoading={claimAll.isPending || looperRewards.isClaiming}
+          disabled={
+            isClaimableRewardsLoading ||
+            claimAll.isPending ||
+            looperRewards.isClaiming ||
+            (rewards.isEmpty && !isLooperClaimable)
+          }
+          onClick={() =>
+            setRewardsTab(
+              rewards.isEmpty && isLooperClaimable ? "looper" : "overview",
+            )
+          }
         >
-          <SPortfolioClaimButton
-            disabled={
-              isClaimableRewardsLoading || claimAll.isPending || rewards.isEmpty
-            }
-            onClick={() => claimAll.mutate()}
-          >
-            {t("myAssets.claim")}
-          </SPortfolioClaimButton>
-        </Tooltip>
+          {t("myAssets.claim")}
+        </SPortfolioClaimButton>
       ),
     },
   ]
 
-  const statsContent = (
-    <SPortfolioOverviewStats
-      statCount={stats.length}
-      separated={!isLg}
-      gap="xxl"
-      direction="row"
-      justify="flex-start"
-      py="m"
-    >
-      {stats.map(({ cta, tooltip, ...stat }, index) => {
-        const isLast = index === stats.length - 1
+  return (
+    <>
+      <PortfolioStats count={stats.length}>
+        {stats.map(({ cta, tooltip, ...stat }, index) => {
+          const isLast = index === stats.length - 1
 
-        return (
-          <Tooltip
-            key={stat.label}
-            asChild
-            side="top"
-            align="start"
-            text={!isMobileDevice() && !stat.isLoading && tooltip}
-          >
-            <SPortfolioOverviewStat>
-              {cta ? (
-                <Flex
-                  align="center"
-                  justify={isLast ? "flex-end" : "flex-start"}
-                  gap="base"
-                  width="100%"
-                >
+          return (
+            <Tooltip
+              key={stat.label}
+              asChild
+              side="top"
+              align="start"
+              text={!isMobileDevice() && !stat.isLoading && tooltip}
+            >
+              <SPortfolioOverviewStat>
+                {cta ? (
+                  <Flex
+                    align="center"
+                    justify={isLast ? "flex-end" : "flex-start"}
+                    gap="base"
+                    width="100%"
+                  >
+                    <ValueStats
+                      wrap
+                      align={isLast ? "right" : "left"}
+                      size="small"
+                      label={stat.label}
+                      value={stat.value}
+                      isLoading={stat.isLoading}
+                    />
+                    {cta}
+                  </Flex>
+                ) : (
                   <ValueStats
                     wrap
-                    align={isLast ? "right" : "left"}
                     size="small"
+                    align={isLast ? "right" : "left"}
                     label={stat.label}
                     value={stat.value}
+                    bottomLabel={stat.bottomLabel}
                     isLoading={stat.isLoading}
                   />
-                  {cta}
-                </Flex>
-              ) : (
-                <ValueStats
-                  wrap
-                  size="small"
-                  align={isLast ? "right" : "left"}
-                  label={stat.label}
-                  value={stat.value}
-                  isLoading={stat.isLoading}
-                />
-              )}
-            </SPortfolioOverviewStat>
-          </Tooltip>
-        )
-      })}
-    </SPortfolioOverviewStats>
-  )
-
-  return (
-    <Box px="m">
-      {isLg ? (
-        statsContent
-      ) : (
-        <ScrollArea orientation="horizontal" horizontalEdgeOffset="m">
-          {statsContent}
-        </ScrollArea>
-      )}
-    </Box>
+                )}
+              </SPortfolioOverviewStat>
+            </Tooltip>
+          )
+        })}
+      </PortfolioStats>
+      <PortfolioRewardsModal
+        tab={rewardsTab}
+        onTabChange={setRewardsTab}
+        claimAll={{
+          isClaiming: claimAll.isPending,
+          claim: () =>
+            claimAll.mutate(undefined, {
+              onSuccess: () => setRewardsTab(null),
+            }),
+        }}
+        looper={hasLooperRewards ? looperRewards : undefined}
+      />
+    </>
   )
 })
 

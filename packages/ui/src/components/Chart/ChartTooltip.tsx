@@ -5,13 +5,16 @@ import {
 } from "@tanstack/charts/react/tooltip"
 import { ReactNode } from "react"
 
-import { Flex, Grid, Stack, Text } from "@/components"
 import { ChartCrosshair } from "@/components/Chart/ChartCrosshair"
 import { STooltipContainer } from "@/components/Chart/ChartTooltip.styled"
 import {
   dateFormatter,
   timeFormatter,
 } from "@/components/Chart/utils/formatters"
+import { Flex } from "@/components/Flex"
+import { Grid } from "@/components/Grid"
+import { Stack } from "@/components/Stack"
+import { Text } from "@/components/Text"
 import { getToken } from "@/utils"
 
 type ChartTooltipBodyProps<

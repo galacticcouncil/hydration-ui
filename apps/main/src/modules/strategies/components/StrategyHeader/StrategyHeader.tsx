@@ -12,12 +12,15 @@ export type StrategyHeaderProps = (
   | { logoId: string | string[]; logo?: never }
   | { logo: ReactNode; logoId?: never }
 ) & {
+  // shown before the badges
+  actions?: ReactNode
   badges?: StrategyBadgeType[]
-  subtitle?: string
+  subtitle?: ReactNode
   title: string
 }
 
 export const StrategyHeader: React.FC<StrategyHeaderProps> = ({
+  actions,
   badges = [],
   logoId,
   logo,
@@ -41,19 +44,26 @@ export const StrategyHeader: React.FC<StrategyHeaderProps> = ({
         >
           {title}
         </Text>
-        {subtitle && (
+        {typeof subtitle === "string" ? (
           <Text fs="p5" color={getToken("text.medium")}>
             {subtitle}
           </Text>
+        ) : (
+          subtitle
         )}
       </Flex>
     </Flex>
 
-    {badges.length > 0 && (
-      <Flex align="center" gap="s" wrap>
-        {badges.map((badge) => (
-          <StrategyBadge key={badge} size="large" type={badge} />
-        ))}
+    {(actions || badges.length > 0) && (
+      <Flex align="center" gap="l" wrap>
+        {actions}
+        {badges.length > 0 && (
+          <Flex align="center" gap="s" wrap>
+            {badges.map((badge) => (
+              <StrategyBadge key={badge} size="large" type={badge} />
+            ))}
+          </Flex>
+        )}
       </Flex>
     )}
   </Flex>

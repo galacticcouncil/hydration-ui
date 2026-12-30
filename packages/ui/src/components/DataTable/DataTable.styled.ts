@@ -15,7 +15,13 @@ export const SPagination = styled(Flex)(
 )
 
 export const SCollapsible = styled(Box)(
-  () => css`
+  ({ theme }) => css`
     padding: var(--table-column-padding-x);
+
+    /* a nested table has a row gap above its header already */
+    &:has(> table) {
+      padding: calc(${theme.space.s} + ${theme.space.base});
+      padding-block-start: ${theme.space.s};
+    }
   `,
 )

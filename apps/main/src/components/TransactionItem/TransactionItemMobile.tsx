@@ -45,8 +45,6 @@ export const TransactionItemMobile: FC<Props> = ({
   className,
   ...statusProps
 }) => {
-  const { t } = useTranslation()
-
   const [sent, received] =
     statusProps.status === TransactionStatusVariant.Success
       ? [statusProps.sent, statusProps.received]
@@ -86,20 +84,7 @@ export const TransactionItemMobile: FC<Props> = ({
           )}
         </Flex>
       </Flex>
-      {link && (
-        <TransactionItemMobileAction>
-          <Tooltip
-            text={isMobileDevice() ? null : t("openInExplorer")}
-            size="small"
-            asChild
-            side="top"
-          >
-            <Button icon={SquareArrowOutUpRight} variant="transparent" asChild>
-              <ExternalLink href={link} />
-            </Button>
-          </Tooltip>
-        </TransactionItemMobileAction>
-      )}
+      {link && <TransactionItemMobileLink link={link} />}
     </TransactionItemMobileContainer>
   )
 }
@@ -125,5 +110,33 @@ export const TransactionItemMobileAction = ({
     <Flex width="2xl" align="center" justify="center">
       {children}
     </Flex>
+  )
+}
+
+export const TransactionItemMobileLink = ({
+  link,
+}: {
+  readonly link: string
+}) => {
+  const { t } = useTranslation()
+
+  return (
+    <TransactionItemMobileAction>
+      <Tooltip
+        text={isMobileDevice() ? null : t("openInExplorer")}
+        size="small"
+        asChild
+        side="top"
+      >
+        <Button
+          icon={SquareArrowOutUpRight}
+          variant="transparent"
+          aria-label={t("openInExplorer")}
+          asChild
+        >
+          <ExternalLink href={link} />
+        </Button>
+      </Tooltip>
+    </TransactionItemMobileAction>
   )
 }

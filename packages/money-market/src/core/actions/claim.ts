@@ -38,10 +38,13 @@ type ClaimRequest = {
   gas?: GasHints
 }
 
-/** The gas limit each claim carries unless the caller passes its own. */
+/**
+ * The gas limit each claim carries unless the caller passes its own. Claims on
+ * mainnet are estimated at 0.84M to 1.03M.
+ */
 const DEFAULT_GAS_LIMIT = {
-  claimRewards: 1_000_000n,
-  claimAllRewards: 1_000_000n,
+  claimRewards: 2_000_000n,
+  claimAllRewards: 2_000_000n,
 } as const
 
 /** Encodes one controller call, carrying the ABI item it encoded. */
