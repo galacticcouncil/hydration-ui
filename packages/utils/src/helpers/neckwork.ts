@@ -55,4 +55,9 @@ export const neckwork = {
   intent: (intentId: string | bigint) => {
     return `${NECKWORK_URL}/intent/${intentId}`
   },
+  governance: `${NECKWORK_URL}/governance`,
+  referenda: `${NECKWORK_URL}/governance?tab=referenda`,
+  referendum: (index: number) => {
+    return `${NECKWORK_URL}/referendum/opengov/${index}`
+  },
 }

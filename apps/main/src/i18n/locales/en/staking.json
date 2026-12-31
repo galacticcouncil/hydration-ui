@@ -221,7 +221,7 @@
   "referenda.item.cta": "Vote",
   "referenda.item.vote": "Vote",
   "referenda.item.removeVote": "Remove vote",
-  "referenda.item.openOnSubSquare": "Open on SubSquare",
+  "referenda.item.openInExplorer": "Open in explorer",
   "referenda.item.supportTooltip": "Support: {{ percentage }}",
 
   "referenda.vote.modal.toasts.submitted": "Voting for referendum {{ referendumId }}",
