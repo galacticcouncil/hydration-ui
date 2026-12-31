@@ -42,9 +42,9 @@ export type JuicerPosition = {
   sharesExact: string
   assetValue: number
   usdValue: number
-  /** current accrual rate: strategy APY x deployed fraction, 0 while paused */
+  /** Net APY estimated from this vault’s share of the live loop. */
   apy: number | null
-  /** the vault's deployed share, which every holder earns at */
+  /** Main borrowing progress towards the vault target. */
   deployedFraction: number | null
   accrualPaused: boolean
   /** collateral earned but not harvested, outside the balance; null if unread */

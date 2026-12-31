@@ -1,5 +1,5 @@
 import { PRIME_ASSET_ID } from "@galacticcouncil/utils"
-import { useQueries, useQuery } from "@tanstack/react-query"
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { formatUnits } from "viem"
 
 import { useBorrowAssetsApy } from "@/api/borrow"
@@ -16,15 +16,24 @@ import {
   subLoopQuery,
   vaultStatsQuery,
 } from "@/modules/strategies/juicer/hooks/useVaultReads"
-import { computeVaultApr } from "@/modules/strategies/juicer/utils/accounting"
+import {
+  computeVaultApr,
+  positionApr,
+  primeSupplyApr,
+} from "@/modules/strategies/juicer/utils/accounting"
 import { depositBlocker } from "@/modules/strategies/juicer/utils/depositGates"
+import { juicerQueryKeys } from "@/modules/strategies/juicer/utils/queryKeys"
+import {
+  readWeeklyPrimeApr,
+  readYieldPositions,
+} from "@/modules/strategies/juicer/utils/yieldPositions"
 import {
   borrowDeployedFraction,
   targetLoopLeverage,
   toApy,
 } from "@/modules/strategies/juicer/utils/yieldRate"
 import { TAsset, useAssets } from "@/providers/assetsProvider"
-import { useRpcProvider } from "@/providers/rpcProvider"
+import { type TProviderContext, useRpcProvider } from "@/providers/rpcProvider"
 import { useAssetsPrice } from "@/states/displayAsset"
 
 const VAULT_ASSET_IDS = JUICER_VAULTS.map((vault) => vault.assetId)
@@ -102,11 +111,10 @@ export type JuicerVaultMarket = {
   /** collateral -> display-asset spot rate; null while loading — hold amounts back */
   baseRate: string | null
   stats: JuicerVaultStats | undefined
-  /** steady-state estimate at target leverage, compounded — the advertised rate */
-  apy: number | null
-  /** what a holder accrues right now: apy x deployed fraction, 0 while underfunded */
+  targetApy: number | null
   runRateApy: number | null
-  /** share of the pooled collateral at work; every holder earns at it */
+  aprWithWeeklyPrime: number | null
+  /** Main borrowing as a share of the vault's target. */
   deployedFraction: number | null
   /** allocation gate closed — nothing accrues regardless of the estimate */
   accrualPaused: boolean
@@ -114,7 +122,30 @@ export type JuicerVaultMarket = {
   tvlUsd: number
 }
 
-export const useJuicerVaults = () => {
+const yieldPositionsQuery = ({ isReady, evm }: TProviderContext) =>
+  queryOptions({
+    queryKey: juicerQueryKeys.yieldPositions(),
+    enabled: isReady,
+    queryFn: () => readYieldPositions(evm, JUICER_VAULTS),
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+    retry: false,
+  })
+
+const weeklyPrimeQuery = (
+  { isReady, evm }: TProviderContext,
+  enabled: boolean,
+) =>
+  queryOptions({
+    queryKey: juicerQueryKeys.primeWeek(),
+    enabled: isReady && enabled,
+    queryFn: () => readWeeklyPrimeApr(evm),
+    refetchInterval: 600_000,
+    staleTime: 600_000,
+    retry: false,
+  })
+
+export const useJuicerVaults = ({ withHistory = false } = {}) => {
   const rpc = useRpcProvider()
   const { getAssetWithFallback } = useAssets()
   const { getRate, isLoading: isRateLoading } = useBaseRates()
@@ -132,9 +163,10 @@ export const useJuicerVaults = () => {
   const capacityQueries = useQueries({
     queries: JUICER_VAULTS.map((vault) => depositCapacityQuery(rpc, vault)),
   })
-  const { data: subLoop, isLoading: isSubLoopLoading } = useQuery(
-    subLoopQuery(rpc),
-  )
+  const loop = useQuery(subLoopQuery(rpc))
+  const subLoop = loop.isError ? undefined : loop.data
+  const positions = useQuery(yieldPositionsQuery(rpc))
+  const history = useQuery(weeklyPrimeQuery(rpc, withHistory))
   const { data: apyData, isLoading: isApyLoading } = useBorrowAssetsApy([
     PRIME_ASSET_ID,
   ])
@@ -143,7 +175,8 @@ export const useJuicerVaults = () => {
   )?.totalSupplyApy
 
   const vaults = JUICER_VAULTS.map<JuicerVaultMarket>((vault, i) => {
-    const data = statsQueries[i]?.data
+    const statsQuery = statsQueries[i]
+    const data = statsQuery?.data
     const room = capacityQueries[i]?.data?.maximum
     const price = Number(getAssetPrice(vault.assetId).price || 0)
     const stats = data && {
@@ -173,26 +206,31 @@ export const useJuicerVaults = () => {
       pendingDeployment: data.pendingDeployment,
     }
 
-    // Advertised rate: target leverage (deterministic steady state), compounded.
-    // Live loop gearing dips after every large deposit and would make the
-    // estimate a function of whoever deposited last.
-    const apy = toApy(
+    const terms = {
+      borrowRate: statsQuery?.isError ? null : subLoop?.borrowRate,
+      protocolFeeBps: data?.protocolFeeBps,
+      mainDiscountBps: data?.mainDiscountBps,
+      loopDiscountBps: subLoop?.loopDiscountBps,
+    }
+    const targetApy = toApy(
       computeVaultApr({
+        ...terms,
         targetLtv: stats?.targetLtv,
-        leverage:
-          targetLoopLeverage(subLoop?.targetHf, subLoop?.primeLtBps) ??
-          subLoop?.leverage,
-        borrowRate: subLoop?.borrowRate,
+        leverage: targetLoopLeverage(subLoop?.targetHf, subLoop?.primeLtBps),
         primeSupplyApy,
-        protocolFeeBps: data?.protocolFeeBps,
-        mainDiscountBps: data?.mainDiscountBps,
-        loopDiscountBps: subLoop?.loopDiscountBps,
       }),
     )
-    // deficitStop is the juicer generation's deficit signal (keeper-maintained;
-    // also blocks deposits). The prior generation's isUnderfunded() view does
-    // not exist on these vaults.
     const accrualPaused = stats?.deficitStop === true
+    const position =
+      !positions.isError && stats?.launched && stats.deficitStop === false
+        ? positions.data?.[vault.vaultAddress]
+        : null
+    const runRateApy = toApy(
+      positionApr(position, terms, primeSupplyApr(primeSupplyApy)),
+    )
+    const aprWithWeeklyPrime = history.isError
+      ? null
+      : positionApr(position, terms, history.data)
     const deployed = borrowDeployedFraction({
       mainCollUsd: stats?.mainCollUsd,
       mainDebtUsd: stats?.mainDebtUsd,
@@ -204,9 +242,9 @@ export const useJuicerVaults = () => {
       displayAsset: getDisplayAsset(vault),
       baseRate: getRate(vault),
       stats,
-      apy,
-      runRateApy:
-        apy === null ? null : accrualPaused ? 0 : apy * (deployed ?? 1),
+      targetApy,
+      runRateApy,
+      aprWithWeeklyPrime,
       deployedFraction: deployed,
       accrualPaused,
       price,
@@ -214,7 +252,9 @@ export const useJuicerVaults = () => {
     }
   })
 
-  const apys = vaults.flatMap(({ apy }) => (apy === null ? [] : [apy]))
+  const apys = vaults.flatMap(({ runRateApy }) =>
+    runRateApy === null ? [] : [runRateApy],
+  )
 
   return {
     vaults,
@@ -223,7 +263,7 @@ export const useJuicerVaults = () => {
     totalTvlUsd: vaults.reduce((sum, { tvlUsd }) => sum + tvlUsd, 0),
     isLoading:
       statsQueries.some((q) => q.isLoading) ||
-      isSubLoopLoading ||
+      loop.isLoading ||
       isApyLoading ||
       isPriceLoading ||
       isRateLoading,

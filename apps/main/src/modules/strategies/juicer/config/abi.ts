@@ -258,6 +258,7 @@ export const SUBLOOP_ABI = [
     "function pendingIntent() view returns (uint64 nonce, uint64 deadline, uint8 kind, bool controlled, uint128 amountIn, uint128 minOut, uint128 fairOut, uint128 inBase, uint128 outBase)",
     // exits that fit under the LTV cap less the gap settle without selling the loop
     "function exitHeadroom(address vault) view returns (bool enabled, uint16 gapBps)",
+    "function totalShares() view returns (uint256)",
     "function sharesOf(address vault) view returns (uint256)",
   ]),
   {
