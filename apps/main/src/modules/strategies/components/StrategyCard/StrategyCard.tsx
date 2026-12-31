@@ -40,7 +40,13 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
   badges = [],
 }) => {
   return (
-    <Paper p="xl" position="relative" hoverable>
+    <Paper
+      data-testid="strategy-card"
+      aria-busy={stats.some((stat) => stat.isLoading)}
+      p="xl"
+      position="relative"
+      hoverable
+    >
       <Stack gap="l">
         <Flex
           justify="space-between"
@@ -101,6 +107,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
       <Link
         to={link}
         params={linkParams}
+        aria-label={title}
         sx={{ "&::before": { content: "''", position: "absolute", inset: 0 } }}
       />
     </Paper>
