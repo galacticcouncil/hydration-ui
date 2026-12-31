@@ -1,6 +1,6 @@
 import { type AlertProps } from "@galacticcouncil/ui/components"
 
-export type FormAlert = Pick<AlertProps, "variant" | "action"> & {
+export type FormAlert = Pick<AlertProps, "variant" | "title" | "action"> & {
   blocks: boolean
   description: string
 }

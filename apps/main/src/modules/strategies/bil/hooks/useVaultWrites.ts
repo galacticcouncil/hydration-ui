@@ -34,6 +34,7 @@ import {
 } from "@/modules/strategies/bil/config/constants"
 import { useBilStrategy } from "@/modules/strategies/bil/context/BilStrategyContext"
 import { BIL_QUERY_KEY_PREFIX } from "@/modules/strategies/bil/utils/queryKeys"
+import { type AnyPapiTx } from "@/modules/transactions/types"
 import { transformEvmCallToPapiTx } from "@/modules/transactions/utils/tx"
 import { useRpcProvider } from "@/providers/rpcProvider"
 import { useTradeSettings } from "@/states/tradeSettings"
@@ -174,18 +175,21 @@ export function useVaultEvmCall(writeOptions: VaultWriteOptions = {}) {
   // A reverting bare EVM.call does not fail batch_all, so each call is dispatched;
   // otherwise an earlier approve or withdraw would land on its own.
   const buildBatchTx = useCallback(
-    async (calls: BatchEvmCall[], callGas?: bigint) => {
+    async (calls: BatchEvmCall[], callGas?: bigint, firstTx?: AnyPapiTx) => {
       const txs = await buildEvmTxs(calls, callGas)
       const [only] = txs
-      return only && txs.length === 1
+      return only && txs.length === 1 && !firstTx
         ? only
         : rpc.papi.tx.Utility.batch_all({
-            calls: txs.map(
-              (tx) =>
-                rpc.papi.tx.Dispatcher.dispatch_evm_call({
-                  call: tx.decodedCall,
-                }).decodedCall,
-            ),
+            calls: [
+              ...(firstTx ? [firstTx.decodedCall] : []),
+              ...txs.map(
+                (tx) =>
+                  rpc.papi.tx.Dispatcher.dispatch_evm_call({
+                    call: tx.decodedCall,
+                  }).decodedCall,
+              ),
+            ],
           })
     },
     [buildEvmTxs, rpc],
